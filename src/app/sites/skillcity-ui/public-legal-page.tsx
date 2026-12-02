@@ -28,6 +28,98 @@ function ContactDetails() {
   </ul>;
 }
 
+function AiraPrivacyPolicy({ home }: { home: string }) {
+  const legalHref = (path: string) => home === "/" ? path : `${home}${path}`;
+  return <>
+    <p>Last updated: 2 December 2026</p>
+    <h2>1. Introduction and Scope</h2>
+    <p>AIRA Skill City respects your privacy and handles personal information responsibly. This policy explains how information is collected, used, stored, protected and shared through our websites, educational programmes, applications, digital advertising, social media and communication channels. It covers AIRA Skill City, AIRA Startup Skool and educational verticals operated by the same company. Separately incorporated companies, independent partners and third-party platforms may have their own notices. A programme or platform may provide an additional notice for different processing.</p>
+
+    <h2>2. Company Identity</h2>
+    <p>AIRA Skill City is the public service name. The registered legal name is still being checked against the Certificate of Incorporation and will be updated after verification. The identity notice above remains in effect.</p>
+
+    <h2>3. Information We Collect</h2>
+    <p>Depending on the service you use and the information you provide, we may process:</p>
+    <ul>
+      <li><strong>Contact details:</strong> name, mobile and WhatsApp numbers, email, state, district, city, country, preferred language and communication preferences.</li>
+      <li><strong>Education and interests:</strong> qualifications, profession, experience, programme and business interests, eligibility responses, application details including date of birth where requested, and preferred start date where requested.</li>
+      <li><strong>Account and participation:</strong> registration and verification status, participation, learning progress, mentorship, counselling, support requests and correspondence.</li>
+      <li><strong>Transactions:</strong> payment status, transaction references, amounts, fees, invoices, refunds and cancellations where applicable. Payment instrument details are handled by the relevant payment provider.</li>
+      <li><strong>Technical information:</strong> information reasonably needed to operate and secure a service or resolve a problem.</li>
+    </ul>
+    <p>We do not request passwords, card PINs, banking OTPs or unnecessary sensitive identity information through advertising lead forms. Do not send Aadhaar or other sensitive identity documents unless a specific authorized process asks for them.</p>
+
+    <h2>4. Sources of Personal Information</h2>
+    <p>Information may come from company-operated websites and applications, programme forms, counselling, telephone calls, email, authorized educational events, Facebook or Instagram advertisements and messages, Meta Lead Ads or Instant Forms, WhatsApp and WhatsApp Business, and other authorized enquiry channels. A third-party platform may also process information under its own privacy policy when you use it. Listing a channel here does not mean that every channel is currently integrated with our systems.</p>
+
+    <h2>5. Digital Advertising and Lead Generation</h2>
+    <p>For AIRA Startup Skool and other company-operated educational verticals, we may receive the name, contact details, professional information, programme preferences and eligibility answers you choose to submit through Facebook, Instagram, Meta lead forms, WhatsApp or our websites. Authorized admissions staff may use them to answer enquiries, assess preliminary eligibility, arrange counselling, explain programme information and written fee terms, process applications and follow up on your expressed interest.</p>
+    <p>Where a campaign is operated, we may measure its effectiveness using information available from that channel. We do not represent a lead form or enquiry as admission, employment, a financial return or programme acceptance. Lead information is not sold or used for unrelated purposes inconsistent with the collection notice. Contact us to stop promotional follow-up or request deletion, subject to applicable retention requirements.</p>
+
+    <h2>6. Purpose of Processing</h2>
+    <p>We may use information to respond to requests, assess programme eligibility, provide admission counselling, manage applications and accounts, deliver learning and mentorship, administer payments where applicable, provide support, handle grievances, improve services, measure advertising performance where implemented, prevent fraud and meet legal obligations. Where consent is required, the relevant collection process must obtain it.</p>
+
+    <h2>7. Communication Through Phone, WhatsApp and Email</h2>
+    <p>With the appropriate permission, authorized representatives may respond through telephone, WhatsApp, SMS, email, Facebook Messenger or Instagram Direct Messages. Messages may concern enquiries, programme details, eligibility, counselling, applications, payments or relevant programme updates. Promotional communication depends on applicable consent requirements and your preferences. An enquiry is not unlimited consent for unrelated marketing. You may opt out of promotional messages; necessary service communications may continue where appropriate.</p>
+
+    <h2>8. WhatsApp Business and Communication Providers</h2>
+    <p>We may use WhatsApp Business or, if separately configured, the WhatsApp Business Platform and authorized providers for enquiries and programme communication. These channels may process your name, number, message content, history and enquiry status under their own terms. WhatsApp messaging is subject to applicable opt-in and opt-out requirements. We will not ask for banking passwords, payment PINs or authentication OTPs in WhatsApp conversations. This section does not claim that a WhatsApp Business API integration is active.</p>
+
+    <h2>9. Admission CRM and Lead Management</h2>
+    <p>Enquiries and applications may be recorded in authorized admission and CRM tools. Records may include contact information, enquiry source, campaign reference, programme interest, professional details, counselling and application status, communication history and admission outcome. Only staff with an assigned operational need should access the relevant records, including authorized admission officers, academic advisors, counsellors and administrators.</p>
+
+    <h2>10. Advertising Analytics and Conversion Tracking</h2>
+    <p>Campaign tracking parameters, advertising attribution, CRM conversion feedback or website analytics may be used where actually implemented and permitted. Measurement could concern advertisement interactions, website activity, enquiry or application events and relevant conversion status. Meta Pixel, Meta Conversions API, advertising audience matching and similar technologies are possible future methods; this policy does not assert they are currently active. Any future use of eligible first-party information to create or exclude advertising audiences, or sharing of limited protected or hashed contact identifiers for matching, must follow applicable notices, consent requirements and platform terms. Hashed personal information is not automatically anonymous.</p>
+    <p>We will not intentionally send confidential counselling notes, sensitive identity documents, health information, financial credentials or detailed application narratives to advertising platforms. Technologies requiring consent must have an appropriate consent mechanism before activation. The first-party aggregate measurement described below is the only public landing-page measurement verified in the present application.</p>
+
+    <h2>11. Cookies and Website Technologies</h2>
+    <p>Account areas use necessary session cookies for authentication and security. The public AIRA landing page records aggregate counts when the journey opens, someone skips to brand choices, reaches the brand portals or selects a brand. These event totals help improve the page; they are not unique-visitor counts. This measurement does not set analytics cookies or retain visitor identifiers, IP addresses, referrers or browser fingerprints. Ordinary request and security information may separately be processed to operate and protect the service. Non-essential analytics or advertising technologies would require the applicable notice and choices before use.</p>
+
+    <h2>12. Sharing of Information</h2>
+    <p>Where necessary for the described purposes, information may be accessible to authorized admission and programme teams and service providers for hosting, cloud infrastructure, CRM, communications, payments, or advertising and analytics if activated. Professional advisers or public authorities may receive information where legitimately required. Access and sharing should be limited to the relevant purpose and applicable safeguards. Related companies do not automatically receive personal information merely because they belong to the same business group.</p>
+
+    <h2>13. Third-Party Services</h2>
+    <p>Our services may link to or use third-party platforms such as Meta, Facebook, Instagram, WhatsApp, payment gateways and cloud providers. They may independently process information under their own privacy policies and terms. Review those notices when using their services.</p>
+
+    <h2>14. Payments and Financial Information</h2>
+    <p>Where payments are supported, an authorized provider may process payment instrument details. We may receive payment confirmation, amounts, transaction references and invoice records. Do not give representatives card PINs, banking passwords, full payment credentials or authentication codes. If an independent provider later offers financing or EMI, its own privacy terms and eligibility decisions apply; no financing arrangement is implied by this notice.</p>
+
+    <h2>15. Data Retention</h2>
+    <p>Retention depends on the purpose and applicable legal or operational requirements. Enquiries, applications, participation, transactions, support, security and dispute records may require different periods. No fixed deletion schedule is represented here. When information is no longer reasonably required, it should be deleted, anonymized or otherwise handled under an approved procedure and applicable law. Contact us about retention of a specific record or to request eligible deletion.</p>
+
+    <h2>16. Information Security</h2>
+    <p>Access restrictions, authentication, employee authorization controls, secure communication and other appropriate technical and organizational measures are used according to the service and information involved. No online service guarantees absolute security, and this notice makes no certification claim. Qualifying personal-data breaches will be handled under applicable notification requirements and procedures.</p>
+
+    <h2>17. Your Privacy Rights and Choices</h2>
+    <p>Subject to applicable law, you may ask about processing, request access or correction, seek erasure of eligible data, withdraw consent, change communication preferences, stop promotional contact or raise a grievance. We may need to verify your identity. Some records may need to be retained for legal, contractual, security or other permitted reasons. Withdrawal does not invalidate processing lawfully completed earlier.</p>
+
+    <h2>18. Consent Withdrawal and Marketing Opt-Out</h2>
+    <p>To withdraw applicable consent or stop promotional messages, email <a href={`mailto:${airaPublicLegal.email}?subject=Privacy%20Request`}>{airaPublicLegal.email}</a>, reply through an existing communication channel, or use an available unsubscribe or preference mechanism. Include enough information to identify the relevant enquiry or account, without sending unnecessary sensitive details. Requests are handled according to applicable requirements.</p>
+
+    <h2>19. Children and Minors</h2>
+    <p>Some educational services may involve learners under 18. The current public AIRA Startup Skool application does not have a separate guardian-consent step. If you are applying for a minor, contact admissions before submitting the minor’s details so that any required authorization can be addressed. Parents and guardians should review any programme-specific notice. We will not knowingly use children’s personal information for behavioural monitoring or targeted advertising where prohibited by law. Adult-oriented programmes may have separate eligibility requirements. Contact us if you believe a child’s information was submitted without appropriate authorization.</p>
+
+    <h2>20. International Processing</h2>
+    <p>Some authorized technology providers may process information outside India. Where this occurs, applicable data-protection requirements, transfer restrictions and safeguards must be followed. This policy does not assert a specific transfer arrangement for every provider.</p>
+
+    <h2>21. Applicable Data Protection Requirements</h2>
+    <p>We aim to handle personal information in accordance with applicable Indian privacy and data-protection requirements, including provisions of the Digital Personal Data Protection Act, 2023 and related rules as they become applicable. Relevant communication and advertising-platform requirements also apply. This notice is not a claim of independent legal certification.</p>
+
+    <h2>22. Changes to This Privacy Policy</h2>
+    <p>We may update this policy when services, technology, processing or legal requirements change. The revised version will be published at this Privacy Policy URL with its actual last-updated date. Material changes will be communicated and further consent obtained where required.</p>
+
+    <h2>23. Privacy Requests and Grievance Redressal</h2>
+    <p>For privacy questions, corrections, consent withdrawal, deletion requests or complaints, email <a href={`mailto:${airaPublicLegal.email}?subject=Privacy%20Request`}>{airaPublicLegal.email}</a> with “Privacy Request” in the subject, or use the <Link href={legalHref("/grievance")}>grievance procedure</Link>. Include enough information to identify the record without disclosing unnecessary sensitive information.</p>
+
+    <h2>24. Company Contact Information</h2>
+    <p>AIRA Skill City’s contact details are listed below. The registered legal name remains subject to the identity verification notice above.</p>
+    <ContactDetails />
+
+    <h2>25. Related Policies</h2>
+    <ul>{airaPublicLegalLinks.map(link => <li key={link.href}><Link href={legalHref(link.href)}>{link.label}</Link></li>)}</ul>
+  </>;
+}
+
 function Body({ kind, home }: { kind: AiraLegalPageKind; home: string }) {
   const legalHref = (path: string) => home === "/" ? path : `${home}${path}`;
   if (kind === "terms") return <>
@@ -42,18 +134,7 @@ function Body({ kind, home }: { kind: AiraLegalPageKind; home: string }) {
     <h2>Governing law and questions</h2><p>These terms are intended to be governed by the laws of India, subject to applicable law and the jurisdiction of competent courts. This governing-law and jurisdiction wording requires legal review before final adoption. Contact us with questions or use the <Link href={legalHref("/grievance")}>grievance procedure</Link>.</p>
   </>;
 
-  if (kind === "privacy") return <>
-    <p>This notice explains how AIRA Skill City handles information through this website and related company-operated enquiries and programme workflows. Different portals or programmes may provide an additional notice where their data use differs.</p>
-    <h2>Information that may be processed</h2><p>Depending on how you use a service, information may include contact details and enquiry text you submit; account and registration details; application, eligibility, learning or participation information; correspondence and support requests; payment, invoice or transaction status and references; and technical information needed to deliver, secure and troubleshoot the service. Do not send Aadhaar or other sensitive identity documents unless a specific authorized process requests them.</p>
-    <h2>How we use information</h2><p>Information is used to respond to enquiries, provide requested website or programme services, manage registration and applications, communicate about participation or payments, maintain records, protect accounts and services, address complaints and meet legal obligations.</p>
-    <h2>Cookies and technical information</h2><p>Account areas use necessary session cookies to maintain sign-in. The public AIRA landing page records aggregate counts when the journey opens, when someone skips to the brand choices, reaches the brand portals, or selects a brand. These counts are used to improve the page. This measurement does not set analytics cookies or retain visitor identifiers, IP addresses, referrers, or browser fingerprints. The application may separately process ordinary request and security information to operate and protect the service.</p>
-    <h2>Service providers and payments</h2><p>Information may be processed by authorized service providers that help operate hosting, communications, support or payment services, limited to the service they provide. If a payment gateway is used for a transaction, that provider processes payment instrument details under its own terms and privacy notice. AIRA Skill City’s systems may receive transaction confirmations, amounts, references and related invoice information. Do not send card PINs, passwords or full payment credentials to us by email.</p>
-    <h2>Sharing and retention</h2><p>Information is shared only as needed to provide the requested service, with authorized service providers or programme teams, with your direction, or where required to protect rights or comply with law. Retention depends on the purpose, programme records and applicable legal requirements. We have not published a fixed deletion period here; contact us to ask about a particular record.</p>
-    <h2>Security</h2><p>Access controls and technical and organizational safeguards are used as appropriate to the information and service. No online service can guarantee absolute security. We do not claim a particular certification in this notice.</p>
-    <h2>Your requests and communication choices</h2><p>You may contact us to request access, correction or deletion where applicable, ask about processing, or change a communication preference. We may need to verify your identity and may retain information where required or permitted by law. Service-critical messages may still be sent where needed to provide a service.</p>
-    <h2>Children and learners under 18</h2><p>Some educational services may be used by minors. A parent or legal guardian should review the relevant programme notice and provide any consent required by law. Do not submit a child’s personal information unless you are authorized to do so. Contact us if you believe information was submitted without appropriate authorization.</p>
-    <h2>Privacy complaints</h2><p>For a privacy request or complaint, email <a href={`mailto:${airaPublicLegal.email}`}>{airaPublicLegal.email}</a> with “Privacy request” in the subject, or use the <Link href={legalHref("/grievance")}>grievance procedure</Link>.</p>
-  </>;
+  if (kind === "privacy") return <AiraPrivacyPolicy home={home} />;
 
   if (kind === "refund-policy") return <>
     <div className={styles.notice}><strong>Programme refund terms require confirmation.</strong> No universal refund period, processing deadline or no-refund rule is established by this page. Obtain the specific written terms before making a payment.</div>
