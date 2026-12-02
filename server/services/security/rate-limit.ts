@@ -11,7 +11,7 @@ export function securityKey(category: string, identifier: string) {
   return category + ":" + createHash("sha256").update(identifier).digest("hex");
 }
 export function createSecurityLimiter(
-  client: PrismaClient = prisma,
+  client: Pick<PrismaClient, "$queryRaw"> = prisma,
   now = () => new Date(),
 ) {
   return async function consume(

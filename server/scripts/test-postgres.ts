@@ -544,6 +544,8 @@ async function main() {
     await checkStaffManagement(prisma, director.id, role.id, career.id, career.parentId!, brand.id);
     const { checkCompanyRegistryEdits } = await import("./test-company-registry");
     await checkCompanyRegistryEdits(prisma, director.id, career.parentId!, career.id, otherDivision.id, brand.id);
+    const { checkAdminInvitation } = await import("./test-admin-invitation");
+    await checkAdminInvitation(prisma, career.id, otherDivision.id, secret);
     await prisma.hrAssignment.update({ where: { id: assignment.id }, data: { endDate: new Date(0) } });
     await assert.rejects(requirePortalAccess(prisma, director.id, "jobs"));
     await assert.rejects(employeeService.workforce(director.id), /Workforce scope unavailable/);

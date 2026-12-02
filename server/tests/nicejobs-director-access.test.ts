@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasActiveNiceJobsDirectorRole, isActiveNiceJobsDirectorIdentity } from "@server/services/portals/nicejobs-director-access";
+import { niceJobsPortalAdminRole } from "@server/services/authorization/nicejobs-staff";
 
 const activeIdentity = {
   personStatus: "ACTIVE",
@@ -32,5 +33,18 @@ describe("NICEJOBS Director portal access", () => {
     expect(hasActiveNiceJobsDirectorRole({ ...role, principalType: "SERVICE" }, "career-hub")).toBe(false);
     expect(hasActiveNiceJobsDirectorRole({ ...role, organizationId: "another-division" }, "career-hub")).toBe(false);
     expect(hasActiveNiceJobsDirectorRole({ ...role, permissions: ["organization.read"] }, "career-hub")).toBe(false);
+  });
+  it("accepts email verification for operator-appointed portal administrators", () => {
+    const metadata = { authenticationRealm: "jobs", identitySource: "HR_APPOINTMENT", staffOnboarding: "ACTIVE", staffVerificationMethod: "EMAIL" };
+    const identity = { ...activeIdentity, phoneVerifiedAt: null, personMetadata: JSON.stringify(metadata) };
+    expect(isActiveNiceJobsDirectorIdentity(identity)).toBe(true);
+    expect(isActiveNiceJobsDirectorIdentity({ ...identity, emailVerifiedAt: null })).toBe(false);
+    expect(isActiveNiceJobsDirectorIdentity({ ...identity, personMetadata: JSON.stringify({ ...metadata, staffOnboarding: "INVITED" }) })).toBe(false);
+    expect(isActiveNiceJobsDirectorIdentity({ ...identity, personMetadata: JSON.stringify({ ...metadata, identitySource: "SELF_REGISTRATION" }) })).toBe(false);
+    const admin = { ...role, key: niceJobsPortalAdminRole };
+    expect(hasActiveNiceJobsDirectorRole(admin, "career-hub", true)).toBe(true);
+    expect(hasActiveNiceJobsDirectorRole(admin, "career-hub")).toBe(false);
+    expect(hasActiveNiceJobsDirectorRole(role, "career-hub", true)).toBe(false);
+    expect(hasActiveNiceJobsDirectorRole(admin, "another-division", true)).toBe(false);
   });
 });

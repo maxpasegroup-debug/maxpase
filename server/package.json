@@ -18,6 +18,7 @@
     "db:setup": "node --env-file-if-exists=.env scripts/postgres-tool.mjs deploy",
     "postinstall": "node scripts/link-client-dependencies.mjs && npm run prisma:generate",
     "admin:provision": "tsx --env-file-if-exists=.env scripts/provision-boss.ts",
+    "admin:invite": "tsx --env-file-if-exists=.env scripts/invite-nicejobs-admin.ts",
     "db:start": "sh scripts/start-local-postgres.sh",
     "dev:demo": "cross-env NICEJOBS_DEMO=1 next dev ../client",
     "dev:client": "next dev ../client",

@@ -59,6 +59,8 @@ On localhost in development, the introduction player uses the packaged recording
 
 All users sign in at `/login` with their Nice Jobs mobile number and PIN. The gateway opens the workspace permitted for their account.
 
+To invite an administrator for the Nice Jobs workspace, supply `NICEJOBS_ADMIN_NAME`, `NICEJOBS_ADMIN_EMAIL`, and `NICEJOBS_ADMIN_PHONE` to the operator process. Use an international mobile number with the country code. Run `npm --prefix server run admin:invite` from the repository root against the intended database. The recipient opens the emailed activation link, enters the six-digit email code, and chooses a PIN. The account becomes active when email verification succeeds.
+
 ## Participant and Director workspaces
 
 Today recommends an eligible action from the participant’s applications, published training or activated assignment. Learn opens the approved lesson and evidence requirements. My Plan saves a 30-day plan for the accepted opportunity the participant selects. It uses their personal goal, available time and the published incentive policy to estimate qualifying admissions. Earnings shows pending incentives, approved credits and payments with verified transfer receipts. Language selection applies only to the introduction recording. Registration and the participant dashboard use English.

@@ -1,4 +1,5 @@
 import { hasStaffWorkspaceCapabilities } from "@server/services/skillcity/staff-roles";
+import { niceJobsPortalAdminRole } from "@server/services/authorization/nicejobs-staff";
 
 export function isActiveNiceJobsDirectorIdentity(input: {
   personStatus: string | null | undefined;
@@ -7,10 +8,11 @@ export function isActiveNiceJobsDirectorIdentity(input: {
   phoneVerifiedAt: Date | null | undefined;
   personMetadata: string | null | undefined;
 }) {
-  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE" || !input.emailVerifiedAt || !input.phoneVerifiedAt) return false;
+  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE" || !input.emailVerifiedAt) return false;
   try {
     const metadata = JSON.parse(input.personMetadata ?? "{}");
-    return metadata.authenticationRealm === "jobs" && metadata.identitySource === "HR_APPOINTMENT" && metadata.staffOnboarding === "ACTIVE";
+    return metadata.authenticationRealm === "jobs" && metadata.identitySource === "HR_APPOINTMENT" &&
+      metadata.staffOnboarding === "ACTIVE" && (Boolean(input.phoneVerifiedAt) || metadata.staffVerificationMethod === "EMAIL");
   } catch {
     return false;
   }
@@ -22,8 +24,10 @@ export function hasActiveNiceJobsDirectorRole(input: {
   principalType: string;
   organizationId: string;
   permissions: readonly string[];
-}, divisionId: string) {
-  return input.key === "nicejobs-director" && input.status === "ACTIVE" && input.principalType === "HUMAN" && input.organizationId === divisionId && hasStaffWorkspaceCapabilities(input.key, input.permissions);
+}, divisionId: string, emailAppointment = false) {
+  const expectedRole = emailAppointment ? niceJobsPortalAdminRole : "nicejobs-director";
+  return input.key === expectedRole && input.status === "ACTIVE" && input.principalType === "HUMAN" &&
+    input.organizationId === divisionId && hasStaffWorkspaceCapabilities("nicejobs-director", input.permissions);
 }
 
 export async function activeDirectorMembership(db: import("@prisma/client").Prisma.TransactionClient, userId: string, divisionId: string) {
@@ -41,5 +45,6 @@ export async function activeDirectorMembership(db: import("@prisma/client").Pris
   });
   if (memberships.length !== 1 || memberships[0].roles.length !== 1) return null;
   const role = memberships[0].roles[0].role;
-  return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId) ? memberships[0].id : null;
+  const emailAppointment = JSON.parse(account.person!.metadata!).staffVerificationMethod === "EMAIL";
+  return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId, emailAppointment) ? memberships[0].id : null;
 }

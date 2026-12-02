@@ -33,7 +33,15 @@ describe("Nice Jobs OTP email", () => {
     expect(invite.subject).toContain("Director");
     expect(invite.text).toContain(origin + "/activate?challenge=isolated-otp");
     expect(invite.html).toContain(origin + "/activate?challenge=isolated-otp");
+    expect(invite.text).not.toContain("method=email");
     expect(invite.text).toContain(message.code);
+  });
+
+  it("opens email-code activation for an email-only Director invitation", () => {
+    const origin = "https://nicejobs-production.up.railway.app";
+    const invite = niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE", verificationMethod: "EMAIL" }, origin);
+    expect(invite.text).toContain(origin + "/activate?challenge=isolated-otp&method=email");
+    expect(invite.html).toContain(`href="${origin}/activate?challenge=isolated-otp&amp;method=email"`);
   });
 
   it("sends HTML and text through the existing bounded Resend transport", async () => {
