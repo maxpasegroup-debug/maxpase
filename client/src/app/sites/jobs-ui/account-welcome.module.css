@@ -1,0 +1,95 @@
+@font-face {
+  font-family: "Anton";
+  src: url("../fonts/anton-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+.page {
+  --welcome-paper: var(--nj-paper);
+  --welcome-ink: var(--nj-ink);
+  display: grid;
+  grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
+  min-height: 100svh;
+  isolation: isolate;
+  font-family: var(--nj-font);
+  background: var(--welcome-paper);
+  color: var(--welcome-ink);
+}
+
+.panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: clamp(32px, 7vh, 88px) clamp(28px, 5vw, 100px);
+}
+
+.status { width: fit-content; max-width: 100%; }
+
+.title {
+  margin: 0;
+  color: inherit;
+  font: italic 400 clamp(2rem, 8.5cqw, 4.9rem)/1.15 Georgia, serif;
+  letter-spacing: -0.055em;
+}
+
+.title strong {
+  display: block;
+  margin: 0.1em 0 0;
+  font: 400 clamp(3rem, 23cqw, 12.5rem)/1.04 "Anton", Impact, sans-serif;
+  letter-spacing: -0.045em;
+}
+
+.actions { display: flex; }
+
+.continueButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 42px;
+  min-height: 54px;
+  padding: 0 26px;
+  border-radius: 999px;
+  color: var(--welcome-paper);
+  background: var(--welcome-ink);
+  font: 650 1rem var(--nj-font);
+  text-decoration: none;
+}
+
+.continueButton:focus-visible, .continueButton[data-focus-visible="true"] {
+  outline: 3px solid var(--nj-focus);
+  outline-offset: 4px;
+}
+
+.art {
+  position: relative;
+  overflow: hidden;
+  background: #593443;
+}
+
+.art img {
+  object-fit: cover;
+  object-position: 50% 60%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .continueButton svg { transition: transform 180ms ease-out; }
+  .continueButton:hover svg { transform: translateX(4px); }
+}
+
+@media (max-width: 700px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(160px, 38svh, 380px) 1fr;
+  }
+  .art { grid-row: 1; }
+  .art img { object-position: 50% 68%; }
+  .panel {
+    gap: clamp(20px, 3.5svh, 36px);
+    padding: 24px clamp(20px, 6vw, 42px) max(26px, env(safe-area-inset-bottom));
+  }
+  .title strong { font-size: clamp(3rem, 21cqw, 7.5rem); }
+  .continueButton { width: 100%; }
+}

@@ -1,0 +1,288 @@
+/* Applied only to operational pages inside the Jobs admin shell. */
+.operations {
+  --panel-radius: 16px;
+  --panel-inset: clamp(16px, 2vw, 26px);
+  min-width: 0;
+  color: var(--nj-ink);
+  overflow-wrap: break-word;
+}
+
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: var(--panel-inset);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  color: var(--nj-ink);
+}
+
+.operations :global(.nj-workspace.nj-admin-directory) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.operations h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) > h2 {
+  margin: 1.75rem 0 .75rem;
+  font-size: 1.17rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+}
+
+.operations :is(h1, h2) + p,
+.operations :global(.nj-workspace) > header > p {
+  margin-block: .35rem .85rem;
+  color: var(--nj-muted);
+  line-height: 1.55;
+}
+
+.operations :global(.nj-admin-titlebar) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.operations :global(.nj-filters) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: end;
+  gap: 14px;
+  margin: 18px 0;
+  padding: var(--panel-inset);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-paper);
+}
+
+.operations :global(.nj-admin-directory) > :global(.nj-filters) {
+  background: var(--nj-surface);
+}
+
+.operations :global(.nj-filters) > :is(:global(.nj-choice-field), [data-slot="base"]) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.operations :global(.nj-filters) > [data-slot="base"]:has(input[name="search"]) {
+  flex-grow: 2;
+  flex-basis: 16rem;
+}
+
+.operations :global(.nj-filters) > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.operations :global(.nj-filters) > button[type="submit"] {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding-inline: 1rem;
+  color: white;
+  background: var(--nj-button);
+}
+
+.operations :global(.nj-filters) > button[type="submit"]:enabled:hover {
+  background: var(--nj-button-hover);
+}
+
+.operations :global(.nj-filters) > a {
+  padding-inline: 6px;
+}
+
+.operations :is(:global(.nj-field-frame), :global(.nj-choice-trigger)) {
+  border-radius: 9px;
+  background: var(--nj-surface);
+}
+
+/* HeroUI owns the control layout; the legacy portal also styles generic labels. */
+.operations form label[data-slot="label"] {
+  display: block;
+  gap: 0;
+  margin: 0;
+}
+.operations form label:has(> input[type="checkbox"]),
+.operations form label:has(> span > input[type="checkbox"]) {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .35rem;
+  width: auto;
+  min-height: 40px;
+}
+
+.operations :global(.nj-form) {
+  max-width: min(100%, 40rem);
+}
+
+.operations :global(.nj-form) fieldset {
+  border: 1px solid var(--nj-line);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.operations :global(.nj-disclosure-trigger) {
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+}
+
+.operations :global(.nj-workspace) > nav,
+.operations nav[aria-label="Support queue status"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 14px;
+  padding: 4px;
+  border: 0;
+}
+
+.operations :global(.nj-workspace) > nav a,
+.operations nav[aria-label="Support queue status"] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--nj-muted);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.operations :global(.nj-workspace) > nav a:is(:hover, [aria-current="page"]),
+.operations nav[aria-label="Support queue status"] a:is(:hover, [aria-current="page"]) {
+  color: var(--nj-primary);
+  background: var(--nj-tint);
+}
+
+.operations :is(:global(.nj-table-scroll), :global(.table-scroll)),
+.operations :global(.nj-workspace) > div:has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 16px;
+  border: 1px solid var(--nj-line);
+  border-radius: 12px;
+  background: var(--nj-surface);
+}
+
+.operations :global(.nj-workspace) table {
+  width: 100%;
+  min-width: min(100%, 28rem);
+  border-spacing: 0;
+  border-collapse: collapse;
+  color: var(--nj-ink);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.operations :global(.nj-workspace) table:has(th:nth-child(5)) {
+  min-width: 42rem;
+}
+
+.operations :global(.nj-workspace) table:has(th:nth-child(7)) {
+  min-width: 52rem;
+}
+
+.operations :global(.nj-workspace) table :is(th, td) {
+  padding: 12px clamp(10px, 1.2vw, 18px);
+  border: 0;
+  border-bottom: 1px solid var(--nj-line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.operations :global(.nj-workspace) thead th {
+  border-radius: 0;
+  background: var(--nj-paper);
+  color: var(--nj-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.operations :global(.nj-workspace) tbody tr:last-child td { border-bottom: 0; }
+.operations :global(.nj-workspace) tbody tr:hover { background: var(--nj-paper); }
+.operations :global(.nj-workspace) table a { color: var(--nj-primary); font-weight: 550; }
+.operations :global(.nj-workspace) table a:hover { text-decoration: underline; }
+.operations :global(.nj-workspace) :global(.business-table) :is(td, th):last-child { min-width: 0; }
+
+.operations :global(.nj-admin-result) {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--nj-paper);
+  color: var(--nj-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.operations [data-result="SUCCESS"] { background: #e9f9f1; color: #08734b; }
+.operations [data-result="DENIED"] { background: #fff2d7; color: #80510d; }
+.operations [data-result="FAILURE"] { background: #ffebea; color: #a52a28; }
+
+.operations :global(.nj-admin-rows) {
+  margin: 16px 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  list-style: none;
+}
+.operations :global(.nj-admin-rows) li {
+  padding: 12px var(--panel-inset);
+  overflow-wrap: anywhere;
+}
+.operations :global(.nj-admin-rows) li + li { border-top: 1px solid var(--nj-line); }
+.operations :global(.nj-admin-rows) li:hover { background: var(--nj-paper); }
+.operations :global(.nj-admin-rows) a { color: var(--nj-primary); font-weight: 580; }
+.operations :global(.nj-admin-rows) p { color: var(--nj-muted); }
+
+.operations :is(:global(.nj-worker-list), :global(.nj-application-list)) > article,
+.operations :global(.nj-command-metric),
+.operations :global(.nj-admin-directory) > article {
+  margin-block: 0;
+  padding: var(--panel-inset);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  color: var(--nj-ink);
+}
+
+.operations :global(.nj-admin-directory) > article + article { margin-top: 10px; }
+.operations :global(.nj-admin-directory) > article h2 { margin-top: 0; }
+.operations :global(.nj-command-metric) strong { color: var(--nj-ink); }
+.operations :global(.nj-admin-directory) > nav:empty { display:none; }
+
+@media (max-width: 640px) {
+  .operations :global(.nj-filters) > :is(:global(.nj-choice-field), [data-slot="base"]) { flex-basis: 100%; }
+  .operations :global(.nj-filters) > :is(a, button) { flex: 1 1 auto; }
+  .operations :global(.nj-workspace.nj-finance) table:has(th) { min-width: 0; }
+  .operations :global(.nj-workspace.nj-finance) tbody td { padding: 8px 12px; border: 0; }
+  .operations :global(.nj-workspace.nj-finance) td::before { color: var(--nj-muted); }
+}

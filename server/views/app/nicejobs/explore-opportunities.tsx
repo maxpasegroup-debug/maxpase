@@ -1,0 +1,80 @@
+import { HiddenField } from "@client/components/ui/hidden-field";
+import { Form } from "@client/components/ui/form";
+import { Feedback } from "@client/components/ui/feedback";
+import { TextField } from "@client/components/ui/form-fields";
+import { ChoiceField } from "@client/components/ui/choice-field";
+import { Button } from "@client/components/ui/primitives";
+import { OpportunitiesSkeleton } from "@client/components/ui/loading-skeleton";
+import { Link } from "@client/components/ui/navigation";
+import { ArrowRight, BriefcaseBusiness, Search } from "lucide-react";
+import { ZodError } from "zod";
+import { AccessError } from "@server/services/authorization/engine";
+import { applicationService } from "@server/services/nicejobs/applications";
+import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
+import { safeDiagnostic } from "@server/services/security/diagnostics";
+import { redirect } from "next/navigation";
+import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
+import { referralService } from "@server/services/nicejobs/referrals";
+import { onboardingService } from "@server/services/nicejobs/onboarding";
+import styles from "@client/app/app/nicejobs/explore-opportunities.module.css";
+
+type Query = Record<string, string | string[] | undefined>;
+
+function queryValue(query: Query, key: string) {
+  return typeof query[key] === "string" ? query[key] as string : "";
+}
+
+function exploreHref(base: string, values: Record<string, string>) {
+  const params = new URLSearchParams({ view: "opportunities" });
+  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+  return `${base}?${params}`;
+}
+
+function ExploreState({ title, message, href, label }: { title: string; message: string; href?: string; label?: string }) {
+  return <Feedback className={styles.state}><BriefcaseBusiness size={24} aria-hidden="true" /><h2>{title}</h2><p>{message}</p>{href && <Link href={href}>{label ?? "Try again"}<ArrowRight size={17} aria-hidden="true" /></Link>}</Feedback>;
+}
+
+export function ExploreLoading() {
+  return <div className={styles.explore}><header className={styles.heading}><p className={styles.kicker}>NICE JOBS</p><h1>Explore Opportunities</h1></header><OpportunitiesSkeleton label="Loading opportunities..." /></div>;
+}
+
+export async function ExploreOpportunities({ userId, base, query }: { userId: string; base: string; query: Query }) {
+  const search = queryValue(query, "search").trim();
+  const divisionId = queryValue(query, "divisionId");
+  const after = queryValue(query, "cursor");
+  const versionId = queryValue(query, "versionId");
+  const heading = <header className={styles.heading}><p className={styles.kicker}>NICE JOBS</p><h1>Explore Opportunities</h1><p>See jobs that are open now. Read the work and terms before deciding what fits you.</p></header>;
+
+  if (versionId) redirect(base + "?view=opportunity-details&versionId=" + encodeURIComponent(versionId));
+  try {
+    const [page, options, assignments] = await Promise.all([
+      applicationService.opportunities(userId,{search,...(divisionId ? {divisionId} : {}),...(after ? {after} : {}),limit:12}),
+      applicationService.options(userId,true), dashboardRead(() => referralService.assignments(userId))
+    ]);
+    const statuses = new Map(await Promise.all(page.records.map(async job => {
+      const [applications, eligibility] = await Promise.all([
+        dashboardRead(() => applicationService.list(userId,true,{versionId:job.id,recent:true,limit:1})),
+        job.disclosure?.journey?.prerequisite ? dashboardRead(() => applicationService.levelEligibility(userId,job.id)) : null
+      ]);
+      const app = applications.data?.records[0], assignment = assignments.data?.find(a => a.versionId === job.id);
+      const enrolled = app?.status === "OFFER_ACCEPTED" ? await dashboardRead(() => onboardingService.enrollment(userId,app.reference)) : null;
+      return [job.id,[
+        eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : "Open for applications",
+        enrolled?.data ? "Training · " + enrolled.data.status.replaceAll("_"," ").toLowerCase() : enrolled?.status === "UNAVAILABLE" ? "Training unavailable" : "Training awaiting enrollment",
+        assignment ? "Active assignment" : assignments.status === "UNAVAILABLE" ? "Assignment status unavailable" : app ? app.status.replaceAll("_"," ").toLowerCase() : applications.status === "UNAVAILABLE" ? "Application status unavailable" : "No application",
+        job.disclosure?.incentives ? "Incentive terms published" : "See compensation terms"
+      ]] as const;
+    })));
+    const values = { search, divisionId };
+    return <div className={styles.explore}>{heading}<Form action={base} method="get" role="search" className={styles.filters}><HiddenField name="view" value="opportunities" /><TextField startContent={<Search size={18} aria-hidden="true" />} name="search" type="search" maxLength={120} defaultValue={search} placeholder="Job title" label="Search job titles" /><ChoiceField name="divisionId" defaultValue={divisionId} label="Area"
+      options={[{ value: "", label: "All areas" }, ...options.divisions.map(division => ({ value: division.id, label: division.name }))]} /><Button type="submit">Show jobs</Button>{(search || divisionId) && <Link className={styles.clear} href={exploreHref(base, {})}>Clear</Link>}</Form>
+      {page.records.length ? <div className={styles.list}>{[...page.records].sort((a, b) => Number(b.code === "JOB-001") - Number(a.code === "JOB-001")).map(job => <article className={styles.job} key={job.id}><div><p className={styles.kicker}>OPEN JOB</p><h2>{job.title}</h2><p className={styles.employer}>{job.disclosure?.legalEmployer ?? job.company}</p><p className={styles.summary}>{job.description}</p><div className={styles.tags}>{statuses.get(job.id)?.map(label=><span key={label}>{label}</span>)}</div></div><Link href={base+"?view=opportunity-details&versionId="+encodeURIComponent(job.id)} aria-label={`View details for ${job.title}`}>View details <ArrowRight size={17} aria-hidden="true" /></Link></article>)}</div> : <ExploreState title={page.nextCursor ? "No jobs on this page" : search || divisionId ? "No matching jobs" : "No jobs are open right now"} message={page.nextCursor ? "Other published jobs may be on the next page." : search || divisionId ? "Try another job title or area." : "Approved jobs will appear here when applications open."} href={search || divisionId ? exploreHref(base, {}) : undefined} label="Show all jobs" />}
+      {page.nextCursor && <Link className={styles.more} href={exploreHref(base, { ...values, cursor: page.nextCursor })}>Next page <ArrowRight size={17} aria-hidden="true" /></Link>}
+    </div>;
+  } catch (error) {
+    if (error instanceof AccessError) return <div className={styles.explore}>{heading}<ExploreState title="Opportunities are not available to this account" message="Your access may need to be reviewed." href={`${base}?view=worker-profile`} label="My profile" /></div>;
+    if (error instanceof ZodError) return <div className={styles.explore}>{heading}<ExploreState title="Check your search" message="The search or filter could not be used. Please start again." href={exploreHref(base, {})} label="Clear filters" /></div>;
+    if (!(error instanceof NiceJobsUnavailable)) safeDiagnostic("operation_failed");
+    return <div className={styles.explore}>{heading}<ExploreState title={error instanceof NiceJobsUnavailable ? "Opportunities are temporarily unavailable" : "We could not load opportunities"} message="Please try again shortly." href={exploreHref(base,{search,divisionId})} /></div>;
+  }
+}

@@ -1,0 +1,66 @@
+.pageHeader, .walletTop, .goalLine, .trackerActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.pageHeader .monthButton {
+  min-height: 38px; height: auto; gap: 8px; padding: 8px 12px; border: 1px solid var(--nj-line);
+  border-radius: 10px; color: var(--nj-primary); background: var(--nj-surface); font-size: .85rem; font-weight: 650;
+}
+.months { display: grid; gap: 6px; width: 228px; max-width: calc(100vw - 32px); padding: 10px; color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 12px; box-shadow: var(--nj-shadow); }
+.year { display: flex; align-items: center; justify-content: space-between; }
+.monthGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.monthGrid a, .year button { min-width: 0; border: 0; color: var(--nj-ink); }
+.monthGrid a[aria-current="date"], .monthGrid a[data-hover="true"] { color: var(--nj-primary); background: var(--nj-tint); }
+.months :is(a, button):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 1px; }
+.tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--nj-line); }
+.tabs .tab { display: inline-flex; align-items: center; gap: 5px; min-height: 38px; border-radius: 9px; padding: 6px 11px; color: var(--nj-muted); font-size: .87rem; font-weight: 600; text-decoration: none; }
+.tabs .tab[aria-current="page"] { color: var(--nj-primary); background: var(--nj-tint); }
+.tab span { font-variant-numeric: tabular-nums; font-size: .76rem; }
+.leads, .highlights, .terms { list-style: none; margin: 0; padding: 0; }
+.leads li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 2px; border-bottom: 1px solid var(--nj-line); }
+.leads li:last-child { border-bottom: 0; }
+.leadName { color: var(--nj-ink); font-weight: 700; overflow-wrap: anywhere; }
+.leads p, .terms p, .highlights p, .trackerActions span { color: var(--nj-muted); font-size: .87rem; line-height: 1.5; }
+.leads .status { margin-top: 4px; width: fit-content; max-width: 100%; background: var(--nj-tint); color: var(--nj-primary); text-transform: capitalize; }
+.leads .contact { width: 38px; height: 38px; min-width: 38px; border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-primary); border-radius: 50%; }
+.trackerActions { border-top: 1px solid var(--nj-line); padding-top: 14px; }
+.trackerActions a { gap: 6px; }
+.empty { display: grid; justify-items: center; gap: 8px; padding: clamp(22px, 6vw, 60px) 14px; text-align: center; }
+.emptyIcon, .trophy { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; background: var(--nj-tint); color: var(--nj-primary); }
+.empty p { max-width: 46ch; color: var(--nj-muted); line-height: 1.55; }
+.walletTop { padding-block: 2px 14px; }
+.metricLabel, .source { display: flex; align-items: center; gap: 7px; color: var(--nj-muted); font-size: .86rem; font-weight: 550; }
+.goalAmount { display: inline-block; color: var(--nj-ink); font-size: clamp(1.85rem, 4vw, 3rem); line-height: 1.1; font-weight: 700; letter-spacing: -.05em; margin-top: 5px; }
+.ring { display: grid; place-items: center; width: 78px; aspect-ratio: 1; border-radius: 50%; color: var(--nj-primary); background: conic-gradient(var(--nj-primary) var(--fill), var(--nj-tint) 0); }
+.ring span { display: grid; place-items: center; width: 65px; aspect-ratio: 1; border-radius: 50%; background: var(--nj-surface); font-variant-numeric: tabular-nums; font-weight: 700; }
+.metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0; padding-block: 16px; border-block: 1px solid var(--nj-line); }
+.metrics > div + div { border-inline-start: 1px solid var(--nj-line); padding-inline-start: 14px; }
+.metrics dt { color: var(--nj-muted); font-size: .8rem; }
+.metrics dd { margin: 4px 0 0; color: var(--nj-ink); font-weight: 650; font-size: clamp(1.1rem, 2vw, 1.6rem); line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.source { align-items: flex-start; line-height: 1.4; font-size: .79rem; font-weight: 400; }
+.source svg, .highlights svg { flex: none; }
+.qualifier { font-size: .88em; font-weight: 500; color: var(--nj-muted); }
+.terms li, .highlights li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; }
+.terms li + li { border-top: 1px solid var(--nj-line); }
+.terms li a { color: var(--nj-primary); font-weight: 650; }
+.example { display: grid; gap: 8px; }
+.example p { font-size: .85rem; line-height: 1.5; color: var(--nj-muted); }
+.example dl { display: grid; margin: 0; }
+.example dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--nj-line); font-size: .87rem; }
+.example dd { margin: 0; font-weight: 650; }
+.bullet { flex: none; width: 9px; height: 9px; border: 2px solid var(--nj-primary); border-radius: 50%; margin-block-start: 7px; }
+.performance { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: clamp(16px, 3vw, 30px); color: white; background: linear-gradient(110deg, var(--nj-button), var(--nj-button-hover)); border-radius: 12px; }
+.performance h2 { font-size: 1rem; margin-bottom: 5px; }
+.performance p { font-size: .9rem; margin-top: 4px; }
+.trophy { width: 52px; height: 52px; color: white; background: #ffffff22; border-radius: 50%; }
+.goalLine { font-size: .87rem; color: var(--nj-muted); }
+.goalLine a { color: var(--nj-primary); font-weight: 650; }
+.track { background: var(--nj-tint); }
+.indicator { background: var(--nj-primary); }
+.highlights li { padding-block: 6px; }
+.highlights svg { color: var(--nj-primary); margin-top: 2px; }
+.highlights strong { font-weight: 650; }
+@media (max-width: 480px) {
+  .metrics { gap: 6px; }
+  .metrics dt { font-size: .74rem; }
+  .metrics > div + div { padding-inline-start: 7px; }
+  .tabs { gap: 2px; }
+  .tabs .tab { padding-inline: 7px; font-size: .8rem; }
+}

@@ -1,0 +1,44 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, expect, it, vi } from "vitest";
+import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunity-training";
+import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
+
+const list = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/onboarding", () => ({ onboardingService: { list } }));
+vi.mock("@server/services/nicejobs/participant-dashboard", () => ({
+  dashboardRead: async (read: () => unknown) => ({ status: "AVAILABLE", data: await read() }),
+}));
+
+async function page(topic?: string, authorized = true) {
+  const props = { base: "/gateway", userId: "learner", query: { topic },
+    context: { navigation: { status: "AVAILABLE", data: { training: { own: authorized } } } },
+  } as unknown as OverviewPageProps;
+  return renderToStaticMarkup(await OverviewTraining(props));
+}
+
+beforeEach(() => { list.mockReset().mockResolvedValue({ records: [], nextCursor: null }); });
+
+it("offers general learning to an unassigned participant and protects a direct role training link", async () => {
+  const library = await page(undefined, false);
+  expect(library).toContain("Onboarding &amp; Basics");
+  expect(library).toContain("No opportunity training has been assigned");
+  expect(library).not.toContain("Defence Career Mentor Overview");
+  expect(await page("nidus", false)).toContain("unavailable for your current learning path");
+  expect(list).not.toHaveBeenCalled();
+});
+
+it("uses the participant’s uncancelled enrollment to select the matching practice guide", async () => {
+  list.mockResolvedValue({ records: [{ opportunityCode: "JOB-001" }], nextCursor: null });
+  expect(await page("aira")).toContain("Introduce PBA");
+  expect(await page("nidus")).toContain("unavailable for your current learning path");
+  expect(list).toHaveBeenCalledWith("learner", true, expect.objectContaining({ omitCancelled: true }));
+});
+
+it("finds own role access outside the first page without granting another role", async () => {
+  list.mockImplementation((_user: string, _own: boolean, filter: {roleCode?: string}) => {
+    if (!filter.roleCode) return { records: [], nextCursor: "more" };
+    return { records: filter.roleCode === "JOB-DCM" ? [{ opportunityCode: "JOB-DCM" }] : [], nextCursor: null };
+  });
+  expect(await page("nidus")).toContain("Explain the mentor role");
+  expect(await page("aira")).toContain("unavailable for your current learning path");
+});

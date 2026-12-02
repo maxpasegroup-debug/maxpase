@@ -1,0 +1,47 @@
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.anchor { position: absolute; }
+.layer .target {
+  position: absolute;
+  top: 50%;
+  /* Extend small touch targets away from the preceding flag's cloth. */
+  left: 0;
+  transform: translateY(-50%);
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.layer .target, .layer .target:is(:hover,[data-hover=true],[data-pressed=true]) { background: transparent; }
+.layer .target[aria-busy=true] { cursor: progress; }
+.opening {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--nj-ink);
+  background: var(--nj-surface);
+  font-size: .85rem;
+  pointer-events: none;
+}
+.layer .target:is(:focus-visible,[data-focus-visible=true]) { outline: none; box-shadow: none; }
+.layer .target:is(:focus-visible,[data-focus-visible=true])::after {
+  content: "";
+  position: absolute;
+  inset-inline: 18%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: white;
+  box-shadow: 0 1px 2px 1px #30214d;
+}
+@media (forced-colors: active) {
+  .layer .target:is(:focus-visible,[data-focus-visible=true])::after { background: Highlight; forced-color-adjust: none; }
+}

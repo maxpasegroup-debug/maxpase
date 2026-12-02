@@ -1,0 +1,143 @@
+import type { PrismaClient } from "@prisma/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { RateLimitError } from "@server/services/security/rate-limit";
+import { applicantAccess, ApplicantContactConflict, applicantPermissionKeys, createApplicantAccess } from "@server/services/nicejobs/applicant-access";
+import { jobsPhoneLoginAction, jobsPhoneSignupAction } from "@server/controllers/forms/portal";
+import { authenticationService } from "@server/services/auth/service";
+import { createContext, requests } from "@server/http/context";
+import { hasJobsIntroCompletion, setJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
+
+const input = {
+  displayName: "Test Applicant", email: "applicant@example.invalid", country: "US",
+  nationalNumber: "2025550147", acknowledge: true, pin: "390572", confirmPin: "390572"
+};
+const company = { id: "company", type: "COMPANY", status: "ACTIVE", company: { status: "ACTIVE" } };
+const career = { id: "division", parentId: company.id, slug: "aira-career-hub", type: "DIVISION", status: "ACTIVE" };
+const product = { name: "Nice Jobs", status: "ACTIVE", divisionId: career.id, division: career };
+const permissions = applicantPermissionKeys.map(key => ({ id: key, key, scope: "GROUP" }));
+
+function fixture() {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("NICEJOBS_DEV_SKIP_EMAIL_OTP", "true");
+  vi.stubEnv("NICEJOBS_PIN_PEPPER", "fixture-only-pepper-for-registration-tests");
+  const db = {
+    organization: {
+      findUnique: vi.fn().mockResolvedValue(company),
+      upsert: vi.fn().mockResolvedValueOnce({ group: { id: "group" } }).mockResolvedValueOnce(company).mockResolvedValueOnce(career)
+    },
+    product: { findUnique: vi.fn().mockResolvedValue(product), upsert: vi.fn().mockResolvedValue(product) },
+    permission: { findMany: vi.fn().mockResolvedValue(permissions), upsert: vi.fn() },
+    role: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({
+      id: "role", status: "ACTIVE", principalType: "HUMAN", canonical: false, permissions: permissions.map(permission => ({ permission }))
+    }) },
+    person: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "person" }) },
+    user: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "user" }) },
+    membership: { create: vi.fn().mockResolvedValue({ id: "membership" }) },
+    auditEvent: { create: vi.fn().mockResolvedValue({ id: "audit" }) },
+    operationalEvent: { create: vi.fn() }
+  };
+  const client = {
+    user: db.user,
+    $queryRaw: vi.fn().mockResolvedValue([{ count: 1 }]),
+    $transaction: vi.fn((run: (tx: typeof db) => Promise<unknown>) => run(db))
+  };
+  return { db, client, register: createApplicantAccess(client as unknown as PrismaClient).register };
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("reports input errors separately from rejected credentials and database outages at sign-in", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/login_test");
+  const login = vi.spyOn(authenticationService, "loginJobsPin").mockResolvedValue(null);
+  const form = new FormData();
+  form.set("country", input.country);
+  form.set("nationalNumber", input.nationalNumber);
+  form.set("pin", input.pin);
+  try {
+    await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      expect((await jobsPhoneLoginAction({}, form)).error).toContain("don’t match");
+      form.set("pin", "12");
+      expect((await jobsPhoneLoginAction({}, form)).error).toContain("six-digit PIN");
+      form.delete("country");
+      expect((await jobsPhoneLoginAction({}, form)).error).toContain("Select your country");
+      expect(login).toHaveBeenCalledTimes(3);
+      login.mockRejectedValueOnce(Object.assign(new Error("Cannot reach the PostgreSQL server"), { code: "P1001" }));
+      expect((await jobsPhoneLoginAction({}, form)).error).toContain("account database");
+    });
+  } finally {
+    login.mockRestore();
+  }
+});
+
+it("registers a development PIN applicant when the database has no signup setup", async () => {
+  const { db, register } = fixture();
+  db.organization.findUnique.mockResolvedValueOnce(null);
+  db.product.findUnique.mockResolvedValueOnce(null);
+  db.permission.findMany.mockResolvedValueOnce([]);
+  await expect(register(input, true)).resolves.toEqual({ userId: "user" });
+  expect(db.organization.upsert.mock.calls.map(([query]) => query.where.slug)).toEqual(["maxpase-group", "aira-skill-city", "aira-career-hub"]);
+  expect(db.product.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ slug: "nice-jobs", divisionId: career.id }) }));
+  expect(db.permission.upsert.mock.calls.map(([query]) => query.create.key).sort()).toEqual([...applicantPermissionKeys].sort());
+  expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobsPinHash: expect.stringMatching(/^\$argon2/) }) });
+});
+
+it("keeps a completed introduction valid for retry after the PostgreSQL connection times out", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("NICEJOBS_DEV_SKIP_EMAIL_OTP", "true");
+  vi.stubEnv("NICEJOBS_PIN_PEPPER", "fixture-only-pepper-for-registration-tests");
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/registration_test");
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ ...input, acknowledge: "on", acceptLegal: "on" })) form.set(key, value);
+  const outage = Object.assign(new Error("Database connection timed out"), { code: "P1002" });
+  const register = vi.spyOn(applicantAccess, "register").mockRejectedValue(outage);
+  try {
+    await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      await setJobsIntroCompletion("test-session", "en");
+      const result = await jobsPhoneSignupAction({}, form);
+      expect(result.error).toContain("account database is unavailable");
+      expect(await hasJobsIntroCompletion()).toBe(true);
+    });
+  } finally {
+    register.mockRestore();
+  }
+});
+
+it("preserves an existing restriction in development", async () => {
+  const { db, register } = fixture();
+  db.product.findUnique.mockResolvedValueOnce({ ...product, status: "ARCHIVED" });
+  await expect(register(input, true)).rejects.toThrow("active Nice Jobs product");
+  expect(db.product.upsert).not.toHaveBeenCalled();
+  expect(db.user.create).not.toHaveBeenCalled();
+});
+
+it("keeps ordinary registration read-only for missing company setup", async () => {
+  const { db, register } = fixture();
+  db.organization.findUnique.mockResolvedValueOnce(null);
+  await expect(register({ ...input, pin: undefined, confirmPin: undefined })).rejects.toThrow("active AIRA");
+  expect(db.organization.upsert).not.toHaveBeenCalled();
+  expect(db.user.create).not.toHaveBeenCalled();
+});
+
+it("keeps reserved addresses out of public signup", async () => {
+  const { db, register } = fixture();
+  await expect(register({ ...input, email: "BOSS@nicejobs.online" }, true)).rejects.toBeInstanceOf(ApplicantContactConflict);
+  expect(db.user.create).not.toHaveBeenCalled();
+});
+
+it("retries an internal unique conflict without reporting an existing account", async () => {
+  const { db, client, register } = fixture();
+  client.$transaction.mockRejectedValueOnce(Object.assign(new Error("unique index"), { code: "P2002" }));
+  await expect(register(input, true)).resolves.toEqual({ userId: "user" });
+  expect(db.user.create).toHaveBeenCalledOnce();
+});
+
+it("allows development PIN signup immediately with exhausted counters and enforces them in production", async () => {
+  const { client, register } = fixture();
+  client.$queryRaw.mockResolvedValue([{ count: 1000 }]);
+  await expect(register(input, true)).resolves.toEqual({ userId: "user" });
+  expect(client.$queryRaw).not.toHaveBeenCalled();
+
+  vi.stubEnv("NODE_ENV", "production");
+  await expect(register(input)).rejects.toBeInstanceOf(RateLimitError);
+});
