@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { RateLimitError } from "@server/services/security/rate-limit";
@@ -96,7 +97,7 @@ it("validates a direct production signup and starts email verification without a
     NICEJOBS_OTP_SECRET: "fixture-only-secret-for-email-code-tests"
   })) vi.stubEnv(key, value);
   const registration = vi.spyOn(applicantAccess, "register").mockImplementation(register);
-  const challengeId = crypto.randomUUID();
+  const challengeId = randomUUID();
   const delivery = vi.spyOn(jobsEmailAuth, "beginRegistration").mockResolvedValue({ challengeId });
   try {
     await requests.run(createContext(new Headers({ host: "nicejobs.online", origin })), async () => {
