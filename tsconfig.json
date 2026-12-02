@@ -37,6 +37,7 @@
   ],
   "exclude": [
     "node_modules",
-    ".next-portal-smoke"
+    ".next-portal-smoke",
+    "nice-jobs"
   ]
 }

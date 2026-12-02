@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [".next/**", ".next-portal-smoke/**", ".private/**", "node_modules/**", "coverage/**", "dist/**"]
+    ignores: [".next/**", ".next-portal-smoke/**", ".private/**", "node_modules/**", "coverage/**", "dist/**", "nice-jobs/**"]
   },
   js.configs.recommended,
   {
