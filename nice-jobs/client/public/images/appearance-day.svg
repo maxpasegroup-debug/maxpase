@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96" preserveAspectRatio="none">
+  <defs>
+    <g id="oak">
+      <path fill="#397954" d="M-13-12c-6-3-5-12 1-14-1-7 6-13 12-10 6-6 16-1 16 6 7 2 8 10 3 14-5 5-9 3-14 5-6 1-12 2-18-1Z"/>
+      <path fill="#56995e" d="M-12-22c-2-6 1-10 5-11 4-5 12-3 14 2-1 5-7 5-10 7-3 3-6 4-9 2Z"/>
+      <path d="M2 0v-20m0 10-6-5m6 2 6-6" stroke="#695744" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    </g>
+  </defs>
+  <g fill="#f4fbff">
+    <path d="M119 25a5 5 0 0 1 5-5 8 8 0 0 1 15-2 6 6 0 0 1 9 7Z"/>
+    <path d="M202 18a6 6 0 0 1 7-5 9 9 0 0 1 17-1 6 6 0 0 1 9 6Z"/>
+  </g>
+  <path fill="#91beb0" d="M0 57q40-28 92-7t90-6q60-32 118 4v48H0Z"/>
+  <path fill="#83b878" d="M0 69q43-20 95-8t98-4q54-21 107-9v48H0Z"/>
+  <use href="#oak" transform="translate(257 61) scale(.73)"/>
+  <path fill="#b0d582" d="M0 78q61-28 129-4t171-12v34H0Z"/>
+  <use href="#oak" transform="translate(209 79)"/>
+  <use href="#oak" transform="translate(181 81) scale(.63)"/>
+  <path fill="#6fa36e" d="M48 96q47-22 112-10t140-8v18Z"/>
+</svg>

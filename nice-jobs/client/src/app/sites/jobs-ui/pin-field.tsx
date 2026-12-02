@@ -1,0 +1,14 @@
+"use client";
+import { SixDigitField } from "@client/components/ui/form-fields";
+import { Button } from "@client/components/ui/primitives";
+import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import styles from "./account.module.css";
+
+export function PinField({ name = "pin", label = "Six-digit PIN", onChange, required = true }: { name?: string; label?: string; onChange?: (value: string) => void; required?: boolean }) {
+  const [visible, setVisible] = useState(false);
+  return <div className={styles.field}><label htmlFor={`jobs-${name}`}>{label}</label><div className={styles.passwordInput}>
+    <SixDigitField id={`jobs-${name}`} name={name} type={visible ? "text" : "password"} autoComplete={name === "pin" ? "current-password" : "new-password"} isRequired={required} onChange={event => onChange?.(event.target.value)} />
+    <Button type="button" title={visible ? "Hide PIN" : "Show PIN"} aria-label={visible ? "Hide PIN" : "Show PIN"} onClick={() => setVisible(value => !value)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</Button>
+  </div></div>;
+}

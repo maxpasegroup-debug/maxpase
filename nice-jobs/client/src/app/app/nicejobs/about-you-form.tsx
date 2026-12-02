@@ -1,0 +1,60 @@
+"use client";
+import { SubmitButton } from "@client/components/ui/submit-button";
+import { Anchor } from "@client/components/ui/navigation";
+import { TextField, TextAreaField } from "@client/components/ui/form-fields";
+import { HiddenField } from "@client/components/ui/hidden-field";
+import { Form } from "@client/components/ui/form";
+import { Feedback } from "@client/components/ui/feedback";
+import { Checkbox, Progress, Button, Radio, RadioGroup } from "@client/components/ui/primitives";
+import { useActionState, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import type { journeyProfile } from "@server/services/nicejobs/journey-profile";
+import type { AboutYou } from "@server/services/nicejobs/candidate-about-you";
+import { saveAboutYou, type AboutYouActionState } from "@server/view-actions/ssr-function";
+import styles from "./about-you.module.css";
+
+const labels: Record<AboutYou, string> = {
+  STUDENT: "Student",
+  LOOKING_FOR_WORK: "Looking for work",
+  CURRENTLY_EMPLOYED: "Currently employed",
+  HOMEMAKER: "Homemaker",
+  SELF_EMPLOYED: "Self-employed",
+  OTHER: "Other"
+};
+
+export function AboutYouForm({ initial, mode, options, base = "", saved, returnApplication }: { initial: AboutYou | null; mode: "ONBOARDING" | "PROFILE"; options: readonly AboutYou[]; base?: string; returnApplication?: string; saved?: ReturnType<typeof journeyProfile>["applicant"] }) {
+  const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);
+  const [selected, setSelected] = useState<AboutYou | "">(initial ?? "");
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", minutes: String(saved?.minutes ?? ""), experience: saved?.experience ?? "", consent: "" });
+  const update = (key: keyof typeof answers, value: string) => setAnswers(previous => ({ ...previous, [key]: value }));
+  const onboarding = mode === "ONBOARDING";
+  const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How much time can you set aside each day?", "Do you have relevant experience?", "Ready to submit your profile?"];
+  const last = !onboarding || step === questions.length - 1;
+  return <Form action={action} className={onboarding ? styles.form : `${styles.form} ${styles.profileForm}`} aria-busy={pending} onSubmit={event => {
+    if (!last) { event.preventDefault(); setStep(step + 1); }
+  }}>
+    {onboarding && returnApplication && <HiddenField name="returnApplication" value={returnApplication}/>}
+    <HiddenField name="mode" value={mode}/>
+    <HiddenField name="aboutYou" value={selected}/>
+    {onboarding && <><Progress value={(step + 1) / questions.length * 100} aria-label="Application progress" size="sm"/><small>Question {step + 1} of {questions.length}</small>
+      {Object.entries(answers).map(([key, value]) => <HiddenField key={key} name={key} value={value}/>)}</>}
+    <fieldset disabled={pending} key={step}>
+      <legend aria-live="polite">{questions[step]}</legend>
+      {step === 0 && <RadioGroup aria-label={questions[0]} name="situation" value={selected || null} isRequired isDisabled={pending}
+        classNames={{ wrapper: styles.options }} onValueChange={value => setSelected(options.find(option => option === value) ?? "")}>
+        {options.map(option => <Radio key={option} value={option} className={styles.option}>{labels[option]}</Radio>)}
+      </RadioGroup>}
+      {step === 1 && <TextField label="Age in years" type="number" min={1} max={120} isRequired value={answers.age} onValueChange={v => update("age", v)}/>}
+      {step === 2 && <TextField label="Education or qualification" maxLength={160} isRequired value={answers.education} onValueChange={v => update("education", v)}/>}
+      {step === 3 && <TextField label="City or district" maxLength={160} isRequired value={answers.location} onValueChange={v => update("location", v)}/>}
+      {step === 4 && <TextField label="Minutes each day" type="number" min={5} max={720} isRequired value={answers.minutes} onValueChange={v => update("minutes", v)}/>}
+      {step === 5 && <TextAreaField label="Experience (optional)" maxLength={800} value={answers.experience} onValueChange={v => update("experience", v)}/>}
+      {step === 6 && <><p>{labels[selected as AboutYou]} · {answers.education} · {answers.location} · {answers.minutes} min/day</p><p><Anchor href={base + "/privacy"} target="_blank">Privacy policy</Anchor> · <Anchor href={base + "/terms"} target="_blank">Application terms</Anchor></p><Checkbox isRequired isSelected={answers.consent === "accepted"} onValueChange={v => update("consent", v ? "accepted" : "")}>I accept the privacy policy and application terms.</Checkbox></>}
+      {step > 0 && <Button type="button" variant="light" onPress={() => setStep(step - 1)}>Back</Button>}
+      <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{!last ? "Continue" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
+    </fieldset>
+    {state.error && <Feedback tone="danger">{state.error}</Feedback>}
+    {state.message && <Feedback tone="success" toast>{state.message}</Feedback>}
+  </Form>;
+}

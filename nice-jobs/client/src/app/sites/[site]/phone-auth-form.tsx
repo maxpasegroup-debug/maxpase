@@ -1,0 +1,37 @@
+"use client";
+import { SubmitButton } from "@client/components/ui/submit-button";
+import { SixDigitField, TextField } from "@client/components/ui/form-fields";
+import { HiddenField } from "@client/components/ui/hidden-field";
+import { Form } from "@client/components/ui/form";
+import { Feedback } from "@client/components/ui/feedback";
+import { Link } from "@client/components/ui/navigation";
+import { useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { jobsPinResetAction } from "@server/view-actions/ssr-function";
+import { signInWithPin, useAccountForm } from "../jobs-ui/account-submission";
+import { AccountLayout, type JobsAuthPaths } from "../jobs-ui/account-layout";
+import { PhoneField } from "../jobs-ui/phone-field";
+import { PinField } from "../jobs-ui/pin-field";
+import styles from "../jobs-ui/account.module.css";
+
+export function JobsPhoneAuthForm({ paths, reset = false }: { paths: JobsAuthPaths; reset?: boolean }) {
+  const { state, action, pending, submit } = useAccountForm(reset ? jobsPinResetAction : signInWithPin);
+  const [pin, setPin] = useState(""), [confirm, setConfirm] = useState("");
+  const resetPath = paths.login.replace(/\/login$/, "/reset-password");
+  const verifying = reset && Boolean(state.challengeId);
+  return <AccountLayout paths={paths} mode={reset ? "reset" : "login"} title={state.complete ? "PIN changed." : reset ? verifying ? "Check your email." : "Reset your PIN." : "Welcome back"} description={reset ? verifying ? "Enter the code from your registered email and choose a new PIN." : "Enter your registered email address. We will send a recovery code if the account is eligible." : "Enter your mobile number and PIN to sign in."}>
+    {state.message && <Feedback>{state.message}</Feedback>}
+    {!state.complete && <Form action={action} className={styles.form} aria-busy={pending} onSubmit={event => {
+      if (!reset) submit(event);
+      else if (verifying && pin !== confirm) event.preventDefault();
+    }}>
+      <fieldset disabled={pending}>
+        {verifying ? <><HiddenField name="step" value="VERIFY" /><HiddenField name="challengeId" value={state.challengeId} /><div className={styles.field}><label htmlFor="jobs-code">Six-digit email code</label><SixDigitField id="jobs-code" name="code" autoComplete="one-time-code" isRequired /><p className={styles.hint}>The code expires in 10 minutes and can be used once.</p></div><PinField label="New six-digit PIN" onChange={setPin} /><PinField name="confirmPin" label="Confirm new PIN" onChange={setConfirm} />{confirm && pin !== confirm && <Feedback tone="danger">PINs do not match.</Feedback>}</> : reset ? <div className={styles.field}><label htmlFor="jobs-recovery-email">Registered email address</label><TextField id="jobs-recovery-email" name="email" type="email" maxLength={254} autoComplete="email" isRequired /></div> : <><PhoneField prefix="login" /><PinField /></>}
+        {!reset && <p className={styles.supportLink}><Link href={resetPath}>Forgot PIN?</Link></p>}
+        <SubmitButton color="primary" className={styles.button} pending={pending} pendingLabel="Please wait..." isDisabled={verifying && Boolean(confirm) && pin !== confirm} endContent={<ArrowRight size={18} />}>{reset ? verifying ? "Change PIN" : "Send recovery code" : "Sign in"}</SubmitButton>
+      </fieldset>
+      {state.error && <Feedback tone="danger">{state.error}</Feedback>}
+    </Form>}
+    {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : <p className={styles.switch}>New to Nice Jobs? <Link href={paths.signup} prefetch={false} scroll={false} replace>Create an account</Link></p>}
+  </AccountLayout>;
+}

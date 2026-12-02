@@ -1,0 +1,20 @@
+.board { display: grid; width: 100%; min-width: 0; gap: clamp(18px, 2vw, 32px); color: var(--nj-ink); }
+.board > header h1 { font-size: clamp(2.2rem, 3vw, 3.6rem); line-height: 1.1; letter-spacing: -.055em; }
+.board > header p { margin-top: 8px; }
+.board p { color: var(--nj-muted); line-height: 1.55; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: clamp(16px, 2vw, 32px); }
+.layout aside { display: grid; gap: 16px; min-width: 0; }
+.card { border: 1px solid var(--nj-line); background: var(--nj-surface); border-radius: 20px; min-width: 0; }
+.head { padding: 22px clamp(20px, 2.3vw, 38px) 12px; gap: 12px; color: var(--nj-primary); }
+.head h2 { font-size: 1.2rem; font-weight: 650; color: var(--nj-ink); }
+.body { padding: 10px clamp(20px, 2.3vw, 38px) 28px; gap: 12px; }
+.note { font-size: .86rem; }
+.body > a { align-self: start; color: var(--nj-primary); font-weight: 650; }
+.form { display: grid; gap: 19px; }
+.form [data-slot="input-wrapper"] { border: 1px solid var(--nj-line); outline: 0; background: var(--nj-canvas); min-height: 58px; border-radius: 12px; box-shadow: none; }
+.form [data-slot="input-wrapper"]:focus-within { border-color: var(--nj-focus); outline: 2px solid var(--nj-focus); outline-offset: -2px; }
+.form :is(input, textarea)[data-slot="input"] { padding: 0; border: 0; outline-width: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--nj-ink); }
+.form button { justify-self: start; min-height: 44px; padding: 0 22px; border-radius: 99px; background: var(--nj-button); color: white; font-weight: 650; }
+.success { color: var(--nj-primary) !important; }
+.error { color: #b34842 !important; }
+@media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }

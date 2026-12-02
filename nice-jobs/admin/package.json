@@ -1,0 +1,9 @@
+{
+  "name": "nicejobs-local-admin",
+  "private": true,
+  "scripts": {
+    "review:demo": "npm --prefix ../server run review:demo --",
+    "dev": "node dev.mjs",
+    "seed:demo": "npm --prefix ../server run seed:demo"
+  }
+}

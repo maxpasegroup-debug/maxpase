@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import type { PrismaClient } from "@prisma/client";
+import { createParticipantManagement } from "../services/nicejobs/participant-management";
+import { participantAccounts } from "../services/nicejobs/participant-account";
+
+export async function checkParticipantManagement(db: PrismaClient, directorId: string, roleId: string, divisionId: string, otherDivisionId: string) {
+  const service = createParticipantManagement(db), scope = { divisionId };
+  const local = await db.user.findFirstOrThrow({ where: { person: { displayName: "Local applicant" } }, select: { id: true, personId: true } });
+  const director = await db.user.findUniqueOrThrow({ where: { id: directorId }, select: { personId: true } });
+  const registration = { action: "nicejobs.applicant.registered", entityType: "User", result: "SUCCESS" as const };
+  await db.auditEvent.createMany({ data: [
+    { ...registration, entityId: local.id, organizationId: divisionId },
+    { ...registration, entityId: directorId, organizationId: otherDivisionId },
+    { ...registration, entityId: directorId, organizationId: divisionId, result: "FAILURE" },
+  ] });
+  const records = (await service.list(directorId, scope)).records;
+  assert.ok(records.length >= 2);
+  assert.equal(records.filter(row => row.id === local.id).length, 1);
+  assert.equal(records.some(row => row.id === directorId), false);
+  assert.equal(records.some(row => row.id === "historical-signup"), false);
+  const first = await service.list(directorId, { ...scope, limit: 1 });
+  const second = await service.list(directorId, { ...scope, limit: 1, after: first.next });
+  assert.deepEqual([first.records[0].id, second.records[0].id], records.slice(0, 2).map(row => row.id));
+  assert.deepEqual((await service.list(directorId, { ...scope, search: "LOCAL APPLICANT" })).records.map(row => row.id), [local.id]);
+  assert.equal((await service.list(directorId, { ...scope, search: ".*" })).records.length, 0);
+  const restricted = await service.detail(directorId, local.id, scope);
+  assert.ok(restricted.participant.niceJobsId);
+  assert.deepEqual((await service.list(directorId, { ...scope, search: restricted.participant.niceJobsId })).records.map(row => row.id), [local.id]);
+  assert.equal(restricted.account, null);
+  assert.equal(restricted.aboutYou, "STUDENT");
+  assert.ok(restricted.consent.acceptance?.termsVersion);
+  assert.deepEqual(restricted.enrollments, []);
+  assert.deepEqual(restricted.assignments, []);
+  await assert.rejects(service.detail(directorId, directorId, scope), /Registration unavailable/);
+  await assert.rejects(service.detail(directorId, local.id, { divisionId: otherDivisionId }), /directory unavailable/);
+  await assert.rejects(service.list(local.id, scope), /directory unavailable/);
+  await assert.rejects(service.staff(directorId, scope), /directory unavailable/);
+
+  async function grant(key: string) {
+    const { id } = await db.permission.findUniqueOrThrow({ where: { key } });
+    await db.rolePermission.upsert({ where: { roleId_permissionId: { roleId, permissionId: id } },
+      create: { roleId, permissionId: id }, update: {} });
+  }
+  await grant("user.read");
+  const full = await service.detail(directorId, local.id, scope);
+  assert.ok(full.account);
+  assert.deepEqual(Object.keys(full.account).sort(), ["email", "emailVerifiedAt", "jobsPhone", "jobsPhoneVerifiedAt", "status"]);
+  assert.equal(full.account.emailVerifiedAt, null);
+  await grant("membership.read");
+  const staff = await service.staff(directorId, { ...scope, search: "Director fixture" });
+  assert.equal(staff.records.length, 1);
+  assert.equal(staff.records[0].name, "Director fixture");
+  assert.equal(staff.records[0].memberships[0].roles, null);
+  assert.equal(staff.records[0].inviteUserId, undefined);
+  await assert.rejects(service.invite(directorId, directorId), /invitation unavailable/);
+  assert.notEqual(director.personId, local.personId);
+  await grant("role.read");
+  assert.deepEqual((await service.staff(directorId, { ...scope, search: "DIRECTOR FIXTURE" })).records[0].memberships[0].roles, ["Director"]);
+  await assert.rejects(service.staff(directorId, { divisionId: otherDivisionId }), /directory unavailable/);
+  console.log("Verified registration directory scope, literal search, pagination, unassigned signup, consent, and account and staff-role permissions.");
+
+  const support = participantAccounts(db);
+  await grant("operations.process");
+  const [request] = await support.list(directorId, true);
+  assert.ok(request);
+  await assert.rejects(support.history(local.id, request.id));
+  await assert.rejects(support.save(request.userId, { type: "escalate", id: request.id, expectedAt: request.updatedAt.toISOString(), reason: "Participant request" }));
+  const assignment = { type: "reassign", id: request.id, expectedAt: request.updatedAt.toISOString(), reason: "Review the assigned training" };
+  await assert.rejects(support.save(directorId, { ...assignment, reviewerEmail: full.account.email }));
+  await support.save(directorId, { ...assignment, reviewerEmail: "director@example.invalid" });
+  const assigned = (await support.list(directorId, true)).find(row => row.id === request.id)!;
+  assert.equal(assigned.assignedToUserId, directorId);
+  await assert.rejects(support.save(directorId, { type: "escalate", id: request.id, expectedAt: "2000-01-01T00:00:00.000Z", reason: "Stale review" }));
+  await support.save(directorId, { type: "escalate", id: request.id, expectedAt: assigned.updatedAt.toISOString(), reason: "Independent review required" });
+  assert.ok((await support.list(directorId, true, undefined, "ESCALATED")).some(row => row.id === request.id));
+  await support.save(directorId, { type: "resolve", id: request.id, response: "Reviewed the training record." });
+  assert.ok((await support.list(directorId, true, undefined, "RESOLVED")).some(row => row.id === request.id));
+  assert.equal((await support.list(directorId, true)).some(row => row.id === request.id), false);
+  const ownHistory = await support.history(request.userId, request.id);
+  assert.deepEqual(ownHistory.events.map(row => row.event).sort(), ["escalate", "reassign", "request", "resolve"]);
+  assert.ok(ownHistory.events.every(row => row.reason === null));
+  assert.equal((await support.history(directorId, request.id, true)).events.find(row => row.event === "escalate")?.reason,
+    "Independent review required");
+  console.log("Verified support case reassignment, stale edits, escalation, resolution and private staff reasons.");
+}

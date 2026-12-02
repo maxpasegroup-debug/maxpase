@@ -1,0 +1,38 @@
+.panel {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--nj-line, #e2e7ef);
+  border-radius: 16px;
+  background: var(--nj-surface, #fff);
+  color: var(--nj-ink, #1e2f46);
+  container-type: inline-size;
+  scroll-margin-top: 76px;
+  font-variant-numeric: tabular-nums;
+}
+.heading { padding: 21px 23px 0; }
+.heading h2 { margin: 0; font-size: 1.1rem; font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
+.scope, .note, .empty { color: var(--nj-muted, #596a80); font-size: .875rem; line-height: 1.5; }
+.scope { margin: 5px 0 0; }
+.body { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(0, 2fr); gap: 22px; align-items: center; padding: 18px 20px; }
+.summary { margin: 0; padding: 16px; border-radius: 8px; background: var(--nj-brand-soft, #eef1ff); }
+.summary dt { color: var(--nj-primary, #3949c7); font-size: .78rem; font-weight: 600; line-height: 1.45; }
+.summary dd { margin: 4px 0 0; color: var(--nj-primary, #3949c7); font-size: clamp(1.55rem, 3vw, 2.15rem); font-weight: 700; line-height: 1.15; letter-spacing: -.035em; }
+.stages { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.stage { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; font-size: .8rem; line-height: 1.4; }
+.stage strong { font-size: .88rem; }
+.track { grid-column: 1 / -1; display: block; overflow: hidden; height: 6px; border-radius: 3px; background: var(--nj-paper, #f5f6fa); }
+.track span { display: block; height: 100%; border-radius: inherit; background: var(--nj-brand, #465fff); }
+.note { margin: 0; padding: 0 20px 16px; }
+.empty { margin: 0; padding: 20px; }
+@container (max-width: 600px) {
+  .heading { padding: 14px; }
+  .body { grid-template-columns: 1fr; gap: 15px; padding: 14px; }
+  .summary { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 12px; }
+  .summary dd { margin: 0; }
+  .note { padding: 0 14px 14px; }
+  .empty { padding: 14px; }
+}
+@media (forced-colors: active) {
+  .track { border: 1px solid GrayText; }
+  .track span { background: Highlight; forced-color-adjust: none; }
+}

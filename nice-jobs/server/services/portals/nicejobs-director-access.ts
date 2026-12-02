@@ -1,0 +1,45 @@
+import { hasStaffWorkspaceCapabilities } from "@server/services/skillcity/staff-roles";
+
+export function isActiveNiceJobsDirectorIdentity(input: {
+  personStatus: string | null | undefined;
+  userStatus: string | null | undefined;
+  emailVerifiedAt: Date | null | undefined;
+  phoneVerifiedAt: Date | null | undefined;
+  personMetadata: string | null | undefined;
+}) {
+  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE" || !input.emailVerifiedAt || !input.phoneVerifiedAt) return false;
+  try {
+    const metadata = JSON.parse(input.personMetadata ?? "{}");
+    return metadata.authenticationRealm === "jobs" && metadata.identitySource === "HR_APPOINTMENT" && metadata.staffOnboarding === "ACTIVE";
+  } catch {
+    return false;
+  }
+}
+
+export function hasActiveNiceJobsDirectorRole(input: {
+  key: string;
+  status: string;
+  principalType: string;
+  organizationId: string;
+  permissions: readonly string[];
+}, divisionId: string) {
+  return input.key === "nicejobs-director" && input.status === "ACTIVE" && input.principalType === "HUMAN" && input.organizationId === divisionId && hasStaffWorkspaceCapabilities(input.key, input.permissions);
+}
+
+export async function activeDirectorMembership(db: import("@prisma/client").Prisma.TransactionClient, userId: string, divisionId: string) {
+  const account = await db.user.findUnique({ where: { id: userId }, select: { personId: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true, person: { select: { status: true, metadata: true } } } });
+  if (!account?.personId || !isActiveNiceJobsDirectorIdentity({ personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata })) return null;
+  const division = await db.organization.findUnique({ where: { id: divisionId }, select: { slug: true, type: true, status: true, parent: { select: { id: true, slug: true, type: true, status: true, company: { select: { status: true } } } } } });
+  const company = division?.parent;
+  if (division?.slug !== "aira-career-hub" || division.type !== "DIVISION" || division.status !== "ACTIVE" || company?.slug !== "aira-skill-city" || company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE") return null;
+  const employment = await db.employment.findFirst({ where: { personId: account.personId, companyId: company.id, status: "ACTIVE" }, select: { id: true } });
+  const now = new Date();
+  if (!employment || !await db.hrAssignment.findFirst({ where: { employmentId: employment.id, status: "ACTIVE", startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }], brand: { slug: "nice-jobs", organizationId: company.id, parentBrandId: null, status: "ACTIVE" } }, select: { id: true } })) return null;
+  const memberships = await db.membership.findMany({
+    where: { personId: account.personId, organizationId: divisionId, scopeKey: "hr-nicejobs-director", status: "ACTIVE", projectId: null, AND: [{ OR: [{startDate: null}, {startDate: {lte: now}}] }, { OR: [{endDate: null}, {endDate: {gt: now}}] }] },
+    include: { roles: { include: { role: { include: { permissions: { include: { permission: { select: { key: true } } } } } } } } }, take: 2
+  });
+  if (memberships.length !== 1 || memberships[0].roles.length !== 1) return null;
+  const role = memberships[0].roles[0].role;
+  return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId) ? memberships[0].id : null;
+}
