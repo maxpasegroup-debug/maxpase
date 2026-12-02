@@ -107,9 +107,9 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
       return updated;
     });
   }
-  async function publicationAsset(s: Awaited<ReturnType<typeof publicScope>>, code: string, id: string | null) {
+  async function publicationAsset(s: Scope, code: string, id: string | null, offline: boolean) {
     if (!id) return null;
-    const bundled = bundledAsset(code, id);
+    const bundled = bundledAsset(code, id, offline);
     if (bundled) return bundled;
     if (!s) return null;
     const file = await client.niceJobsContentFile.findFirst({
@@ -128,7 +128,7 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
     }
     return fallback ? { ...fallback, published: true } : null;
   }
-  async function catalogFrom(s: Scope) {
+  async function catalogFrom(s: Scope, offline: boolean) {
     const configured = s ? await client.niceJobsPortalIntroduction.findMany({
       where: { companyId: s.companyId }, orderBy: { languageName: "asc" },
       select: { languageCode: true, languageName: true, title: true, publishedMediaType: true, publishedMediaFileId: true, publishedThumbnailFileId: true, publishedDurationSeconds: true, publishedAt: true }
@@ -142,7 +142,7 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
       if (!row.published) continue;
       for (const id of [row.publishedMediaFileId, row.publishedThumbnailFileId]) {
         if (!id) continue;
-        const bundle = bundledAsset(row.languageCode, id);
+        const bundle = bundledAsset(row.languageCode, id, offline);
         if (!bundle) fileIds.add(id);
         else if (!bundledTypes.has(id)) bundledTypes.set(id, bundle.available().then(ok => ok ? bundle.mediaType : null).catch(() => null));
       }
@@ -158,7 +158,7 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
     }
     const typeFor = (code: string, id: string | null) => {
       if (!id) return null;
-      return (bundledAsset(code, id) ? bundledTypes : uploadedTypes).get(id) ?? null;
+      return (bundledAsset(code, id, offline) ? bundledTypes : uploadedTypes).get(id) ?? null;
     };
     const items = [];
     const languages = [];
@@ -171,11 +171,11 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
     }
     return { items, languages };
   }
-  async function readFileFrom(s: Scope, code: string, asset: "media" | "thumbnail") {
+  async function readFileFrom(s: Scope, code: string, asset: "media" | "thumbnail", offline: boolean) {
     const row = await publicRecording(s, code);
     if (!row) return null;
     if (!row.publishedMediaFileId) return null;
-    const [media, thumbnail] = await Promise.all([publicationAsset(s, row.languageCode, row.publishedMediaFileId), publicationAsset(s, row.languageCode, row.publishedThumbnailFileId)]);
+    const [media, thumbnail] = await Promise.all([publicationAsset(s, row.languageCode, row.publishedMediaFileId, offline), publicationAsset(s, row.languageCode, row.publishedThumbnailFileId, offline)]);
     if (!media || !isValidPublishedIntroduction(row, media.mediaType, thumbnail?.mediaType ?? null) || asset === "thumbnail" && !thumbnail) return null;
     return asset === "media" ? media.read() : thumbnail!.read();
   }
@@ -184,8 +184,8 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
     const code = languageCode.parse(codeRaw).toLowerCase();
     const session = token && localSessions?.get(hash(token));
     // Keep the bytes and duration pinned to the same recording if the database reconnects mid-playback.
-    if (session && session.languageCode === code && session.expiresAt > new Date()) return readFileFrom(null, code, asset);
-    return withPublicSource(s => readFileFrom(s, code, asset));
+    if (session && session.languageCode === code && session.expiresAt > new Date()) return readFileFrom(null, code, asset, true);
+    return withPublicSource((s, offline) => readFileFrom(s, code, asset, offline));
   }
   async function draftFile(userId: string, codeRaw: string, asset: "audio" | "video" | "audio-thumbnail" | "video-thumbnail") {
     const s = await boss(userId), code = languageCode.parse(codeRaw).toLowerCase();
@@ -201,9 +201,9 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
   async function startFrom(s: Scope, code: string, offline: boolean) {
     const intro = await publicRecording(s, code);
     if (!intro?.publishedMediaFileId || !intro.publishedDurationSeconds || !intro.publishedMediaType) throw new AccessError("Published introduction unavailable");
-    const [media, thumbnail] = await Promise.all([publicationAsset(s, code, intro.publishedMediaFileId), publicationAsset(s, code, intro.publishedThumbnailFileId)]);
+    const [media, thumbnail] = await Promise.all([publicationAsset(s, code, intro.publishedMediaFileId, offline), publicationAsset(s, code, intro.publishedThumbnailFileId, offline)]);
     if (!media || !isValidPublishedIntroduction(intro, media.mediaType, thumbnail?.mediaType ?? null)) throw new AccessError("Published introduction unavailable");
-    // Packaged files are served on the next media request. Check they exist without reading each MP3 twice.
+    // Check the default recording exists before its media request reads the bytes.
     for (const asset of [media, thumbnail]) {
       if (!asset) continue;
       if ("available" in asset) {

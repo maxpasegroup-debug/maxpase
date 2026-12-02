@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import { r2WelcomeStorage } from "./r2-storage";
 
 export const bundledIntroductions = [
   { languageCode: "en", languageName: "English", title: "Welcome to Nice Jobs", durationSeconds: 127, revision: 2 },
@@ -11,6 +12,8 @@ export const bundledIntroductions = [
 
 export const bundledCoverId = "nicejobs:introduction:cover:v1";
 export const bundledAudioId = (code: string, revision: number) => `nicejobs:introduction:${code}:v${revision}`;
+export const welcomeCoverFilename = "cover-v1.webp";
+export const welcomeAudioFilename = (intro: (typeof bundledIntroductions)[number]) => `${intro.languageCode}-v${intro.revision}.mp3`;
 
 export function bundledPublication(intro: (typeof bundledIntroductions)[number]) {
   return {
@@ -20,15 +23,26 @@ export function bundledPublication(intro: (typeof bundledIntroductions)[number])
   };
 }
 
-export function bundledAsset(languageCode: string, fileId: string) {
+export function bundledAsset(languageCode: string, fileId: string, offline = false) {
   const intro = bundledIntroductions.find(item => item.languageCode === languageCode);
   if (!intro) return null;
   const audio = fileId === bundledAudioId(intro.languageCode, intro.revision);
   if (!audio && fileId !== bundledCoverId) return null;
+  const mediaType = audio ? "AUDIO" : "IMAGE";
+  const file = { mime: audio ? "audio/mpeg" : "image/webp" };
+  if (!offline && process.env.NICEJOBS_WELCOME_STORAGE === "r2") {
+    const name = audio ? welcomeAudioFilename(intro) : welcomeCoverFilename;
+    const storage = r2WelcomeStorage();
+    return {
+      mediaType,
+      available: async () => (await storage.size(name)) > 0,
+      read: async () => ({ file, bytes: await storage.read(name) })
+    };
+  }
   const path = audio ? resolve("assets/introductions", intro.languageCode + ".mp3") : resolve("../client/public/images/nice-jobs-hero-v2.webp");
   return {
-    mediaType: audio ? "AUDIO" : "IMAGE",
-    available: async () => { const file = await stat(path); return file.isFile() && file.size > 0; },
-    read: async () => ({ file: { mime: audio ? "audio/mpeg" : "image/webp" }, bytes: await readFile(path) })
+    mediaType,
+    available: async () => { const info = await stat(path); return info.isFile() && info.size > 0; },
+    read: async () => ({ file, bytes: await readFile(path) })
   };
 }

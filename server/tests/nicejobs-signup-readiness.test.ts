@@ -58,6 +58,12 @@ it("requires R2 by default and allows an explicit launch without private files",
   expect((await GET()).status).toBe(200);
   expect(bucketRequest).not.toHaveBeenCalled();
 });
+it("requires the bucket when welcome recordings are served from R2", async () => {
+  clearBucketSettings();
+  vi.stubEnv("NICEJOBS_ALLOW_UNCONFIGURED_R2", "true");
+  vi.stubEnv("NICEJOBS_WELCOME_STORAGE", "r2");
+  expect((await GET()).status).toBe(503);
+});
 it.each(["R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "NICEJOBS_R2_LOCAL_ENDPOINT"])(
   "fails on an incomplete R2 configuration containing %s even during deferred setup", async key => {
     clearBucketSettings();

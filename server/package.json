@@ -23,7 +23,8 @@
     "dev:demo": "cross-env NICEJOBS_DEMO=1 next dev ../client",
     "dev:client": "next dev ../client",
     "test:postgres": "tsx --env-file-if-exists=.env scripts/test-postgres.ts",
-    "storage:import": "tsx --env-file-if-exists=.env scripts/import-content.ts"
+    "storage:import": "tsx --env-file-if-exists=.env scripts/import-content.ts",
+    "storage:welcome": "tsx --env-file-if-exists=.env scripts/upload-welcome.ts"
   },
   "dependencies": {
     "@edge-runtime/cookies": "6.0.0",

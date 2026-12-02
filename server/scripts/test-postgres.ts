@@ -16,6 +16,7 @@ async function main() {
   await admin.query('CREATE DATABASE "' + database + '"');
   url.pathname = "/" + database;
   process.env.NICEJOBS_POSTGRES_URL = process.env.DATABASE_URL = url.href;
+  process.env.NICEJOBS_WELCOME_STORAGE = "package";
   const { prisma } = await import("@server/models/db");
   try {
     execFileSync(process.execPath, ["scripts/postgres-tool.mjs", "deploy"], { stdio: "pipe" });

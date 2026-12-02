@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     api: false,
     environment: "node",
+    env: { NICEJOBS_WELCOME_STORAGE: "package" },
     include: ["client/tests/**/*.test.ts", "server/tests/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/.local/**", "**/.next*/**"],
     globals: true
