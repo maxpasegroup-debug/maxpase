@@ -31,6 +31,14 @@ describe("AIRA Skill City public legal pages", () => {
       expect(html).toContain("hello@airaskillcity.com");
       expect(html).toContain("+91 9074818881");
       expect(html).toContain("HiLITE Business Park");
+      if (kind === "privacy") {
+        expect(html).toContain("Last updated: 2 December 2026");
+        expect(html).toContain("Digital Advertising and Lead Generation");
+        for (const channel of ["Facebook", "Instagram", "Meta Instant Forms", "WhatsApp", "telephone", "email"]) expect(html).toContain(channel);
+        expect(html).toContain("AIRA Startup Skool");
+        expect(html).toContain("withdraw consent");
+        expect(html).toContain("request deletion");
+      }
       for (const path of ["terms", "privacy", "refund-policy", "contact", "grievance"]) expect(html).toContain(`href="/sites/skillcity/${path}"`);
     }
   });
