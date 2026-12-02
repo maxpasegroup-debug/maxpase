@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "exclude": [
+    "**/node_modules",
+    "**/.next",
+    "**/.next-dev",
+    "**/.env",
+    "**/.env.*",
+    "**/.local",
+    "**/.private",
+    "**/*.tsbuildinfo"
+  ],
+  "steps": {
+    "build": {
+      "inputs": [
+        { "image": "node:24-bookworm" },
+        { "local": true, "include": ["server", "client", "admin", "seed-data"] }
+      ],
+      "commands": [
+        "npm --prefix server ci --include=dev --no-audit --no-fund",
+        "npm --prefix server run build",
+        "chown -R node:node client/.next"
+      ]
+    }
+  },
+  "deploy": {
+    "base": { "image": "node:24-bookworm" },
+    "aptPackages": ["...", "chromium", "chromium-sandbox", "fonts-noto-core"],
+    "variables": {
+      "HOME": "/home/node",
+      "NICEJOBS_CHROME_BIN": "/usr/bin/chromium"
+    },
+    "inputs": [
+      { "step": "build", "include": ["."], "exclude": ["client/.next/cache"] }
+    ],
+    "startCommand": "exec setpriv --reuid=node --regid=node --init-groups npm --prefix server start"
+  }
+}

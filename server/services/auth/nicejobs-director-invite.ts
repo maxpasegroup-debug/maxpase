@@ -6,7 +6,7 @@ import { AccessError } from "@server/services/authorization/engine";
 import { createBossService } from "@server/services/group/boss-service";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import { createSecurityLimiter, securityKey } from "@server/services/security/rate-limit";
-import { emailAuthSettings, EmailAuthUnavailable, createResendOtpSender } from "./resend-otp";
+import { emailAuthSettings, EmailAuthUnavailable, createResendOtpSender, directorActivationUrl } from "./resend-otp";
 import { createNiceJobsSmsSender, JobsSmsUnavailable } from "./nicejobs-sms";
 import { hashJobsPin } from "./jobs-pin";
 import { jobsPinInput } from "./jobs-phone";
@@ -78,7 +78,7 @@ export function createNiceJobsDirectorInvite(client: PrismaClient = prisma, opti
       const providerRef = await sendEmail({ id, email: target.email, code, purpose: "STAFF_INVITE" });
       const updated = await client.emailAuthChallenge.updateMany({ where: { id, status: "PENDING", expiresAt: { gt: now() } }, data: { status: "SENT", providerRef } });
       if (updated.count !== 1) throw new EmailAuthUnavailable();
-      return { sent: true, activationUrl: `https://nicejobs.online/activate?challenge=${encodeURIComponent(id)}` };
+      return { sent: true, activationUrl: directorActivationUrl(id, env.APP_ORIGIN) };
     } catch {
       await client.emailAuthChallenge.updateMany({ where: { id, status: "PENDING" }, data: { status: "FAILED" } });
       throw new EmailAuthUnavailable();

@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from "express";
 import { verifyPortalContext } from "./services/portals/context-proof";
 import { api } from "./routes/api";
 import { forms } from "./routes/forms";
-import { localHost, siteByHost } from "./services/portals/sites";
+import { hostName, localHost, siteByHost } from "./services/portals/sites";
 
 export function createApp() {
   const app = express();
@@ -11,7 +11,8 @@ export function createApp() {
   app.use(async (req, res, next) => {
     let host = req.get("host") ?? null;
     const local = localHost(host);
-    if (!local && siteByHost(host)?.id !== "jobs") { res.sendStatus(404); return; }
+    const railwayProbe = req.method === "GET" && req.path === "/api/ready" && hostName(host) === "healthcheck.railway.app";
+    if (!local && !railwayProbe && siteByHost(host)?.id !== "jobs") { res.sendStatus(404); return; }
     const incoming = req.get("x-maxpase-portal-context");
     delete req.headers["x-maxpase-portal-context"];
     if (local && incoming) {

@@ -11,6 +11,13 @@ import styles from "./account.module.css";
 
 export type { JobsAuthPaths } from "./auth-shell";
 
+const accountArtwork = {
+  signup: { src: "/images/nicejobs-guided-practice.webp", className: styles.signupImage },
+  login: { src: "/images/nicejobs-cinematic-hero.webp", className: styles.loginImage },
+  reset: { src: "/images/nicejobs-pin-recovery.svg", className: styles.recoveryImage },
+  verify: { src: "/images/nicejobs-cinematic-hero.webp", className: styles.loginImage },
+};
+
 export function AccountLayout({ paths, title, description, mode, children }: {
   paths: JobsAuthPaths;
   title: string;
@@ -21,6 +28,7 @@ export function AccountLayout({ paths, title, description, mode, children }: {
   const dismiss = useAccountDrawerDismiss();
   const Container = dismiss ? "div" : "main";
   const base = paths.home.replace(/\/$/, "");
+  const artwork = accountArtwork[mode];
   return <Container className={dismiss ? `${styles.page} ${styles.drawerPage}` : styles.page}>
     <div className={styles.content}>
       <header className={styles.header}>
@@ -45,8 +53,8 @@ export function AccountLayout({ paths, title, description, mode, children }: {
       </footer>
     </div>
     {!dismiss && <aside className={styles.photo} aria-hidden="true">
-      <Image src={mode === "signup" ? "/images/nicejobs-guided-practice.webp" : "/images/nicejobs-cinematic-hero.webp"}
-        alt="" fill sizes="(max-width: 760px) 0px, 47vw" className={mode === "signup" ? styles.signupImage : styles.loginImage} />
+      <Image src={artwork.src} className={artwork.className}
+        alt="" fill sizes="(max-width: 760px) 0px, 47vw" />
     </aside>}
   </Container>;
 }

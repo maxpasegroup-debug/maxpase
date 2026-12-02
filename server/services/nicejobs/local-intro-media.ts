@@ -5,7 +5,7 @@ import { createNiceJobsIntroMedia, niceJobsIntroMedia } from "./intro-media";
 import type { PlaybackState } from "./intro-media-rules";
 
 const shared = globalThis as typeof globalThis & {
-  localIntroClient?: PrismaClient;
+  localIntroPostgresClient?: PrismaClient;
   localIntroSessions?: Map<string, PlaybackState>;
 };
 let localMedia: ReturnType<typeof createNiceJobsIntroMedia> | undefined;
@@ -21,9 +21,9 @@ export function publicIntroMedia(request: Request) {
       const existing = Number(url.searchParams.get(key));
       if (!(existing > 0 && existing <= limit)) url.searchParams.set(key, String(limit));
     }
-    shared.localIntroClient ??= createClient(url.toString());
+    shared.localIntroPostgresClient ??= createClient(url.toString());
     shared.localIntroSessions ??= new Map();
-    localMedia = createNiceJobsIntroMedia(shared.localIntroClient, shared.localIntroSessions);
+    localMedia = createNiceJobsIntroMedia(shared.localIntroPostgresClient, shared.localIntroSessions);
   }
   return localMedia;
 }

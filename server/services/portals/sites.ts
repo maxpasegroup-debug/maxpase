@@ -12,7 +12,18 @@ export function hostName(raw: string | null): string | null {
   if (!raw || !/^[a-zA-Z0-9.:[\]-]+$/.test(raw)) return null;
   try { return new URL("http://" + raw).hostname.toLowerCase(); } catch { return null; }
 }
-export function siteByHost(host: string | null) { const name = hostName(host); return portalSites.find(s => name === s.domain || name === "www." + s.domain); }
+export function niceJobsOrigin(configured: string | undefined) {
+  if (configured === "https://www.nicejobs.online" ||
+      configured && /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.up\.railway\.app$/.test(configured)) {
+    return configured;
+  }
+  return "https://nicejobs.online";
+}
+export function siteByHost(host: string | null) {
+  if (host && "https://" + host.toLowerCase() === niceJobsOrigin(process.env.APP_ORIGIN)) return siteById("jobs");
+  const name = hostName(host);
+  return portalSites.find(site => name === site.domain || name === "www." + site.domain);
+}
 export function localHost(host: string | null) { return ["localhost", "127.0.0.1", "[::1]"].includes(hostName(host) ?? ""); }
 export function portalPaths(site: PortalSite, local = false) { const base = local ? `/sites/${site.id}` : ""; return { home: base || "/", login: base + "/login", gateway: base + "/gateway", opportunities: base + "/opportunities", signup: base + "/signup" }; }
 export function portalHostAllowed(site: PortalSite, host: string | null, development: boolean) { return siteByHost(host)?.id === site.id || localHost(host) && (development || process.env.APP_ORIGIN === "http://" + host); }

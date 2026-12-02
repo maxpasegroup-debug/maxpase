@@ -56,10 +56,10 @@ it("reads recent activity only for the selected division even when the administr
 });
 
 it("displays zero for an authorized empty cohort and omits outcomes outside the selected division", async () => {
-  const aggregateRaw = vi.fn().mockResolvedValue([]);
+  const queryRaw = vi.fn().mockResolvedValue([]);
   const count = vi.fn().mockResolvedValue(3);
   const findMany = vi.fn().mockResolvedValue([]);
-  const db = { $queryRaw: aggregateRaw, auditEvent: { findMany }, organization: { findMany }, niceJobsAdmission: { count, findMany }, niceJobsFinanceException: { count: async () => 0 } };
+  const db = { $queryRaw: queryRaw, auditEvent: { findMany }, organization: { findMany }, niceJobsAdmission: { count, findMany }, niceJobsFinanceException: { count: async () => 0 } };
   const service = createWorkforceCommandCenter(db as unknown as PrismaClient);
   const render = (data: Awaited<ReturnType<typeof service.executiveOverview>>) => renderToStaticMarkup(createElement(DirectorDashboard, {
     data, groups: [], base: "/admin", query: {}, realm: "jobs", division: "Selected division",
@@ -90,7 +90,7 @@ it("displays zero for an authorized empty cohort and omits outcomes outside the 
   expect(careerHtml).not.toContain("Opportunity performance comparison");
 
   const training = await service.executiveOverview("director", { divisionId: "training" });
-  expect(aggregateRaw).toHaveBeenCalledTimes(1);
+  expect(queryRaw).toHaveBeenCalledTimes(1);
   expect(training.outcomes).toMatchObject({ registration: null, pending: 3, eligible: 0, admissionTrend: { selectedCount: 0 } });
   const trainingHtml = render(training);
   expect(trainingHtml).not.toContain("Total registered participants");
@@ -267,12 +267,12 @@ it("renders exact approved payout amounts in each currency and links the authori
 });
 
 it("renders outstanding wallet balances separately in each currency and retains the opportunity on the wallet link", async () => {
-  const aggregateRaw = vi.fn().mockResolvedValue([
+  const queryRaw = vi.fn().mockResolvedValue([
     { currency: "JPY", amountMinor: "199" }, { currency: "KWD", amountMinor: "9007199254740993" },
   ]);
   const service = createWorkforceCommandCenter({
     organization: { findMany: async () => [] }, niceJobsAssignment: { count: async () => 0 },
-    $queryRaw: (parts: TemplateStringsArray) => /width_bucket|SELECT l.currency/.test(parts.join("")) ? [] : aggregateRaw(),
+    $queryRaw: (parts: TemplateStringsArray) => /width_bucket|SELECT l.currency/.test(parts.join("")) ? [] : queryRaw(),
     niceJobsWalletLedger: { groupBy: async () => [] },
     niceJobsTemplate: { findFirst: async () => null }, niceJobsWorkerProfile: { count: async () => 0 },
     niceJobsIncentiveEarning: { groupBy: async () => [] },
@@ -288,10 +288,10 @@ it("renders outstanding wallet balances separately in each currency and retains 
   expect(html).toContain("JPY 199");
   expect(html).toContain("KWD 9007199254740.993");
   expect(html).toContain("finance-wallets&amp;companyId=company&amp;divisionId=training&amp;incentiveLiabilities=1&amp;opportunity=JOB-DCM");
-  aggregateRaw.mockResolvedValueOnce([]);
+  queryRaw.mockResolvedValueOnce([]);
   expect(render(await read("training"))).toContain("Cumulative incentive liabilities</small><strong>0</strong>");
   expect((await read("career")).outcomes.incentiveLiabilities).toBeNull();
-  expect(aggregateRaw).toHaveBeenCalledTimes(2);
+  expect(queryRaw).toHaveBeenCalledTimes(2);
 });
 
 it("rejects unknown and repeated opportunity codes before reading metrics", async () => {

@@ -27,6 +27,8 @@
 .photo img { object-fit: cover; }
 .loginImage { object-position: 72% center; }
 .signupImage { object-position: 67% center; }
+.photo:has(.recoveryImage) { background: transparent; }
+.photo img.recoveryImage { object-fit: contain; }
 .footer { color: var(--muted); padding-block: 15px; border-top: 1px solid #e7e3ec; font-size: 12px; }
 .footer nav { gap: 20px; }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
@@ -168,6 +170,7 @@
 }
 
 .photo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #24183219; background: linear-gradient(0deg,#26172d44,transparent 45%); pointer-events: none; }
+.photo:has(.recoveryImage)::after { content: none; }
 
 .drawerBackdrop { background: #160e2466; backdrop-filter: blur(7px); }
 .drawerFrame { inset: 0 0 0 auto; width: min(100%, 480px); }

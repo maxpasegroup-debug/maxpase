@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
@@ -8,9 +9,7 @@ const print = promisify(execFile);
 
 // Only pass HTML generated from the escaped, immutable issued-offer snapshot.
 export async function printOfferPdf(html: string) {
-  const root = resolve(process.env.NICEJOBS_CONTENT_DIR || ".private", "offer-print");
-  await mkdir(root, { recursive: true, mode: 0o700 });
-  const directory = await mkdtemp(join(root, "letter-"));
+  const directory = await mkdtemp(join(tmpdir(), "nicejobs-offer-"));
   try {
     const source = join(directory, "letter.html");
     const output = join(directory, "letter.pdf");

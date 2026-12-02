@@ -9,6 +9,6 @@ export function createClient(datasourceUrl?: string): PrismaClient {
     } } }
   }) as unknown as PrismaClient;
 }
-const shared = globalThis as typeof globalThis & { niceJobsPrisma?: PrismaClient };
-export const prisma = shared.niceJobsPrisma ?? createClient();
-if (process.env.NODE_ENV !== "production") shared.niceJobsPrisma = prisma;
+const shared = globalThis as typeof globalThis & { niceJobsPostgresPrisma?: PrismaClient };
+export const prisma = shared.niceJobsPostgresPrisma ?? createClient();
+if (process.env.NODE_ENV !== "production") shared.niceJobsPostgresPrisma = prisma;

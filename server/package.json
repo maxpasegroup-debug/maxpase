@@ -22,11 +22,9 @@
     "dev:demo": "cross-env NICEJOBS_DEMO=1 next dev ../client",
     "dev:client": "next dev ../client",
     "test:postgres": "tsx --env-file-if-exists=.env scripts/test-postgres.ts",
-    "db:import-mongo": "node --env-file-if-exists=.env scripts/import-mongo.mjs",
     "storage:import": "tsx --env-file-if-exists=.env scripts/import-content.ts"
   },
   "dependencies": {
-    "@bugsnag/cuid": "3.2.2",
     "@edge-runtime/cookies": "6.0.0",
     "@heroui/accordion": "2.2.29",
     "@heroui/alert": "2.2.32",
@@ -71,7 +69,6 @@
     "lenis": "^1.3.27",
     "libphonenumber-js": "^1.13.15",
     "lucide-react": "^1.49.0",
-    "mongoose": "9.12.3",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "prisma": "6.16.2",

@@ -11,11 +11,11 @@ import { NiceJobsError } from "./input";
 import { knowledgeCommand, knowledgePayload, knowledgeQuery } from "./knowledge-input";
 import { knowledgeSummary, workerKnowledgeWhere, type KnowledgeKind } from "./knowledge-access";
 import { createContentFiles } from "./content-files";
-import { type ContentStorage } from "./content-storage";
+import type { r2ContentStorage } from "./r2-storage";
 type DB=Prisma.TransactionClient;
 const include={content:true,steps:{orderBy:{order:"asc" as const}},communicationTemplate:true} satisfies Prisma.NiceJobsKnowledgeVersionInclude;
 const hash=(v:unknown)=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
-export function createKnowledgeService(client:PrismaClient=prisma,now:()=>Date=()=>new Date(),attachments:PrivateAttachmentResolver=unavailableAttachments,storage?:ContentStorage) {
+export function createKnowledgeService(client:PrismaClient=prisma,now:()=>Date=()=>new Date(),attachments:PrivateAttachmentResolver=unavailableAttachments,storage?:ReturnType<typeof r2ContentStorage>) {
   const files = createContentFiles(client,storage);
   const employee=createEmployeeService(client,now,attachments).internal;
   type Boundary=Awaited<ReturnType<typeof employee.boundary>>;

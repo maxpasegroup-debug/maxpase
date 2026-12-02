@@ -10,7 +10,9 @@ export function AccountWelcome({ continueHref }: { continueHref: string }) {
   return (
     <main className={styles.page} aria-labelledby="welcome-title">
       <div className={styles.panel}>
-        <Feedback tone="success" className={styles.status}>Your account is ready.</Feedback>
+        <Feedback tone="success" className={styles.status}>
+          Your Nice Jobs account was created successfully.
+        </Feedback>
         <div className={styles.message}>
           <h1 id="welcome-title" className={styles.title}>Welcome to <strong>NICEJOBS!</strong></h1>
         </div>

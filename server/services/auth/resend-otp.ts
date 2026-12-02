@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { niceJobsOrigin } from "../portals/sites";
 
 export class EmailAuthUnavailable extends Error {
   constructor() { super("Email authentication is temporarily unavailable. Please try again later."); }
@@ -15,13 +16,16 @@ export function emailAuthSettings(env: Record<string, string | undefined> = proc
   return result.data;
 }
 export type OtpDelivery = { id: string; email: string; code: string; purpose: "LOGIN" | "RESET" | "REGISTER" | "RESET_PIN" | "STAFF_INVITE" };
-export function niceJobsOtpEmail(message: OtpDelivery) {
+export function directorActivationUrl(id: string, origin: string | undefined) {
+  return niceJobsOrigin(origin) + "/activate?challenge=" + encodeURIComponent(id);
+}
+export function niceJobsOtpEmail(message: OtpDelivery, origin = process.env.APP_ORIGIN) {
   if (!/^\d{6}$/.test(message.code)) throw new EmailAuthUnavailable();
   const action = message.purpose === "STAFF_INVITE" ? "activate your NICEJOBS Director appointment" : message.purpose === "RESET_PIN" ? "reset your PIN" : message.purpose === "RESET" ? "reset your password" : message.purpose === "REGISTER" ? "verify your email" : "sign in";
   const subject = message.purpose === "STAFF_INVITE" ? "Activate your NICEJOBS Director access" : message.purpose === "RESET_PIN" ? "Reset your Nice Jobs PIN" : message.purpose === "RESET" ? "Reset your Nice Jobs password" : "Your Nice Jobs verification code";
   const text = `NICE JOBS\n\nUse ${message.code} to ${action}. This code expires in 10 minutes. Do not share it.\n\nIf you did not request this, ignore this email.`;
-  const activationUrl = message.purpose === "STAFF_INVITE" ? `\n\nOpen https://nicejobs.online/activate?challenge=${encodeURIComponent(message.id)} to continue.` : "";
-  const activationLink = message.purpose === "STAFF_INVITE" ? `<p style="margin:24px 0"><a href="https://nicejobs.online/activate?challenge=${encodeURIComponent(message.id)}" style="display:inline-block;background:#570713;color:#f4e5c3;padding:13px 20px;border-radius:8px;text-decoration:none;font-weight:700">Continue activation</a></p>` : "";
+  const activationUrl = message.purpose === "STAFF_INVITE" ? directorActivationUrl(message.id, origin) : "";
+  const activationLink = activationUrl ? `<p style="margin:24px 0"><a href="${activationUrl}" style="display:inline-block;background:#570713;color:#f4e5c3;padding:13px 20px;border-radius:8px;text-decoration:none;font-weight:700">Continue activation</a></p>` : "";
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nice Jobs verification</title></head>
 <body style="margin:0;padding:0;background:#f4e5c3;color:#171014;font-family:Arial,Helvetica,sans-serif">
@@ -47,12 +51,12 @@ export function niceJobsOtpEmail(message: OtpDelivery) {
     <p style="margin:18px 0 0;color:#5b4149;font-size:12px;line-height:1.5">Nice Jobs &middot; AIRA Career Hub</p>
   </td></tr></table>
 </body></html>`;
-  return { subject, text: text + activationUrl, html };
+  return { subject, text: activationUrl ? text + `\n\nOpen ${activationUrl} to continue.` : text, html };
 }
 export function createResendOtpSender(env: Record<string, string | undefined> = process.env, transport: typeof fetch = fetch) {
   return async (message: OtpDelivery) => {
     const config = emailAuthSettings(env);
-    const content = niceJobsOtpEmail(message);
+    const content = niceJobsOtpEmail(message, env.APP_ORIGIN);
     try {
       const response = await transport("https://api.resend.com/emails", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),

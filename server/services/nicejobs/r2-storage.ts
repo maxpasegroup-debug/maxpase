@@ -7,6 +7,12 @@ import { MAX_CONTENT_BYTES } from "./content-limits";
 export class ContentStorageUnavailable extends Error {}
 export class ContentObjectExists extends Error {}
 
+export async function checkR2Readiness(env: NodeJS.ProcessEnv = process.env) {
+  const settings = ["R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "NICEJOBS_R2_LOCAL_ENDPOINT"];
+  if (env.NICEJOBS_ALLOW_UNCONFIGURED_R2 === "true" && settings.every(key => env[key] === undefined)) return;
+  await r2ContentStorage(env).available();
+}
+
 export function r2ContentStorage(env: NodeJS.ProcessEnv = process.env) {
   const bucket = env.R2_BUCKET;
   const validBucket = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket ?? "");

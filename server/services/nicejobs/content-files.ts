@@ -5,7 +5,7 @@ import { prisma } from "@server/models/db";
 import { AccessError } from "@server/services/authorization/engine";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import { createEmployeeService } from "./employee";
-import { privateContentStorage, type ContentStorage, ContentStorageUnavailable } from "./content-storage";
+import { r2ContentStorage, ContentStorageUnavailable } from "./r2-storage";
 import { validateContentFile } from "./content-validation";
 import { NiceJobsError } from "./input";
 import { workspaceAssignments } from "./participant-lead-assignments";
@@ -15,7 +15,7 @@ import { linkedTrainingResource } from "./training-resource";
 
 const uploadInput = z.object({ organizationId: z.string().min(1).max(120), idempotencyKey: z.string().uuid(), filename: z.string().min(1).max(180), mime: z.string().max(100) }).strict();
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
-export function createContentFiles(client: PrismaClient = prisma, storage: ContentStorage = privateContentStorage()) {
+export function createContentFiles(client: PrismaClient = prisma, storage = r2ContentStorage()) {
   const employee = createEmployeeService(client).internal;
   async function authority(db: Prisma.TransactionClient, userId: string, organizationId: string, manage = true) {
     const b = await employee.boundary(db, userId);
@@ -29,7 +29,7 @@ export function createContentFiles(client: PrismaClient = prisma, storage: Conte
     const b = await authority(db, userId, organizationId, attach);
     const file = await db.niceJobsContentFile.findFirst({ where: { id, companyId: b.company.id, organizationId } });
     if (!file || mediaType && mediaType !== "CUSTOMER_MATERIAL" && file.mediaType !== mediaType) throw new AccessError("Uploaded file must belong to this scope and match the resource type");
-    await verifyStoredFile(file);
+    await storage.verify(file);
     return file;
   }
   async function upload(userId: string, raw: unknown, bytes: Uint8Array) {
@@ -40,7 +40,7 @@ export function createContentFiles(client: PrismaClient = prisma, storage: Conte
     const findPrior = () => client.niceJobsContentFile.findUnique({ where: { uploaderUserId_idempotencyKey: { uploaderUserId: userId, idempotencyKey: c.idempotencyKey } } });
     async function reuse(file: NonNullable<Awaited<ReturnType<typeof findPrior>>>) {
       if (file.fingerprint !== fingerprint) throw new NiceJobsError("Upload retry does not match the original file");
-      await verifyStoredFile(file);
+      await storage.verify(file);
       return file;
     }
     const prior = await findPrior();
@@ -70,10 +70,6 @@ export function createContentFiles(client: PrismaClient = prisma, storage: Conte
       if (!committed) await storage.rollback(id);
       throw error;
     }
-  }
-  async function verifyStoredFile(file: { id: string; bytes: number; digest: string }) {
-    if (storage.verify) await storage.verify(file);
-    else await readData(file);
   }
   async function readData(file: { id: string; bytes: number; digest: string }) {
     const bytes = await storage.read(file.id);

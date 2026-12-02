@@ -35,13 +35,13 @@ describe("additional executive analytics", () => {
   });
 
   it("carries opening balances and exact, separately denominated movements into each period", async () => {
-    const aggregateRaw = vi.fn().mockResolvedValue([
+    const queryRaw = vi.fn().mockResolvedValue([
       { currency: "INR", bucket: -1, amountMinor: "9007199254740993" },
       { currency: "INR", bucket: 1, amountMinor: "-100" }, { currency: "JPY", bucket: 0, amountMinor: "15" },
     ]);
-    const result = await readDashboardAnalytics(asDb({ $queryRaw: aggregateRaw }), { ...scope, liabilityDivisionIds: ["finance"] }, period, asOf);
+    const result = await readDashboardAnalytics(asDb({ $queryRaw: queryRaw }), { ...scope, liabilityDivisionIds: ["finance"] }, period, asOf);
     expect(result.liability?.map(s => s.buckets.map(b => b.amountMinor))).toEqual([["9007199254740993", "9007199254740893"], ["15", "15"]]);
-    expect(aggregateRaw.mock.calls[0].slice(1).flatMap(part => part?.values ?? [])).toContain("finance");
+    expect(queryRaw.mock.calls[0].slice(1).flatMap(part => part?.values ?? [])).toContain("finance");
     expect(analyticsReportRows(result, scope.opportunity, asOf)[0]).toMatchObject({ opportunity: "JOB-001", unit: "INR minor units", value: "9007199254740993" });
   });
 

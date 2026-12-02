@@ -26,7 +26,7 @@
   padding: clamp(32px, 7vh, 88px) clamp(28px, 5vw, 100px);
 }
 
-.status { width: fit-content; max-width: 100%; }
+.panel > .status { flex: none; width: fit-content; max-width: 100%; }
 
 .title {
   margin: 0;

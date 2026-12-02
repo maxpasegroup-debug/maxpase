@@ -1,4 +1,3 @@
-import { byteRangeResponse } from "@server/http/byte-range";
 import { headers } from "@server/http/context";
 import { getSession } from "@server/services/auth/session";
 import { getPortalSession } from "@server/services/portals/session";
@@ -11,6 +10,7 @@ import { z } from "zod";
 import { contentFiles } from "./content-files";
 import { CONTENT_UPLOAD_HINT, CONTENT_UPLOAD_TIMEOUT_MS, MAX_CONTENT_BYTES } from "./content-limits";
 import { NiceJobsError } from "./input";
+import { ContentStorageUnavailable } from "./r2-storage";
 let uploadsInFlight = 0;
 
 async function actor(portal: boolean, mutation = false) {
@@ -22,7 +22,7 @@ async function actor(portal: boolean, mutation = false) {
 }
 function failure(error: unknown) {
   const status = error instanceof RateLimitError ? 429 : error instanceof AccessError ? 403 : error instanceof NiceJobsError || error instanceof z.ZodError || error instanceof URIError ? 400 : 503;
-  return Response.json({ error: status === 400 ? error instanceof NiceJobsError ? error.message : "Invalid upload request" : status === 403 ? "Content unavailable for this account" : status === 429 ? "Too many requests. Try again later." : "Private content temporarily unavailable" }, { status, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ error: status === 400 ? error instanceof NiceJobsError ? error.message : "Invalid upload request" : status === 403 ? "Content unavailable for this account" : status === 429 ? "Too many requests. Try again later." : "Private files are temporarily unavailable. Please try again later." }, { status, headers: { "Cache-Control": "no-store" } });
 }
 async function readUpload(request: Request) {
   const header = request.headers.get("content-length");
@@ -68,6 +68,7 @@ export async function uploadContent(request: Request, portal: boolean) {
     await consumeSecurityBudget(securityKey("content-upload", userId), 10, 300);
     const organizationId = z.string().min(1).max(120).parse(request.headers.get("x-organization-id"));
     await contentFiles.preflight(userId, organizationId);
+    if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();
     if (uploadsInFlight >= 2) throw new RateLimitError();
     uploadsInFlight++; claimed = true;
     const bytes = await readUpload(request);
@@ -83,13 +84,11 @@ export async function downloadContent(request: Request, versionId: string, porta
     z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).parse(versionId);
     const url = new URL(request.url), management = url.searchParams.get("management") === "true";
     const reference = url.searchParams.get("applicationReference") ?? undefined;
-    const stream = contentFiles.storage?.serve;
-    const local = stream ? null : await contentFiles.download(userId, versionId, management, reference);
-    const file = local?.file ?? await contentFiles.authorizeDownload(userId, versionId, management, reference);
+    const file = await contentFiles.authorizeDownload(userId, versionId, management, reference);
+    if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();
     const preview = url.searchParams.get("preview") === "true" && file.mediaType !== "PDF";
     const filename = encodeURIComponent(file.filename).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase());
     const responseHeaders = new Headers({ "Content-Type": file.mime, "Content-Disposition": `${preview ? "inline" : "attachment"}; filename*=UTF-8''${filename}`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'", "Cross-Origin-Resource-Policy": "same-origin" });
-    if (stream) return await stream(file, responseHeaders, request.headers.get("range"));
-    return byteRangeResponse(local!.bytes, responseHeaders, request.headers.get("range"));
+    return await contentFiles.storage.serve(file, responseHeaders, request.headers.get("range"));
   } catch (error) { return failure(error); }
 }

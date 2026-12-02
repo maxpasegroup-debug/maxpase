@@ -36,12 +36,13 @@ describe("launch journey", () => {
   });
   it("emails the issued document with a stable provider key", async () => {
     const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "receipt" }));
-    const env = { ...process.env, NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "fixture" };
+    const env = { ...process.env, NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "fixture", APP_ORIGIN: "https://nicejobs-production.up.railway.app" };
     await expect(sendOfferEmail({ reference: "version-id", recipient: "verified@example.invalid", html: "<p>Approved terms</p>" }, env, transport)).resolves.toBe("receipt");
     const request = transport.mock.calls[0][1]!;
     expect(request.headers).toMatchObject({ "Idempotency-Key": "nicejobs-offer/version-id" });
     const message = JSON.parse(String(request.body));
     expect(message.to).toEqual(["verified@example.invalid"]);
+    expect(message.text).toContain(env.APP_ORIGIN + "/login");
     expect(Buffer.from(message.attachments[0].content, "base64").toString()).toBe("<p>Approved terms</p>");
   });
 });

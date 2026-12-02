@@ -4,7 +4,7 @@ import { assertJobsPinReady } from "@server/services/auth/jobs-pin";
 import { emailAuthSettings } from "@server/services/auth/resend-otp";
 import { safeDiagnostic, failureReason } from "@server/services/security/diagnostics";
 import { verifyDatabaseReadiness } from "@server/services/security/readiness";
-import { privateContentStorage } from "@server/services/nicejobs/content-storage";
+import { checkR2Readiness } from "@server/services/nicejobs/r2-storage";
 export async function GET() {
   try {
     validateRuntimeEnvironment();
@@ -13,7 +13,7 @@ export async function GET() {
       emailAuthSettings();
     }
     await verifyDatabaseReadiness(prisma);
-    if (process.env.NODE_ENV === "production") await privateContentStorage().available();
+    if (process.env.NODE_ENV === "production") await checkR2Readiness();
     return Response.json({ status: "ready" }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const correlationId = safeDiagnostic("readiness_failed", undefined, { stage: "readiness", reason: failureReason(error, "readiness") });

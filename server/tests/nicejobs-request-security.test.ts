@@ -2,12 +2,37 @@ import { RequestCookies } from "@edge-runtime/cookies";
 import { afterEach, expect, it, vi } from "vitest";
 import { csrfCookie, csrfToken, validCsrf } from "@server/services/security/csrf";
 import { signFormRequest, validFormRequest } from "@server/services/security/form-transport";
+import { signPortalContext, verifyPortalContext } from "@server/services/portals/context-proof";
+import { siteByHost, siteById, validatePortalOrigin } from "@server/services/portals/sites";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 function configure() {
   vi.stubEnv("DATABASE_URL", "postgresql://localhost/security_test");
   vi.stubEnv("AUTH_SECRET", "request-security-test-only-key-with-32-bytes");
 }
+
+it("recognizes the configured Railway portal and validates its form origin", async () => {
+  const host = "nicejobs-production.up.railway.app";
+  const origin = "https://" + host;
+  const site = siteById("jobs")!;
+  const secret = "test-only-portal-signing-secret-32-bytes";
+  vi.stubEnv("APP_ORIGIN", origin);
+  expect(siteByHost(host)).toBe(site);
+  expect(siteByHost("nicejobs.online")).toBe(site);
+  expect(siteByHost("other.up.railway.app")).toBeUndefined();
+  expect(siteByHost(host + ".example.test")).toBeUndefined();
+  expect(siteByHost(host + ":8000")).toBeUndefined();
+  expect(() => validatePortalOrigin(site, host, origin, false)).not.toThrow();
+  expect(() => validatePortalOrigin(site, host, "https://other.up.railway.app", false)).toThrow();
+  const proof = await signPortalContext(site, host, secret);
+  expect((await verifyPortalContext(proof, secret))?.host).toBe(host);
+  for (const invalid of ["", "http://" + host, origin + "/path", "https://unrelated.example"]) {
+    vi.stubEnv("APP_ORIGIN", invalid);
+    expect(siteByHost(host)).toBeUndefined();
+    expect(siteByHost("unrelated.example")).toBeUndefined();
+    expect(await verifyPortalContext(proof, secret)).toBeNull();
+  }
+});
 
 it("binds form tokens to the browser seed and current sign-in session", () => {
   configure();

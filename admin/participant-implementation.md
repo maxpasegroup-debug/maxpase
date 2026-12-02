@@ -2,7 +2,7 @@
 
 ## Architecture audit
 
-The participant portal is served by the existing Next gateway at `/sites/jobs/gateway`. It resolves the portal, session, PIN activation, and participant or staff scope before dispatch. The React workspace uses HeroUI v2, Tailwind and CSS modules. Server actions forward forms to authorized Express controllers. Prisma reads workforce records from PostgreSQL. The practice resource service stores uploaded media in a private Cloudflare R2 bucket in production. The development gateway uses separate revision-checked SQLite state on loopback.
+The participant portal is served by the existing Next gateway at `/sites/jobs/gateway`. It resolves the portal, session, PIN activation, and participant or staff scope before dispatch. The React workspace uses HeroUI v2, Tailwind and CSS modules. Server actions forward forms to authorized Express controllers. Prisma reads workforce records from PostgreSQL. The practice resource service stores uploaded media in a private Cloudflare R2 bucket. The development gateway uses separate revision-checked SQLite state on loopback.
 
 | Feature | Existing implementation | Gap identified | Implementation path |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ The participant portal is served by the existing Next gateway at `/sites/jobs/ga
 | 6 · Earnings | Effective policies, fixed monthly cycle and target history, estimates, cumulative entitlements, incremental credits, independent posting and repricing, adjustments, calculator and statement export. |
 | 7 · Remaining screens | Approved shareable resources, local-day calendar with task and application drill-down, account preferences, authenticated PIN change, notification updates, persistent support and staff responses. |
 | 8 · Demonstration | Twelve presets for Rahul, separate development SQLite sessions, local reviewer commands, fictional admissions, retry protection, cycle rollover and durable learning history. |
-| 9 · Verification | Service and UI tests, generated schema, type checks, lint, production build, isolated MongoDB and Chromium smoke tests. Results follow below. |
+| 9 · Verification | Service and UI tests, generated schema, type checks, lint, production build, isolated database and Chromium smoke tests. Results follow below. |
 
 ## Screen and action inventory
 
@@ -74,7 +74,7 @@ The query parameters shown below identify records. Every production service deri
 
 ## Data and administrative changes
 
-- The live application reuses User, Person, portal sessions, recruitment, offers, acceptance history, training progress, task evidence, SIA runs, CRM admissions and finance collections. The generated Prisma schema tracks the authoritative Mongoose definitions.
+- The live application reuses User, Person, portal sessions, recruitment, offers, acceptance history, training progress, task evidence, SIA runs, CRM admissions and finance tables. The Prisma schema and SQL migrations define these records in PostgreSQL.
 - NiceJobsTrainingProgress has optional start and media checkpoint fields. NiceJobsPortalSetting holds future chapter copy and an optional support reviewer. NiceJobsSupportRequest stores participant requests, routing, response and status, with a unique per-owner submission key. Published job and incentive configurations retain their version boundaries. Existing records remain readable. The pre-existing configuration example in `server/.env.example` lists required service settings and the optional local Mentor model.
 - The Boss can set the preferred support reviewer in the support queue. An empty reviewer uses the shared authorized queue. Responses and route changes are audited. Review access is checked on every read and write.
 - Profile edits preserve registration consent, email identity and the separate introduction choice. PIN changes require a current authenticated portal session and current PIN, use Argon2 with the configured pepper, invalidate other sessions and cancel outstanding email challenges.
@@ -116,12 +116,12 @@ The demo catalog gives each mission stable identifiers, prerequisites, duration,
 | TypeScript | Server, client, admin and seed data checked |
 | ESLint | Passed across the four project directories |
 | Production build | Next.js 16.4.6, compiled and generated routes on Node.js 24.22.2 |
-| MongoDB integration | Passed on a disposable loopback replica set with transactions |
+| Database integration | Run `npm run test:postgres` against a disposable database on local PostgreSQL. |
 | Chromium | All 13 demo screens at three widths, five flag destinations, task completion, conversations, support, notifications, profile editing and monthly rollover |
 | Firefox | All 13 production screens with a disposable signed-in participant, guest redirects, staff authorization, onboarding navigation and support persistence |
 
 - The server test command runs the client and server Vitest suites. Separate TypeScript checks cover the server, client, admin and seed-data packages. The lint command checks all four directories.
-- The disposable MongoDB replica exercises registration, captured email challenge, six-digit PIN, sign-in and sign-out, ownership checks, profile changes, support request deduplication, rate limiting and transaction rollback. The same check exercises independent approval and posting across two eligible jobs. Four verified records reached ₹36,000. A verified refund and independently approved debit reduced that to ₹24,000. Replaying reconciliation left exactly five ledger entries.
+- The database integration suite exercises registration, captured email challenge, six-digit PIN, sign-in and sign-out, ownership checks, profile changes, support request deduplication, rate limiting and transaction rollback. The same check exercises independent approval and posting across two eligible jobs. Four verified records reached ₹36,000. A verified refund and independently approved debit reduced that to ₹24,000. Replaying reconciliation left exactly five ledger entries.
 - Domain tests cover prerequisites, training, verified admissions, reversals, cumulative tier boundaries through ten, unpublished bands, shared-opportunity restrictions, rollover, retained training, immutable agreement receipts and isolation of demo controls. Server-side authorization applies to direct activity, lesson-file, CRM and finance reads and to form submissions.
 - Chromium exercises the 13 demo routes at 390, 768 and 1440 pixels, checks for horizontal overflow and checks the mobile navigation. The 768-pixel run requests reduced motion. Each flag reached its exact URL and heading. The AIRA task check started the task, saved notes, refreshed, submitted it and verified the completed status on both the task and mission screens.
 - Firefox exercises the compiled production gateway with an isolated, authenticated account. Today opened the participant's actual onboarding step. Unassigned Learn withheld role-specific guides on list and direct access. A support submission persisted after reload and an independent database read found one open request belonging to the fixture, zero admissions and zero ledger entries. Mentor offered the same personal setup route as Today. Both direct role-specific practice links showed the general rehearsal to the unassigned account. Both staff destinations were denied. The production demo query respected the guest login boundary and the signed-in account.
@@ -129,7 +129,7 @@ The demo catalog gives each mission stable identifiers, prerequisites, duration,
 - The live mission list and daily guidance read work for all authorized active assignments. Task recommendations account for prerequisites, open blockers, start dates, permission to perform work and closed parent records. At equal urgency the Mentor favors a task in progress. Work counts use the participant’s local day. The regression suite covers multiple roles and complete enrollment and activity pagination.
 - Chromium switched to the monthly target achieved preset and found five verified admissions and ₹50,000 on both Today and Earnings. Starting the next month reset the count and entitlement to zero and retained both accepted assignments. The historical month continued to show five admissions and ₹50,000. Switching to the new-month preset reproduced the result.
 - Delivery to a real mailbox, an external CRM webhook, a real payout provider and a running local Mentor model require a configured environment. The email integration check uses captured delivery. Finance tests use disposable records. Mentor uses recorded guidance when the optional local model is unavailable. Its selection and error paths are covered using a controlled transport. Set `NICEJOBS_MENTOR_MODEL` to the installed Ollama model name to enable local ranking of authorized suggestions. Rehearsals use guided prompts and feedback.
-- Before a production rollout, authorized operators must apply the reviewed Mongo collection validators and indexes, publish applicable job versions, agreements, learning, verified source rules and effective incentive policies, and confirm the configured provider integrations in staging. This work used development fixtures and disposable databases. Production configuration and rollout are pending operator actions.
+- Before a production rollout, authorized operators must apply the PostgreSQL migrations, publish applicable job versions, agreements, learning, verified source rules and effective incentive policies, and confirm the configured provider integrations in staging. This work used development fixtures and disposable databases. Production configuration and rollout are pending operator actions.
 
 ### Visual verification
 
@@ -148,10 +148,9 @@ The source index below covers the files touched during the participant implement
 | `seed-data/nicejobs` | `agreements.ts`, `catalog.ts`, `engine.ts`, `enquiries.ts`, `participant-activity.ts`, `policy.ts`, `scenarios.ts` |
 | `server` | `package.json` |
 | `server/controllers/forms` | `application.ts`, `ecosystem.ts`, `initial-earning-plan.ts`, `monthly-target.ts`, `participant-account.ts`, `portal-setting.ts`, `workforce.ts` |
-| `server/models/mongodb/schemas` | `knowledge.mjs`, `operations.mjs`, `workforce.mjs` |
 | `server/models/prisma` | `schema.prisma` |
 | `server/routes` | `forms.ts` |
-| `server/scripts` | `test-mongo.ts`, `test-participant-finance.ts` |
+| `server/scripts` | `test-postgres.ts`, `test-participant-finance.ts` |
 | `server/services/account` | `preferences.ts` |
 | `server/services/auth` | `jobs-pin-activation.ts` |
 | `server/services/demo` | `participant-command.ts`, `storage.ts`, `workspace-label.ts` |

@@ -1,11 +1,12 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(()=>({session:vi.fn(),portalSession:vi.fn(),portal:vi.fn(),headers:vi.fn(),budget:vi.fn(),preflight:vi.fn(),upload:vi.fn(),download:vi.fn()}));
+import { byteRangeResponse } from "@server/http/byte-range";
+const mocks = vi.hoisted(()=>({session:vi.fn(),portalSession:vi.fn(),portal:vi.fn(),headers:vi.fn(),budget:vi.fn(),preflight:vi.fn(),upload:vi.fn(),authorizeDownload:vi.fn(),storage:{configured:true,serve:vi.fn()}}));
 vi.mock("next/headers",()=>({headers:mocks.headers}));
 vi.mock("@server/services/auth/session",()=>({getSession:mocks.session}));
 vi.mock("@server/services/portals/session",()=>({getPortalSession:mocks.portalSession}));
 vi.mock("@server/services/portals/request",()=>({requestPortal:mocks.portal}));
 vi.mock("@server/services/security/rate-limit",()=>({consumeSecurityBudget:mocks.budget,securityKey:(type:string,id:string)=>type+":"+id,RateLimitError:class extends Error{}}));
-vi.mock("@server/services/nicejobs/content-files",()=>({contentFiles:{preflight:mocks.preflight,upload:mocks.upload,download:mocks.download}}));
+vi.mock("@server/services/nicejobs/content-files",()=>({contentFiles:{preflight:mocks.preflight,upload:mocks.upload,authorizeDownload:mocks.authorizeDownload,storage:mocks.storage}}));
 import { uploadContent,downloadContent } from "@server/services/nicejobs/content-handler";
 import { MAX_CONTENT_BYTES } from "@server/services/nicejobs/content-limits";
 import { validateContentFile } from "@server/services/nicejobs/content-validation";
@@ -16,11 +17,26 @@ beforeEach(()=>{
   mocks.headers.mockResolvedValue(new Headers({host:"localhost:3010",origin:"http://localhost:3010"}));
   mocks.session.mockResolvedValue({userId:"real-session-user"});mocks.portalSession.mockResolvedValue({userId:"portal-user"});mocks.portal.mockResolvedValue({site:{id:"jobs"}});mocks.preflight.mockResolvedValue(undefined);
   mocks.upload.mockResolvedValue({id:"private-file",filename:"lesson.png",mime:"image/png",mediaType:"IMAGE",bytes:4,uploaderUserId:"secret-actor",digest:"private-digest"});
-  mocks.download.mockResolvedValue({file:{filename:"lesson.png",mime:"image/png",mediaType:"IMAGE"},bytes:Buffer.from([1,2,3,4])});
+  mocks.authorizeDownload.mockResolvedValue({filename:"lesson.png",mime:"image/png",mediaType:"IMAGE"});
+  mocks.storage.configured = true;
+  mocks.storage.serve.mockImplementation((_file,headers,range)=>byteRangeResponse(new Uint8Array([1,2,3,4]),headers,range));
 });
 afterEach(()=>vi.unstubAllEnvs());
 const request=()=>new Request(url,{method:"POST",body:new Uint8Array([1,2,3,4]),headers:{"Content-Type":"image/png","x-file-name":"lesson.png","x-organization-id":"division","x-upload-key":crypto.randomUUID(),"x-user-id":"forged-user"}});
 describe("Private content HTTP boundaries",()=>{
+  it("reports temporarily unavailable for authorized uploads and downloads when R2 is unconfigured", async () => {
+    mocks.storage.configured = false;
+    const incoming = request();
+    const upload = await uploadContent(incoming, false);
+    const download = await downloadContent(new Request(url), "version", false);
+    for (const response of [upload, download]) {
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({error:"Private files are temporarily unavailable. Please try again later."});
+    }
+    expect(incoming.bodyUsed).toBe(false);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.storage.serve).not.toHaveBeenCalled();
+  });
   it("accepts a 250 MB PDF and validates the complete body", async () => {
     const part = Buffer.alloc(1024 ** 2);
     let parts = 0;
@@ -97,10 +113,10 @@ describe("Private content HTTP boundaries",()=>{
     expect((await downloadContent(new Request(url,{headers:{range:"bytes=1-2,3-4"}}),"version",false)).status).toBe(416);
   });
   it("does not inline PDFs or leak storage errors, and carries only a server-verified training reference",async()=>{
-    mocks.download.mockResolvedValue({file:{filename:"policy.pdf",mime:"application/pdf",mediaType:"PDF"},bytes:Buffer.from([1])});
+    mocks.authorizeDownload.mockResolvedValue({filename:"policy.pdf",mime:"application/pdf",mediaType:"PDF"});
     const response=await downloadContent(new Request(url+"?preview=true&applicationReference=reference"),"version",false);
-    expect(response.headers.get("content-disposition")).toContain("attachment");expect(mocks.download).toHaveBeenCalledWith("real-session-user","version",false,"reference");
-    mocks.download.mockRejectedValue(new Error("SECRET-STORAGE-PATH"));const failure=await downloadContent(new Request(url),"version",false);expect(failure.status).toBe(503);expect(await failure.text()).not.toContain("SECRET");
+    expect(response.headers.get("content-disposition")).toContain("attachment");expect(mocks.authorizeDownload).toHaveBeenCalledWith("real-session-user","version",false,"reference");
+    mocks.storage.serve.mockRejectedValue(new Error("SECRET-STORAGE-PATH"));const failure=await downloadContent(new Request(url),"version",false);expect(failure.status).toBe(503);expect(await failure.text()).not.toContain("SECRET");
   });
 });
 

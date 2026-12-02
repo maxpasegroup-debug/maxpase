@@ -28,11 +28,11 @@ describe("Nice Jobs OTP email", () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it("includes the invite route for a Director activation code", () => {
-    const invite = niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE" });
+  it.each(["https://nicejobs.online", "https://nicejobs-production.up.railway.app"])("links the Director activation code to %s", (origin) => {
+    const invite = niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE" }, origin);
     expect(invite.subject).toContain("Director");
-    expect(invite.text).toContain("https://nicejobs.online/activate?challenge=isolated-otp");
-    expect(invite.html).toContain("https://nicejobs.online/activate?challenge=isolated-otp");
+    expect(invite.text).toContain(origin + "/activate?challenge=isolated-otp");
+    expect(invite.html).toContain(origin + "/activate?challenge=isolated-otp");
     expect(invite.text).toContain(message.code);
   });
 
