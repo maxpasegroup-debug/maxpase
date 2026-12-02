@@ -18,12 +18,11 @@ import { assertJobsPinReady } from "@server/services/auth/jobs-pin";
 import { jobsPhoneInput, jobsPinInput } from "@server/services/auth/jobs-phone";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { clearJobsRegistrationProof, hasJobsRegistrationProof, setJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
-import { clearJobsIntroCompletion, hasJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
+import { clearJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
 
 export type PortalLoginState = { error?: string; contactConflict?: boolean; challengeId?: string; message?: string; complete?: boolean; pendingVerification?: boolean; deliveryPending?: boolean };
 export async function jobsPhoneSignupAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
-  if (!await hasJobsIntroCompletion()) return { error: "Please complete the NICEJOBS introduction before creating an account." };
   const local = developmentPinSignup();
   let registeredUserId: string | undefined;
   let destination = paths.login;

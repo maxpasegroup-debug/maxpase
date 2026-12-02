@@ -299,16 +299,12 @@ async function main() {
       const token = sessionCookie.slice("nice_jobs_session=".length);
       const { config } = await import("../config");
       assert.equal((await authenticationService.validate(token, config.AUTH_SECRET, "jobs"))?.userId, applicant.userId);
-      // Exercise local signup through the Express form, with a completed introduction.
+      // A new visitor can submit the signup form without an introduction cookie.
       Object.assign(process.env, { NODE_ENV: "development", NICEJOBS_DEV_SKIP_EMAIL_OTP: "true", NICEJOBS_EMAIL_AUTH_ENABLED: "false" });
-      const { requests, createContext } = await import("../http/context");
-      const { setJobsIntroCompletion } = await import("../services/auth/jobs-intro-proof");
-      const proof = createContext(new Headers());
-      await requests.run(proof, () => setJobsIntroCompletion(randomUUID(), "en"));
       const localContact = { country: "US", nationalNumber: "2025550178" };
       const localEmail = "local-signup@example.invalid";
       const signup = (overrides: Record<string, string> = {}, accept = "*/*") => internalForm(forms + "jobs-phone-signup", {
-        method: "POST", redirect: "manual", headers: { origin, accept, cookie: proof.outgoing.getSetCookie()[0].split(";")[0] },
+        method: "POST", redirect: "manual", headers: { origin, accept },
         body: new URLSearchParams({ ...localContact, displayName: "Local applicant", email: localEmail, pin, confirmPin: pin, acknowledge: "on", acceptLegal: "on", ...overrides })
       });
       const created = await signup({}, "application/json");

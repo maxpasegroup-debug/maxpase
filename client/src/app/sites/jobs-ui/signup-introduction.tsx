@@ -12,7 +12,6 @@ export function SignupIntroduction({ paths, localPinSignup, completed }: { paths
   if (!drawer) throw new Error("The signup introduction requires the account drawer");
 
   function continueToSignup() {
-    // Both steps live on /signup. A reload of the form checks the signed completion cookie.
     const url = new URL(window.location.href);
     url.searchParams.delete("intro");
     window.history.replaceState(null, "", url);

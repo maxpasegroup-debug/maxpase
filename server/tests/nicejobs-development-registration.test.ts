@@ -4,6 +4,8 @@ import { RateLimitError } from "@server/services/security/rate-limit";
 import { applicantAccess, ApplicantContactConflict, applicantPermissionKeys, createApplicantAccess } from "@server/services/nicejobs/applicant-access";
 import { jobsPhoneLoginAction, jobsPhoneSignupAction } from "@server/controllers/forms/portal";
 import { authenticationService } from "@server/services/auth/service";
+import { jobsEmailAuth } from "@server/services/auth/jobs-email-auth";
+import { hasJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
 import { createContext, requests } from "@server/http/context";
 import { hasJobsIntroCompletion, setJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
 
@@ -80,6 +82,39 @@ it("registers a development PIN applicant when the database has no signup setup"
   expect(db.product.upsert).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ slug: "nice-jobs", divisionId: career.id }) }));
   expect(db.permission.upsert.mock.calls.map(([query]) => query.create.key).sort()).toEqual([...applicantPermissionKeys].sort());
   expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobsPinHash: expect.stringMatching(/^\$argon2/) }) });
+});
+
+it("validates a direct production signup and starts email verification without an introduction cookie", async () => {
+  const { db, register } = fixture();
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("DEV_BOOTSTRAP_PASSWORD", undefined);
+  const origin = "https://nicejobs.online";
+  for (const [key, value] of Object.entries({
+    APP_ORIGIN: origin, AUTH_COOKIE_SECURE: "true", DATABASE_URL: "postgresql://localhost/registration_test",
+    AUTH_SECRET: "fixture-only-secret-for-signup-tests", NICEJOBS_EMAIL_AUTH_ENABLED: "true",
+    NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "fixture-only-email-api-key",
+    NICEJOBS_OTP_SECRET: "fixture-only-secret-for-email-code-tests"
+  })) vi.stubEnv(key, value);
+  const registration = vi.spyOn(applicantAccess, "register").mockImplementation(register);
+  const challengeId = crypto.randomUUID();
+  const delivery = vi.spyOn(jobsEmailAuth, "beginRegistration").mockResolvedValue({ challengeId });
+  try {
+    await requests.run(createContext(new Headers({ host: "nicejobs.online", origin })), async () => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ ...input, acknowledge: "on" })) form.set(key, value);
+      form.set("email", "invalid");
+      expect((await jobsPhoneSignupAction({}, form)).error).toContain("Check your name, country, phone and email.");
+      expect(delivery).not.toHaveBeenCalled();
+      form.set("email", input.email);
+      expect(await jobsPhoneSignupAction({}, form)).toMatchObject({ pendingVerification: true, challengeId });
+      expect(delivery).toHaveBeenCalledWith("user");
+      expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobsPinHash: null }) });
+      expect(await hasJobsRegistrationProof(challengeId)).toBe(true);
+    });
+  } finally {
+    registration.mockRestore();
+    delivery.mockRestore();
+  }
 });
 
 it("keeps a completed introduction valid for retry after the PostgreSQL connection times out", async () => {

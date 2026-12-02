@@ -1,7 +1,9 @@
 import { renderToString } from "react-dom/server";
+import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Signup from "@server/views/sites/[site]/signup/page";
 import { SignupIntroduction } from "@client/app/sites/jobs-ui/signup-introduction";
+import { Introduction } from "@client/app/sites/jobs-ui/start-now";
 import { ApplicantPhoneSignupForm } from "@client/app/sites/[site]/signup/phone-form";
 
 const paths = { home: "/sites/jobs", login: "/sites/jobs/login", signup: "/sites/jobs/signup" };
@@ -17,7 +19,10 @@ vi.mock("@client/app/sites/jobs-ui/account-drawer", () => ({
 const entry = (intro?: string) => Signup({ params: Promise.resolve({ site: "jobs" }), searchParams: Promise.resolve({ intro }) });
 
 describe("signup drawer entry", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    proof.mockReset();
+    vi.unstubAllEnvs();
+  });
 
   it.each([
     ["development", "true", true],
@@ -27,7 +32,7 @@ describe("signup drawer entry", () => {
     vi.stubEnv("NODE_ENV", mode);
     vi.stubEnv("NICEJOBS_DEV_SKIP_EMAIL_OTP", flag);
     vi.stubEnv("DATABASE_URL", "postgresql://cluster.example.invalid/nicejobs");
-    proof.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    proof.mockResolvedValueOnce(false);
     expect((await entry("1")).props.localPinSignup).toBe(expected);
     expect((await entry()).props.localPinSignup).toBe(expected);
   });
@@ -37,11 +42,21 @@ describe("signup drawer entry", () => {
     expect(page.type).toBe(SignupIntroduction);
     const html = renderToString(page);
     expect(html).toContain("Choose your language");
+    expect(html).toMatch(/<a\b[^>]*href="\/sites\/jobs\/signup"[^>]*>Skip introduction/);
     for (const code of ["en", "ml", "ta", "hi", "kn"]) {
       const option = html.match(new RegExp(`<option\\b[^>]*value="${code}"[^>]*>`))?.[0];
       expect(option).toBeDefined();
       expect(option).not.toContain("disabled");
     }
+  });
+
+  it("offers a direct signup link in the pending production drawer before choosing a language", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const html = renderToString(createElement(Introduction, {
+      signup: "/signup", selectedLanguage: "", setSelectedLanguage: vi.fn(), languageMenuOpen: false,
+      setLanguageMenuOpen: vi.fn(), onClose: vi.fn(), saving: false, setSaving: vi.fn()
+    }));
+    expect(html).toMatch(/<a\b[^>]*href="\/signup"[^>]*>Skip introduction/);
   });
 
   it("uses the completion cookie to restore the account form on refresh", async () => {
@@ -50,9 +65,13 @@ describe("signup drawer entry", () => {
     expect(restored.type).toBe(SignupIntroduction);
     expect(restored.props.completed).toBe(true);
     expect(renderToString(restored)).toContain('name="displayName"');
-    proof.mockResolvedValueOnce(true);
-    expect((await entry()).type).toBe(ApplicantPhoneSignupForm);
-    proof.mockResolvedValueOnce(false);
-    await expect(entry()).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/signup?intro=1") });
+  });
+
+  it("opens the production account form directly without playback", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const page = await entry();
+    expect(page.type).toBe(ApplicantPhoneSignupForm);
+    expect(renderToString(page)).toContain('name="displayName"');
+    expect(proof).not.toHaveBeenCalled();
   });
 });

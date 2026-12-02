@@ -270,6 +270,7 @@
 .introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
 .introDialog :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 2px; }
 .introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--accent); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
+.introSkip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
 .introDialog video { display: block; width: 100%; max-height: 44svh; border-radius: 14px; background: #171220; }
 .introCarousel { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 15px; background: #181322; }
 .introSlide { object-fit: cover; }
@@ -297,12 +298,9 @@
 .playbackControls .playToggle { width: 52px; height: 52px; background: var(--nj-button); color: white; }
 .playbackControls .playToggle:hover { background: var(--nj-button-hover); }
 .playbackControls :disabled { opacity: .58; cursor: default; }
-.pendingContinue { position: relative; isolation: isolate; overflow: hidden; }
-.pendingFill { position: absolute; z-index: -1; inset: 0 auto 0 0; background: var(--nj-tint); transition: width .2s linear; }
 .videoError { padding: 10px 12px; border-radius: 8px; color: #912946; background: #fff0f3; }
 @media (prefers-reduced-motion: reduce) {
   .waveIcon[data-playing="true"] path { animation: none; }
-  .pendingFill { transition: none; }
 }
 
 

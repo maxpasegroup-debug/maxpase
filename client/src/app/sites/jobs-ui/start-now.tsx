@@ -3,7 +3,7 @@ import { Feedback } from "@client/components/ui/feedback";
 import { useCsrf } from "@client/components/ui/csrf";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { MotionPanel } from "@client/components/ui/view-motion";
-import { PendingLabel } from "@client/components/ui/pending-label";
+import { LinkButton } from "@client/components/ui/link-button";
 import { IntroductionSkeleton } from "@client/components/ui/loading-skeleton";
 import { Skeleton, Progress, Button } from "@client/components/ui/primitives";
 import { introductionCatalog, startIntroduction, updateIntroduction } from "@server/view-actions/ssr-function";
@@ -76,7 +76,6 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
   const starting = useRef<AbortController | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [catalogState, setCatalogState] = useState<"loading" | "ready" | "failed">("loading");
-  const [canSkip, setCanSkip] = useState(false);
   const [items, setItems] = useState<Recording[]>([]), [active, setActive] = useState<Introduction | null>(null), [duration, setDuration] = useState(0), [position, setPosition] = useState(0), [playing, setPlaying] = useState(false), [complete, setComplete] = useState(false), [error, setError] = useState("");
   const [loadingPlayer, setLoadingPlayer] = useState(false);
   const panel = loadingPlayer ? "starting" : active ? (complete ? "complete" : "playing") : "languages";
@@ -91,7 +90,7 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
       return order(a.code) - order(b.code) || a.englishName.localeCompare(b.englishName);
     });
   const selectedUnavailable = Boolean(selectedLanguage) && catalogState === "ready" && !items.some(item => item.languageCode === selectedLanguage);
-  const report = useCallback((status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED" | "SKIPPED", position: number) => {
+  const report = useCallback((status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED", position: number) => {
     const task = queue.current.then(async () => {
       const signal = AbortSignal.timeout(sessionRequestTimeout);
       const result = await whileOpen(updateIntroduction(csrf, status, position), signal);
@@ -139,7 +138,7 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
       const mediaPath = `${base}/intro-media/${encodeURIComponent(recording.languageCode)}`;
       setActive({ ...recording, durationSeconds: session.durationSeconds, mediaUrl: mediaPath + "/media",
         thumbnailUrl: recording.hasThumbnail ? mediaPath + "/thumbnail" : "/images/nice-jobs-hero-v2.webp" });
-      sessionOpen.current = true; setCanSkip(session.canSkip); setBuffering(false); setSpeed(1); setPosition(0); setDuration(session.durationSeconds); setComplete(false);
+      sessionOpen.current = true; setBuffering(false); setSpeed(1); setPosition(0); setDuration(session.durationSeconds); setComplete(false);
     } catch (cause) {
       if (visit === generation.current) {
         setError(controller.signal.aborted ? "The introduction took too long to start. Press Continue to try again."
@@ -179,7 +178,7 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
     media.playbackRate = speed === 1 ? 2 : 1;
     setSpeed(media.playbackRate);
   }
-  async function finish(status: "SKIPPED" | "ENDED") {
+  async function finish() {
     if (finishing.current || !sessionOpen.current) return;
     finishing.current = true;
     setSaving(true);
@@ -187,12 +186,12 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
     const media = currentMedia();
     media?.pause();
     try {
-      const result = await report(status, media?.currentTime ?? 0);
-      if (!result.complete) throw new Error("Unable to unlock signup. Replay the introduction and try again.");
+      const result = await report("ENDED", media?.currentTime ?? 0);
+      if (!result.complete) throw new Error("Could not save introduction progress. You can skip to create your account.");
       sessionOpen.current = false;
       setComplete(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to unlock signup. Replay the introduction and try again.");
+      setError(cause instanceof Error ? cause.message : "Could not save introduction progress. You can skip to create your account.");
     } finally {
       finishing.current = false;
       setSaving(false);
@@ -212,7 +211,7 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
     onPlaying: () => setBuffering(false),
     onWaiting: () => setBuffering(true),
     onPause: () => { setPlaying(false); setBuffering(false); },
-    onEnded: () => void finish("ENDED"),
+    onEnded: () => void finish(),
     onError: () => { setBuffering(false); setError("This introduction could not load. Please try again."); }
   };
   return <div className={styles.introDialog}>
@@ -225,6 +224,8 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
           setActive(null); setPlaying(false); setComplete(false); setError("");
         }} aria-label="Choose another language"><ArrowLeft size={16}/> {active.languageName}</Button>}
         <h2 className={styles.modalTitle} lang={active?.languageCode}>{active ? active.title : "Choose your language"}</h2>
+        {!complete && <LinkButton href={signup} replace scroll={false} variant="bordered" className={styles.introSkip}
+          endContent={<SkipForward size={16} aria-hidden="true" />}>Skip introduction</LinkButton>}
       </div>
       <Button isIconOnly type="button" aria-label="Close introduction" isDisabled={saving} onPress={onClose}><X size={20}/></Button>
     </header>
@@ -275,15 +276,10 @@ export function Introduction({ signup, selectedLanguage, setSelectedLanguage, la
           <Button isIconOnly type="button" onClick={() => seek(-10)} aria-label="Back 10 seconds" title="Back 10 seconds"><Rewind aria-hidden="true"/></Button>
           <Button isIconOnly type="button" className={styles.playToggle} onClick={() => void togglePlayback()} aria-label={playing ? "Pause playback" : "Play introduction"} title={playing ? "Pause playback" : "Play introduction"}>{playing ? <Pause aria-hidden="true"/> : <Play aria-hidden="true"/>}</Button>
           <Button isIconOnly type="button" onClick={() => seek(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds"><FastForward aria-hidden="true"/></Button>
-          {canSkip && <Button isIconOnly type="button" aria-label="Skip introduction" title="Skip introduction" onClick={() => void finish("SKIPPED")}><SkipForward aria-hidden="true"/></Button>}
         </fieldset>}
-        <div className={styles.playerActions}>
-          {complete ? <Button type="button" color="primary" onPress={onContinue} className={styles.introContinue}>I’m Ready — Continue to Application <ArrowRight size={18}/></Button>
-            : <Button type="button" className={`${styles.introContinue} ${styles.pendingContinue}`} isDisabled aria-busy={saving}>
-              <span className={styles.pendingFill} style={{ width: `${Math.min(100, position / (duration || 1) * 100)}%` }} aria-hidden="true" />
-              <span>{saving ? "Saving…" : "Continue"}</span>{saving ? <PendingLabel /> : <ArrowRight size={16}/>}
-            </Button>}
-        </div>
+        {complete && <div className={styles.playerActions}>
+          <Button type="button" color="primary" onPress={onContinue} className={styles.introContinue}>I’m Ready — Continue to Application <ArrowRight size={18}/></Button>
+        </div>}
         <IntroAnimation src="/images/introduction-footer.lottie" className={styles.introFooterAnimation} />
       </>}
     </MotionPanel>
