@@ -1,33 +1,66 @@
-import { ChevronDown } from "lucide-react";
-import { trendRangeLabel } from "./trend-range-label";
+"use client";
+
+import { useChartCursor } from "./use-chart-cursor";
+import { ChevronDown, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { reportDate, trendRangeLabel } from "./trend-range-label";
 import styles from "./director-dashboard.module.css";
 
 const numbers = new Intl.NumberFormat("en-IN");
-const shortDate = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", timeZone: "UTC" });
 const percent = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 1 });
 
 type Bucket = { from: string; to: string; count: number };
 
-export function ActivityBars({ buckets, title, scope, measure }: { buckets: Bucket[]; title: string; scope: string; measure: string }) {
-  if (!buckets.length) return null;
+function WeeklyChange({ current, previous }: { current: number; previous: number }) {
+  const change = current - previous;
+  const Icon = change > 0 ? TrendingUp : change < 0 ? TrendingDown : Minus;
+  const direction = change > 0 ? "up" : change < 0 ? "down" : "steady";
+  const amount = previous ? percent.format(Math.abs(change / previous)) : numbers.format(Math.abs(change));
+  const label = change ? (change > 0 ? "Up " : "Down ") + amount : "No change";
+  return <div className={styles.comparison}>
+    <span data-direction={direction}><Icon size={14} aria-hidden="true" />{label}</span>
+    <small>vs. previous 7 days</small>
+  </div>;
+}
+
+export function ActivityBars({ buckets, title, scope, measure, weekly = false }: {
+  buckets: Bucket[]; title: string; scope: string; measure: string; weekly?: boolean;
+}) {
+  const cursor = useChartCursor(buckets.length);
+  const last = buckets.length - 1;
+  if (last < 0) return null;
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
   const peak = Math.max(0, ...buckets.map(b => b.count));
   const step = Math.max(1, Math.ceil(peak / 4));
   const top = step * Math.min(4, Math.max(1, Math.ceil(peak / step)));
   const ticks = Array.from({ length: 1 + top / step }, (_, index) => top - index * step);
-  const labelEvery = Math.max(1, Math.ceil((buckets.length - 1) / 5));
+  const labelEvery = Math.max(1, Math.ceil(last / 5));
+  const { index, selected } = cursor;
+  const bucket = buckets[index];
+  const detail = trendRangeLabel(bucket.from, bucket.to) + " · " + numbers.format(bucket.count) + " " + measure;
+
   return <section className={styles.barPanel} aria-labelledby="activity-bars-title">
     <header className={styles.chartHeading}><div><h2 id="activity-bars-title">{title}</h2><p>{scope}</p></div></header>
+    <div className={styles.barSummary}>
+      <div><strong>{numbers.format(weekly ? buckets[last].count : total)}</strong>
+        <span>{weekly ? "in the last 7 days" : "in this period"}</span></div>
+      {weekly && last > 0 && <WeeklyChange current={buckets[last].count} previous={buckets[last - 1].count}/>}
+    </div>
     <div className={styles.barChart}>
       <div className={styles.barScale} aria-hidden="true">{ticks.map(tick => <span key={tick}>{numbers.format(tick)}</span>)}</div>
-      <div className={styles.barPlot} role="img" aria-label={title + ". " + numbers.format(total) + " " + measure + " across the displayed periods. Exact values are available under View data."}>
+      <div className={styles.barPlot} {...cursor.controls} aria-label={title + " by period"} aria-valuetext={detail}>
         <div className={styles.barsGrid} aria-hidden="true">{ticks.map(tick => <i key={tick}/>)}</div>
-        {buckets.map(b => <span className={styles.barSlot} key={b.from} title={trendRangeLabel(b.from, b.to) + " · " + numbers.format(b.count) + " " + measure}>
-          {b.count > 0 && <i style={{ height: b.count * 100 / top + "%" }}/>}</span>)}
-        {peak === 0 && <span className={styles.chartEmpty}>No {measure} in this period</span>}
+        {buckets.map((b, i) => <span className={styles.barSlot} key={b.from} data-active={selected === i} aria-hidden="true"
+          onPointerEnter={() => cursor.select(i)} onPointerDown={() => cursor.select(i)}>
+          <i data-zero={b.count === 0} style={{ height: b.count > 0 ? b.count * 100 / top + "%" : undefined }}/>
+        </span>)}
+        {peak === 0 && selected === null && <span className={styles.chartEmpty}>No {measure} in this period</span>}
+        {selected !== null && <div aria-hidden="true" className={styles.barTooltip}
+          style={{ left: Math.max(22, Math.min(78, (index + .5) / buckets.length * 100)) + "%" }}>
+          <span>{trendRangeLabel(bucket.from, bucket.to)}</span><strong>{numbers.format(bucket.count)} {measure}</strong>
+        </div>}
       </div>
       <div className={styles.barAxis} aria-hidden="true">{buckets.map((b, i) =>
-        <span key={b.from}>{i % labelEvery === 0 || i === buckets.length - 1 ? shortDate.format(new Date(b.to)) : ""}</span>)}</div>
+        <span key={b.from}>{i % labelEvery === 0 || i === last ? reportDate(b.to, "short") : ""}</span>)}</div>
     </div>
     <details className={styles.barData}><summary>View data <ChevronDown size={14} aria-hidden="true"/></summary>
       <div><table><caption>{title} by period (UTC)</caption><thead><tr><th scope="col">Period</th><th scope="col">Count</th></tr></thead>
@@ -45,19 +78,19 @@ export function AssignmentGauge({ active, total, opportunity }: { active: number
     <header className={styles.chartHeading}><div><h2 id="assignment-activity-title">Assignment activity</h2><p>{opportunity}</p></div></header>
     <div className={styles.gaugeBody}>
       <div className={styles.gauge}>
-        <svg viewBox="0 0 300 159" aria-hidden="true" fill="none">
-          <path d="M 9 150 A 141 141 0 0 1 291 150" className={styles.arcTrack}/>
-          {ratio !== null && ratio > 0 && <path d="M 9 150 A 141 141 0 0 1 291 150" className={styles.arcValue} pathLength="100"
-            strokeDasharray={String(100 * ratio) + " 100"}/>}
+        <svg viewBox="0 0 144 144" aria-hidden="true" fill="none">
+          <circle cx="72" cy="72" r="61" className={styles.arcTrack}/>
+          {ratio !== null && ratio > 0 && <circle cx="72" cy="72" r="61" className={styles.arcValue}
+            transform="rotate(-90 72 72)" pathLength="100" strokeDasharray={String(100 * ratio) + " 100"}/>}
         </svg>
-        <div className={styles.gaugeValue}><strong>{percentage}</strong><span>Active assignments</span></div>
+        <div className={styles.gaugeValue}><strong>{percentage}</strong><span>Active</span></div>
       </div>
-      <p>{total ? "Total includes prepared, suspended and ended assignments." : "No assignments in this scope."}</p>
+      <dl className={styles.gaugeLegend}>
+        <div><dt>Total</dt><dd>{numbers.format(total)}</dd></div>
+        <div><dt>Active</dt><dd>{numbers.format(active)}</dd></div>
+        <div><dt>Other statuses</dt><dd>{numbers.format(total - active)}</dd></div>
+      </dl>
     </div>
-    <dl className={styles.gaugeFooter}>
-      <div><dt>Total</dt><dd>{numbers.format(total)}</dd></div>
-      <div><dt>Active</dt><dd>{numbers.format(active)}</dd></div>
-      <div><dt>Other statuses</dt><dd>{numbers.format(total - active)}</dd></div>
-    </dl>
+    <p className={styles.gaugeNote}>{total ? "Total includes prepared, suspended and ended assignments." : "No assignments in this scope."}</p>
   </section>;
 }

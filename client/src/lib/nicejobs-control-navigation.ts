@@ -13,7 +13,7 @@ export const niceJobsControlGroups = [
   },
   {
     key: "companies",
-    label: "Companies",
+    label: "Companies and brands",
     entries: [
       [
         "founder-companies",

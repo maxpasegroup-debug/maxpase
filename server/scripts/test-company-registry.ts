@@ -12,6 +12,7 @@ export async function checkCompanyRegistryEdits(db: PrismaClient, directorId: st
   const scope = { companyId, divisionId };
   const read = () => registry.companyRegistry(directorId, scope);
   const write = (command: Record<string, unknown>) => registry.updateRegistry(directorId, { ...scope, ...command });
+  const createBrand = { kind: "create-brand", name: "Registry Test Studio", website: "https://studio.example.invalid", description: "Career Hub studio." };
   const actor = await db.user.findUniqueOrThrow({ where: { id: directorId } });
   const company = await db.organization.findUniqueOrThrow({ where: { id: companyId }, include: { company: true } });
   assert.ok(company.company);
@@ -19,6 +20,7 @@ export async function checkCompanyRegistryEdits(db: PrismaClient, directorId: st
   const before = await read();
   assert.equal(before.profile, null);
   assert.equal(before.brands.find(b => b.id === brandId)?.canEdit, false);
+  assert.equal(before.canCreateBrand, false);
 
   const role = await db.role.create({ data: { name: "Company profile editor fixture", key: "registry-profile-test", organizationId: companyId } });
   const membership = await db.membership.upsert({
@@ -40,6 +42,8 @@ export async function checkCompanyRegistryEdits(db: PrismaClient, directorId: st
   const card = reader.brands.find(b => b.id === brandId);
   assert.ok(card);
   assert.equal(card.canEdit, false);
+  assert.equal(reader.canCreateBrand, false);
+  await assert.rejects(write(createBrand));
 
   const expectedDetails = { displayName: "Career Hub Operations", legalName: "Career Hub Company Limited", shortName: "Career Hub",
     companyType: "Private limited", country: "India", region: "Kerala", description: "Manages the Career Hub participant programmes." };
@@ -69,10 +73,12 @@ export async function checkCompanyRegistryEdits(db: PrismaClient, directorId: st
   await grant("brand.manage");
   const full = await read();
   assert.ok(full.profile?.canEdit);
+  assert.ok(full.canCreateBrand);
   const brand = full.brands.find(row => row.id === brandId);
   assert.ok(brand?.canEdit);
   await revoke("brand.manage");
   await assert.rejects(write({ ...brandDetails, expected: brand.expected }), /editing is unavailable/i);
+  await assert.rejects(write(createBrand));
   await grant("brand.manage");
   const hiddenBrand = await db.brand.create({ data: { organizationId: companyId, name: "Other division", slug: "registry-hidden" } });
   await db.product.create({ data: { organizationId: companyId, divisionId: otherDivisionId, name: "Other division product", slug: "registry-hidden-product", brandId: hiddenBrand.id } });
@@ -85,6 +91,24 @@ export async function checkCompanyRegistryEdits(db: PrismaClient, directorId: st
   const grantInOtherDivision = { roleId: otherRole.id, permissionId: commandPermission.id };
   await db.rolePermission.upsert({ where: { roleId_permissionId: grantInOtherDivision }, create: grantInOtherDivision, update: {} });
   const otherScope = await registry.companyRegistry(directorId, { companyId, divisionId: otherDivisionId });
+  assert.equal(otherScope.canCreateBrand, false);
+  await assert.rejects(write({ ...createBrand, divisionId: otherDivisionId }));
+  await assert.rejects(write({ ...createBrand, companyId: foreign.id }));
+  await assert.rejects(write({ ...createBrand, name: "   " }));
+  await assert.rejects(write({ ...createBrand, website: "ftp://files.example.invalid" }));
+  await assert.rejects(write({ ...createBrand, parentBrandId: foreignBrand.id }));
+  assert.equal(await db.brand.count({ where: { name: createBrand.name } }), 0);
+  const attempts = await Promise.allSettled([write(createBrand), write(createBrand)]);
+  assert.equal(attempts.filter(attempt => attempt.status === "fulfilled").length, 1);
+  await assert.rejects(write({ ...createBrand, name: createBrand.name.toUpperCase() }), /name is unavailable/i);
+  const created = await db.brand.findFirstOrThrow({ where: { organizationId: companyId, name: createBrand.name } });
+  assert.ok(created.slug);
+  assert.equal(created.website, createBrand.website);
+  assert.equal(created.description, createBrand.description);
+  assert.equal(created.status, "ACTIVE");
+  assert.ok((await read()).brands.find(b => b.id === created.id)?.canEdit);
+  assert(!(await registry.companyRegistry(directorId, { companyId, divisionId: otherDivisionId })).brands.some(b => b.id === created.id));
+  assert.equal(await db.auditEvent.count({ where: { organizationId: companyId, actorUserId: directorId, entityId: created.id, action: "nicejobs.registry.brand.created", result: "SUCCESS" } }), 1);
   const otherBrand = otherScope.brands.find(b => b.id === hiddenBrand.id);
   assert.ok(otherBrand?.canEdit);
   await assert.rejects(write({ ...brandDetails, expected: otherBrand.expected, brandId: hiddenBrand.id }), /Brand unavailable/i);

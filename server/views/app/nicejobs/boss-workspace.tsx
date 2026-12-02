@@ -1,4 +1,6 @@
-import workspaceStyles from "./management-workspace.module.css";
+import workspaceStyles from "@client/app/app/nicejobs/admin-management.module.css";
+import { Suspense } from "react";
+import { AdminWorkspaceBoundary, AdminWorkspaceLoading, AdminWorkspaceNotice } from "@client/app/app/nicejobs/admin-workspace-state";
 import { SupportRequests } from "./support-requests";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
@@ -8,6 +10,7 @@ import { AccessError } from "@server/services/authorization/engine";
 import { ZodError } from "zod";
 import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
 import { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
+import { adminWorkspaceTools } from "@server/services/nicejobs/admin-workspace-tools";
 import { resolveControlWorkspace, niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { NiceJobsWorkspace } from "./workspace";
 import { ApplicationWorkspace } from "./application-workspace";
@@ -51,14 +54,24 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const assistance = ["office-admin", "workforce-command", "boss-system","training-management"].includes(view) ? await niceJobsControlPanel.assistance(userId, scope,view==="training-management") : null;
     const props = { userId, realm, base, query: { ...scopedQuery, view, control: "boss", ...(view === "content-management" && nav.divisionId ? { organizationId: nav.divisionId } : {}) } };
     const introMedia = view === "intro-video" ? await niceJobsIntroMedia.listForBoss(userId) : null;
-    const directorData = view === "office-admin" && realm === "jobs" ? await workforceCommandCenter.executiveOverview(
-      userId, scope.divisionId ? { divisionId: scope.divisionId } : {}, { from: query.registrationFrom, to: query.registrationTo, opportunity: query.opportunity },
-    ) : null;
     const allowedHref = (destination: string) => nav.groups.some(g => g.entries.some(e => e.view === destination)) ? href(destination) : undefined;
+    const [directorData, hasUnreadNotifications] = await Promise.all([
+      view === "office-admin" && realm === "jobs" ? workforceCommandCenter.executiveOverview(
+        userId, scope.divisionId ? { divisionId: scope.divisionId } : {}, { from: query.registrationFrom, to: query.registrationTo, opportunity: query.opportunity },
+      ) : null,
+      realm === "jobs" && allowedHref("admin-notifications")
+        ? adminWorkspaceTools.notifications(userId, { ...scope, companyId: nav.companyId, read: "unread" })
+          .then(inbox => inbox.records.length > 0)
+          .catch((error: unknown) => {
+            if (!(error instanceof AccessError)) console.warn("Nice Jobs admin unread indicator unavailable");
+            return false;
+          })
+        : false,
+    ]);
     const companiesHref = allowedHref("founder-companies");
     const productsHref = allowedHref("founder-programmes");
     const setupHref = allowedHref("job-setup");
-    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard groups={nav.groups} base={base} query={scopedQuery} data={directorData} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
+    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard accountName={accountName} groups={nav.groups} base={base} query={scopedQuery} data={directorData} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
       : view === "founder-companies" ? <CompanyRegistry realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} setupHref={setupHref} />
       : view === "founder-programmes" ? <ProductRegistry data={await niceJobsControlPanel.productRegistry(userId, scope)} companiesHref={companiesHref} setupHref={setupHref} />
       : view === "job-setup" ? <BossJobSetup userId={userId} realm={realm} base={base} companiesHref={companiesHref} productsHref={productsHref} /> : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
@@ -84,7 +97,15 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>{content}
       {assistance && !(realm === "jobs" && view === "office-admin") && (assistance.state === "AVAILABLE" ? <BossSia realm={realm} base={base} companyId={nav.companyId} divisionId={nav.divisionId} requestKey={randomUUID()} training={view==="training-management"} /> : <p>TARA preparation: {assistance.state.replaceAll("_", " ").toLowerCase()}. Existing human workflows remain available.</p>)}
     </div>;
-    if (realm === "jobs") return <DirectorWorkspaceShell accountName={accountName} accountEmail={accountEmail} accountRole={accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>{controlContent}</DirectorWorkspaceShell>;
+    if (realm === "jobs") {
+      const title = current.entries.find(entry => entry.view === view)?.label ?? current.label;
+      return <DirectorWorkspaceShell hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
+        accountRole={accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
+        <AdminWorkspaceBoundary key={view} title={title}>
+          <Suspense fallback={<AdminWorkspaceLoading/>}>{controlContent}</Suspense>
+        </AdminWorkspaceBoundary>
+      </DirectorWorkspaceShell>;
+    }
     return <div className="nj-boss-panel"><Anchor className="nj-boss-skip" href="#nicejobs-control-content">Skip to workspace</Anchor><header className="nj-boss-heading"><p>AIRA Career Hub</p><h1>{realm === "jobs" ? "NICEJOBS Director workspace" : "Nice Jobs control panel"}</h1><p>{nav.company} / {nav.division}</p></header>
       <nav className="nj-boss-groups" aria-label="Nice Jobs control sections">{nav.groups.map(g => { const Icon = icons[g.key as keyof typeof icons]; return <Link key={g.key} href={href(g.entries[0].view)} aria-current={g.key === group ? "page" : undefined}><Icon size={20} aria-hidden="true" />{g.label}</Link>; })}</nav>
       <nav className="nj-boss-subnav" aria-label={`${current.label} workspaces`}>{current.entries.map(entry => <Link key={entry.view} href={href(entry.view)} aria-current={entry.view === view ? "page" : undefined}>{entry.label}</Link>)}</nav>
@@ -95,10 +116,15 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     if (error instanceof ZodError && error.issues.some(issue => issue.path[0] === "opportunity")) {
       const target = new URL(niceJobsControlHref(base, requested === "admin-reports" ? requested : "office-admin", scope), "https://nicejobs.local");
       for (const key of ["registrationFrom", "registrationTo"]) if (typeof query[key] === "string") target.searchParams.set(key, query[key]);
+      if (realm === "jobs") return <AdminWorkspaceNotice title="Opportunity filter unavailable" message="Choose an opportunity from the dashboard." href={target.pathname + target.search + "#opportunity-metrics"} action="Show all opportunities"/>;
       return <section className="nj-workspace"><h1>Opportunity filter unavailable</h1><p>Choose an opportunity from the dashboard.</p>
         <Link href={target.pathname + target.search + "#opportunity-metrics"}>Show all opportunities</Link></section>;
     }
-    if (error instanceof AccessError || error instanceof ZodError || error instanceof NiceJobsUnavailable) return <section className="nj-workspace"><h1>Nice Jobs control panel</h1><Feedback tone="danger">{error instanceof ZodError ? "These scope filters are invalid." : error instanceof NiceJobsUnavailable ? "Career Hub configuration is unavailable." : "This management scope is not authorized for your account."}</Feedback><Link href={base}>Return to your gateway</Link></section>;
+    if (error instanceof AccessError || error instanceof ZodError || error instanceof NiceJobsUnavailable) {
+      const message = error instanceof ZodError ? "These scope filters are invalid." : error instanceof NiceJobsUnavailable ? "Career Hub configuration is unavailable." : "This management scope is not authorized for your account.";
+      if (realm === "jobs") return <AdminWorkspaceNotice title="Nice Jobs control panel" message={message} href={base} action="Return to your gateway"/>;
+      return <section className="nj-workspace"><h1>Nice Jobs control panel</h1><Feedback tone="danger">{message}</Feedback><Link href={base}>Return to your gateway</Link></section>;
+    }
     throw error;
   }
 }

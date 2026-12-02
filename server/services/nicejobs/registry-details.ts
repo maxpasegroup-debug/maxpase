@@ -1,4 +1,5 @@
 import type { Brand, CompanyProfile, Organization, Prisma, PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { AccessError } from "@server/services/authorization/engine";
 import { buildAuditEventData } from "@server/services/audit/audit-service";
@@ -17,17 +18,30 @@ export class RegistryConflictError extends NiceJobsError {
 }
 const id = z.string().min(1).max(200);
 const scopeInput = z.object({ companyId: id.optional(), divisionId: id.optional() }).strict();
-const editScope = { companyId: id, divisionId: id.optional(), expected: z.string().min(1).max(100) };
+const registryTarget = { companyId: id, divisionId: id.optional() };
+const editScope = { ...registryTarget, expected: z.string().min(1).max(100) };
 const optionalText = (max: number) => plainText(max).nullable().optional().transform(value => value === "" ? null : value);
 const website = z.string().trim().max(2048).refine(
   value => !value || (/^https?:\/\//i.test(value) && !/\s/u.test(value) && navigationHref(value) !== undefined),
   "Enter a valid HTTP or HTTPS website address."
 ).nullable().optional().transform(value => value === "" ? null : value);
+const brandFields = { name: plainText(160, 1), description: optionalText(2000), website };
 const editInput = z.discriminatedUnion("kind", [
   z.object({ ...editScope, kind: z.literal("company"), displayName: plainText(160, 1), legalName: optionalText(160), shortName: optionalText(160), companyType: optionalText(160), country: optionalText(160), region: optionalText(160), description: optionalText(2000) }).strict(),
-  z.object({ ...editScope, kind: z.literal("brand"), brandId: id, name: plainText(160, 1), description: optionalText(2000), website }).strict()
+  z.object({ ...editScope, kind: z.literal("brand"), brandId: id, ...brandFields }).strict(),
+  z.object({ ...registryTarget, kind: z.literal("create-brand"), ...brandFields }).strict()
 ]);
 
+async function requireAvailableBrandName(db: Prisma.TransactionClient, companyId: string, name: string, editingId?: string) {
+  // Serialize registry creates and renames under the same company before checking its names.
+  await db.$queryRaw`SELECT id FROM "Organization" WHERE id = ${companyId} FOR UPDATE`;
+  const [existing] = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "Brand"
+    WHERE "organizationId" = ${companyId} AND lower(name) = lower(${name})
+      AND id IS DISTINCT FROM ${editingId ?? null}
+    LIMIT 1`;
+  if (existing) throw new NiceJobsError("That brand name is unavailable. Choose another name.");
+}
 function companyVersion(org: Organization, profile: CompanyProfile) {
   return `${org.updatedAt.toISOString()}|${profile.updatedAt.toISOString()}`;
 }
@@ -35,7 +49,7 @@ function nextTimestamp(previous: Date) { return new Date(Math.max(Date.now(), pr
 function changes(current: CompanyProfile | Brand, fields: Record<string, string | null | undefined>) {
   return Object.fromEntries(Object.entries(fields).filter(([key, value]) => value !== undefined && current[key as keyof typeof current] !== value)) as Record<string, string | null>;
 }
-const brandSelect = { id: true, name: true, description: true, website: true, status: true, updatedAt: true } as const;
+const brandSelect = { id: true, name: true, slug: true, metadata: true, description: true, website: true, status: true, updatedAt: true } as const;
 
 export function createRegistryDetails(client: PrismaClient) {
   async function registryScope(db: Prisma.TransactionClient, userId: string, scope: z.infer<typeof scopeInput>) {
@@ -43,11 +57,18 @@ export function createRegistryDetails(client: PrismaClient) {
     if (scope.companyId && scope.companyId !== b.company.id) throw new AccessError("Company unavailable");
     const ids = managementDivisionIds(b.ctx, b.company.id, scope.divisionId, "nicejobs.command.read");
     if (!ids.length) throw new AccessError("Company registry unavailable");
-    const has = (key: string) => b.ctx.organizationIds(key).includes(b.company.id);
+    const has = (key: string, orgId = b.company.id) => b.ctx.organizationIds(key).includes(orgId);
     const readBrand = has("brand.read"), readCompany = has("company.read");
     const manageBrand = readBrand && has("brand.manage"), manageCompany = readCompany && has("company.manage");
+    const careerId = b.product.division!.id;
+    const careerVisible = ids.includes(careerId);
+    const readCareerBrand = careerVisible && (readBrand || has("brand.read", careerId));
+    const manageCareerBrand = careerVisible && (manageBrand || (has("brand.read", careerId) && has("brand.manage", careerId)));
+    // A standalone registry entry has no product link to determine which division owns it.
+    const careerMarker = JSON.stringify({ niceJobsRegistryDivisionId: careerId });
+    const isCareerBrand = (row: Pick<Brand, "slug" | "metadata">) => row.slug === "nice-jobs" || row.metadata === careerMarker;
     let editor = false;
-    if (manageBrand || manageCompany) {
+    if (manageBrand || manageCareerBrand || manageCompany) {
       try {
         const actor = await requirePortalAccess(db, userId, "jobs");
         if (!actor.directorAppointment) await createBossService(client).authority(userId, db);
@@ -55,10 +76,15 @@ export function createRegistryDetails(client: PrismaClient) {
       } catch (error) { if (!(error instanceof AccessError)) throw error; }
     }
     const where: Prisma.BrandWhereInput = { organizationId: b.company.id, OR: [
-      { slug: { in: ids.includes(b.product.division!.id) ? ["nice-jobs"] : [] } },
+      { slug: { in: careerVisible ? ["nice-jobs"] : [] } },
+      ...(readCareerBrand ? [{ metadata: careerMarker }] : []),
       ...(readBrand ? [{ products: { some: { organizationId: b.company.id, divisionId: { in: ids } } } }] : [])
     ] };
-    return { b, where, readBrand, readCompany, editBrand: editor && manageBrand, editCompany: editor && manageCompany };
+    return { b, where, readCompany, editCompany: editor && manageCompany, careerMarker, careerId,
+      canCreateBrand: editor && manageCareerBrand,
+      canReadBrand: (row: Pick<Brand, "slug" | "metadata">) => readBrand || (readCareerBrand && isCareerBrand(row)),
+      canEditBrand: (row: Pick<Brand, "slug" | "metadata" | "status">) =>
+        editor && row.status !== "ARCHIVED" && (manageBrand || (manageCareerBrand && isCareerBrand(row))) };
   }
 
   async function companyRegistry(userId: string, raw: unknown = {}) {
@@ -67,10 +93,10 @@ export function createRegistryDetails(client: PrismaClient) {
     const rows = await boundedRead(take => client.brand.findMany({ where: scope.where, select: brandSelect, orderBy: [{ name: "asc" }, { id: "asc" }], take }));
     const profile = b.company.company!;
     const { displayName, legalName, shortName, companyType, country, region, description } = profile;
-    return { company: b.company.name, companyId: b.company.id,
+    return { company: b.company.name, companyId: b.company.id, canCreateBrand: scope.canCreateBrand,
       profile: scope.readCompany ? { displayName, legalName, shortName, companyType, country, region, description, canEdit: scope.editCompany, expected: companyVersion(b.company, profile) } : null,
-      brands: rows.map(row => ({ id: row.id, name: row.name, status: row.status, description: scope.readBrand ? row.description : null, website: scope.readBrand ? row.website : null,
-        canEdit: scope.editBrand && row.status !== "ARCHIVED", expected: row.updatedAt.toISOString() })) };
+      brands: rows.map(row => ({ id: row.id, name: row.name, status: row.status, description: scope.canReadBrand(row) ? row.description : null, website: scope.canReadBrand(row) ? row.website : null,
+        canEdit: scope.canEditBrand(row), expected: row.updatedAt.toISOString() })) };
   }
 
   async function updateRegistry(userId: string, raw: unknown) {
@@ -79,6 +105,15 @@ export function createRegistryDetails(client: PrismaClient) {
       await client.$transaction(async db => {
         const scope = await registryScope(db, userId, input);
         const { company, personId } = scope.b;
+        if (input.kind === "create-brand") {
+          if (!scope.canCreateBrand) throw new AccessError("Brand creation is unavailable.");
+          const { name, description, website } = input;
+          await requireAvailableBrandName(db, company.id, name);
+          const brand = await db.brand.create({ data: { organizationId: company.id, name, slug: "nicejobs-brand-" + randomUUID(), description, website, metadata: scope.careerMarker }, select: { id: true } });
+          await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: userId, actorPersonId: personId, organizationId: company.id,
+            action: "nicejobs.registry.brand.created", entityId: brand.id, entityType: "Brand", result: "SUCCESS", metadata: { divisionId: scope.careerId } }) });
+          return;
+        }
         let entityId: string, patch: Record<string, string | null>;
         if (input.kind === "company") {
           if (!scope.editCompany) throw new AccessError("Company editing is unavailable.");
@@ -97,13 +132,14 @@ export function createRegistryDetails(client: PrismaClient) {
           }
           entityId = profile.id;
         } else {
-          if (!scope.editBrand) throw new AccessError("Brand editing is unavailable.");
           const brand = await db.brand.findFirst({ where: { ...scope.where, id: input.brandId, status: { not: "ARCHIVED" } } });
           if (!brand) throw new AccessError("Brand unavailable.");
+          if (!scope.canEditBrand(brand)) throw new AccessError("Brand editing is unavailable.");
           if (brand.updatedAt.toISOString() !== input.expected) throw new RegistryConflictError();
           const { name, website, description } = input;
           patch = changes(brand, { name, website, description });
           if (!Object.keys(patch).length) return;
+          if ("name" in patch) await requireAvailableBrandName(db, company.id, name, brand.id);
           const saved = await db.brand.updateMany({ where: { id: brand.id, organizationId: company.id, updatedAt: brand.updatedAt }, data: { ...patch, updatedAt: nextTimestamp(brand.updatedAt) } });
           if (!saved.count) throw new RegistryConflictError();
           entityId = brand.id;

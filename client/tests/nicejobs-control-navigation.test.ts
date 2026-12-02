@@ -20,7 +20,7 @@ describe("Nice Jobs focused management navigation", () => {
     expect(resolve("worker-detail")).toBeNull();
   });
   it("groups existing lifecycle work in nine sections without manufacturing capabilities", () => {
-    expect(niceJobsControlGroups.map(g => g.label)).toEqual(["Office Admin", "Companies", "Products & Programmes", "Resources", "Opportunities", "Incentives", "Participants", "Admissions", "Reports"]);
+    expect(niceJobsControlGroups.map(g => g.label)).toEqual(["Office Admin", "Companies and brands", "Products & Programmes", "Resources", "Opportunities", "Incentives", "Participants", "Admissions", "Reports"]);
     for (const g of niceJobsControlGroups) for (const [, , ...permissions] of g.entries) {
       for (const permission of permissions) expect(workforcePermissions.some(p => p.key === permission)).toBe(true);
     }

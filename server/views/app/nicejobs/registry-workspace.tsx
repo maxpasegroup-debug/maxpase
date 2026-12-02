@@ -1,10 +1,18 @@
-import { RegistryCard, type RegistryField } from "@client/app/app/nicejobs/registry-card";
+import { BrandRegistryHeading, RegistryCard, type RegistryField } from "@client/app/app/nicejobs/registry-card";
 import styles from "@client/app/app/nicejobs/registry-card.module.css";
 import { Link } from "@client/components/ui/navigation";
 import type { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
 
 type CompanyData = Awaited<ReturnType<typeof niceJobsControlPanel.companyRegistry>>;
 type ProductData = Awaited<ReturnType<typeof niceJobsControlPanel.productRegistry>>;
+
+function brandFields(brand?: CompanyData["brands"][number]): RegistryField[] {
+  return [
+    { name: "name", label: "Brand name", value: brand?.name ?? null, required: true },
+    { name: "website", label: "Website", value: brand?.website ?? null, type: "url" },
+    { name: "description", label: "Description", value: brand?.description ?? null, type: "textarea" },
+  ];
+}
 
 export function CompanyRegistry({ data, realm, divisionId, productsHref, setupHref }: {
   data: CompanyData; realm: string; divisionId?: string; productsHref?: string; setupHref?: string;
@@ -26,14 +34,12 @@ export function CompanyRegistry({ data, realm, divisionId, productsHref, setupHr
       <RegistryCard kind="company" title={profile?.displayName ?? data.company} fields={fields} scope={scope}
         expected={profile?.canEdit ? profile.expected : null}/>
     </section>
-    <section aria-labelledby="registry-brands"><h2 id="registry-brands">Brands</h2>
+    <section aria-labelledby="registry-brands">
+      <BrandRegistryHeading key={JSON.stringify([data.companyId, divisionId])} scope={scope} canCreate={data.canCreateBrand}
+        fields={brandFields()}/>
       {data.brands.length ? <ul className={styles.list}>{data.brands.map(brand => <li key={brand.id}>
         <RegistryCard kind="brand" title={brand.name} status={brand.status} scope={{ ...scope, brandId: brand.id }}
-          expected={brand.canEdit ? brand.expected : null} fields={[
-            { name: "name", label: "Brand name", value: brand.name, required: true },
-            { name: "website", label: "Website", value: brand.website, type: "url" },
-            { name: "description", label: "Description", value: brand.description, type: "textarea" },
-          ]}/>
+          expected={brand.canEdit ? brand.expected : null} fields={brandFields(brand)}/>
       </li>)}</ul> : <p>No brands are visible in this scope.</p>}
     </section>
     {(productsHref || setupHref) && <nav className={styles.links} aria-label="Related workspaces">

@@ -4,11 +4,10 @@ import { useState } from "react";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "@client/components/ui/navigation";
 import { Button } from "@client/components/ui/primitives";
+import { reportDate } from "./trend-range-label";
 import styles from "./director-dashboard.module.css";
 
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const dateLabel = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 export function DashboardCalendar({ from, to, today, reportHref }: { from: string; to: string; today: string; reportHref: string }) {
@@ -41,7 +40,7 @@ export function DashboardCalendar({ from, to, today, reportHref }: { from: strin
     <div className={styles.calendarBody}>
       <div className={styles.monthNav}>
         <Button isIconOnly size="sm" variant="light" aria-label="Previous month" isDisabled={month === "0000-01-01"} onPress={() => changeMonth(-1)}><ChevronLeft size={16} /></Button>
-        <strong aria-live="polite">{monthLabel.format(first)}</strong>
+        <strong aria-live="polite">{reportDate(month, "month")}</strong>
         <Button isIconOnly size="sm" variant="light" aria-label="Next month" isDisabled={currentMonth} onPress={() => changeMonth(1)}><ChevronRight size={16} /></Button>
       </div>
       <div className={styles.calendarGrid}>
@@ -54,7 +53,7 @@ export function DashboardCalendar({ from, to, today, reportHref }: { from: strin
           if (iso > today) return <span key={i} className={styles.futureDay}>{day}</span>;
           return <Link key={i} href={report(iso, iso)} prefetch={false} className={styles.day}
             data-in-range={iso >= from && iso <= to} data-boundary={iso === from || iso === to} aria-current={iso === today ? "date" : undefined}
-            aria-label={"View trends for " + dateLabel.format(date)}>{day}</Link>;
+            aria-label={"View trends for " + reportDate(iso, "long")}>{day}</Link>;
         })}
       </div>
     </div>

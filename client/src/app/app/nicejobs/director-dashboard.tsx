@@ -1,8 +1,9 @@
 import { Anchor, Link } from "@client/components/ui/navigation";
+import type { ReactNode } from "react";
 import { randomUUID } from "node:crypto";
-import { ChevronDown, ChevronRight, Wallet } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, CircleAlert, FileBarChart2, Wallet } from "lucide-react";
 import { BriefcaseBusiness, CalendarDays, CircleDollarSign, LibraryBig, GraduationCap, PlayCircle, ClipboardCheck, RefreshCw, Sparkles, UsersRound, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
-import { niceJobsControlHref, niceJobsControlRecordHref } from "@client/lib/nicejobs-control-navigation";
+import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities, type LaunchOpportunityCode } from "@server/services/nicejobs/in-house-opportunity";
 import { StatementDownload } from "@server/views/app/nicejobs/statement-download";
 import { adminReportCsv, dashboardReportRows } from "@server/services/nicejobs/admin-report";
@@ -26,16 +27,40 @@ type Group = { key: string; label: string; entries: Entry[] };
 type Assistance = { state: "AVAILABLE" | "NOT_CONFIGURED" | "NOT_AUTHORIZED"; siaId: string | null; organizationId: string };
 type DashboardMetric = { key: string; label: string; Icon: typeof UsersRound; tone: string; value: string | string[]; note: string; href: string | null };
 
-function MetricCards({ metrics, label, compact = false, featured = false, children }: { metrics: DashboardMetric[]; label: string; compact?: boolean; featured?: boolean; children?: React.ReactNode }) {
-  return <div className={featured ? styles.featuredMetrics : compact ? styles.metricGrid : styles.snapshotGrid} role="group" aria-label={label}>{metrics.map(metric => {
-    const Icon = metric.Icon;
-    const content = <><span className={styles.metricIcon} data-tone={metric.tone}><Icon size={featured ? 23 : 18} strokeWidth={1.7} aria-hidden="true" /></span>
-      <span className={styles.metricCopy}><small>{metric.label}</small><strong>{Array.isArray(metric.value)
-        ? metric.value.map(amount => <span className={styles.currencyAmount} key={amount}>{amount}</span>)
-        : metric.value}</strong><em>{metric.note}</em></span></>;
+function MetricReading({ metric }: { metric: DashboardMetric }) {
+  const Icon = metric.Icon;
+  return <><span className={styles.metricIcon} data-tone={metric.tone}><Icon size={18} strokeWidth={1.7} aria-hidden="true" /></span>
+    <span className={styles.metricCopy}><small>{metric.label}</small><strong>{Array.isArray(metric.value)
+      ? metric.value.map(amount => <span className={styles.currencyAmount} key={amount}>{amount}</span>)
+      : metric.value}</strong><em>{metric.note}</em></span></>;
+}
+
+function MetricCards({ metrics, label, featured = false }: { metrics: DashboardMetric[]; label: string; featured?: boolean }) {
+  return <div className={featured ? styles.featuredMetrics : styles.snapshotGrid} role="group" aria-label={label}>{metrics.map(metric => {
+    const content = <><MetricReading metric={metric}/>
+      {featured && metric.href && <ArrowUpRight className={styles.metricArrow} size={15} aria-hidden="true" />}</>;
     return metric.href ? <Link className={styles.metric} key={metric.key} href={metric.href}>{content}</Link>
       : <div className={styles.metric} key={metric.key}>{content}</div>;
-  })}{children}</div>;
+  })}</div>;
+}
+
+type OpportunityMetric = DashboardMetric & ({ action: string } | { href: null; action?: never });
+
+function OpportunityMetricCards({ metrics, children }: { metrics: OpportunityMetric[]; children: ReactNode }) {
+  const summaries = metrics.filter(metric => !metric.href);
+  const links = metrics.flatMap(metric => metric.href ? [
+    <Link className={styles.opportunityLink} href={metric.href} key={metric.key} prefetch={false}>
+      <MetricReading metric={metric}/>
+      <span className={styles.metricAction}>{metric.action}<ArrowRight size={16} aria-hidden="true"/></span>
+    </Link>,
+  ] : []);
+  return <div className={styles.opportunityBody} role="group" aria-label="Opportunity metrics">
+    {summaries.length > 0 && <div className={styles.opportunitySummary}>
+      {summaries.map(metric => <div key={metric.key} className={styles.opportunityStat}><MetricReading metric={metric}/></div>)}
+    </div>}
+    {links.length > 0 && <div className={styles.opportunityLinks}>{links}</div>}
+    {children}
+  </div>;
 }
 
 const financeQueueLabels = [
@@ -62,10 +87,10 @@ function FinanceAttentionCard({ counts, queueHref }: {
     counts.exceptions === null ? null : numbers.format(counts.exceptions) + " failed",
   ].filter(Boolean).join(" · ");
   return <details className={styles.financeCard} id="financial-operations">
-    <summary className={styles.metric}>
+    <summary>
       <span className={styles.metricIcon} data-tone={pending || counts.exceptions ? "gold" : "blue"}><Wallet size={18} aria-hidden="true" /></span>
       <span className={styles.metricCopy}><small>Failed or pending financial operations</small><strong>{numbers.format(pending + (counts.exceptions ?? 0))}</strong><em>{note}</em></span>
-      <ChevronDown className={styles.financeChevron} size={15} aria-hidden="true" />
+      <span className={styles.queueAction}><span className={styles.showQueues}>Show queues</span><span className={styles.hideQueues}>Hide queues</span><ChevronDown size={16} aria-hidden="true" /></span>
     </summary>
     <ul aria-label="Finance queues">{queues.map(queue => <li key={queue.kind}>{queue.href
       ? <Link href={queue.href} prefetch={false}><span>{queue.label}</span><b>{numbers.format(queue.count)}</b><ChevronRight size={14} aria-hidden="true" /></Link>
@@ -115,7 +140,7 @@ function dashboardMoney(amount: bigint | string, code: string) {
 
 export { DirectorWorkspaceShell } from "./director-workspace-shell";
 
-export function DirectorDashboard({ groups, base, query, data, assistance, realm, division }: { groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; assistance: Assistance; realm: string; division: string }) {
+export function DirectorDashboard({ groups, base, query, data, assistance, realm, division, accountName }: { accountName?: string; groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; assistance: Assistance; realm: string; division: string }) {
   const hasView = (view: string) => groups.some(group => group.entries.some(entry => entry.view === view));
   const actionHref = (view: string) => {
     const target = new URL(niceJobsControlHref(base, view, query), "https://nicejobs.local");
@@ -159,34 +184,34 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
   function financeQueueHref(kind: keyof NonNullable<typeof financeAttention>) {
     return filteredCardHref("finance-" + kind, { financeAttention: kind === "exceptions" ? "failed" : "pending" });
   }
-  const opportunityMetrics = [
+  const opportunityMetrics: OpportunityMetric[] = [
     ...(activeParticipants === null ? [] : [{ key: "activeParticipants", label: "Active participants", Icon: UsersRound, tone: "mint",
       value: numbers.format(activeParticipants), note: "Each person counts once", href: null }]),
     ...(onboardingCompletions === null ? [] : [{ key: "onboardingCompletions", label: "Onboarding completions", Icon: GraduationCap, tone: "violet",
       value: numbers.format(onboardingCompletions), note: "Approved enrollments · All dates", href: null }]),
     ...(workers ? [{ key: "workers", label: "Opportunity assignments", Icon: UsersRound, tone: "blue", ...displayCount(data, "workers"),
-      href: workers.href && hasView("active-workforce") ? niceJobsControlRecordHref(base, workers.href, data.companyId) : null }] : []),
+      action: "View assignments", href: workers.href && hasView("active-workforce") ? niceJobsControlRecordHref(base, workers.href, data.companyId) : null }] : []),
     ...data.outcomes.comparison.flatMap(({ code, name, role, activePeople }) => {
       if (activePeople === null || (data.opportunity && code !== data.opportunity)) return [];
       return [{ key: code, label: `Active ${role}s`, Icon: BadgeCheck, tone: "mint", value: numbers.format(activePeople),
         note: name + " · Unique people", href: null }];
     }),
     ...(enquiriesGenerated === null ? [] : [{ key: "enquiries", label: "Enquiries generated", Icon: MessagesSquare, tone: "blue", value: numbers.format(enquiriesGenerated),
-      note: "Participant-created leads · All dates", href: filteredCardHref("lead-pool", { enquiriesAt: data.asOf.toISOString() }) }]),
+      note: "Participant-created leads · All dates", action: "View enquiries", href: filteredCardHref("lead-pool", { enquiriesAt: data.asOf.toISOString() }) }]),
     ...(incentiveLiabilities === null ? [] : [{ key: "incentiveLiabilities", label: "Cumulative incentive liabilities", Icon: Wallet, tone: "violet",
       value: incentiveLiabilities.length ? incentiveLiabilities.map(row => dashboardMoney(row.amountMinor, row.currency)) : "0",
       note: !incentiveLiabilities.length ? "No posted wallet entries"
         : incentiveLiabilities.every(row => row.amountMinor === "0") ? "No outstanding balance" : "Posted incentives still owed",
-      href: filteredCardHref("finance-wallets", { incentiveLiabilities: "1" }) }]),
+      action: "View wallets", href: filteredCardHref("finance-wallets", { incentiveLiabilities: "1" }) }]),
     ...(approvedPayouts === null ? [] : [{ key: "approvedPayouts", label: "Approved payouts", Icon: CircleDollarSign, tone: "mint",
       value: numbers.format(approvedPayouts.reduce((sum, row) => sum + row._count._all, 0)),
       note: approvedPayouts.map(row => {
         const amount = row._sum.amountMinor;
         if (amount === null) return row.currency + " total unavailable";
         return dashboardMoney(amount, row.currency);
-      }).join(" · ") || "No approved payout requests", href: filteredCardHref("finance-payouts", { approvedPayoutsAt: data.asOf.toISOString() }) }]),
-    ...(pending === null ? [] : [{ key: "pendingAdmissions", label: "Admissions pending verification", Icon: ListChecks, tone: "gold", value: numbers.format(pending), note: "Currently awaiting review", href: filteredCardHref("admissions", { status: "PENDING_VERIFICATION", admissionQueue: "pending" }) }]),
-    ...(eligible === null ? [] : [{ key: "eligibleAdmissions", label: "Verified eligible admissions", Icon: BadgeCheck, tone: "violet", value: numbers.format(eligible), note: "Currently eligible · All dates", href: "#verified-admissions-trend" }]),
+      }).join(" · ") || "No approved payout requests", action: "View payouts", href: filteredCardHref("finance-payouts", { approvedPayoutsAt: data.asOf.toISOString() }) }]),
+    ...(pending === null ? [] : [{ key: "pendingAdmissions", label: "Admissions pending verification", Icon: ListChecks, tone: "gold", value: numbers.format(pending), note: "Currently awaiting review", action: "Review admissions", href: filteredCardHref("admissions", { status: "PENDING_VERIFICATION", admissionQueue: "pending" }) }]),
+    ...(eligible === null ? [] : [{ key: "eligibleAdmissions", label: "Verified eligible admissions", Icon: BadgeCheck, tone: "violet", value: numbers.format(eligible), note: "Currently eligible · All dates", action: "View admissions trend", href: admissionTrend ? "#verified-admissions-trend" : null }]),
   ];
   const reportPeriod = dashboardPeriod({ from: query.registrationFrom, to: query.registrationTo }, data.asOf);
   const reportHref = new URL(actionHref("admin-reports"), "https://nicejobs.local");
@@ -195,13 +220,19 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
     reportHref.searchParams.set("registrationTo", reportPeriod.to);
   }
   if (data.opportunity) reportHref.searchParams.set("opportunity", data.opportunity);
-  const featured = [metrics.find(metric => metric.key === "registered"), metrics.find(metric => metric.key === "opportunities")]
-    .filter((metric): metric is typeof metrics[number] => Boolean(metric && metric.value !== "—"));
-  const remaining = metrics.filter(metric => !featured.includes(metric));
+  const headlineKeys = ["registered", "activeParticipants", "opportunities", "pendingAdmissions"];
+  const allMetrics = [...metrics, ...opportunityMetrics];
+  const featured = headlineKeys.flatMap(key => {
+    const metric = allMetrics.find(item => item.key === key && item.value !== "—");
+    return metric ? [metric] : [];
+  });
+  const featuredKeys = new Set(featured.map(metric => metric.key));
+  const remaining = metrics.filter(metric => !featuredKeys.has(metric.key));
+  const opportunityDetails = opportunityMetrics.filter(metric => !featuredKeys.has(metric.key));
   const active = data.metrics.find(metric => metric.key === "active" && metric.state === "AVAILABLE");
   const assigned = workers?.value, activeAssignments = active?.value;
   const hasAssignments = assigned != null && activeAssignments != null && activeAssignments <= assigned;
-  const bars = registration ? <ActivityBars title="Weekly registrations" scope="Last 6 weeks · Career Hub" measure="registrations" buckets={registration.recentWeeks}/>
+  const bars = registration ? <ActivityBars title="Weekly registrations" scope="Last 6 weeks · Career Hub" measure="registrations" weekly buckets={registration.recentWeeks}/>
     : admissionTrend ? <ActivityBars title="Verified admissions" scope={trendRangeLabel(admissionTrend.from, admissionTrend.to) + " · " + opportunityName} measure="eligible admissions" buckets={admissionTrend.buckets}/>
     : analytics.mission ? <ActivityBars title="Mission completions" scope={trendRangeLabel(analytics.from, analytics.to) + " · " + opportunityName} measure="mission completions" buckets={analytics.mission.buckets.map(b => ({ ...b, count: b.completions }))}/>
     : null;
@@ -212,12 +243,14 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
   const actions = quickActions.filter(action => hasView(action.view));
   const today = data.asOf.toISOString().slice(0, 10);
   const updated = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(data.asOf);
-  return <section className={styles.dashboard}>
+  return <section className={styles.dashboard} aria-labelledby="executive-dashboard-title">
     <header className={styles.pageHeader}>
-      <div><h1>Executive dashboard</h1><p>{division}<span aria-hidden="true"> · </span><time dateTime={today}>
-        {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(data.asOf)}</time></p></div>
+      <div><h1 id="executive-dashboard-title">Executive dashboard</h1>
+        <p>Welcome back{accountName ? ", " + accountName : ""}. <span>{division}</span><span aria-hidden="true"> · </span><time dateTime={today}>
+          {new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(data.asOf)}</time></p>
+      </div>
       <div className={styles.pageActions}>
-        {hasView("admin-reports") && <Link className={styles.refresh} prefetch={false} href={reportHref.pathname + reportHref.search}>Reports</Link>}
+        {hasView("admin-reports") && <Link className={styles.refresh} prefetch={false} href={reportHref.pathname + reportHref.search}><FileBarChart2 size={15} aria-hidden="true"/> Reports</Link>}
         <StatementDownload filename={"nicejobs-dashboard-" + reportPeriod.from + "-" + reportPeriod.to + ".csv"}
           rows={adminReportCsv(data, dashboardReportRows(data, true), reportPeriod, data.opportunity)} label="Export CSV" />
         <Anchor className={styles.refresh} href={dashboardHref(data.opportunity)}><RefreshCw size={14} aria-hidden="true" /> Refresh</Anchor>
@@ -227,13 +260,38 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
         })}</DashboardActions>}
       </div>
     </header>
-    {(featured.length > 0 || bars || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && (featured.length || bars))}>
-      {(featured.length > 0 || bars) && <div className={styles.overviewPrimary}>
-        {featured.length > 0 && <MetricCards metrics={featured} label="Dashboard highlights" featured/>}
-        {bars}
-      </div>}
-      {secondary}
+    {featured.length > 0 && <MetricCards metrics={featured} label="Dashboard highlights" featured/>}
+    {(bars || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && bars)}>
+      {bars}{secondary}
     </div>}
+    {data.appeals.length > 0 && <section className={styles.panel}>
+      <header className={styles.panelHeading}><h2>Appeals awaiting your review</h2></header><ul className={styles.activityList}>{data.appeals.map(appeal =>
+        <li key={appeal.reference}><Link href={actionHref("applications") + "&reference=" + encodeURIComponent(appeal.reference)}>{appeal.title} · {appeal.applicationId ?? appeal.reference}</Link></li>)}</ul>
+    </section>}
+    <div className={styles.bottomGrid}>
+      <section className={styles.panel}><header className={styles.panelHeading}><h2><Activity size={17} aria-hidden="true" /> Recent activity</h2>{hasView("admin-audit") && <Link href={actionHref("admin-audit")}>View all <ArrowRight size={14} /></Link>}</header>
+        {!data.activity ? <p className={styles.empty}>Activity history is unavailable for this role.</p> : data.activity.length ? <ul className={styles.activityList}>{data.activity.map(item =>
+          <li key={item.id}><span className={styles.activityIcon}><Layers3 size={16} aria-hidden="true" /></span><span className={styles.listCopy}><strong>{humanAction(item.action)}</strong><small>{item.entityType}</small></span>
+          <time dateTime={item.createdAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(item.createdAt)} UTC</time></li>)}</ul> : <div className={styles.taskEmpty}><span><Activity size={21} aria-hidden="true" /></span><strong>No recent NiceJobs activity.</strong></div>}
+      </section>
+      <section className={styles.panel}><header className={styles.panelHeading}><h2><CalendarDays size={17} aria-hidden="true" /> Upcoming tasks</h2>{hasView("training-management") && <Link href={actionHref("training-management")}>Open tasks <ArrowRight size={14} /></Link>}</header>
+        {data.upcomingTasks === null ? <p className={styles.empty}>Task details are unavailable for this role.</p> : data.upcomingTasks.length ? <ul className={styles.activityList}>{data.upcomingTasks.map(task =>
+          <li key={task.id}><ArrowDownRight size={16} aria-hidden="true" /><Link href={niceJobsControlHref(base, "worker-detail", query) + `&assignmentId=${encodeURIComponent(task.niceJobsAssignmentId ?? "")}`}>{task.title}</Link>
+          <time dateTime={task.dueDate?.toISOString()}>{task.dueDate ? new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", timeZone: "UTC" }).format(task.dueDate) : "Scheduled"}</time></li>)}</ul>
+        : <div className={styles.taskEmpty}><span><CalendarDays size={22} aria-hidden="true" /></span><strong>No upcoming tasks</strong><p>No tasks are due in the next seven days.</p></div>}
+      </section>
+    </div>
+    {data.items.length > 0 && <section className={styles.panel} aria-labelledby="attention-title">
+      <header className={styles.panelHeading}><h2 id="attention-title"><CircleAlert size={17} aria-hidden="true"/>Needs attention</h2></header>
+      <ul className={styles.activityList}>{data.items.map(item => {
+        const view = new URL(item.href, "https://nicejobs.local").searchParams.get("view");
+        const href = view && hasView(niceJobsSidebarView(view)) ? niceJobsControlRecordHref(base, item.href, data.companyId) : null;
+        return <li key={item.kind + item.id}>
+          <span className={styles.listCopy}>{href ? <Link href={href}>{item.title}</Link> : <strong>{item.title}</strong>}<small>{item.detail}</small></span>
+          {item.dueAt && <time dateTime={item.dueAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(item.dueAt)}</time>}
+        </li>;
+      })}</ul>
+    </section>}
     {trendRange && <DashboardTrends registration={registration} admissions={admissionTrend} additionalRange={additionalRange} today={today} base={base}
       resetHref={dashboardHref(data.opportunity, false)} opportunity={data.opportunity} hasFilter={hasFilter} companyId={data.companyId} divisionId={data.divisionId}
       opportunityName={opportunityName} />}
@@ -253,30 +311,13 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
               prefetch={false}>{option.name}</Link>)}
         </nav>
       </header>
-      <MetricCards metrics={opportunityMetrics} label="Opportunity metrics" compact>
+      <OpportunityMetricCards metrics={opportunityDetails.length ? opportunityDetails : opportunityMetrics}>
         {financeAttention && <FinanceAttentionCard counts={financeAttention} queueHref={financeQueueHref} />}
-      </MetricCards>
+      </OpportunityMetricCards>
     </section>}
     {hasAssignments && funnel}
     <WorkforceAnalytics data={data.outcomes.analytics} opportunity={opportunityName} />
     <OpportunityComparison partners={data.outcomes.comparison} partnerHref={dashboardHref} />
-    {data.appeals.length > 0 && <section className={styles.panel}>
-      <header className={styles.panelHeading}><h2>Appeals awaiting your review</h2></header><ul className={styles.activityList}>{data.appeals.map(appeal =>
-        <li key={appeal.reference}><Link href={actionHref("applications") + "&reference=" + encodeURIComponent(appeal.reference)}>{appeal.title} · {appeal.applicationId ?? appeal.reference}</Link></li>)}</ul>
-    </section>}
-    <div className={styles.bottomGrid}>
-      <section className={styles.panel}><header className={styles.panelHeading}><h2><Activity size={17} aria-hidden="true" /> Recent activity</h2>{hasView("admin-audit") && <Link href={actionHref("admin-audit")}>View all <ArrowRight size={14} /></Link>}</header>
-        {!data.activity ? <p className={styles.empty}>Activity history is unavailable for this role.</p> : data.activity.length ? <ul className={styles.activityList}>{data.activity.map(item =>
-          <li key={item.id}><span className={styles.activityIcon}><Layers3 size={16} aria-hidden="true" /></span><span className={styles.listCopy}><strong>{humanAction(item.action)}</strong><small>{item.entityType}</small></span>
-          <time dateTime={item.createdAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(item.createdAt)} UTC</time></li>)}</ul> : <p className={styles.empty}>No recent NiceJobs activity.</p>}
-      </section>
-      <section className={styles.panel}><header className={styles.panelHeading}><h2><CalendarDays size={17} aria-hidden="true" /> Upcoming tasks</h2>{hasView("training-management") && <Link href={actionHref("training-management")}>Open tasks <ArrowRight size={14} /></Link>}</header>
-        {data.upcomingTasks === null ? <p className={styles.empty}>Task details are unavailable for this role.</p> : data.upcomingTasks.length ? <ul className={styles.activityList}>{data.upcomingTasks.map(task =>
-          <li key={task.id}><ArrowDownRight size={16} aria-hidden="true" /><Link href={niceJobsControlHref(base, "worker-detail", query) + `&assignmentId=${encodeURIComponent(task.niceJobsAssignmentId ?? "")}`}>{task.title}</Link>
-          <time dateTime={task.dueDate?.toISOString()}>{task.dueDate ? new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", timeZone: "UTC" }).format(task.dueDate) : "Scheduled"}</time></li>)}</ul>
-        : <div className={styles.taskEmpty}><span><CalendarDays size={22} aria-hidden="true" /></span><strong>No upcoming tasks</strong><p>No tasks are due in the next seven days.</p></div>}
-      </section>
-    </div>
     <section className={styles.assistance} aria-label="NICEJOBS AI assistance"><Sparkles size={18} aria-hidden="true" />
       <div><strong>AI operations support</strong><p>{assistance.state === "AVAILABLE" ? "Review your authorized operations data." : "AI assistance is unavailable in this workspace."}</p></div>
       {assistance.state === "AVAILABLE" && <BossSia realm={realm} base={base} companyId={data.companyId} divisionId={data.divisionId} requestKey={randomUUID()} />}

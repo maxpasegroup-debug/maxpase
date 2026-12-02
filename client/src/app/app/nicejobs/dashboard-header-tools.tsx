@@ -66,7 +66,7 @@ export function DashboardHeaderTools({ base, name, email, language, notification
       </Button></DropdownTrigger>
       <DropdownMenu aria-label={copy.account} items={accountItems} classNames={{ base: styles.account, list: styles.menuList }} itemClasses={{ base: styles.menuItem, title: styles.menuTitle }}
         topContent={<div className={styles.identity}><span aria-hidden="true" className={styles.avatar}>{initials || <UserRound size={21} />}</span><div><strong>{name}</strong><span>{email}</span></div></div>}>
-        {({ key, label, Icon }) => <DropdownItem key={key} textValue={label}
+        {({ key, label, Icon }) => <DropdownItem key={key}
           {...(key === "worker-profile" && { as: NextLink, onNavigate: (event: { preventDefault(): void }) => {
             event.preventDefault();
             openProfile();

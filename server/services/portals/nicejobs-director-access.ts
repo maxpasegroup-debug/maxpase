@@ -1,17 +1,20 @@
 import { hasStaffWorkspaceCapabilities } from "@server/services/skillcity/staff-roles";
 import { niceJobsPortalAdminRole } from "@server/services/authorization/nicejobs-staff";
+import { isLocalPinAdmin } from "@server/services/auth/local-admin-pin";
 
 export function isActiveNiceJobsDirectorIdentity(input: {
+  userId?: string;
   personStatus: string | null | undefined;
   userStatus: string | null | undefined;
   emailVerifiedAt: Date | null | undefined;
   phoneVerifiedAt: Date | null | undefined;
   personMetadata: string | null | undefined;
 }) {
-  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE" || !input.emailVerifiedAt) return false;
+  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE") return false;
   try {
     const metadata = JSON.parse(input.personMetadata ?? "{}");
-    return metadata.authenticationRealm === "jobs" && metadata.identitySource === "HR_APPOINTMENT" &&
+    if (metadata.staffVerificationMethod === "LOCAL_PIN") return isLocalPinAdmin(input.userId, input.personMetadata);
+    return Boolean(input.emailVerifiedAt) && metadata.authenticationRealm === "jobs" && metadata.identitySource === "HR_APPOINTMENT" &&
       metadata.staffOnboarding === "ACTIVE" && (Boolean(input.phoneVerifiedAt) || metadata.staffVerificationMethod === "EMAIL");
   } catch {
     return false;
@@ -24,15 +27,15 @@ export function hasActiveNiceJobsDirectorRole(input: {
   principalType: string;
   organizationId: string;
   permissions: readonly string[];
-}, divisionId: string, emailAppointment = false) {
-  const expectedRole = emailAppointment ? niceJobsPortalAdminRole : "nicejobs-director";
+}, divisionId: string, adminAppointment = false) {
+  const expectedRole = adminAppointment ? niceJobsPortalAdminRole : "nicejobs-director";
   return input.key === expectedRole && input.status === "ACTIVE" && input.principalType === "HUMAN" &&
     input.organizationId === divisionId && hasStaffWorkspaceCapabilities("nicejobs-director", input.permissions);
 }
 
 export async function activeDirectorMembership(db: import("@prisma/client").Prisma.TransactionClient, userId: string, divisionId: string) {
   const account = await db.user.findUnique({ where: { id: userId }, select: { personId: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true, person: { select: { status: true, metadata: true } } } });
-  if (!account?.personId || !isActiveNiceJobsDirectorIdentity({ personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata })) return null;
+  if (!account?.personId || !isActiveNiceJobsDirectorIdentity({ userId, personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata })) return null;
   const division = await db.organization.findUnique({ where: { id: divisionId }, select: { slug: true, type: true, status: true, parent: { select: { id: true, slug: true, type: true, status: true, company: { select: { status: true } } } } } });
   const company = division?.parent;
   if (division?.slug !== "aira-career-hub" || division.type !== "DIVISION" || division.status !== "ACTIVE" || company?.slug !== "aira-skill-city" || company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE") return null;
@@ -45,6 +48,6 @@ export async function activeDirectorMembership(db: import("@prisma/client").Pris
   });
   if (memberships.length !== 1 || memberships[0].roles.length !== 1) return null;
   const role = memberships[0].roles[0].role;
-  const emailAppointment = JSON.parse(account.person!.metadata!).staffVerificationMethod === "EMAIL";
-  return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId, emailAppointment) ? memberships[0].id : null;
+  const adminAppointment = ["EMAIL", "LOCAL_PIN"].includes(JSON.parse(account.person!.metadata!).staffVerificationMethod);
+  return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId, adminAppointment) ? memberships[0].id : null;
 }

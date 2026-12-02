@@ -1,9 +1,11 @@
 .registry { min-width: 0; color: var(--nj-ink, #182037); }
 .registry h1, .registry h2, .registry h3 { margin: 0; }
 .registry section { margin-top: 1.5rem; }
-.registry section > h2 { margin-bottom: .7rem; font-size: 1.13rem; letter-spacing: -.02em; font-weight: 650; }
+.registry section > h2, .sectionHeading h2 { font-size: 1.13rem; letter-spacing: -.02em; font-weight: 650; }
+.registry section > h2, .sectionHeading { margin-bottom: .7rem; }
+.sectionHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .list { display: grid; gap: .9rem; list-style: none; padding: 0; margin: 0; }
-.card {
+.card, .createPanel {
   min-width: 0;
   padding: clamp(1rem, 2vw, 1.5rem);
   background: var(--nj-surface, white);
@@ -11,6 +13,8 @@
   border-radius: 1rem;
   overflow-wrap: anywhere;
 }
+.createPanel, .createdNotice { margin-bottom: .9rem; }
+.createPanel h3 { font-size: 1.05rem; font-weight: 650; }
 .header, .identity, .actions, .links { display: flex; align-items: center; gap: .8rem; }
 .header { justify-content: space-between; flex-wrap: wrap; }
 .identity { min-width: 0; flex: 1 1 15rem; }

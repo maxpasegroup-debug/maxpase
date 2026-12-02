@@ -10,6 +10,7 @@ import { requirePortalAccess } from "@server/services/portals/policy";
 import { siteById, type PortalId } from "@server/services/portals/sites";
 import { AccessError } from "@server/services/authorization/engine";
 import { developmentApplicant, developmentPinSignup } from "./development-signup";
+import { isLocalPinAdmin } from "./local-admin-pin";
 import { accountPortalRealm } from "./account-realm";
 import { claimJobsOtp, type JobsOtpProof } from "./jobs-otp-proof";
 import { jobsPhoneInput, jobsPinInput } from "./jobs-phone";
@@ -20,6 +21,10 @@ const issuer = "maxpase-os", audience = "maxpase-os-web";
 const dummyHash = hashPassword("non-account-timing-comparison-only");
 const jobsPinProof = Symbol("verified-jobs-pin");
 type VerifiedJobsPin = { kind: typeof jobsPinProof; credentialHash: string };
+
+function developmentPinIdentity(userId: string, metadata: string | null | undefined) {
+  return developmentApplicant(metadata) || isLocalPinAdmin(userId, metadata);
+}
 
 export function createAuthenticationService(client: PrismaClient = prisma, now = () => new Date()) {
   const consume = createSecurityLimiter(client, now);
@@ -40,7 +45,7 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
       const portalScope = portal ? await requirePortalAccess(db, userId, portal, portal === "labs") : null;
       if (portal === "jobs") {
         if (proof && "kind" in proof) {
-          if (proof.kind !== jobsPinProof || (!user.emailVerifiedAt && !developmentApplicant(user.person?.metadata)) || !user.jobsPhone || !user.jobsPinHash || user.jobsPinHash !== proof.credentialHash) throw new AccessError("Account verification required");
+          if (proof.kind !== jobsPinProof || (!user.emailVerifiedAt && !developmentPinIdentity(user.id, user.person?.metadata)) || !user.jobsPhone || !user.jobsPinHash || user.jobsPinHash !== proof.credentialHash) throw new AccessError("Account verification required");
         } else {
           await claimJobsOtp(db, proof, user, proof?.purpose ?? "LOGIN", now());
           await db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now() } });
@@ -97,20 +102,21 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     const parsed = z.object({ country: z.string(), nationalNumber: z.string(), pin: jobsPinInput }).strict().safeParse(raw);
     const phone = parsed.success ? jobsPhoneInput.safeParse({ country: parsed.data.country, nationalNumber: parsed.data.nationalNumber }) : null;
     const findCandidate = () => phone?.success ? client.user.findUnique({ where: { jobsPhone: phone.data }, include: { person: { select: { status: true, metadata: true } } } }) : null;
-    const testing = developmentPinSignup();
-    // Only development test accounts skip throttling. Other accounts can share this database.
-    const testCandidate = testing ? await findCandidate() : null;
+    const checkLocalAccount = developmentPinSignup() ||
+      (process.env.NODE_ENV === "development" && Boolean(process.env.NICEJOBS_LOCAL_PIN_ADMIN_ID));
+    const localCandidate = checkLocalAccount ? await findCandidate() : null;
     const accountKey = phone?.success ? phone.data : "malformed";
-    if (!developmentApplicant(testCandidate?.person?.metadata)) {
+    if (!developmentApplicant(localCandidate?.person?.metadata)) {
       await consume("nicejobs:pin:global", 80, 60);
       await consume(securityKey("nicejobs:pin:account:minute", accountKey), 3, 60);
       await consume(securityKey("nicejobs:pin:account:15m", accountKey), 5, 900);
-      await consume(securityKey("nicejobs:pin:account:day", accountKey), 15, 86400);
+      const dailyLimit = isLocalPinAdmin(localCandidate?.id, localCandidate?.person?.metadata) ? 30 : 15;
+      await consume(securityKey("nicejobs:pin:account:day", accountKey), dailyLimit, 86400);
     }
-    const candidate = testing ? testCandidate : await findCandidate();
+    const candidate = checkLocalAccount ? localCandidate : await findCandidate();
     const dummy = await (dummyJobsHash ??= hashJobsPin("000000"));
     const valid = await verifyJobsPin(parsed.success ? parsed.data.pin : "000000", candidate?.jobsPinHash ?? dummy);
-    if (!valid || !candidate?.jobsPinHash || (!candidate.emailVerifiedAt && !developmentApplicant(candidate.person?.metadata)) || candidate.status !== "ACTIVE" || candidate.person?.status !== "ACTIVE" || accountPortalRealm(candidate.person?.metadata) !== "jobs") {
+    if (!valid || !candidate?.jobsPinHash || (!candidate.emailVerifiedAt && !developmentPinIdentity(candidate.id, candidate.person?.metadata)) || candidate.status !== "ACTIVE" || candidate.person?.status !== "ACTIVE" || accountPortalRealm(candidate.person?.metadata) !== "jobs") {
       await client.auditEvent.create({ data: buildAuditEventData({ action: "auth.login", entityType: "User", result: "DENIED", metadata: { portal: "jobs", accountReference: securityKey("account", accountKey) } }) });
       return null;
     }
@@ -126,7 +132,7 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     const session = await client.session.findFirst({ where: { id: payload.sessionId, userId: payload.sub, expiresAt: { gt: now() }, user: { status: "ACTIVE", OR: [{ personId: null }, { person: { status: "ACTIVE" } }] } }, include: { user: { select: { email: true, emailVerifiedAt: true, jobsPinHash: true, personId: true, person: { select: { metadata: true } } } } } });
     if (portal === "jobs" && session) {
       const validEmail = session.user.emailVerifiedAt && payload.verifiedEmail === session.user.email;
-      const validDevelopmentSession = developmentApplicant(session.user.person?.metadata) && payload.developmentEmail === session.user.email;
+      const validDevelopmentSession = payload.developmentEmail === session.user.email && developmentPinIdentity(session.userId, session.user.person?.metadata);
       if (!validEmail && !validDevelopmentSession) return null;
     }
     if (portal === "skillcity" && (!session?.user.emailVerifiedAt || payload.verifiedEmail !== session.user.email || payload.verifiedAt !== session.user.emailVerifiedAt.toISOString())) return null;

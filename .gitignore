@@ -2,12 +2,14 @@
 .env.*
 !.env.example
 .env*.local
+.aws/
+.codex/
 node_modules
 .next
 .next-portal-smoke
 coverage
 dist
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 *.db
 *.db-journal
 *.db-wal
@@ -16,7 +18,10 @@ tsconfig.tsbuildinfo
 prisma/dev.db
 *.log
 .private/
-tsconfig.aira-check.tsbuildinfo
 .local/
-.env
 .next-dev/
+
+# Locally generated project documentation and PDF exports
+/output/nicejobs-documentation/
+/output/pdf/*.pdf
+!/output/pdf/nicejobs-functional-test-report.pdf

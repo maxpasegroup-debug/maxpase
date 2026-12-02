@@ -3,12 +3,11 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalHeader, Popover, PopoverContent, PopoverTrigger } from "@client/components/ui/primitives";
 import { participantInitials } from "@client/lib/participant-language";
-import { FormPendingLabel } from "@client/components/ui/pending-label";
 import { TextField } from "@client/components/ui/form-fields";
 import { Link } from "@client/components/ui/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import styles from "./director-shell.module.css";
-import { Bell, Building2, ChevronDown, ChevronRight, CircleHelp, FileSearch, LogOut, Search } from "lucide-react";
+import { Bell, Building2, ChevronRight, CircleHelp, FileSearch, LogOut, Search } from "lucide-react";
 
 type Theme = "light" | "dark";
 type Group = { key: string; label: string; entries: { view: string; label: string; href: string }[] };
@@ -60,7 +59,7 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
   return <>
     <Button ref={trigger} type="button" variant="light" aria-label="Search admin workspaces" aria-haspopup="dialog" aria-expanded={open}
       aria-keyshortcuts="Meta+k Control+k" className={styles.searchTrigger} onPress={() => changeOpen(true)}>
-      <Search size={19} aria-hidden="true"/><span>Search workspaces{finder ? " and records" : ""}…</span><kbd aria-hidden="true">{shortcut}</kbd>
+      <Search size={16} aria-hidden="true"/><span>{finder ? "Search pages or records…" : "Search workspaces…"}</span><kbd aria-hidden="true">{shortcut}</kbd>
     </Button>
     <Modal isOpen={open} onOpenChange={changeOpen} placement="center" scrollBehavior="inside" classNames={{base:`${theme} ${styles.searchPanel}`}}>
       <ModalContent aria-label="Search admin workspaces">
@@ -85,10 +84,10 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
 }
 
 export function DirectorHelp({ theme }: { theme: Theme }) {
-  return <Popover placement="top-start">
-    <PopoverTrigger><Button variant="light" aria-label="Admin help" className={styles.helpTrigger}>
-      <CircleHelp size={18} aria-hidden="true"/>Admin help</Button></PopoverTrigger>
-    <PopoverContent className={`${theme} ${styles.menuPanel} ${styles.helpPanel}`}>
+  return <Popover placement="bottom-end">
+    <PopoverTrigger><Button isIconOnly variant="light" aria-label="Admin help" title="Admin help" className={styles.iconButton}>
+      <CircleHelp size={18} aria-hidden="true"/></Button></PopoverTrigger>
+    <PopoverContent aria-label="Admin help" className={`${theme} ${styles.menuPanel} ${styles.helpPanel}`}>
       <strong>Admin help</strong><p>Search for a workspace or select it from the sidebar. Contact your HR administrator if you need access.</p>
     </PopoverContent>
   </Popover>;
@@ -110,23 +109,20 @@ export function DirectorAccountMenu({ name, email, role, company, division, comp
       <div><strong>{company}</strong><span>{[role, division].filter(Boolean).join(" · ")}</span></div>
     </div>
   </div>;
-  return <Form action={logout} ref={form}>
+  return <Form action={logout} ref={form} className={styles.headerProfile}>
     <HiddenField name="site" value="jobs"/>
     <Dropdown placement="bottom-end" offset={8} classNames={{ content: `${theme} ${styles.menuPanel} ${styles.profilePanel}` }}>
-      <DropdownTrigger><Button type="button" variant="light" aria-label={accountLabel} className={styles.accountTrigger}>
+      <DropdownTrigger><Button type="button" variant="light" aria-label={accountLabel} title={accountLabel} className={styles.accountTrigger}>
         <span className={styles.avatar} aria-hidden="true">{initials}</span>
-        <span className={styles.accountName}><strong>{name}</strong>{role && <small>{role}</small>}</span>
-        <ChevronDown className={styles.accountChevron} size={14} aria-hidden="true"/>
       </Button></DropdownTrigger>
-      <DropdownMenu aria-label={accountLabel} topContent={identity} classNames={{base: styles.profileMenu, list: styles.profileLinks}}>
-        {companyHref ? <DropdownItem key="company" textValue="Companies and brands" href={companyHref} className={styles.profileItem}
+      <DropdownMenu aria-label={accountLabel} topContent={identity} classNames={{base: styles.profileMenu, list: styles.profileLinks}}
+        onAction={key => { if (key === "logout") form.current?.requestSubmit(); }}>
+        {companyHref ? <DropdownItem key="company" href={companyHref} className={styles.profileItem}
           startContent={<Building2 size={17} aria-hidden="true"/>} endContent={<ChevronRight size={14} aria-hidden="true"/>}>Companies and brands</DropdownItem> : null}
-        {notificationsHref ? <DropdownItem key="notifications" textValue="My notifications" href={notificationsHref} className={styles.profileItem}
+        {notificationsHref ? <DropdownItem key="notifications" href={notificationsHref} className={styles.profileItem}
           startContent={<Bell size={17} aria-hidden="true"/>} endContent={<ChevronRight size={14} aria-hidden="true"/>}>My notifications</DropdownItem> : null}
-        <DropdownItem key="logout" textValue="Sign out" className={`${styles.profileItem} ${styles.profileLogout}`}
-          startContent={<LogOut size={17} aria-hidden="true"/>} onPress={() => form.current?.requestSubmit()}>
-          <FormPendingLabel>Sign out</FormPendingLabel>
-        </DropdownItem>
+        <DropdownItem key="logout" className={`${styles.profileItem} ${styles.profileLogout}`}
+          startContent={<LogOut size={17} aria-hidden="true"/>}>Sign out</DropdownItem>
       </DropdownMenu>
     </Dropdown>
   </Form>;

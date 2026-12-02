@@ -1,8 +1,9 @@
 .panel {
+  box-shadow: var(--panel-shadow);
   min-width: 0;
   padding: clamp(1.1rem, 2vw, 1.65rem);
   border: 1px solid var(--nj-line);
-  border-radius: 1rem;
+  border-radius: var(--radius,14px);
   background: var(--nj-surface);
   color: var(--nj-ink);
 }

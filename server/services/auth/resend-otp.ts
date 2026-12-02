@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { niceJobsOrigin } from "../portals/sites";
+import { localHost, niceJobsOrigin } from "../portals/sites";
 
 export class EmailAuthUnavailable extends Error {
   constructor() { super("Email authentication is temporarily unavailable. Please try again later."); }
@@ -19,7 +19,10 @@ export type OtpDelivery = { id: string; email: string; code: string; purpose: "L
 export function directorActivationUrl(id: string, origin: string | undefined, verificationMethod?: "EMAIL") {
   const query = new URLSearchParams({ challenge: id });
   if (verificationMethod === "EMAIL") query.set("method", "email");
-  return niceJobsOrigin(origin) + "/activate?" + query;
+  const local = process.env.NODE_ENV !== "production" && origin ? URL.parse(origin) : null;
+  const activationOrigin = local && local.origin === origin && local.protocol === "http:" && localHost(local.host)
+    ? local.origin : niceJobsOrigin(origin);
+  return activationOrigin + "/activate?" + query;
 }
 export function niceJobsOtpEmail(message: OtpDelivery, origin = process.env.APP_ORIGIN) {
   if (!/^\d{6}$/.test(message.code)) throw new EmailAuthUnavailable();

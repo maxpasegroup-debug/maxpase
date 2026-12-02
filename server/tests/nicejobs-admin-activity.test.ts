@@ -218,7 +218,12 @@ it("links the enquiry count to the matching Lead Pool snapshot only with access 
   const html = render([{ view: "lead-pool", label: "Lead Pool" }]);
   expect(html).toContain("Enquiries generated</small><strong>0</strong>");
   expect(html).toContain("view=lead-pool&amp;divisionId=training&amp;enquiriesAt=2024-03-05T11%3A00%3A00.000Z&amp;opportunity=JOB-DCM");
-  expect(render([])).not.toContain("enquiriesAt=");
+  const enquiryLink = html.match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(link => link.includes("enquiriesAt="));
+  expect(enquiryLink).toContain("View enquiries");
+  const summaryOnly = render([]);
+  expect(summaryOnly).toContain("Enquiries generated</small><strong>0</strong>");
+  expect(summaryOnly).not.toContain("enquiriesAt=");
+  expect(summaryOnly).not.toContain("View enquiries");
   const other = await service.executiveOverview("lead-director", { divisionId: "career" });
   expect(other.outcomes.enquiriesGenerated).toBeNull();
   expect(count).toHaveBeenCalledTimes(1);

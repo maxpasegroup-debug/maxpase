@@ -60,13 +60,13 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
     const result = [];
     for (const appointment of appointments) {
       const person = appointment.employment.person, account = person.users[0];
-      if (person.users.length !== 1 || !isActiveNiceJobsDirectorIdentity({ personStatus: person.status, personMetadata: person.metadata,
+      if (person.users.length !== 1 || !isActiveNiceJobsDirectorIdentity({ userId: account.id, personStatus: person.status, personMetadata: person.metadata,
         userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt })) continue;
       const membership = person.memberships.find(m => m.scopeKey === "hr-nicejobs-director" && m.organizationId === actor.divisionId && !m.projectId);
       if (!membership || membership.roles.length !== 1) continue;
       const base = membership.roles[0].role;
-      const emailAppointment = JSON.parse(person.metadata!).staffVerificationMethod === "EMAIL";
-      if (!hasActiveNiceJobsDirectorRole({ ...base, organizationId: base.organizationId ?? "", permissions: base.permissions.map(p => p.permission.key) }, actor.divisionId, emailAppointment)) continue;
+      const adminAppointment = ["EMAIL", "LOCAL_PIN"].includes(JSON.parse(person.metadata!).staffVerificationMethod);
+      if (!hasActiveNiceJobsDirectorRole({ ...base, organizationId: base.organizationId ?? "", permissions: base.permissions.map(p => p.permission.key) }, actor.divisionId, adminAppointment)) continue;
       const supplement = person.memberships.find(m => m.scopeKey === staffRoleMembership && m.organizationId === actor.divisionId);
       if (supplement && (supplement.projectId || supplement.scope !== "ORGANIZATION")) continue;
       const roleChecks = person.memberships.flatMap(m => m.roles.map(r => mayDelegate(actor, r.role, m)));

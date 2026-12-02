@@ -5,7 +5,7 @@ import { Form } from "@client/components/ui/form";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { TextField } from "@client/components/ui/form-fields";
 import { Button } from "@client/components/ui/primitives";
-import { RecordsTable } from "@client/components/ui/records-table";
+import { DirectoryEmpty, DirectoryTable } from "./admin-directory-results";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { participantManagement as service } from "@server/services/nicejobs/participant-management";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
@@ -51,8 +51,9 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
     {Object.entries(scope).map(([key, value]) => value && <HiddenField key={key} name={key} value={value}/>)}
     <TextField name="search" maxLength={120} defaultValue={search} label={isStaff ? "Staff name" : "Name or participant ID"}/>
     <Button type="submit">Search</Button>{search && <Link href={href(view)}>Clear search</Link>}</Form>;
-  const nextPage = (cursor: string | null) => <nav aria-label="Directory pages">
+  const nextPage = (cursor: string | null) => (realm !== "jobs" || after || cursor) && <nav aria-label="Directory pages">
     {after && <Link href={href(view, { search })}>First page</Link>}{" "}{cursor && <Link href={href(view, { search, cursor })}>Next page</Link>}</nav>;
+  const empty = (message: string) => realm === "jobs" ? <DirectoryEmpty>{message}</DirectoryEmpty> : <p>{message}</p>;
   if (isStaff) {
     const appointmentId = field("appointmentId");
     if (appointmentId) {
@@ -67,19 +68,35 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
         <h2>Active sessions</h2>{detail.sessions.length ? <><ul>{detail.sessions.map((s,i) => <li key={i}>Signed in {s.createdAt.toISOString()} · Expires {s.expiresAt.toISOString()}</li>)}</ul><StaffAccessForm {...fields} operation="REVOKE" label="Revoke active sessions"/></> : <p>No active sessions.</p>}</section>;
     }
     const data = await service.staff(userId, { ...scope, search, after });
+    const rows = data.records.map(row => {
+      const access = row.memberships.map(m => [label(m.status), ...(m.roles ?? [])].join(" · ")).join(" / ");
+      const status = label(row.status);
+      return {
+        key: row.id,
+        sortValues: [row.name, row.designation, row.status, row.startDate.toISOString(), access],
+        cells: [
+          row.name, row.designation,
+          realm === "jobs" ? <span className="nj-admin-result" data-result={row.status}>{status}</span> : status,
+          day(row.startDate) + (row.endDate ? " – " + day(row.endDate) : " onwards"),
+          <div key={row.id}>{access}
+            {row.canManageAccess && <p><Link href={href(view, { appointmentId: row.id })}>Manage staff access</Link></p>}
+            {row.inviteUserId && <JobForm realm={realm} operation="invite-appointed-director" id={row.inviteUserId} confirm label="Send activation invitation"/>}
+          </div>,
+        ],
+      };
+    });
     return <section className="nj-workspace nj-admin-directory"><h1>Staff appointments and access</h1>
       <p>NICEJOBS brand appointments for staff with a Career Hub membership.</p>{searchForm}
-      {data.records.length ? <RecordsTable label="Staff appointments" className="nj-table" columns={["Name", "Appointment", "Appointment status", "Dates (UTC)", "Career Hub access"]}
-        rows={data.records.map(row => ({ key: row.id, cells: [row.name, row.designation, label(row.status), day(row.startDate) + (row.endDate ? " – " + day(row.endDate) : " onwards"),
-          <div key={row.id}>{row.memberships.map(m => [label(m.status), ...(m.roles ?? [])].join(" · ")).join(" / ")}
-            {row.canManageAccess && <p><Link href={href(view, { appointmentId: row.id })}>Manage staff access</Link></p>}
-            {row.inviteUserId && <JobForm realm={realm} operation="invite-appointed-director" id={row.inviteUserId} confirm label="Send activation invitation"/>}</div>] }))}/> : <p>No matching staff appointments.</p>}
+      {rows.length ? <DirectoryTable realm={realm} label="Staff appointments" className="nj-table"
+        columns={["Name", "Appointment", "Appointment status", "Dates (UTC)", "Career Hub access"]} rows={rows}/>
+        : empty("No matching staff appointments.")}
       {nextPage(data.next)}</section>;
   }
   const data = await service.list(userId, { ...scope, search, after });
   return <section className="nj-workspace nj-admin-directory"><h1>Registered participants</h1>
-    {searchForm}{data.records.length ? <RecordsTable label="Registered participants" className="nj-table" columns={["Name", "Participant ID", "Registration date (UTC)"]}
-      rows={data.records.map(row => ({ key: row.id, cells: [<Link key={row.id} href={href(view, { participantId: row.id, search, cursor: after })}>{row.name}</Link>,
-        row.niceJobsId ?? "Pending", day(row.registeredAt)] }))}/> : <p>No matching registrations.</p>}
+    {realm === "jobs" && <p>Find a participant to review their account, consent and onboarding progress.</p>}
+    {searchForm}{data.records.length ? <DirectoryTable realm={realm} label="Registered participants" className="nj-table" columns={["Name", "Participant ID", "Registration date (UTC)"]}
+      rows={data.records.map(row => ({ key: row.id, sortValues: [row.name, row.niceJobsId ?? "Pending", row.registeredAt], cells: [<Link key={row.id} href={href(view, { participantId: row.id, search, cursor: after })}>{row.name}</Link>,
+        row.niceJobsId ?? "Pending", day(row.registeredAt)] }))}/> : empty("No matching registrations.")}
     {nextPage(data.next)}</section>;
 }

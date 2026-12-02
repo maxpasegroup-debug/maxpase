@@ -44,6 +44,20 @@ describe("Nice Jobs OTP email", () => {
     expect(invite.html).toContain(`href="${origin}/activate?challenge=isolated-otp&amp;method=email"`);
   });
 
+  it.each([
+    ["development", "http://localhost:3000", "http://localhost:3000"],
+    ["production", "http://localhost:3000", "https://nicejobs.online"],
+    ["development", "http://localhost.example.test:3000", "https://nicejobs.online"]
+  ])("uses the expected admin activation host in %s for %s", (mode, origin, expected) => {
+    vi.stubEnv("NODE_ENV", mode);
+    try {
+      const invite = niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE", verificationMethod: "EMAIL" }, origin);
+      expect(invite.text).toContain(expected + "/activate?challenge=isolated-otp&method=email");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("sends HTML and text through the existing bounded Resend transport", async () => {
     const transport = vi.fn(async () => new Response(JSON.stringify({ id: "isolated-receipt" }), { status: 200 }));
     expect(await createResendOtpSender(env, transport as typeof fetch)(message)).toBe("isolated-receipt");

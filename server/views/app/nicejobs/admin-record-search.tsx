@@ -5,8 +5,9 @@ import { TextField } from "@client/components/ui/form-fields";
 import { Link } from "@client/components/ui/navigation";
 import { adminWorkspaceTools } from "@server/services/nicejobs/admin-workspace-tools";
 import { historyHref, historyInput, type HistoryQuery } from "./admin-history-filters";
+import { DirectoryEmpty } from "./admin-directory-results";
 
-export async function AdminRecordSearch({ userId, base, query }: { userId: string; base: string; query: HistoryQuery }) {
+export async function AdminRecordSearch({ userId, base, query, realm }: { userId: string; base: string; query: HistoryQuery; realm?: string }) {
   const input = historyInput(query, []);
   delete input.cursor;
   const rows = await adminWorkspaceTools.search(userId, input);
@@ -19,6 +20,6 @@ export async function AdminRecordSearch({ userId, base, query }: { userId: strin
     </Form>
     {searched && (rows.length ? <><p>Up to ten matches per record type.</p><ul className="nj-admin-rows">{rows.map(row => <li key={row.kind + row.id}>
       <Link href={historyHref(base, row.link.view, { companyId: input.companyId, ...row.link })}>{row.title}</Link> · {row.kind}<p>{row.description}</p>
-    </li>)}</ul></> : <p>No matching records in this scope.</p>)}
+    </li>)}</ul></> : realm === "jobs" ? <DirectoryEmpty>No matching records in this scope. Try another name, title or reference.</DirectoryEmpty> : <p>No matching records in this scope.</p>)}
   </section>;
 }

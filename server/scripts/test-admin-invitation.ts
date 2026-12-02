@@ -44,8 +44,27 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   assert.deepEqual(access.ctx.organizationIds("nicejobs.staff.access.manage"), [divisionId]);
   assert.deepEqual(access.ctx.organizationIds("boss.access"), []);
   await assert.rejects(access.ctx.requireAccess("nicejobs.command.read", { organizationId: otherDivisionId }));
-  const nav = await createNiceJobsControlPanel(db).navigation(userId, { divisionId });
+  const control = createNiceJobsControlPanel(db);
+  const nav = await control.navigation(userId, { divisionId });
   assert.deepEqual(nav.groups.flatMap(group => group.entries.map(e => e.view)), niceJobsControlGroups.flatMap(group => group.entries.map(e => e[0])));
+  const brands = await control.companyRegistry(userId);
+  assert.ok(brands.canCreateBrand);
+  const niceJobsBrand = await db.brand.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: brands.companyId, slug: "nice-jobs" } } });
+  assert.ok(brands.brands.find(brand => brand.id === niceJobsBrand.id)?.canEdit);
+  const scope = { companyId: brands.companyId, divisionId };
+  const name = "Invited Admin Studio";
+  await control.updateRegistry(userId, { kind: "create-brand", ...scope, name });
+  const own = (await control.companyRegistry(userId, scope)).brands.find(brand => brand.name === name);
+  assert.ok(own?.canEdit);
+  const edit = { kind: "brand", ...scope, brandId: own.id, expected: own.expected, name: "Renamed Admin Studio" };
+  await assert.rejects(control.updateRegistry(userId, { ...edit, divisionId: otherDivisionId }));
+  await assert.rejects(control.updateRegistry(userId, { ...edit, name: niceJobsBrand.name.toUpperCase() }), /name is unavailable/i);
+  await control.updateRegistry(userId, edit);
+  await assert.rejects(control.updateRegistry(userId, { ...edit, name: "Stale edit" }), /changed/i);
+  assert.equal((await control.companyRegistry(userId)).brands.find(brand => brand.id === own.id)?.name, edit.name);
+  await control.updateRegistry(userId, { kind: "create-brand", ...scope, name });
+  const replacement = (await control.companyRegistry(userId, scope)).brands.find(brand => brand.name === name);
+  assert.ok(replacement?.canEdit && replacement.id !== own.id);
   assert.equal((await createNiceJobsIntroMedia(db).listForBoss(userId)).organizationId, divisionId);
   const auth = createAuthenticationService(db);
   const session = await auth.loginJobsPin({ country: "US", nationalNumber: "2025550166", pin: fields.pin }, secret);
@@ -55,5 +74,6 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   assert.equal(suspension.count, 1);
   await assert.rejects(prepareNiceJobsAdmin(db, contact));
   await assert.rejects(requirePortalAccess(db, userId, "jobs"));
+  await assert.rejects(control.updateRegistry(userId, { kind: "create-brand", ...scope, name: "Suspended Admin Studio" }));
   console.log("Verified email-only administrator activation, sign-in, workspace permissions and division isolation.");
 }

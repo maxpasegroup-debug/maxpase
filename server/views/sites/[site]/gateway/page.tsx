@@ -26,6 +26,8 @@ import { FinanceWorkspace, financeViews } from "@server/views/app/nicejobs/finan
 import { WorkforceControlWorkspace, workforceControlViews } from "@server/views/app/nicejobs/workforce-control-workspace";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import { prisma } from "@server/models/db";
+import { Suspense } from "react";
+import { AdminWorkspaceLoading } from "@client/app/app/nicejobs/admin-workspace-state";
 import { BossWorkspace } from "@server/views/app/nicejobs/boss-workspace";
 import { isNiceJobsControlView } from "@client/lib/nicejobs-control-navigation";
 import { ParticipantDashboard } from "@server/views/app/nicejobs/participant-dashboard";
@@ -76,7 +78,7 @@ export default async function Gateway({ params, searchParams }: { params: Promis
         </main>;
       }
     }
-    return <div className="portal-workspace portal-jobs"><BossWorkspace accountName={access.displayName} accountEmail={session.email} accountRole={access.directorAppointment ? "Director" : "Group executive"} homeHref={paths.home} userId={session.userId} realm="jobs" base={paths.gateway} query={query} /></div>;
+    return <div className="portal-workspace portal-jobs"><Suspense fallback={<AdminWorkspaceLoading/>}><BossWorkspace accountName={access.displayName} accountEmail={session.email} accountRole={access.directorAppointment ? "Director" : "Group executive"} homeHref={paths.home} userId={session.userId} realm="jobs" base={paths.gateway} query={query} /></Suspense></div>;
   }
   if (site.id === "jobs" && isParticipantDashboardView(typeof query.view === "string" ? query.view : undefined, query)) {
     return <ParticipantDashboard homeHref={paths.home} access={access} navigation={navigation} userId={session.userId} realm="jobs" base={paths.gateway} query={query} />;

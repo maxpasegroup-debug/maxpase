@@ -1,0 +1,518 @@
+.operations {
+  --panel-radius: 14px;
+  --panel-inset: clamp(16px, 2vw, 24px);
+  --panel-shadow: 0 2px 5px rgb(21 25 52 / 4%);
+  --control-border: color-mix(in srgb, var(--nj-muted) 55%, var(--nj-surface));
+  min-width: 0;
+  color: var(--nj-ink);
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nj-ink);
+}
+
+.operations :global(.nj-workspace.nj-admin-directory) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.operations h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 2.4vw, 2.2rem);
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -.045em;
+}
+
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) > h2 {
+  margin: 1.75rem 0 .75rem;
+  font-size: 1.17rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+}
+
+.operations :is(h1, h2) + p,
+.operations :global(.nj-workspace) > header > p {
+  margin-block: .35rem .85rem;
+  color: var(--nj-muted);
+  line-height: 1.55;
+}
+
+.operations :global(.nj-admin-titlebar) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.operations :global(.nj-admin-titlebar) > button {
+  padding-inline: 14px;
+  min-height: 42px;
+  color: var(--nj-ink);
+  background: var(--nj-surface);
+  border: 1px solid var(--nj-line);
+  border-radius: 9px;
+}
+.operations section[aria-labelledby="registry-brands"] > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.operations :is(section[aria-labelledby="registry-brands"], section[aria-labelledby="registry-company"]) article {
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.operations :global(.nj-filters) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0 16px;
+  padding: clamp(14px, 1.8vw, 20px);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.operations :global(.nj-admin-directory) > :global(.nj-filters) {
+  background: var(--nj-surface);
+}
+
+.operations :global(.nj-filters) > :is(:global(.nj-choice-field), [data-slot="base"]) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.operations :global(.nj-filters) > [data-slot="base"]:has(input[name="search"]) {
+  flex-grow: 2;
+  flex-basis: 16rem;
+}
+
+.operations :global(.nj-filters) > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.operations :global(.nj-filters) > button[type="submit"] {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding-inline: 1rem;
+  color: white;
+  background: var(--nj-button);
+}
+
+.operations :global(.nj-filters) > button[type="submit"]:enabled:hover {
+  background: var(--nj-button-hover);
+}
+
+.operations :global(.nj-filters) > a {
+  padding-inline: 6px;
+}
+.operations form :is([data-slot="description"], [data-slot="error-message"]) {
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.operations :is(:global(.nj-field-frame), :global(.nj-choice-trigger)) {
+  min-height: 42px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--nj-surface);
+  box-shadow: none;
+}
+.operations :is(:global(.nj-field-frame), :global(.nj-choice-trigger)):is(:focus-within, [data-focus="true"]) {
+  border-color: var(--nj-focus);
+  outline: 2px solid var(--nj-focus);
+  outline-offset: 1px;
+}
+.operations :global(.nj-field-frame)[data-invalid="true"],
+.operations [data-invalid="true"] :is(:global(.nj-field-frame), :global(.nj-choice-trigger)) {
+  border-color: hsl(var(--heroui-danger));
+}
+
+/* HeroUI owns the control layout; the legacy portal also styles generic labels. */
+.operations form label[data-slot="label"] {
+  display: block;
+  gap: 0;
+  margin: 0;
+  font-weight: 590;
+  font-size: .865rem;
+}
+.operations form label:has(> input[type="checkbox"]),
+.operations form label:has(> span > input[type="checkbox"]) {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .35rem;
+  width: auto;
+  min-height: 40px;
+}
+
+.operations :global(.nj-form) {
+  max-width: min(100%, 40rem);
+  gap: 16px;
+}
+.operations :global(.nj-workspace) > :global(.nj-form) {
+  margin-block: 20px;
+  padding: var(--panel-inset);
+  background: var(--nj-surface);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+}
+.operations :global(.nj-form) > button[type="submit"] {
+  justify-self: start;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: 16px;
+  border-radius: 9px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.operations :global(.nj-form) fieldset {
+  border: 1px solid var(--nj-line);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.operations :global(.nj-disclosure-trigger) {
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 600;
+}
+
+.operations :global(.nj-workspace) > nav,
+.operations nav[aria-label="Support queue status"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 18px;
+  padding: 0;
+  border: 0;
+}
+
+.operations :global(.nj-workspace) > nav a,
+.operations nav[aria-label="Support queue status"] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--nj-muted);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.operations :global(.nj-workspace) > nav a:is(:hover, [aria-current="page"]),
+.operations nav[aria-label="Support queue status"] a:is(:hover, [aria-current="page"]) {
+  color: var(--nj-primary);
+  background: var(--nj-tint);
+}
+.operations :is(:global(.nj-tabs), nav[aria-label="Support queue status"]) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--nj-line);
+  border-radius: 11px;
+  background: var(--nj-surface);
+}
+
+.operations :is(:global(.nj-table-scroll), :global(.table-scroll)),
+.operations :global(.nj-workspace) > div:has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 16px;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  box-shadow: var(--panel-shadow);
+  overscroll-behavior-inline: contain;
+}
+
+.operations :global(.nj-workspace) table {
+  width: 100%;
+  min-width: min(100%, 28rem);
+  border-spacing: 0;
+  border-collapse: collapse;
+  color: var(--nj-ink);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.operations :global(.nj-workspace) table:has(th:nth-child(5)) {
+  min-width: 42rem;
+}
+
+.operations :global(.nj-workspace) table:has(th:nth-child(7)) {
+  min-width: 52rem;
+}
+
+.operations :global(.nj-workspace) table :is(th, td) {
+  padding: 12px clamp(10px, 1.2vw, 18px);
+  border: 0;
+  border-bottom: 1px solid var(--nj-line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.operations :global(.nj-workspace) thead th {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--nj-surface) 48%, var(--nj-paper));
+  color: var(--nj-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.operations :global(.nj-workspace) tbody tr:last-child td { border-bottom: 0; }
+.operations :global(.nj-workspace) tbody tr:hover { background: var(--nj-paper); }
+.operations :global(.nj-workspace) table a { color: var(--nj-primary); font-weight: 550; }
+.operations :global(.nj-workspace) table a:hover { text-decoration: underline; }
+.operations :global(.nj-workspace) :global(.business-table) :is(td, th):last-child { min-width: 0; }
+
+.operations :global(.nj-admin-result) {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--nj-paper);
+  color: var(--nj-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.operations [data-result="ACTIVE"],
+.operations [data-result="SUCCESS"] { background: #e9f9f1; color: #08734b; }
+.operations [data-result="DENIED"] { background: #fff2d7; color: #80510d; }
+.operations [data-result="FAILURE"] { background: #ffebea; color: #a52a28; }
+:global([data-admin-theme="dark"]) .operations :is([data-result="SUCCESS"], [data-result="ACTIVE"]) { background: #193f33; color: #a3edc9; }
+:global([data-admin-theme="dark"]) .operations [data-result="DENIED"] { background: #483718; color: #ffda8e; }
+:global([data-admin-theme="dark"]) .operations [data-result="FAILURE"] { background: #4b252b; color: #ffb8bd; }
+
+.operations :global(.nj-admin-rows) {
+  margin: 16px 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  list-style: none;
+}
+.operations :global(.nj-admin-rows) li {
+  padding: 12px var(--panel-inset);
+  overflow-wrap: anywhere;
+}
+.operations :global(.nj-admin-rows) li + li { border-top: 1px solid var(--nj-line); }
+.operations :global(.nj-admin-rows) li:hover { background: var(--nj-paper); }
+.operations :global(.nj-admin-rows) a { color: var(--nj-primary); font-weight: 580; }
+.operations :global(.nj-admin-rows) p { color: var(--nj-muted); }
+
+.operations :is(:global(.nj-worker-list), :global(.nj-application-list)) > article,
+.operations :global(.nj-command-metric),
+.operations :global(.nj-admin-directory) > article {
+  margin-block: 0;
+  padding: var(--panel-inset);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  color: var(--nj-ink);
+}
+
+.operations :global(.nj-admin-directory) > article + article { margin-top: 10px; }
+.operations :global(.nj-admin-directory) > article h2 { margin-top: 0; }
+.operations :global(.nj-command-metric) strong { color: var(--nj-ink); }
+.operations :global(.nj-admin-directory) > nav:empty { display:none; }
+.operations [data-result="UNREAD"] { color: var(--nj-primary); background: var(--nj-brand-soft); }
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.operations :focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
+
+.operations :global(.nj-workspace) > section,
+.operations :global(.nj-intro-status-list),
+.operations :global(.nj-setup-status),
+.operations :global(.nj-boss-system) > nav,
+.operations :global(.nj-workspace) > details {
+  margin-block: 16px;
+  padding: var(--panel-inset);
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  background: var(--nj-surface);
+  color: var(--nj-ink);
+}
+.operations :global(.nj-workspace) > details { padding-block: 0; }
+.operations :global(.nj-workspace) > details > summary { color: var(--nj-primary); font-weight: 580; }
+.operations :global(.nj-workspace) > section > :is(h2, h3):first-child,
+.operations :global(.nj-admin-directory) > article > h2,
+.operations :global(.nj-intro-status-list) > h2,
+.operations :is(:global(.nj-worker-list), :global(.nj-application-list)) > article h2 {
+  margin: 0 0 8px;
+  color: var(--nj-ink);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  letter-spacing: -.02em;
+  font-weight: 650;
+}
+.operations :global(.nj-workspace) > section > :global(.nj-filters) {
+  padding: 12px;
+  background: var(--nj-paper);
+  box-shadow: none;
+}
+.operations :global(.nj-intro-status-list) > div {
+  padding-block: 12px;
+  border-color: var(--nj-line);
+}
+.operations :is(:global(.nj-detail), :global(.nj-data-list)):has(> div) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 16px 24px;
+  margin: 12px 0;
+  padding: var(--panel-inset);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+}
+.operations :is(:global(.nj-detail), :global(.nj-data-list)) dt {
+  margin: 0 0 3px;
+  color: var(--nj-muted);
+  font-size: .8rem;
+  font-weight: 550;
+}
+.operations :is(:global(.nj-detail), :global(.nj-data-list)) dd {
+  margin: 0;
+  color: var(--nj-ink);
+  overflow-wrap: anywhere;
+}
+.operations :global(.nj-workspace) > ul:not([class]),
+.operations :global(.nj-boss-system) > ul {
+  list-style: disc;
+  padding: 12px var(--panel-inset) 12px calc(var(--panel-inset) + 15px);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+}
+.operations :global(.nj-workspace) > ul:not([class]) li,
+.operations :global(.nj-boss-system) > ul li { padding-block: 5px; }
+.operations :global(.nj-worker-list), .operations :global(.nj-application-list) { gap: 12px; }
+.operations :global(.nj-worker-list) article p,
+.operations :global(.nj-application-list) article p { color: var(--nj-muted); }
+.operations :global(.nj-filters) > :global(.nj-field) { flex: 1 1 12rem; min-width: 0; }
+.operations :global(.nj-workspace) :global(.nj-setup-stages) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  list-style: decimal inside;
+  padding: 14px var(--panel-inset);
+  margin: 16px 0;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+}
+.operations :global(.nj-workspace) :global(.nj-setup-stages) li {
+  display: list-item;
+  padding: 0;
+  color: var(--nj-ink);
+  font-size: .865rem;
+  font-weight: 540;
+}
+.operations :global(.nj-workspace) :global(.nj-setup-stages) li::marker {
+  color: var(--nj-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.operations nav[aria-label="Directory pages"] { justify-content: flex-end; }
+.operations nav[aria-label="Directory pages"] a {
+  min-height: 42px;
+  padding-inline: 14px;
+  border: 1px solid var(--nj-line);
+  color: var(--nj-ink);
+  background: var(--nj-surface);
+}
+
+.results, .empty {
+  min-width: 0;
+  margin-block: 16px;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--panel-radius);
+  background: var(--nj-surface);
+  box-shadow: var(--panel-shadow);
+}
+.recordsCount {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .125rem 1rem;
+  margin: 0;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--nj-line);
+  color: var(--nj-muted);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.tableViewport {
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: 0 0 var(--panel-radius) var(--panel-radius);
+}
+.tableViewport:focus-visible { outline-offset: -2px; }
+.tableViewport thead th[aria-sort]:hover { color: var(--nj-primary); }
+.sortIcon { color: var(--nj-primary); }
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 36px) var(--panel-inset);
+  color: var(--nj-muted);
+  font-size: .925rem;
+}
+.empty p { margin: 0; }
+.emptyIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--nj-brand-soft);
+  color: var(--nj-primary);
+}
+
+@media (max-width: 640px) {
+  .operations :global(.nj-filters) > :is(:global(.nj-choice-field), :global(.nj-field), [data-slot="base"]) { flex-basis: 100%; }
+  .operations :global(.nj-filters) > :is(a, button) { flex: 1 1 auto; }
+  .operations :global(.nj-workspace.nj-finance) table:has(th) { min-width: 0; }
+  .operations :global(.nj-workspace.nj-finance) tbody td { padding: 8px 12px; border: 0; }
+  .operations :global(.nj-workspace.nj-finance) td::before { color: var(--nj-muted); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .operations :is(a, button, summary, tbody tr) {
+    transition: background-color .15s ease-out, color .15s ease-out, border-color .15s ease-out;
+  }
+}

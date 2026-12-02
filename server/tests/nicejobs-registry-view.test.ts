@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 it("offers editing independently for the company and each visible brand", () => {
   const data: Parameters<typeof CompanyRegistry>[0]["data"] = {
-    company: "Partner company", companyId: "company",
+    company: "Partner company", companyId: "company", canCreateBrand: false,
     profile: { displayName: "Partner company", legalName: "Partner company Ltd", shortName: null, companyType: null,
       country: null, region: null, description: null, expected: "company-version", canEdit: false },
     brands: [
@@ -19,6 +19,7 @@ it("offers editing independently for the company and each visible brand", () => 
   const page = () => renderToStaticMarkup(createElement(CompanyRegistry, { data, realm: "jobs" }));
   const first = page();
   expect(first).not.toContain("Edit company details");
+  expect(first).not.toContain("Add brand");
   expect(first).toContain("Partner company Ltd");
   expect(first).toContain("Edit brand details for Career Hub");
   expect(first).not.toContain("Edit brand details for Other brand");
@@ -26,4 +27,6 @@ it("offers editing independently for the company and each visible brand", () => 
   expect(first).not.toContain('href="javascript:');
   const companyEditable = { ...data, profile: { ...data.profile!, canEdit: true } };
   expect(renderToStaticMarkup(createElement(CompanyRegistry, { data: companyEditable, realm: "jobs" }))).toContain("Edit company details");
+  const emptyRegistry = { ...data, brands: [], canCreateBrand: true };
+  expect(renderToStaticMarkup(createElement(CompanyRegistry, { data: emptyRegistry, realm: "jobs" }))).toContain("Add brand");
 });
