@@ -1,0 +1,98 @@
+.account {
+  container: account / inline-size;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: clamp(16px, 2vw, 24px);
+  color: var(--nj-ink);
+}
+.account .identity, .directory {
+  border: 1px solid var(--nj-line);
+  border-radius: 16px;
+  background: var(--nj-surface);
+  box-shadow: 0 3px 14px -12px #1e415966;
+}
+.identity .identityBody {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "avatar name edit" "avatar email edit" "avatar metadata edit";
+  align-items: center;
+  gap: 0 18px;
+  padding: clamp(18px, 3cqi, 30px);
+  background: linear-gradient(110deg, var(--nj-tint), var(--nj-surface) 72%);
+}
+.identity .avatar {
+  grid-area: avatar;
+  width: 62px;
+  height: 62px;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #537c9a, #294962);
+  color: white;
+  font-size: 1.3rem;
+  font-weight: 650;
+}
+.nameRow { grid-area: name; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.identity .nameRow h2 { margin: 0; font-size: clamp(1.35rem, 3cqi, 1.85rem); font-weight: 680; letter-spacing: -.04em; line-height: 1.16; }
+.nameRow .status { max-width: 100%; min-height: 23px; height: auto; white-space: normal; background: var(--nj-tint); color: var(--nj-primary); font-weight: 600; }
+.identity .email { grid-area: email; min-width: 0; overflow-wrap: anywhere; margin: 4px 0 0; font-size: .93rem; color: var(--nj-muted); }
+.metadata { grid-area: metadata; min-width: 0; display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 10px 0 0; font-size: .78rem; line-height: 1.4; color: var(--nj-muted); }
+.metadata div, .metadata dt { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.metadata svg { flex: none; }
+.metadata div { flex-wrap: wrap; }
+.metadata dt { white-space: nowrap; }
+.metadata dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.identity .edit {
+  grid-area: edit; min-height: 44px; height: auto; gap: 7px; padding: 8px 14px;
+  border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); color: var(--nj-primary);
+  font-size: .86rem; font-weight: 650; white-space: normal;
+}
+.identity .edit:hover, .item:hover { background: var(--nj-tint); }
+.shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(12px, 3cqi, 28px); padding-inline: clamp(18px, 3cqi, 30px); border-top: 1px solid var(--nj-line); }
+.identity .shortcuts a, .sidebar .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nj-primary); font-size: .83rem; font-weight: 610; }
+.shortcuts a:hover, .legal a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(15rem, 29%, 20rem); align-items: start; gap: clamp(16px, 2cqi, 20px); }
+.content { display: grid; min-width: 0; gap: 16px; }
+.sidebar { min-width: 0; }
+.directory { padding: 20px 16px 10px; }
+.sidebar .directory h2 { margin: 0 6px 16px; font-size: 1.15rem; font-weight: 680; letter-spacing: -.035em; }
+.settingsGroup + .settingsGroup, .signOut { margin-top: 8px; border-top: 1px solid var(--nj-line); padding-top: 12px; }
+.directory .settingsGroup h3 { margin: 0 6px 4px; color: var(--nj-muted); font-size: .76rem; font-weight: 620; letter-spacing: .01em; }
+.settingsGroup ul { list-style: none; margin: 0; padding: 0; }
+.settingsGroup .item { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px; border-radius: 8px; color: var(--nj-ink); font-size: .89rem; line-height: 1.32; text-decoration: none; }
+.item span { flex: 1; font-weight: 560; }
+.item svg { flex: none; color: var(--nj-primary); }
+.item svg:last-child, .item small { color: var(--nj-muted); }
+.item small { font-size: .71rem; }
+.signOut { padding-top: 4px; }
+.signOut .logout { border: 0; background: transparent; box-shadow: none; min-height: 44px; width: 100%; justify-content: flex-start; padding-inline: 6px; gap: 9px; border-radius: 8px; color: var(--nj-muted); font-weight: 550; font-size: .88rem; }
+.legal { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding-inline: 8px; }
+.sidebar .legal a { color: var(--nj-muted); font-weight: 500; font-size: .79rem; }
+.account :is([id], input[id]) { scroll-margin-block-start: 6rem; }
+.account :is(a, button, h2[tabindex]):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.account .editor { max-width: 100%; }
+.editor > :global(.nj-form) { max-width: 38rem; }
+.editor > a { align-self: start; min-height: 44px; color: var(--nj-primary); }
+@container account (max-width: 47.99rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+@container account (max-width: 35rem) {
+  .identity .identityBody { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "avatar name" "email email" "metadata metadata" "edit edit"; gap: 8px 12px; }
+  .identity .avatar { width: 48px; height: 48px; border-radius: 13px; font-size: 1rem; }
+  .identity .edit { justify-self: start; margin-top: 4px; }
+  .identity .email { margin: 2px 0 0; }
+  .metadata { margin: 0; gap: 4px 12px; }
+  .shortcuts { justify-content: space-between; gap: 0 8px; padding-inline: 16px; }
+  .identity .shortcuts a { font-size: .79rem; }
+}
+.helpHeader { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 24px 12px; }
+.helpHeader > span { display: grid; place-items: center; height: 64px; width: 64px; background: var(--nj-tint); color: var(--nj-primary); border-radius: 20px; }
+.helpHeader h2 { margin: 0; font-size: 1.45rem; font-weight: 650; letter-spacing: -.035em; }
+.helpBody { width: min(100%, 840px); margin-inline: auto; display: grid; gap: 16px; }
+.helpOptions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.helpOption { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 13px 15px; border: 1px solid var(--nj-line); border-radius: 13px; background: var(--nj-surface); color: var(--nj-ink); text-decoration: none; }
+.helpOption[aria-current], .helpOption:hover { border-color: var(--nj-focus); background: var(--nj-tint); }
+.helpOption span:nth-child(2) { flex: 1; }
+.helpOption strong,.helpOption small { display: block; }
+.helpOption small { margin-top: 3px; color: var(--nj-muted); }
+.helpOption > svg { flex: none; color: var(--nj-primary); }
+@media(max-width:740px){ .helpOptions {grid-template-columns:minmax(0,1fr);} .helpHeader {padding:12px 0;} }

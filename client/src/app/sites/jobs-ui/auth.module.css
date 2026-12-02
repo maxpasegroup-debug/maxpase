@@ -1,0 +1,51 @@
+.page { display: grid; grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr); min-height: 100svh; color: var(--nj-ink); background: var(--nj-paper); font-family: var(--nj-font); }
+.page *, .page *::before, .page *::after { box-sizing: border-box; }
+.page a { text-decoration: none; }
+.page :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
+.story { position: sticky; top: 16px; height: calc(100svh - 32px); isolation: isolate; display: flex; align-items: end; margin: 16px 0 16px 16px; overflow: hidden; border-radius: 22px; background: #201629; color: white; }
+.storyImage { z-index: -2; object-fit: cover; object-position: 71% center; }
+.story::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg,#211529fa, #211529a6 33%,transparent 70%); }
+.storyContent { padding: clamp(24px,3.5vw,58px); max-width: 610px; }
+.storyContent p, .eyebrow { margin: 0 0 12px; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.storyContent p { color: var(--nj-lime); }
+.storyContent h2 { margin: 0 0 14px; font-size: clamp(32px,4.2vw,68px); letter-spacing: -.06em; line-height: 1; }
+.storyContent span { color: #ede5f0; font-size: 16px; line-height: 1.55; }
+.content { min-width: 0; display: flex; flex-direction: column; padding-inline: clamp(20px,3vw,56px); }
+.header, .footer, .brand, .header nav, .footer a { display: flex; align-items: center; }
+.header, .footer { justify-content: space-between; gap: 12px; min-height: 74px; }
+.header nav { gap: 3px; }
+.header nav a, .footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 7px 10px; border-radius: 10px; color: var(--nj-primary); font-size: 13px; font-weight: 650; }
+.header nav a[aria-current] { background: var(--nj-tint); }
+.brand { gap: 9px; font-size: 18px; font-weight: 750; letter-spacing: -.05em; }
+.brandMark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 11px 11px 11px 3px; color: var(--nj-lime); background: var(--nj-navy); font-size: 23px; font-style: italic; }
+.brand small { display: block; margin-top: 2px; color: var(--nj-muted); font-size: 10px; font-weight: 550; letter-spacing: 0; }
+.formWrap { flex: 1; display: grid; align-items: center; justify-items: center; padding: 26px 0 40px; }
+.formContent { position: relative; display: block; width: min(100%,530px); padding: clamp(22px,3.2vw,48px); overflow: visible; border: 1px solid var(--nj-line); border-radius: 22px; color: var(--nj-ink); background: var(--nj-surface); box-shadow: var(--nj-shadow); }
+.signupPage .formContent { width: min(100%,620px); }
+.loginPage .formContent { padding-top: 58px; }
+.loginClose { position: absolute; right: 14px; top: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--nj-ink); background: var(--nj-tint); }
+.eyebrow { color: var(--nj-primary); }
+.formContent h1 { margin: 0; color: var(--nj-ink); font-size: clamp(30px,3.2vw,48px); line-height: 1.08; letter-spacing: -.05em; }
+.description { color: var(--nj-muted); margin: 12px 0 24px; font-size: 16px; line-height: 1.55; }
+.status { padding: 12px 14px; border-radius: 12px; color: #275b44; background: #edf6ef; font-size: 14px; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 10px 20px; border-radius: 12px; color: white; background: var(--nj-button); font-weight: 650; text-decoration: none; }
+.footer { min-height: 58px; border-top: 1px solid var(--nj-line); color: var(--nj-muted); font-size: 12px; }
+.footer a { gap: 5px; padding-inline: 0; }
+@media (max-width: 850px) {
+  .page { display: block; }
+  .content { min-height: 100svh; }
+  .story { position: relative; top: 0; height: auto; min-height: 145px; margin: 12px; }
+  .storyContent { padding: 18px 24px; max-width: 460px; }
+  .storyContent h2 { font-size: 29px; margin-bottom: 5px; }
+  .storyContent p { margin-bottom: 6px; }
+  .storyContent span { font-size: 13px; }
+  .story::after { background: linear-gradient(90deg,#211529fa,#211529b5 65%,#21152933); }
+  .content { min-height: auto; }
+  .formWrap { padding-top: 12px; }
+}
+@media (max-width: 430px) {
+  .header { flex-wrap: wrap; padding-block: 8px; }
+  .header, .footer { min-height: 52px; }
+  .header nav a { padding-inline: 6px; font-size: 12px; }
+  .footer { flex-wrap: wrap; padding-bottom: 10px; }
+}

@@ -1,0 +1,17 @@
+{
+  "watch": [
+    "dev.ts",
+    "app.ts",
+    "config.ts",
+    ".env",
+    "controllers",
+    "http",
+    "models",
+    "routes",
+    "services",
+    "view-actions",
+    "views"
+  ],
+  "ext": "ts,tsx,mts,js,mjs,json,env",
+  "exec": "node --env-file-if-exists=.env --import tsx"
+}

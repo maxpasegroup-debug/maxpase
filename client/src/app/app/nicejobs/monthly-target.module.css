@@ -1,0 +1,131 @@
+.form { display: grid; gap: 10px; margin-top: 16px; }
+.label { color: var(--nj-ink); font-size: 13px; font-weight: 700; }
+.amountField [data-slot="input-wrapper"] { min-height: 62px; }
+.amountField [aria-hidden="true"], .amountField input { color: var(--nj-primary); font-size: clamp(22px, 7vw, 30px); font-weight: 700; }
+.helper, .disclaimer { margin: 0; color: var(--nj-muted); font-size: 12px; line-height: 1.55; }
+.suggestion { padding: 3px 8px; border: 1px solid #b398cf; border-radius: 20px; color: var(--nj-primary); background: var(--nj-tint); font: inherit; font-weight: 750; cursor: pointer; }
+.suggestion:focus-visible, .submit:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
+.disclaimer { padding-top: 2px; color: var(--nj-muted); }
+.error, .success { margin: 0; font-size: 12px; line-height: 1.45; }
+.error { color: #97324d; }
+.success { color: #28704c; }
+.submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 5px; padding: 11px 18px; border: 0; border-radius: 12px; color: white; background: var(--nj-button); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.submit:hover { background: var(--nj-button-hover); }
+.submit:disabled { cursor: wait; opacity: .7; }
+
+.targetRow { display: grid; gap: 10px; }
+.adjust { display:flex; align-items:center; gap:.8rem; }
+.adjust [data-slot="base"] { flex: 1; min-width: 0; }
+
+.disclaimer { display: flex; align-items: flex-start; gap: 7px; }
+.disclaimer svg { flex: none; }
+.form.profileForm { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; gap: 6px; container-type: inline-size; }
+.profileForm .targetRow {
+  display: grid;
+  grid-template-columns: minmax(6.75rem, auto) minmax(5.5rem, 12rem) 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--nj-paper);
+  border: 1px solid var(--nj-line);
+}
+.profileForm .amountField { min-width: 0; width: 8rem; max-width: 100%; }
+.profileForm .amountField [data-slot="input-wrapper"] {
+  min-height: 36px;
+  height: 36px;
+  padding-inline: 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+}
+.profileForm .amountField [data-slot="input-wrapper"]:is(:hover, :focus-within) { background: var(--nj-surface); }
+.profileForm .amountField [data-slot="inner-wrapper"] {
+  position: relative;
+  gap: 0;
+  color: var(--nj-ink);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.profileForm .amountField :is(.currency, .formattedAmount, input) { color: inherit; font: inherit; letter-spacing: inherit; }
+.profileForm .amountField input { min-width: 0; appearance: textfield; scroll-margin-block-start: 8rem; }
+.profileForm .amountField input::-webkit-inner-spin-button,
+.profileForm .amountField input::-webkit-outer-spin-button { appearance: none; }
+.formattedAmount {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.profileForm .amountField:not(:focus-within) .formattedAmount { display: block; }
+.profileForm .amountField:not(:focus-within):has(.formattedAmount) :is(.currency, input) { opacity: 0; }
+
+.profileForm .adjust { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; gap: 8px; }
+.profileForm .adjust button {
+  min-width: 28px;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--nj-primary);
+  background: var(--nj-tint);
+}
+.profileForm .adjust [data-slot="track"] { height: 4px; background-color: var(--nj-line); }
+.profileForm .adjust [data-slot="filler"], .profileForm .adjust [data-slot="thumb"] { background-color: var(--nj-primary); }
+.profileForm .adjust [data-slot="thumb"] { width: 14px; height: 14px; }
+.profileForm .adjust [data-slot="thumb"]::after { width: 8px; height: 8px; background-color: var(--nj-surface); }
+.profileForm .submit {
+  justify-self: end;
+  width: auto;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+.profileForm .disclaimer { padding: 0; }
+.footer .chartToggle {
+  height: 32px;
+  min-height: 32px;
+  min-width: 0;
+  gap: 5px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--nj-primary);
+  font-size: 12px;
+  font-weight: 650;
+}
+.footer .chartToggle:is([data-hover="true"], [aria-expanded="true"]) { background: var(--nj-tint); }
+.chartToggle:is(:focus-visible, [data-focus-visible="true"]) { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+
+@container (max-width: 25rem) {
+  .profileForm .targetRow { grid-template-columns: minmax(0, 1fr) minmax(6.25rem, 1.2fr) auto; gap: 6px; padding: 6px; }
+  .profileForm .amountField [data-slot="inner-wrapper"] { font-size: 18px; }
+  .profileForm .adjust { gap: 4px; }
+  .profileForm .submit { padding-inline: 8px; }
+}
+@container (max-width: 18rem) {
+  .profileForm .targetRow { grid-template-columns: minmax(4.75rem, 1fr) minmax(0, 1.15fr) auto; gap: 4px; }
+  .profileForm .saveDetail { display: none; }
+  .profileForm .submit { min-width: 0; }
+  .footer { gap: 0 4px; }
+  .footer .chartToggle { padding-inline: 2px; }
+}
+@container (max-width: 14rem) {
+  .profileForm .targetRow { grid-template-columns: minmax(0, 1fr) minmax(6rem, 1.2fr); }
+  .profileForm .submit { grid-column: 1 / -1; }
+}
+.chartReveal { overflow: hidden; min-width: 0; }
+.chartPanel { margin-top: 12px; border-top: 1px solid var(--nj-line); padding-top: 14px; }

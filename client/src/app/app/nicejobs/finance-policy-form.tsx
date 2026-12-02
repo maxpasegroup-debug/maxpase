@@ -1,0 +1,81 @@
+"use client";
+import { SubmitButton } from "@client/components/ui/submit-button";
+import { HiddenField } from "@client/components/ui/hidden-field";
+import { Form } from "@client/components/ui/form";
+import { Feedback } from "@client/components/ui/feedback";
+import { TextField } from "@client/components/ui/form-fields";
+import { ChoiceField } from "@client/components/ui/choice-field";
+import { Checkbox, Button } from "@client/components/ui/primitives";
+import { startTransition, useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2 } from "lucide-react";
+import { currencyDigits, toMinor, formatMinor } from "@server/services/nicejobs/money";
+import type { IncentivePolicy } from "@server/services/nicejobs/finance-input";
+import { marginalPreview } from "@server/services/nicejobs/marginal-milestone";
+import type { financeService } from "@server/services/nicejobs/finance";
+import { applicationAction, type ApplicationActionState } from "@server/view-actions/ssr-function";
+type Options = Awaited<ReturnType<typeof financeService.options>>;
+function MarginalPreview() {
+  const [preview, setPreview] = useState<ReturnType<typeof marginalPreview> | null>(null), [error, setError] = useState("");
+  return <div><Button type="button" onClick={event => {
+    try {
+      const form = event.currentTarget.closest("form");
+      if (!form) return;
+      const data = new FormData(form), get = (key: string) => String(data.get(key) ?? "");
+      const currency = get("currency") as keyof typeof currencyDigits;
+      const rule = { type: "MARGINAL_MILESTONE" as const, baseRateMinor: toMinor(get("baseRate"), currency), milestoneSize: Number(get("milestoneSize")), increment: get("incrementKind") === "PERCENT" ? { kind: "PERCENT" as const, percent: Number(get("incrementPercent")) } : { kind: "FIXED" as const, amountMinor: toMinor(get("incrementAmount"), currency) }, ...(get("maxTier") ? { maxTier: Number(get("maxTier")) } : {}) };
+      setPreview(marginalPreview(rule, Number(get("previousEligible")), Number(get("previewAdmissions")), get("rounding") as "FLOOR" | "CEILING" | "HALF_UP")); setError("");
+    } catch { setPreview(null); setError("Enter valid amounts, counts and a supported currency to preview this draft."); }
+  }}>Preview marginal milestones</Button>{error && <Feedback tone="danger">{error}</Feedback>}{preview && <div role="status"><p>Illustrative calculation only. No admission has been verified and no earning has been created.</p><ul>{preview.rows.map(row => <li key={row.tier}>Admissions {row.from}–{row.to}: {row.count} × {row.rateMinor} minor units = {row.amountMinor} minor units</li>)}</ul><p>Proposed total: {preview.totalMinor} minor units. Next milestone: {preview.nextMilestone} admissions.</p></div>}</div>;
+}
+export function FinancePolicyEditor({ realm, command, options, initial }: { realm: string; command: Record<string, unknown>; options: Options; initial?: IncentivePolicy }) {
+  const router = useRouter(), [frameworkId, setFramework] = useState(initial?.frameworkVersionId ?? ""), [rule, setRule] = useState(initial?.rule.type ?? ""), [tiers, setTiers] = useState(initial?.rule.type === "TIERED" ? initial.rule.tiers.map((_, i) => i) : [0]);
+  const decimal = (value?: string) => initial && value !== undefined ? formatMinor(value, initial.currency).slice(initial.currency.length + 1) : undefined;
+  const initialAmount = initial?.rule.type === "PER_UNIT" ? initial.rule.rateMinor : initial?.rule.type === "FIXED_AMOUNT" || initial?.rule.type === "THRESHOLD" ? initial.rule.amountMinor : undefined;
+  const framework = options.frameworks.find(f => f.id === frameworkId);
+  const [state, action, pending] = useActionState(async (s: ApplicationActionState, f: FormData) => {
+    const value = (k: string) => String(f.get(k) ?? "");
+    try {
+      const code = value("currency") as keyof typeof currencyDigits, minor = (k: string) => toMinor(value(k), code);
+      if (!framework) return { error: "Choose a published framework." };
+      const configured = rule === "MONTHLY_CUMULATIVE" ? { type: rule, timezone:value("accountingTimezone").trim(),
+        sharedJobVersionIds:[...new Set(f.getAll("sharedJobs").map(String))],
+        totalsMinor:value("monthlyTotals").split(",").map(row => toMinor(row.trim(),code)) } : rule === "FIXED_AMOUNT" ? { type: rule, amountMinor: minor("amount") } : rule === "PER_UNIT" ? { type: rule, rateMinor: minor("amount") } : rule === "PERCENTAGE" ? { type: rule, baseMinor: minor("base"), basisPoints: value("basisPoints") } : rule === "THRESHOLD" ? { type: rule, minimumActual: value("threshold"), amountMinor: minor("amount") } : rule === "TIERED" ? { type: rule, tiers: tiers.map(i => ({ minimumActual: value("minimum." + i), amountMinor: minor("amount." + i) })) } : rule === "ADMISSION_BONUS" ? { type: rule, perAdmissionMinor: minor("perAdmission"), milestoneEvery: Number(value("milestoneEvery")), milestoneBonusMinor: minor("milestoneBonus") } : rule === "MARGINAL_MILESTONE" ? { type: rule, baseRateMinor: minor("baseRate"), milestoneSize: Number(value("milestoneSize")), increment: value("incrementKind") === "PERCENT" ? { kind: "PERCENT", percent: Number(value("incrementPercent")) } : { kind: "FIXED", amountMinor: minor("incrementAmount") }, ...(value("maxTier") ? { maxTier: Number(value("maxTier")) } : {}) } : { type: rule, reference: value("reference") };
+      const payload = { name: value("name"), ...(initial?.sourceVersionId ? { sourceVersionId: initial.sourceVersionId } : {}), divisionId: framework.divisionId, jobVersionId: framework.jobVersionId, frameworkVersionId: framework.id, currency: code, effectiveAt: new Date(value("effectiveAt") + "Z").toISOString(), ...(value("expiresAt") ? { expiresAt: new Date(value("expiresAt") + "Z").toISOString() } : {}), metricKey: value("metricKey"), eligibility: { requireActive: f.get("requireActive") === "on", minimumActual: value("minimumActual"), allowedStatuses: f.getAll("allowedStatuses"), excludedPipStatuses: f.getAll("excludedPipStatuses") }, rule: configured, rounding: value("rounding"), approvalControlPointId: value("approvalControlPointId"), settlementControlPointId: value("settlementControlPointId"), ...(value("adjustmentControlPointId") ? { adjustmentControlPointId: value("adjustmentControlPointId") } : {}), settlement: { minimumMinor: minor("minimumSettlement"), allowAdjustments: f.get("allowAdjustments") === "on" } };
+      f.set("operation", "FINANCE"); f.set("command", JSON.stringify({ ...command, payload, confirmed: f.get("confirmed") === "on" }));
+      const result = await applicationAction(s, f); if (result.success) router.refresh(); return result;
+    } catch { return { error: "Check dates, currency precision and configured amounts." }; }
+  }, {});
+  const field = (name: string, label: string, value?: string, required = true, type = "text") => <TextField name={name} aria-label={label} defaultValue={value} isRequired={required} type={type} maxLength={200} label={label} />;
+  const choices = (name: string, label: string, rows: { id: string; name: string }[], value?: string, required = true) => <ChoiceField name={name} aria-label={label} defaultValue={value ?? ""} required={required} label={label}
+      options={[{ value: "", label: "Select" }, ...rows.map(r => ({ value: r.id, label: r.name }))]} />;
+  const selectMany = (name: string, label: string, values: string[], defaults?: string[]) => <ChoiceField name={name} aria-label={label} multiple defaultValue={defaults ?? []} label={label}
+      options={values.map(v => ({ value: v, label: v.replaceAll("_", " ") }))} />;
+  const point = (name: string, label: string, permission: string, value?: string, required = true) => choices(name, label, options.points.filter(p => p.organizationId === framework?.divisionId && p.requiredPermission === permission), value, required);
+  return <Form method="post" className="nj-form" onSubmit={e => { e.preventDefault(); if (pending || state.success) return; const f = new FormData(e.currentTarget); startTransition(() => action(f)); }}><HiddenField name="realm" value={realm} />
+    {field("name", "Policy name", initial?.name)}<ChoiceField aria-label="Published performance framework" value={frameworkId} required label="Published performance framework" onValueChange={selectedValue => setFramework(selectedValue)}
+      options={[{ value: "", label: "Select" }, ...(options.frameworks.filter(f => options.capabilities[f.divisionId]?.includes("policy.manage")).map(f => ({ value: f.id, label: f.name })))]} />
+    {choices("metricKey", "Evidence metric", framework?.metrics ?? [], initial?.metricKey)}{choices("currency", "Currency", Object.keys(currencyDigits).map(id => ({ id, name: id })), initial?.currency)}{field("effectiveAt", "Effective date (UTC)", initial?.effectiveAt.slice(0, 16), true, "datetime-local")}{field("expiresAt", "Expiry (UTC)", initial?.expiresAt?.slice(0, 16), false, "datetime-local")}
+    {field("minimumActual", "Eligibility minimum actual", initial?.eligibility.minimumActual)}{selectMany("allowedStatuses", "Eligible performance states", ["ON_TRACK", "ATTENTION", "BELOW_EXPECTATION"], initial?.eligibility.allowedStatuses)}{selectMany("excludedPipStatuses", "Excluded improvement plan states", ["DRAFT", "ACTIVE", "UNDER_REVIEW", "COMPLETED", "CANCELLED"], initial?.eligibility.excludedPipStatuses)}<Checkbox value="on" name="requireActive" defaultSelected={initial?.eligibility.requireActive}>Require active readiness-backed assignment</Checkbox>
+    <ChoiceField aria-label="Calculation rule" value={rule} required label="Calculation rule" onValueChange={selectedValue => setRule(selectedValue)}
+      options={[{ value: "", label: "Select" }, ...["FIXED_AMOUNT", "PER_UNIT", "PERCENTAGE", "THRESHOLD", "TIERED", "MONTHLY_CUMULATIVE", "ADMISSION_BONUS", "MARGINAL_MILESTONE", "CUSTOM_POLICY"].map(v => ({ value: v, label: v.replaceAll("_", " ") }))]} />
+    {rule === "MONTHLY_CUMULATIVE" && <fieldset><legend>Cumulative monthly admission plan</legend>
+      {field("accountingTimezone","Accounting timezone",initial?.rule.type === "MONTHLY_CUMULATIVE" ? initial.rule.timezone : "Asia/Kolkata")}
+      <TextField name="monthlyTotals" label="Cumulative totals for admissions 1, 2, 3 and so on, separated by commas" isRequired maxLength={1500}
+        defaultValue={initial?.rule.type === "MONTHLY_CUMULATIVE" ? initial.rule.totalsMinor.map(amount=>decimal(amount)).join(", ") : ""}/>
+      <p>Each verification credits the difference from the amount already recognized. Admissions beyond the last entry await an explicitly published rate.</p>
+      <ChoiceField multiple name="sharedJobs" label="Shared opportunity scope (leave empty for this job alone)"
+        defaultValue={initial?.rule.type==="MONTHLY_CUMULATIVE" ? initial.rule.sharedJobVersionIds : []}
+        options={Array.from(new Map(options.frameworks.filter(f=>options.capabilities[f.divisionId]?.includes("policy.manage")).map(f=>[f.jobVersionId,{value:f.jobVersionId,label:f.name}])).values())}/>
+      <p>For a shared plan, select every included job. Each job must publish the same scope, calendar and table.</p>
+    </fieldset>}
+    {rule === "ADMISSION_BONUS" && <fieldset><legend>Admission incentive proposal</legend><p>Only independently verified admissions with qualifying net payment can be calculated. Another human approves each earning before wallet posting.</p>{field("perAdmission", "Amount per qualifying admission", decimal(initial?.rule.type === "ADMISSION_BONUS" ? initial.rule.perAdmissionMinor : undefined))}{field("milestoneEvery", "Admissions per milestone", initial?.rule.type === "ADMISSION_BONUS" ? String(initial.rule.milestoneEvery) : undefined, true, "number")}{field("milestoneBonus", "Additional bonus on each milestone", decimal(initial?.rule.type === "ADMISSION_BONUS" ? initial.rule.milestoneBonusMinor : undefined))}</fieldset>}
+    {["FIXED_AMOUNT", "PER_UNIT", "THRESHOLD"].includes(rule) && field("amount", rule === "PER_UNIT" ? "Amount per unit" : "Amount", decimal(initialAmount))}{rule === "THRESHOLD" && field("threshold", "Rule threshold", initial?.rule.type === "THRESHOLD" ? initial.rule.minimumActual : undefined)}{rule === "PERCENTAGE" && <>{field("base", "Explicit calculation base amount", decimal(initial?.rule.type === "PERCENTAGE" ? initial.rule.baseMinor : undefined))}{field("basisPoints", "Percentage in basis points", initial?.rule.type === "PERCENTAGE" ? initial.rule.basisPoints : undefined)}</>}
+    {rule === "TIERED" && <div className="nj-editor-items">{tiers.map(i => <fieldset key={i}><legend>Tier {tiers.indexOf(i) + 1}</legend>{field("minimum." + i, "Tier minimum actual", initial?.rule.type === "TIERED" ? initial.rule.tiers[i]?.minimumActual : undefined)}{field("amount." + i, "Tier amount", decimal(initial?.rule.type === "TIERED" ? initial.rule.tiers[i]?.amountMinor : undefined))}<Button type="button" aria-label="Remove tier" title="Remove tier" isDisabled={tiers.length === 1} onClick={() => setTiers(t => t.filter(n => n !== i))}><Trash2 size={18} /></Button></fieldset>)}<Button type="button" aria-label="Add tier" title="Add tier" isDisabled={tiers.length >= 20} onClick={() => setTiers(t => [...t, Math.max(...t) + 1])}><Plus size={18} /></Button></div>}
+    {rule === "MARGINAL_MILESTONE" && <fieldset><legend>Proposed marginal admission plan</legend><p>This draft cannot be published or credited until verified admission attribution is configured. Higher rates apply to later admissions only.</p>{field("baseRate", "Base amount per eligible admission", decimal(initial?.rule.type === "MARGINAL_MILESTONE" ? initial.rule.baseRateMinor : undefined))}{field("milestoneSize", "Admissions per milestone", initial?.rule.type === "MARGINAL_MILESTONE" ? String(initial.rule.milestoneSize) : undefined, true, "number")}<ChoiceField name="incrementKind" defaultValue={initial?.rule.type === "MARGINAL_MILESTONE" ? initial.rule.increment.kind : "PERCENT"} label="Tier increase method"
+      options={[{ value: "PERCENT", label: "Percentage" }, { value: "FIXED", label: "Fixed amount" }]} />{field("incrementPercent", "Percent increase per tier (if percentage)", initial?.rule.type === "MARGINAL_MILESTONE" && initial.rule.increment.kind === "PERCENT" ? String(initial.rule.increment.percent) : "0", false, "number")}{field("incrementAmount", "Increase per tier (if fixed)", decimal(initial?.rule.type === "MARGINAL_MILESTONE" && initial.rule.increment.kind === "FIXED" ? initial.rule.increment.amountMinor : undefined), false)}{field("maxTier", "Maximum tier (optional)", initial?.rule.type === "MARGINAL_MILESTONE" ? String(initial.rule.maxTier ?? "") : undefined, false, "number")}{field("previousEligible", "Previously verified admissions for preview", "0", false, "number")}{field("previewAdmissions", "New admissions for preview", "5", false, "number")}<MarginalPreview /></fieldset>}
+    {rule === "CUSTOM_POLICY" && field("reference", "Custom policy reference (not payable)")}{choices("rounding", "Rounding", ["FLOOR", "CEILING", "HALF_UP"].map(id => ({ id, name: id.replaceAll("_", " ") })), initial?.rounding)}
+    {point("approvalControlPointId", "Incentive human approval", "nicejobs.finance.incentive.approve", initial?.approvalControlPointId)}{point("settlementControlPointId", "Settlement human approval", "nicejobs.finance.settlement.approve", initial?.settlementControlPointId)}{point("adjustmentControlPointId", "Adjustment human approval", "nicejobs.finance.adjustment.approve", initial?.adjustmentControlPointId, false)}{field("minimumSettlement", "Settlement minimum amount", decimal(initial?.settlement.minimumMinor))}<Checkbox value="on" name="allowAdjustments" defaultSelected={initial?.settlement.allowAdjustments}>Permit independently approved adjustments</Checkbox>
+    <Checkbox value="on" name="confirmed" isRequired isDisabled={pending || !!state.success}>Confirm explicit financial policy</Checkbox><SubmitButton color="primary" className="button" pending={pending} pendingLabel="Saving..." isDisabled={!!state.success}>Save draft policy</SubmitButton>{state.error && <Feedback tone="danger">{state.error}</Feedback>}{state.success && <Feedback tone="success" toast>{state.success}</Feedback>}
+  </Form>;
+}

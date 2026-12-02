@@ -1,0 +1,10 @@
+{
+  "name": "nicejobs-client",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix ../server ci",
+    "dev": "npm --prefix ../server run dev:client --",
+    "build": "npm --prefix ../server run build --",
+    "start": "npm --prefix ../server run start --"
+  }
+}

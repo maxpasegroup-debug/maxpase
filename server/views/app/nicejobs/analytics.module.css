@@ -1,0 +1,109 @@
+.page {
+  display: grid;
+  container: report / inline-size;
+  gap: 20px;
+  min-width: 0;
+  color: var(--nj-ink);
+}
+
+.heading, .actions, .filterFooter, .panel header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.heading, .filterFooter, .panel header { justify-content: space-between; }
+.heading h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+.heading p, .context { color: var(--nj-muted); font-size: .875rem; }
+.heading p { margin: 4px 0 0; }
+.context { margin: -4px 0 0; line-height: 1.55; }
+.filters, .panel {
+  min-width: 0;
+  border: 1px solid var(--nj-line);
+  border-radius: 16px;
+  background: var(--nj-surface);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  margin: 0;
+  padding: clamp(16px, 2vw, 24px);
+}
+
+.filters > * { min-width: 0; }
+.filterFooter { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--nj-line); }
+.check { margin: 0; font-size: .875rem; }
+.actions :is(button, a) { min-height: 42px; padding-inline: 14px; border-radius: 9px; font-weight: 580; }
+.actions a { display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .875rem; }
+.filterFooter .actions button[type="submit"] { appearance: none; border: 1px solid transparent; background: var(--nj-button); color: white; }
+.filterFooter .actions button[type="submit"]:enabled:hover { background: var(--nj-button-hover); }
+.heading .actions button { border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); }
+.actions :is(button, a):hover, .panel a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.panel {
+  overflow: hidden;
+  box-shadow: var(--nj-shadow);
+}
+.panel header, .panel > h2, .panel > p, .panel > details {
+  margin: 0;
+  padding: 16px clamp(16px, 2vw, 24px);
+}
+.panel h2 { font-size: 1.08rem; font-weight: 650; line-height: 1.4; letter-spacing: -.018em; }
+.panel a { color: var(--nj-primary); font-size: .875rem; font-weight: 550; }
+.panel > details { border-top: 1px solid var(--nj-line); }
+.panel > details summary { cursor: pointer; color: var(--nj-primary); font-weight: 550; }
+
+.scroll { max-width: 100%; overflow-x: auto; }
+.scroll:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
+.panel table { width: 100%; border-collapse: collapse; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.panel :is(td, th) {
+  padding: 12px clamp(12px, 1.5vw, 24px);
+  border-top: 1px solid var(--nj-line);
+  text-align: start;
+  line-height: 1.5;
+}
+.panel thead th { background: var(--nj-paper); color: var(--nj-muted); font-size: .8125rem; font-weight: 600; }
+.panel tbody th { font-weight: 550; }
+.panel tbody tr:hover { background: var(--nj-paper); }
+
+@container report (max-width: 65rem) {
+  .filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .filters > :global(.nj-choice-field) { grid-column: span 2; }
+  .filters > [data-slot="base"] { grid-column: span 3; }
+}
+@container report (max-width: 42rem) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .filters > :global(.nj-choice-field), .filters > [data-slot="base"] { grid-column: span 1; }
+  .filters > :global(.nj-choice-field):first-of-type { grid-column: 1 / -1; }
+  .panel table { min-width: 32rem; }
+}
+@container report (max-width: 27rem) {
+  .filters > :global(.nj-choice-field), .filters > [data-slot="base"] { grid-column: 1 / -1; }
+  .filterFooter > .actions { justify-content: flex-end; width: 100%; }
+}
+@media print {
+  :global(body):has(.page) :global(.nj-director-shell) > aside,
+  :global(body):has(.page) :global(.nj-director-shell) > div > header,
+  .actions, .filters, .panel header a { display: none !important; }
+  :global(body):has(.page) :global(.nj-director-shell) { display: block; min-height: 0; padding: 0; }
+  .page { display: block; container-type: normal; color: black; }
+  .heading, .panel header { display: block; }
+  .heading p, .context, .panel thead th { color: #374151; }
+  .panel { overflow: visible; margin: 12px 0; border: 0; box-shadow: none; }
+  .scroll { overflow: visible; }
+  .panel table { min-width: 0; }
+  .panel :is(th, td) { padding: 6px 8px; }
+  .panel tr { break-inside: avoid; }
+  .panel thead { display: table-header-group; }
+}

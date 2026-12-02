@@ -1,0 +1,28 @@
+"use client";
+import { HiddenField } from "@client/components/ui/hidden-field";
+import { Checkbox, Button } from "@client/components/ui/primitives";
+import { TextField, TextAreaField } from "@client/components/ui/form-fields";
+import { ChoiceField } from "@client/components/ui/choice-field";
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { ApplicationCommand } from "./application-form";
+import { preOfferConfiguration } from "@server/services/nicejobs/pre-offer-input";
+
+export function PreOfferEditor({ realm, versionId, revision, initial }: { realm: string; versionId: string; revision: number; initial: Record<string, unknown> | null }) {
+  const parsed = preOfferConfiguration.safeParse(initial?.preOffer), plan = parsed.success ? parsed.data : null;
+  const [required, setRequired] = useState(initial?.preOfferRequired === true);
+  const [title, setTitle] = useState(plan?.videoTitle ?? ""), [url, setUrl] = useState(plan?.videoUrl ?? ""), [version, setVersion] = useState(plan?.videoVersion ?? "");
+  const [policies, setPolicies] = useState(plan?.policies ?? []);
+  const [questions, setQuestions] = useState(plan?.comprehension.form.fields.map(field => ({ key: field.key, label: field.label, options: field.options?.join("\n") ?? "", correct: String(plan.comprehension.assessment.questions.find(question => question.field === field.key)?.value ?? "") })) ?? []);
+  const [attempts, setAttempts] = useState(plan?.comprehension.maxAttempts ?? 3);
+  const configuration = { ...initial, schemaVersion: 1, preOfferRequired: required, preOffer: title || url || policies.length ? { videoTitle: title, videoUrl: url, videoVersion: version, policies, comprehension: { maxAttempts: attempts, form: { fields: questions.map(question => ({ key: question.key, label: question.label, type: "SELECT", required: true, options: question.options.split("\n").map(option => option.trim()).filter(Boolean) })) }, assessment: { passMark: 100, questions: questions.map(question => ({ field: question.key, operator: "EQ", value: question.correct, weight: 1, required: true })) } } } : null };
+  return <ApplicationCommand realm={realm} operation="CONFIGURE" versionId={versionId} revision={revision} label="Save orientation and policies"><HiddenField name="configuration" value={JSON.stringify(configuration)} />
+    <Checkbox className="nj-check" isSelected={required} onChange={event => setRequired(event.target.checked)}>Required before offer issuance</Checkbox>
+    <TextField value={title} maxLength={200} onChange={event => setTitle(event.target.value)} label="Role orientation title" /><TextField type="url" value={url} maxLength={2000} onChange={event => setUrl(event.target.value)} label="Approved video URL" /><TextField value={version} maxLength={100} onChange={event => setVersion(event.target.value)} label="Video version" />
+    <h3>Comprehension check</h3>{questions.map((question, index) => { const change = (patch: Partial<typeof question>) => setQuestions(questions.map((value, position) => position === index ? { ...value, ...patch } : value)); return <fieldset key={index}><legend>Question {index + 1}</legend><TextField value={question.key} onChange={event => change({ key: event.target.value })} label="Key" /><TextField value={question.label} maxLength={120} onChange={event => change({ label: event.target.value })} label="Question" /><TextAreaField value={question.options} onChange={event => change({ options: event.target.value })} label="Answer options" /><ChoiceField value={question.correct} label="Correct answer" onValueChange={selectedValue => change({ correct: selectedValue })}
+      options={[{ value: "", label: "Select" }, ...question.options.split("\n").filter(Boolean).map(option => ({ label: option }))]} /><Button type="button" className="button button-secondary" title="Remove question" aria-label={`Remove question ${index + 1}`} onClick={() => setQuestions(questions.filter((_, position) => position !== index))}><Trash2 size={16} /></Button></fieldset>; })}
+    <Button type="button" className="button button-secondary" isDisabled={questions.length >= 10} onClick={() => setQuestions([...questions, { key: `question_${questions.length + 1}`, label: "", options: "", correct: "" }])}><Plus size={16} />Add question</Button><TextField type="number" min={1} max={10} value={attempts} onChange={event => setAttempts(Number(event.target.value))} label="Maximum attempts" />
+    <h3>Terms and policies</h3>{policies.map((policy, index) => { const change = (patch: Partial<typeof policy>) => setPolicies(policies.map((value, position) => position === index ? { ...value, ...patch } : value)); return <fieldset key={index}><legend>Policy {index + 1}</legend>{(["key", "title", "version"] as const).map(field => <div key={field} className="nj-field"><TextField value={policy[field]} maxLength={field === "title" ? 200 : 100} onChange={event => change({ [field]: event.target.value })} label={field} /></div>)}<TextAreaField value={policy.text} maxLength={12000} onChange={event => change({ text: event.target.value })} label="Reviewed policy text" /><Button type="button" title="Remove policy" aria-label={`Remove policy ${index + 1}`} className="button button-secondary" onClick={() => setPolicies(policies.filter((_, position) => position !== index))}><Trash2 size={16} /></Button></fieldset>; })}
+    <Button type="button" className="button button-secondary" isDisabled={policies.length >= 10} onClick={() => setPolicies([...policies, { key: `policy_${policies.length + 1}`, title: "", version: "", text: "" }])}><Plus size={16} />Add policy</Button>
+  </ApplicationCommand>;
+}

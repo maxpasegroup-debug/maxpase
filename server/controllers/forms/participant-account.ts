@@ -1,0 +1,49 @@
+import { changeParticipantPin } from "@server/services/auth/jobs-pin-activation";
+import { z } from "zod";
+import { requestPortal } from "@server/services/portals/request";
+import { getPortalSession } from "@server/services/portals/session";
+import { requireSession } from "@server/services/auth/guards";
+import { headers } from "@server/http/context";
+import { siteByHost } from "@server/services/portals/sites";
+import { AccessError } from "@server/services/authorization/engine";
+import { participantAccount } from "@server/services/nicejobs/participant-account";
+import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
+import { consumeSecurityBudget, securityKey } from "@server/services/security/rate-limit";
+import { safeDiagnostic } from "@server/services/security/diagnostics";
+
+export async function saveParticipantAccount(form: FormData): Promise<{ message?: string; error?: string }> {
+  try {
+    const portal = form.get("realm") === "jobs";
+    if (!portal && siteByHost((await headers()).get("host")))
+      throw new AccessError("Use the correct account portal.");
+    const session = portal
+      ? await getPortalSession((await requestPortal("jobs", true)).site)
+      : await requireSession();
+    if (!session) throw new AccessError("Sign in to continue.");
+    await consumeSecurityBudget(securityKey("nicejobs:participant-account", session.userId), 20, 60);
+    if (form.get("type") === "pin") {
+      if (!portal) throw new AccessError("Open security settings in the NICEJOBS portal.");
+      await consumeSecurityBudget(securityKey("nicejobs:change-pin", session.userId), 5, 900);
+      await changeParticipantPin(session.userId, session.sessionId, {
+        currentPin: form.get("currentPin"),
+        pin: form.get("pin"),
+        confirmPin: form.get("confirmPin"),
+      });
+      return { message: "PIN changed. Your other sessions have been signed out." };
+    }
+    const languages =
+      form.get("type") === "profile" && form.has("language")
+        ? (await niceJobsIntroMedia.publicCatalog()).items.map((r) => r.languageCode)
+        : [];
+    await participantAccount.save(session.userId, Object.fromEntries(form), languages);
+    return {
+      message:
+        form.get("type") === "request" ? "Your request was sent to the support queue." : "Changes saved.",
+    };
+  } catch (e) {
+    if (e instanceof AccessError) return { error: e.message };
+    if (e instanceof z.ZodError) return { error: "Check the fields and try again." };
+    safeDiagnostic("operation_failed");
+    return { error: "Could not save this change. Review the page and retry." };
+  }
+}

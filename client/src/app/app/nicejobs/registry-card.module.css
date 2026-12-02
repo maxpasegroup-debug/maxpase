@@ -1,0 +1,41 @@
+.registry { min-width: 0; color: var(--nj-ink, #182037); }
+.registry h1, .registry h2, .registry h3 { margin: 0; }
+.registry section { margin-top: 1.5rem; }
+.registry section > h2 { margin-bottom: .7rem; font-size: 1.13rem; letter-spacing: -.02em; font-weight: 650; }
+.list { display: grid; gap: .9rem; list-style: none; padding: 0; margin: 0; }
+.card {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--nj-surface, white);
+  border: 1px solid var(--nj-line, #e1e4eb);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.header, .identity, .actions, .links { display: flex; align-items: center; gap: .8rem; }
+.header { justify-content: space-between; flex-wrap: wrap; }
+.identity { min-width: 0; flex: 1 1 15rem; }
+.identity h3 { font-size: 1.05rem; line-height: 1.5; font-weight: 650; letter-spacing: -.02em; }
+.icon { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .7rem; color: var(--nj-primary, #3949c7); background: var(--nj-brand-soft, #eef0ff); }
+.status { color: var(--nj-muted, #526079); font-size: .83rem; }
+.details, .fields { display: grid; gap: 1rem 1.4rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.details, .form { margin: 1rem 0 0; border-top: 1px solid var(--nj-line, #e1e4eb); padding-top: 1rem; }
+.details dt { color: var(--nj-muted, #526079); margin: 0 0 .2rem; font-size: .84rem; }
+.details dd { margin: 0; line-height: 1.55; white-space: pre-line; }
+.details a, .links a { color: var(--nj-primary, #3949c7); }
+.wide { grid-column: 1 / -1; }
+.form { width: 100%; max-width: 52rem; }
+.form > * + *, .card > :global([role="status"]) { margin-top: 1rem; }
+.actions, .links { flex-wrap: wrap; }
+.secondary, .save {
+  gap: .45rem; appearance: none; border: 1px solid var(--nj-line, #dbe0e8); border-radius: .6rem;
+  min-height: 2.75rem; padding-inline: .9rem; font: inherit; font-size: .875rem; font-weight: 600;
+  color: var(--nj-ink, #182037); background: var(--nj-surface, white);
+}
+.secondary:hover { color: var(--nj-primary, #3949c7); background: var(--nj-paper, #f7f8fa); }
+.save { color: white; border-color: transparent; background: var(--nj-button, #4456e6); }
+.save:hover { background: var(--nj-button-hover, #3344bf); }
+.links { margin-top: 1.35rem; gap: .65rem 1.2rem; font-size: .9rem; }
+@media (max-width: 38rem) {
+  .identity { flex-basis: 100%; }
+  .fields { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,3125 @@
+// Canonical PostgreSQL schema for NiceJobs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum OrganizationType {
+  GROUP
+  COMPANY
+  DIVISION
+  BUSINESS_UNIT
+  DEPARTMENT
+  TEAM
+  OTHER
+}
+
+enum LifecycleStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+  ARCHIVED
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  ENDED
+}
+
+enum PermissionScope {
+  GLOBAL
+  GROUP
+  COMPANY
+  DIVISION
+  DEPARTMENT
+  TEAM
+  PROJECT
+}
+
+enum AuditResult {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  BLOCKED
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum GoalStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  AT_RISK
+  MISSED
+  ARCHIVED
+  ACHIEVED
+  CANCELLED
+}
+
+enum EmploymentState {
+  DRAFT
+  ACTIVE
+  ENDED
+}
+
+enum HrAssignmentState {
+  DRAFT
+  ACTIVE
+  TRANSFERRED
+  ENDED
+}
+
+enum HrCandidateStatus {
+  NEW
+  SCREENING
+  INTERVIEW
+  OFFER
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum HrLetterKind {
+  OFFER
+  APPOINTMENT
+  PROBATION_CONFIRMATION
+  SALARY_CHANGE
+  INCENTIVE
+}
+
+enum HrLetterStatus {
+  DRAFT
+  SENDING
+  SENT
+  DELIVERY_UNKNOWN
+  FAILED
+  ACCEPTED
+  DECLINED
+  VOID
+}
+
+enum HrLetterDeliveryStatus {
+  NOT_SENT
+  SENDING
+  SENT
+  DELIVERED
+  BOUNCED
+  FAILED
+  UNKNOWN
+}
+
+enum HrLetterDocumentStatus {
+  NOT_APPLICABLE
+  WAITING_EMPLOYMENT
+  PENDING
+  ARCHIVING
+  STORED
+  FAILED
+}
+
+enum HrPayrollRuleSetStatus {
+  DRAFT
+  ACTIVE
+  RETIRED
+}
+
+enum HrPayrollRunStatus {
+  DRAFT
+  REVIEWED
+  RECONCILED
+  VOID
+}
+
+enum HrPayrollPaymentStatus {
+  RECORDED
+  RECONCILED
+}
+
+enum HrDocumentStatus {
+  UPLOADING
+  ACTIVE
+  FAILED
+  REPLACED
+  ARCHIVED
+}
+
+model AutomationRule {
+  id String @id @default(cuid())
+  organizationId String
+  ownerUserId String
+  ownerPersonId String
+  name String
+  enabled Boolean @default(false)
+  trigger String
+  action String
+  condition String
+  version Int @default(0)
+  lifecycle String @default("LEGACY")
+  description String?
+  divisionId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  ownerPerson Person @relation("AutomationRule_ownerPerson", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("AutomationRule_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner User @relation("AutomationRule_owner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  runs AutomationRun[] @relation("AutomationRun_rule")
+  versions NiceJobsAutomationVersion[] @relation("NiceJobsAutomationVersion_rule")
+  jobs ScheduledJob[] @relation("ScheduledJob_rule")
+  @@index([organizationId, enabled])
+}
+
+model AutomationRun {
+  id String @id @default(cuid())
+  ruleId String
+  reference String @unique
+  fingerprint String
+  status String
+  resultId String?
+  failureCode String?
+  workflowVersionId String?
+  sourceEventId String?
+  correlationId String?
+  actorUserId String?
+  attempts Int @default(0)
+  maxAttempts Int @default(3)
+  nextRetryAt DateTime? @db.Timestamptz(3)
+  failureClass String?
+  startedAt DateTime? @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  evidence String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  rule AutomationRule @relation("AutomationRun_rule", fields: [ruleId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workflowVersion NiceJobsAutomationVersion? @relation("AutomationRun_workflowVersion", fields: [workflowVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([ruleId, status, nextRetryAt, id])
+  @@index([sourceEventId, ruleId])
+}
+
+model CommunicationConsent {
+  id String @id @default(cuid())
+  organizationId String
+  personId String
+  channel String
+  address String
+  status String
+  source String
+  recordedAt DateTime @default(now()) @db.Timestamptz(3)
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("CommunicationConsent_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  person Person @relation("CommunicationConsent_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  messages CommunicationMessage[] @relation("CommunicationMessage_consent")
+  @@unique([organizationId, personId, channel])
+  @@unique([organizationId, channel, address])
+}
+
+model CommunicationMessage {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  threadId String
+  integrationId String
+  policyId String?
+  consentId String
+  templateId String?
+  requestId String? @unique
+  creatorUserId String?
+  creatorPersonId String?
+  siaId String?
+  channel String
+  direction String
+  type String @default("TEXT")
+  sender String
+  recipient String
+  subject String?
+  content String
+  purpose String
+  category String
+  sensitivity String @default("NORMAL")
+  status String @default("APPROVAL_REQUIRED")
+  externalReference String?
+  reference String @unique
+  fingerprint String
+  approvalBinding String?
+  attempts Int @default(0)
+  maxAttempts Int @default(3)
+  nextRetryAt DateTime? @db.Timestamptz(3)
+  retryable Boolean @default(false)
+  failureCode String?
+  simulated Boolean @default(false)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  sentAt DateTime? @db.Timestamptz(3)
+  deliveredAt DateTime? @db.Timestamptz(3)
+  readAt DateTime? @db.Timestamptz(3)
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  creatorPerson Person? @relation("CommunicationMessage_creatorPerson", fields: [creatorPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sia SiaIdentity? @relation("CommunicationMessage_sia", fields: [siaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("CommunicationMessage_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("CommunicationMessage_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  thread CommunicationThread @relation("CommunicationMessage_thread", fields: [threadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  integration Integration @relation("CommunicationMessage_integration", fields: [integrationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policy CommunicationPolicy? @relation("CommunicationMessage_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  consent CommunicationConsent @relation("CommunicationMessage_consent", fields: [consentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  template CommunicationTemplate? @relation("CommunicationMessage_template", fields: [templateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("CommunicationMessage_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User? @relation("CommunicationMessage_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([integrationId, externalReference])
+  @@index([organizationId, projectId, status])
+  @@index([status, nextRetryAt])
+  @@index([organizationId, status, createdAt])
+}
+
+model CommunicationPolicy {
+  projectId String?
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  status String @default("ACTIVE")
+  configuration String
+  controlPointId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages CommunicationMessage[] @relation("CommunicationMessage_policy")
+  project Project? @relation("CommunicationPolicy_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  controlPoint ControlPoint @relation("CommunicationPolicy_controlPoint", fields: [controlPointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("CommunicationPolicy_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId, status])
+}
+
+model CommunicationRateBucket {
+  id String @id @default(cuid())
+  organizationId String
+  key String @unique
+  count Int @default(0)
+  expiresAt DateTime @db.Timestamptz(3)
+  organization Organization @relation("CommunicationRateBucket_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([expiresAt])
+}
+
+model CommunicationTemplate {
+  id String @id @default(cuid())
+  organizationId String
+  ownerPersonId String
+  key String
+  name String
+  purpose String
+  channel String
+  subject String?
+  body String
+  variables String
+  status String @default("ACTIVE")
+  version Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages CommunicationMessage[] @relation("CommunicationMessage_template")
+  organization Organization @relation("CommunicationTemplate_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person @relation("CommunicationTemplate_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workforcePublication NiceJobsKnowledgeVersion? @relation("NiceJobsKnowledgeVersion_communicationTemplate")
+  @@unique([organizationId, key, version])
+}
+
+model CommunicationThread {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  integrationId String
+  resourceType String
+  resourceId String
+  channel String
+  participants String
+  reference String @unique
+  status String @default("OPEN")
+  priority String @default("NORMAL")
+  lastActivityAt DateTime @default(now()) @db.Timestamptz(3)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages CommunicationMessage[] @relation("CommunicationMessage_thread")
+  organization Organization @relation("CommunicationThread_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("CommunicationThread_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  integration Integration @relation("CommunicationThread_integration", fields: [integrationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId, projectId, lastActivityAt])
+}
+
+model Integration {
+  id String @id @default(cuid())
+  organizationId String
+  creatorUserId String
+  name String
+  channel String
+  provider String
+  status String @default("NOT_CONFIGURED")
+  enabled Boolean @default(false)
+  configuration String
+  credentialReference String?
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  messages CommunicationMessage[] @relation("CommunicationMessage_integration")
+  threads CommunicationThread[] @relation("CommunicationThread_integration")
+  organization Organization @relation("Integration_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("Integration_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  events IntegrationEvent[] @relation("IntegrationEvent_integration")
+  @@index([organizationId, channel, status])
+}
+
+model IntegrationEvent {
+  id String @id @default(cuid())
+  organizationId String
+  integrationId String
+  externalEventId String
+  type String
+  fingerprint String
+  status String
+  failureCode String?
+  operationalEventId String?
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+  occurredAt DateTime @db.Timestamptz(3)
+  operationalEvent OperationalEvent? @relation("IntegrationEvent_operationalEvent", fields: [operationalEventId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("IntegrationEvent_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  integration Integration @relation("IntegrationEvent_integration", fields: [integrationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([integrationId, externalEventId])
+  @@index([organizationId, status, receivedAt])
+}
+
+model NiceJobsAutomationVersion {
+  id String @id @default(cuid())
+  ruleId String
+  number Int
+  definition String
+  status String @default("DRAFT")
+  reviewedByUserId String?
+  reviewedByPersonId String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  runs AutomationRun[] @relation("AutomationRun_workflowVersion")
+  rule AutomationRule @relation("NiceJobsAutomationVersion_rule", fields: [ruleId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([ruleId, number])
+  @@index([ruleId, status, number])
+}
+
+model NiceJobsOperationalException {
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  kind String
+  severity String
+  sourceType String
+  sourceId String
+  sourceKey String
+  sourceEventId String?
+  ownerUserId String?
+  status String @default("OPEN")
+  nextAction String
+  resolutionEvidence String?
+  acknowledgedByUserId String?
+  acknowledgedAt DateTime? @db.Timestamptz(3)
+  resolvedByUserId String?
+  resolvedAt DateTime? @db.Timestamptz(3)
+  revision Int @default(0)
+  detectedAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([companyId, sourceKey])
+  @@index([companyId, divisionId, status, detectedAt, id])
+  @@index([ownerUserId, status, id])
+}
+
+model ScheduledJob {
+  id String @id @default(cuid())
+  organizationId String
+  ruleId String
+  type String @default("AUTOMATION_SCAN")
+  timezone String @default("UTC")
+  intervalMinutes Int
+  maxRuns Int
+  runs Int @default(0)
+  enabled Boolean @default(true)
+  status String @default("PENDING")
+  nextRunAt DateTime @db.Timestamptz(3)
+  lastRunAt DateTime? @db.Timestamptz(3)
+  scanCursor String?
+  scanStartedAt DateTime? @db.Timestamptz(3)
+  scanRuleVersion Int?
+  attempts Int @default(0)
+  maxAttempts Int @default(3)
+  failureCode String?
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("ScheduledJob_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  rule AutomationRule @relation("ScheduledJob_rule", fields: [ruleId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId, enabled, nextRunAt])
+}
+
+model NiceJobsFinanceException {
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  walletId String?
+  code String
+  summary String
+  reference String @unique
+  actorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  company Organization @relation("NiceJobsFinanceException_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsFinanceException_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  wallet NiceJobsWallet? @relation("NiceJobsFinanceException_wallet", fields: [walletId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("NiceJobsFinanceException_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([companyId, divisionId, createdAt, id])
+}
+
+model NiceJobsIncentiveEarning {
+  id String @id @default(cuid())
+  assignmentId String
+  policyId String
+  policyVersionId String
+  snapshotId String?
+  admissionId String? @unique
+  periodStart DateTime @db.Timestamptz(3)
+  periodEnd DateTime @db.Timestamptz(3)
+  currency String
+  amountMinor BigInt?
+  eligibility String
+  calculation String
+  status String @default("CALCULATED")
+  revision Int @default(0)
+  requestId String? @unique
+  creatorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  assignment NiceJobsAssignment @relation("NiceJobsIncentiveEarning_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policy NiceJobsIncentivePolicy @relation("NiceJobsIncentiveEarning_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policyVersion NiceJobsIncentiveVersion @relation("NiceJobsIncentiveEarning_policyVersion", fields: [policyVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  snapshot NiceJobsPerformanceSnapshot? @relation("NiceJobsIncentiveEarning_snapshot", fields: [snapshotId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  admission NiceJobsAdmission? @relation("NiceJobsIncentiveEarning_admission", fields: [admissionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("NiceJobsIncentiveEarning_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsIncentiveEarning_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledger NiceJobsWalletLedger? @relation("NiceJobsWalletLedger_earning")
+  @@index([assignmentId, policyId, periodStart, periodEnd])
+  @@index([assignmentId, status, currency, id])
+  @@index([policyVersionId, status, id])
+}
+
+model NiceJobsIncentivePolicy {
+  writeSequence Int @default(0)
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  jobVersionId String
+  name String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  earnings NiceJobsIncentiveEarning[] @relation("NiceJobsIncentiveEarning_policy")
+  company Organization @relation("NiceJobsIncentivePolicy_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsIncentivePolicy_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  jobVersion NiceJobsVersion @relation("NiceJobsIncentivePolicy_jobVersion", fields: [jobVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  versions NiceJobsIncentiveVersion[] @relation("NiceJobsIncentiveVersion_policy")
+  periods NiceJobsSettlementPeriod[] @relation("NiceJobsSettlementPeriod_policy")
+  @@index([companyId, divisionId, jobVersionId, id])
+}
+
+model NiceJobsIncentiveVersion {
+  id String @id @default(cuid())
+  policyId String
+  number Int
+  revision Int @default(0)
+  status String @default("DRAFT")
+  ownerUserId String
+  reviewerUserId String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  currency String
+  effectiveAt DateTime @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  definition String
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  earnings NiceJobsIncentiveEarning[] @relation("NiceJobsIncentiveEarning_policyVersion")
+  policy NiceJobsIncentivePolicy @relation("NiceJobsIncentiveVersion_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner User @relation("NiceJobsIncentiveVersion_owner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User? @relation("NiceJobsIncentiveVersion_reviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  periods NiceJobsSettlementPeriod[] @relation("NiceJobsSettlementPeriod_policyVersion")
+  adjustments NiceJobsWalletAdjustment[] @relation("NiceJobsWalletAdjustment_policyVersion")
+  @@unique([policyId, number])
+  @@index([policyId, status, effectiveAt, id])
+}
+
+model NiceJobsPaymentReceipt {
+  id String @id @default(cuid())
+  intentId String @unique
+  transferReference String @unique
+  evidence String
+  verifiedByUserId String
+  verifiedAt DateTime @default(now()) @db.Timestamptz(3)
+  intent NiceJobsPayoutIntent @relation("NiceJobsPaymentReceipt_intent", fields: [intentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  verifiedBy User @relation("NiceJobsPaymentReceipt_verifiedBy", fields: [verifiedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+}
+
+model NiceJobsPayoutIntent {
+  id String @id @default(cuid())
+  statementId String @unique
+  amountMinor BigInt
+  currency String
+  status String @default("PROVIDER_NOT_CONFIGURED")
+  reference String @unique
+  providerReference String? @unique
+  creatorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  receipt NiceJobsPaymentReceipt? @relation("NiceJobsPaymentReceipt_intent")
+  statement NiceJobsSettlementStatement @relation("NiceJobsPayoutIntent_statement", fields: [statementId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsPayoutIntent_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([status, createdAt, id])
+}
+
+model NiceJobsSettlementLine {
+  id String @id @default(cuid())
+  statementId String
+  ledgerId String
+  activeLedgerId String? @unique
+  amountMinor BigInt
+  statement NiceJobsSettlementStatement @relation("NiceJobsSettlementLine_statement", fields: [statementId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledger NiceJobsWalletLedger @relation("NiceJobsSettlementLine_ledger", fields: [ledgerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([statementId, ledgerId])
+  @@index([ledgerId])
+}
+
+model NiceJobsSettlementPeriod {
+  id String @id @default(cuid())
+  policyId String
+  policyVersionId String
+  from DateTime @db.Timestamptz(3)
+  until DateTime @db.Timestamptz(3)
+  currency String
+  status String @default("OPEN")
+  revision Int @default(0)
+  requestId String? @unique
+  creatorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  approvedAt DateTime? @db.Timestamptz(3)
+  closedAt DateTime? @db.Timestamptz(3)
+  policy NiceJobsIncentivePolicy @relation("NiceJobsSettlementPeriod_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policyVersion NiceJobsIncentiveVersion @relation("NiceJobsSettlementPeriod_policyVersion", fields: [policyVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("NiceJobsSettlementPeriod_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsSettlementPeriod_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  statements NiceJobsSettlementStatement[] @relation("NiceJobsSettlementStatement_period")
+  @@unique([policyId, from, until])
+  @@index([policyVersionId, status, from, id])
+}
+
+model NiceJobsSettlementStatement {
+  id String @id @default(cuid())
+  periodId String
+  walletId String
+  currency String
+  amountMinor BigInt
+  snapshot String
+  status String @default("REVIEW")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  payout NiceJobsPayoutIntent? @relation("NiceJobsPayoutIntent_statement")
+  lines NiceJobsSettlementLine[] @relation("NiceJobsSettlementLine_statement")
+  period NiceJobsSettlementPeriod @relation("NiceJobsSettlementStatement_period", fields: [periodId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  wallet NiceJobsWallet @relation("NiceJobsSettlementStatement_wallet", fields: [walletId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  debit NiceJobsWalletLedger? @relation("NiceJobsWalletLedger_statement")
+  @@unique([periodId, walletId])
+  @@index([walletId, status, id])
+}
+
+model NiceJobsWallet {
+  id String @id @default(cuid())
+  assignmentId String
+  currency String
+  status String @default("OPEN")
+  revision Int @default(0)
+  creatorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  exceptions NiceJobsFinanceException[] @relation("NiceJobsFinanceException_wallet")
+  statements NiceJobsSettlementStatement[] @relation("NiceJobsSettlementStatement_wallet")
+  assignment NiceJobsAssignment @relation("NiceJobsWallet_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsWallet_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  adjustments NiceJobsWalletAdjustment[] @relation("NiceJobsWalletAdjustment_wallet")
+  ledger NiceJobsWalletLedger[] @relation("NiceJobsWalletLedger_wallet")
+  @@unique([assignmentId, currency])
+}
+
+model NiceJobsWalletAdjustment {
+  id String @id @default(cuid())
+  walletId String
+  policyVersionId String
+  direction String
+  amountMinor BigInt
+  reason String
+  description String
+  privateNote String?
+  status String @default("DRAFT")
+  revision Int @default(0)
+  requestId String? @unique
+  creatorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  wallet NiceJobsWallet @relation("NiceJobsWalletAdjustment_wallet", fields: [walletId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policyVersion NiceJobsIncentiveVersion @relation("NiceJobsWalletAdjustment_policyVersion", fields: [policyVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("NiceJobsWalletAdjustment_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsWalletAdjustment_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledger NiceJobsWalletLedger? @relation("NiceJobsWalletLedger_adjustment")
+  reversalProposal NiceJobsWalletReversalProposal? @relation("NiceJobsWalletReversalProposal_adjustment")
+  @@index([walletId, status, id])
+}
+
+model NiceJobsWalletLedger {
+  id String @id @default(cuid())
+  walletId String
+  type String
+  amountMinor BigInt
+  currency String
+  status String @default("POSTED")
+  earningId String? @unique
+  adjustmentId String? @unique
+  statementId String? @unique
+  reversesId String? @unique
+  reference String @unique
+  description String
+  actorUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lines NiceJobsSettlementLine[] @relation("NiceJobsSettlementLine_ledger")
+  wallet NiceJobsWallet @relation("NiceJobsWalletLedger_wallet", fields: [walletId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  earning NiceJobsIncentiveEarning? @relation("NiceJobsWalletLedger_earning", fields: [earningId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  adjustment NiceJobsWalletAdjustment? @relation("NiceJobsWalletLedger_adjustment", fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  statement NiceJobsSettlementStatement? @relation("NiceJobsWalletLedger_statement", fields: [statementId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reverses NiceJobsWalletLedger? @relation("NiceJobsWalletLedger_reverses", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reversal NiceJobsWalletLedger? @relation("NiceJobsWalletLedger_reverses")
+  actor User @relation("NiceJobsWalletLedger_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reversalProposals NiceJobsWalletReversalProposal[] @relation("NiceJobsWalletReversalProposal_ledger")
+  @@index([walletId, type, createdAt, id])
+}
+
+model NiceJobsWalletReversalProposal {
+  id String @id @default(cuid())
+  adjustmentId String @unique
+  ledgerId String
+  adjustment NiceJobsWalletAdjustment @relation("NiceJobsWalletReversalProposal_adjustment", fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ledger NiceJobsWalletLedger @relation("NiceJobsWalletReversalProposal_ledger", fields: [ledgerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([ledgerId])
+}
+
+model AuditEvent {
+  id String @id @default(cuid())
+  actorUserId String?
+  actorPersonId String?
+  organizationId String?
+  action String
+  entityType String
+  entityId String?
+  result AuditResult
+  ipAddress String?
+  userAgent String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  actorUser User? @relation("AuditEvent_actorUser", fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  actorPerson Person? @relation("AuditEvent_actorPerson", fields: [actorPersonId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  organization Organization? @relation("AuditEvent_organization", fields: [organizationId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  operationalEvent OperationalEvent? @relation("OperationalEvent_audit")
+  siaActions SiaAction[] @relation("SiaAction_audit")
+  siaRuns SiaRun[] @relation("SiaRun_audit")
+  @@index([actorUserId])
+  @@index([organizationId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model EmailAuthChallenge {
+  id String @id @default(uuid())
+  userId String
+  email String
+  purpose String
+  otpHash String
+  credentialHash String
+  status String @default("PENDING")
+  attempts Int @default(0)
+  expiresAt DateTime @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  providerRef String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation("EmailAuthChallenge_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([userId, purpose, status])
+  @@index([expiresAt])
+}
+
+model Employment {
+  id String @id @default(cuid())
+  personId String
+  companyId String
+  status EmploymentState @default(DRAFT)
+  startDate DateTime? @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  designation String?
+  employmentType String?
+  contactEmail String?
+  contactPhone String?
+  emergencyContactName String?
+  emergencyContactRelationship String?
+  emergencyContactPhone String?
+  emergencyContactEmail String?
+  decisionReference String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  person Person @relation("Employment_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("Employment_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignments HrAssignment[] @relation("HrAssignment_employment")
+  @@index([companyId, status])
+  @@index([personId, companyId])
+}
+
+model HrAssignment {
+  id String @id @default(cuid())
+  employmentId String
+  brandId String
+  departmentId String?
+  managerPersonId String?
+  operatingCentreId String?
+  designation String
+  status HrAssignmentState @default(DRAFT)
+  startDate DateTime @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  decisionReference String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  employment Employment @relation("HrAssignment_employment", fields: [employmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  brand Brand @relation("HrAssignment_brand", fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  department Organization? @relation("HrAssignment_department", fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  manager Person? @relation("HrAssignment_manager", fields: [managerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([employmentId, status])
+  @@index([brandId, status])
+  @@index([managerPersonId])
+  @@index([operatingCentreId, status])
+}
+
+model Membership {
+  id String @id @default(cuid())
+  personId String
+  organizationId String
+  projectId String?
+  scopeKey String @default("organization")
+  title String?
+  startDate DateTime? @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  scope String @default("ORGANIZATION")
+  status MembershipStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  project Project? @relation("Membership_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  person Person @relation("Membership_person", fields: [personId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  organization Organization @relation("Membership_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles MembershipRole[] @relation("MembershipRole_membership")
+  @@unique([personId, organizationId, scopeKey])
+  @@index([projectId])
+  @@index([organizationId])
+}
+
+model MembershipRole {
+  id String @id @default(cuid())
+  membershipId String
+  roleId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  membership Membership @relation("MembershipRole_membership", fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  role Role @relation("MembershipRole_role", fields: [roleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@unique([membershipId, roleId])
+}
+
+model Permission {
+  id String @id @default(cuid())
+  key String @unique
+  name String
+  description String?
+  scope PermissionScope
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  roles RolePermission[] @relation("RolePermission_permission")
+}
+
+model Person {
+  writeSequence Int @default(0)
+  niceJobsId String? @unique
+  id String @id @default(cuid())
+  displayName String
+  legalName String?
+  email String? @unique
+  phone String?
+  status LifecycleStatus @default(ACTIVE)
+  profile String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  automationRules AutomationRule[] @relation("AutomationRule_ownerPerson")
+  communicationConsents CommunicationConsent[] @relation("CommunicationConsent_person")
+  communicationMessages CommunicationMessage[] @relation("CommunicationMessage_creatorPerson")
+  communicationTemplates CommunicationTemplate[] @relation("CommunicationTemplate_owner")
+  auditEvents AuditEvent[] @relation("AuditEvent_actorPerson")
+  employments Employment[] @relation("Employment_person")
+  managedHrAssignments HrAssignment[] @relation("HrAssignment_manager")
+  memberships Membership[] @relation("Membership_person")
+  users User[] @relation("User_person")
+  knowledgeManagerGroups NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_manager")
+  siaActions SiaAction[] @relation("SiaAction_requesterPerson")
+  siaMemories SiaContext[] @relation("SiaContext_owner")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_owner")
+  executiveRecords ExecutiveRecord[] @relation("ExecutiveRecord_owner")
+  goals Goal[] @relation("Goal_owner")
+  accountableGoals Goal[] @relation("Goal_accountable")
+  milestones Milestone[] @relation("Milestone_owner")
+  ownerships OwnershipRelationship[] @relation("OwnershipRelationship_ownerPerson")
+  progressUpdates ProgressUpdate[] @relation("ProgressUpdate_actor")
+  projects Project[] @relation("Project_owner")
+  accountableProjects Project[] @relation("Project_accountable")
+  reportsFrom ReportingRelationship[] @relation("ReportingRelationship_person")
+  reportsTo ReportingRelationship[] @relation("ReportingRelationship_manager")
+  responsibilities Responsibility[] @relation("Responsibility_person")
+  ownedTasks Task[] @relation("Task_owner")
+  assignedTasks Task[] @relation("Task_assignee")
+  createdTasks Task[] @relation("Task_creator")
+  managedPips NiceJobsPip[] @relation("NiceJobsPip_manager")
+  niceJobsApplications NiceJobsApplication[] @relation("NiceJobsApplication_candidate")
+  managedJobAssignments NiceJobsAssignment[] @relation("NiceJobsAssignment_manager")
+  niceJobsProfiles NiceJobsWorkerProfile[] @relation("NiceJobsWorkerProfile_person")
+}
+
+model Role {
+  id String @id @default(cuid())
+  organizationId String?
+  key String
+  name String
+  description String?
+  system Boolean @default(false)
+  canonical Boolean @default(false)
+  category String?
+  principalType String @default("HUMAN")
+  status LifecycleStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  memberships MembershipRole[] @relation("MembershipRole_role")
+  organization Organization? @relation("Role_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  permissions RolePermission[] @relation("RolePermission_role")
+  siaAssignments SiaRoleAssignment[] @relation("SiaRoleAssignment_role")
+  @@unique([organizationId, key])
+}
+
+model RolePermission {
+  id String @id @default(cuid())
+  roleId String
+  permissionId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  role Role @relation("RolePermission_role", fields: [roleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  permission Permission @relation("RolePermission_permission", fields: [permissionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@unique([roleId, permissionId])
+}
+
+model SecurityRateBucket {
+  id String @id @default(cuid())
+  key String
+  windowStart DateTime @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  count Int @default(0)
+  @@unique([key, windowStart])
+  @@index([expiresAt])
+}
+
+model Session {
+  id String @id @default(cuid())
+  userId String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user User @relation("Session_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String?
+  jobsPhone String? @unique
+  jobsPinHash String?
+  jobsPhoneVerifiedAt DateTime? @db.Timestamptz(3)
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
+  timezone String?
+  status LifecycleStatus @default(ACTIVE)
+  personId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  automationRules AutomationRule[] @relation("AutomationRule_owner")
+  communicationMessages CommunicationMessage[] @relation("CommunicationMessage_creator")
+  integrations Integration[] @relation("Integration_creator")
+  financeExceptions NiceJobsFinanceException[] @relation("NiceJobsFinanceException_actor")
+  incentiveEarnings NiceJobsIncentiveEarning[] @relation("NiceJobsIncentiveEarning_creator")
+  incentiveVersions NiceJobsIncentiveVersion[] @relation("NiceJobsIncentiveVersion_owner")
+  reviewedIncentiveVersions NiceJobsIncentiveVersion[] @relation("NiceJobsIncentiveVersion_reviewer")
+  verifiedPayoutReceipts NiceJobsPaymentReceipt[] @relation("NiceJobsPaymentReceipt_verifiedBy")
+  payoutIntents NiceJobsPayoutIntent[] @relation("NiceJobsPayoutIntent_creator")
+  settlementPeriods NiceJobsSettlementPeriod[] @relation("NiceJobsSettlementPeriod_creator")
+  wallets NiceJobsWallet[] @relation("NiceJobsWallet_creator")
+  walletAdjustments NiceJobsWalletAdjustment[] @relation("NiceJobsWalletAdjustment_creator")
+  walletLedger NiceJobsWalletLedger[] @relation("NiceJobsWalletLedger_actor")
+  auditEvents AuditEvent[] @relation("AuditEvent_actorUser")
+  emailAuthChallenges EmailAuthChallenge[] @relation("EmailAuthChallenge_user")
+  sessions Session[] @relation("Session_user")
+  person Person? @relation("User_person", fields: [personId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  niceJobsContentUploads NiceJobsContentFile[] @relation("NiceJobsContentFile_uploader")
+  knowledgeCollections NiceJobsKnowledge[] @relation("NiceJobsKnowledge_creator")
+  knowledgeReceipts NiceJobsKnowledgeReceipt[] @relation("NiceJobsKnowledgeReceipt_actor")
+  knowledgeVersions NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_owner")
+  approvalRules ApprovalRule[] @relation("ApprovalRule_approver")
+  controlChecks ControlCheck[] @relation("ControlCheck_actor")
+  escalations Escalation[] @relation("Escalation_responsible")
+  notifications Notification[] @relation("Notification_recipient")
+  notificationPreferences NotificationPreference[] @relation("NotificationPreference_user")
+  operationalEvents OperationalEvent[] @relation("OperationalEvent_actor")
+  requests OperationalRequest[] @relation("OperationalRequest_requester")
+  recurringWork RecurringWork[] @relation("RecurringWork_owner")
+  reminders Reminder[] @relation("Reminder_recipient")
+  siaActions SiaAction[] @relation("SiaAction_requester")
+  approvalAssignments SiaApproval[] @relation("SiaApproval_approver")
+  decisions SiaApproval[] @relation("SiaApproval_decider")
+  siaRuns SiaRun[] @relation("SiaRun_user")
+  workflowHistory WorkflowHistory[] @relation("WorkflowHistory_actor")
+  workflowInstances WorkflowInstance[] @relation("WorkflowInstance_creator")
+  reportedBlockers ExecutionBlocker[] @relation("ExecutionBlocker_reporter")
+  executiveHistory ExecutiveHistory[] @relation("ExecutiveHistory_actor")
+  performanceReviews NiceJobsPerformanceReview[] @relation("NiceJobsPerformanceReview_reviewer")
+  performanceSnapshots NiceJobsPerformanceSnapshot[] @relation("NiceJobsPerformanceSnapshot_generatedBy")
+  performanceVersions NiceJobsPerformanceVersion[] @relation("NiceJobsPerformanceVersion_owner")
+  pipReviews NiceJobsPipReview[] @relation("NiceJobsPipReview_actor")
+  niceJobsApplications NiceJobsApplication[] @relation("NiceJobsApplication_creator")
+  niceJobsInterviewsCreated NiceJobsInterview[] @relation("NiceJobsInterview_creator")
+  niceJobsInterviewAssignments NiceJobsInterviewer[] @relation("NiceJobsInterviewer_user")
+  niceJobsOffersCreated NiceJobsOffer[] @relation("NiceJobsOffer_creator")
+  niceJobsAdmissionsRecorded NiceJobsAdmission[] @relation("NiceJobsAdmission_recordedBy")
+  niceJobsAdmissionsVerified NiceJobsAdmission[] @relation("NiceJobsAdmission_verifiedBy")
+  activatedWorkers NiceJobsAssignment[] @relation("NiceJobsAssignment_activatedBy")
+  dailyReports NiceJobsDailyReport[] @relation("NiceJobsDailyReport_submittedBy")
+  leadAssignments NiceJobsLeadAssignment[] @relation("NiceJobsLeadAssignment_assignedBy")
+  leadPolicies NiceJobsLeadPolicy[] @relation("NiceJobsLeadPolicy_createdBy")
+  ojtEnrollments NiceJobsOnboarding[] @relation("NiceJobsOnboarding_reviewer")
+  readinessEnrollments NiceJobsOnboarding[] @relation("NiceJobsOnboarding_readinessReviewer")
+  niceJobsSourceConnectionsCreated NiceJobsSourceConnection[] @relation("NiceJobsSourceConnection_creator")
+  niceJobsSourceConnectionsApproved NiceJobsSourceConnection[] @relation("NiceJobsSourceConnection_approvedBy")
+  niceJobsSourceEventsReviewed NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_reviewedBy")
+  niceJobsSourceEventsSubmitted NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_submittedBy")
+  trainingReviews NiceJobsTrainingReview[] @relation("NiceJobsTrainingReview_reviewer")
+  trainingSubmissions NiceJobsTrainingSubmission[] @relation("NiceJobsTrainingSubmission_actor")
+  taskEvidence TaskEvidence[] @relation("TaskEvidence_actor")
+}
+
+model NiceJobsContentFile {
+  id String @id @default(uuid())
+  companyId String
+  organizationId String
+  uploaderUserId String
+  idempotencyKey String
+  fingerprint String
+  filename String
+  mime String
+  mediaType String
+  bytes Int
+  digest String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  company Organization @relation("NiceJobsContentFile_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("NiceJobsContentFile_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  uploader User @relation("NiceJobsContentFile_uploader", fields: [uploaderUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  introVideoSetting NiceJobsPortalSetting? @relation("NiceJobsPortalSetting_introVideoFile")
+  @@unique([uploaderUserId, idempotencyKey])
+  @@index([companyId, organizationId, id])
+}
+
+model NiceJobsIntroPlaybackSession {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  languageCode String
+  mediaFileId String
+  durationSeconds Int
+  status String @default("PLAYING")
+  creditedSeconds Int @default(0)
+  lastPositionSeconds Float @default(0)
+  lastHeartbeatAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([status, expiresAt])
+}
+
+model NiceJobsKnowledge {
+  id String @id @default(cuid())
+  companyId String
+  kind String
+  createdByUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  company Organization @relation("NiceJobsKnowledge_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsKnowledge_creator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  versions NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_content")
+  @@index([companyId, kind])
+}
+
+model NiceJobsKnowledgeReceipt {
+  id String @id @default(cuid())
+  versionId String
+  assignmentId String
+  actorUserId String
+  readAt DateTime? @db.Timestamptz(3)
+  acknowledgedAt DateTime? @db.Timestamptz(3)
+  archivedAt DateTime? @db.Timestamptz(3)
+  evidenceReference String?
+  version NiceJobsKnowledgeVersion @relation("NiceJobsKnowledgeReceipt_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignment NiceJobsAssignment @relation("NiceJobsKnowledgeReceipt_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("NiceJobsKnowledgeReceipt_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([versionId, assignmentId])
+  @@index([assignmentId, readAt, acknowledgedAt, archivedAt])
+}
+
+model NiceJobsKnowledgeVersion {
+  id String @id @default(cuid())
+  contentId String
+  number Int
+  revision Int @default(0)
+  status String @default("DRAFT")
+  current Boolean @default(false)
+  organizationId String
+  audience String
+  visibility String @default("WORKER")
+  jobId String?
+  jobVersionId String?
+  assignmentId String?
+  managerId String?
+  ownerUserId String
+  title String
+  summary String
+  captions String @default("")
+  transcript String @default("")
+  purpose String
+  body String?
+  resourceType String?
+  url String?
+  privateReference String?
+  communicationType String?
+  communicationTemplateId String? @unique
+  relatedVersionId String?
+  requiredAck Boolean @default(false)
+  priority String @default("NORMAL")
+  effectiveAt DateTime? @db.Timestamptz(3)
+  reviewAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  scheduledAt DateTime? @db.Timestamptz(3)
+  reviewedByUserId String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  receipts NiceJobsKnowledgeReceipt[] @relation("NiceJobsKnowledgeReceipt_version")
+  content NiceJobsKnowledge @relation("NiceJobsKnowledgeVersion_content", fields: [contentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("NiceJobsKnowledgeVersion_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  job NiceJobsTemplate? @relation("NiceJobsKnowledgeVersion_job", fields: [jobId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  jobVersion NiceJobsVersion? @relation("NiceJobsKnowledgeVersion_jobVersion", fields: [jobVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignment NiceJobsAssignment? @relation("NiceJobsKnowledgeVersion_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  manager Person? @relation("NiceJobsKnowledgeVersion_manager", fields: [managerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner User @relation("NiceJobsKnowledgeVersion_owner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  communicationTemplate CommunicationTemplate? @relation("NiceJobsKnowledgeVersion_communicationTemplate", fields: [communicationTemplateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  relatedVersion NiceJobsKnowledgeVersion? @relation("NiceJobsKnowledgeVersion_relatedVersion", fields: [relatedVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  relatedCommunications NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_relatedVersion")
+  workLinks NiceJobsKnowledgeWorkLink[] @relation("NiceJobsKnowledgeWorkLink_version")
+  steps NiceJobsSopStep[] @relation("NiceJobsSopStep_version")
+  referencingSteps NiceJobsSopStep[] @relation("NiceJobsSopStep_resourceVersion")
+  @@unique([contentId, number])
+  @@index([organizationId, visibility, status, current, id])
+  @@index([jobId, jobVersionId, status, current])
+  @@index([assignmentId, managerId, status, current])
+  @@index([resourceType, status, current, id])
+}
+
+model NiceJobsKnowledgeWorkLink {
+  id String @id @default(cuid())
+  versionId String
+  taskId String?
+  leadId String?
+  followupId String?
+  version NiceJobsKnowledgeVersion @relation("NiceJobsKnowledgeWorkLink_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  task Task? @relation("NiceJobsKnowledgeWorkLink_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  lead NiceJobsLead? @relation("NiceJobsKnowledgeWorkLink_lead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  followup NiceJobsLeadFollowup? @relation("NiceJobsKnowledgeWorkLink_followup", fields: [followupId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([versionId, taskId])
+  @@unique([versionId, leadId])
+  @@unique([versionId, followupId])
+  @@index([taskId])
+  @@index([leadId])
+  @@index([followupId])
+}
+
+model NiceJobsPortalIntroduction {
+  id String @id @default(uuid())
+  companyId String
+  languageCode String
+  languageName String
+  title String @default("Introduction to NICEJOBS")
+  draftAudioFileId String?
+  draftAudioThumbnailFileId String?
+  draftAudioDurationSeconds Int?
+  draftVideoFileId String?
+  draftVideoThumbnailFileId String?
+  draftVideoDurationSeconds Int?
+  publishedMediaFileId String?
+  publishedMediaType String?
+  publishedThumbnailFileId String?
+  publishedDurationSeconds Int?
+  publishedAt DateTime? @db.Timestamptz(3)
+  updatedByUserId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([companyId, languageCode])
+  @@unique([companyId, languageName])
+  @@index([companyId, publishedAt, languageCode])
+}
+
+model NiceJobsPortalSetting {
+  supportAssigneeUserId String?
+  id String @id @default("nice-jobs")
+  companyId String
+  introVideoTitle String @default("What is NICEJOBS?")
+  futureChapters String?
+  mentorPractice String?
+  introVideoFileId String? @unique
+  updatedByUserId String?
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  company Organization @relation("NiceJobsPortalSetting_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  introVideoFile NiceJobsContentFile? @relation("NiceJobsPortalSetting_introVideoFile", fields: [introVideoFileId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+}
+
+model NiceJobsSopStep {
+  id String @id @default(cuid())
+  versionId String
+  order Int
+  title String
+  instruction String
+  checklist String?
+  warning String?
+  escalation String?
+  resourceVersionId String?
+  taskId String?
+  version NiceJobsKnowledgeVersion @relation("NiceJobsSopStep_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  resourceVersion NiceJobsKnowledgeVersion? @relation("NiceJobsSopStep_resourceVersion", fields: [resourceVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  task Task? @relation("NiceJobsSopStep_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([versionId, order])
+}
+
+model ApprovalRule {
+  id String @id @default(cuid())
+  controlPointId String
+  stageIndex Int
+  approverUserId String
+  requiredPermission String
+  controlPoint ControlPoint @relation("ApprovalRule_controlPoint", fields: [controlPointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver User @relation("ApprovalRule_approver", fields: [approverUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([controlPointId, stageIndex, approverUserId])
+}
+
+model ControlCheck {
+  id String @id @default(cuid())
+  controlPointId String
+  instanceId String
+  instanceVersion Int
+  actorUserId String
+  status String
+  reason String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  controlPoint ControlPoint @relation("ControlCheck_controlPoint", fields: [controlPointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  instance WorkflowInstance @relation("ControlCheck_instance", fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("ControlCheck_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([controlPointId, instanceId, instanceVersion])
+}
+
+model ControlPoint {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  name String
+  kind String
+  requiredPermission String
+  allowSelfApproval Boolean @default(false)
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  communicationPolicies CommunicationPolicy[] @relation("CommunicationPolicy_controlPoint")
+  rules ApprovalRule[] @relation("ApprovalRule_controlPoint")
+  checks ControlCheck[] @relation("ControlCheck_controlPoint")
+  organization Organization @relation("ControlPoint_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requests OperationalRequest[] @relation("OperationalRequest_controlPoint")
+  transitions WorkflowTransition[] @relation("WorkflowTransition_controlPoint")
+}
+
+model Escalation {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  trigger String
+  level Int
+  responsibleUserId String
+  reason String
+  status String @default("OPEN")
+  resolvedAt DateTime? @db.Timestamptz(3)
+  reference String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("Escalation_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  responsible User @relation("Escalation_responsible", fields: [responsibleUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([organizationId, reference])
+}
+
+model NiceJobsSupportRequest {
+  assignedToUserId String?
+  id String @id @default(cuid())
+  companyId String
+  userId String
+  requestKey String
+  subject String
+  message String
+  status String @default("OPEN")
+  response String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  @@unique([companyId, userId, requestKey])
+  @@index([companyId, status, createdAt])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  recipientUserId String
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  type String
+  title String
+  message String
+  priority String @default("NORMAL")
+  reference String
+  readAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  recipient User @relation("Notification_recipient", fields: [recipientUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("Notification_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([recipientUserId, reference])
+  @@index([recipientUserId, readAt])
+}
+
+model NotificationPreference {
+  id String @id @default(cuid())
+  userId String
+  type String
+  channel String
+  enabled Boolean @default(true)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user User @relation("NotificationPreference_user", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@unique([userId, type, channel])
+}
+
+model OperationalEvent {
+  id String @id @default(cuid())
+  eventType String
+  actorUserId String?
+  organizationId String
+  projectId String?
+  entityType String
+  entityId String
+  status String @default("SUCCEEDED")
+  reference String @unique
+  correlationId String?
+  metadata String?
+  auditId String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  integrationEvents IntegrationEvent[] @relation("IntegrationEvent_operationalEvent")
+  actor User? @relation("OperationalEvent_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("OperationalEvent_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  audit AuditEvent @relation("OperationalEvent_audit", fields: [auditId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  leadActivity NiceJobsLeadActivity? @relation("NiceJobsLeadActivity_event")
+  trainingReviews NiceJobsTrainingReview[] @relation("NiceJobsTrainingReview_event")
+  @@index([organizationId, projectId, createdAt])
+  @@index([organizationId, status, createdAt])
+}
+
+model OperationalRequest {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  type String @default("GENERAL")
+  title String
+  description String?
+  requesterUserId String
+  controlPointId String
+  workflowInstanceId String?
+  instanceVersion Int?
+  siaId String?
+  toolKey String?
+  payload String?
+  status String @default("DRAFT")
+  expiresAt DateTime? @db.Timestamptz(3)
+  decidedAt DateTime? @db.Timestamptz(3)
+  idempotencyKey String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  communicationMessage CommunicationMessage? @relation("CommunicationMessage_request")
+  incentiveEarning NiceJobsIncentiveEarning? @relation("NiceJobsIncentiveEarning_request")
+  settlementPeriod NiceJobsSettlementPeriod? @relation("NiceJobsSettlementPeriod_request")
+  walletAdjustment NiceJobsWalletAdjustment? @relation("NiceJobsWalletAdjustment_request")
+  organization Organization @relation("OperationalRequest_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester User @relation("OperationalRequest_requester", fields: [requesterUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  controlPoint ControlPoint @relation("OperationalRequest_controlPoint", fields: [controlPointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workflowInstance WorkflowInstance? @relation("OperationalRequest_workflowInstance", fields: [workflowInstanceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  siaAction SiaAction? @relation("SiaAction_request")
+  approvals SiaApproval[] @relation("SiaApproval_request")
+  niceJobsApplication NiceJobsApplication? @relation("NiceJobsApplication_reviewRequest")
+  @@unique([requesterUserId, idempotencyKey])
+  @@index([organizationId, projectId, status])
+}
+
+model RecurringOccurrence {
+  id String @id @default(cuid())
+  recurringWorkId String
+  scheduledAt DateTime @db.Timestamptz(3)
+  status String
+  resultResourceId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  recurringWork RecurringWork @relation("RecurringOccurrence_recurringWork", fields: [recurringWorkId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([recurringWorkId, scheduledAt])
+}
+
+model RecurringWork {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  ownerUserId String
+  title String
+  kind String
+  definitionId String?
+  template String?
+  frequency String
+  interval Int @default(1)
+  timezone String @default("UTC")
+  startAt DateTime @db.Timestamptz(3)
+  nextRunAt DateTime @db.Timestamptz(3)
+  occurrences Int @default(0)
+  maxOccurrences Int
+  until DateTime? @db.Timestamptz(3)
+  status String @default("ACTIVE")
+  failureCode String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  runs RecurringOccurrence[] @relation("RecurringOccurrence_recurringWork")
+  organization Organization @relation("RecurringWork_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner User @relation("RecurringWork_owner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  definition WorkflowDefinition? @relation("RecurringWork_definition", fields: [definitionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+}
+
+model Reminder {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  recipientUserId String
+  remindAt DateTime @db.Timestamptz(3)
+  reason String
+  status String @default("PENDING")
+  completedAt DateTime? @db.Timestamptz(3)
+  failureCode String?
+  reference String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("Reminder_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  recipient User @relation("Reminder_recipient", fields: [recipientUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([organizationId, reference])
+}
+
+model SiaAction {
+  id String @id @default(cuid())
+  siaId String
+  requesterUserId String
+  requesterPersonId String
+  organizationId String
+  projectId String?
+  toolKey String
+  parameters String
+  reason String
+  risk String
+  status String @default("PROPOSED")
+  authorization String @default("PENDING")
+  approvalRequired Boolean @default(true)
+  requestId String? @unique
+  resultId String?
+  verificationStatus String @default("NOT_RUN")
+  failureCode String?
+  idempotencyKey String
+  fingerprint String
+  version Int @default(0)
+  auditId String?
+  executedAt DateTime? @db.Timestamptz(3)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sia SiaIdentity @relation("SiaAction_sia", fields: [siaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester User @relation("SiaAction_requester", fields: [requesterUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requesterPerson Person @relation("SiaAction_requesterPerson", fields: [requesterPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("SiaAction_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("SiaAction_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("SiaAction_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  audit AuditEvent? @relation("SiaAction_audit", fields: [auditId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([requesterUserId, siaId, idempotencyKey])
+  @@index([siaId, organizationId, status])
+}
+
+model SiaApproval {
+  id String @id @default(cuid())
+  siaId String?
+  requestId String?
+  stageIndex Int @default(0)
+  approverUserId String?
+  decidedByUserId String?
+  requiredPermission String @default("approval.decide")
+  comment String?
+  decidedAt DateTime? @db.Timestamptz(3)
+  requestedByUserId String?
+  action String
+  status String @default("PENDING")
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sia SiaIdentity? @relation("SiaApproval_sia", fields: [siaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  request OperationalRequest? @relation("SiaApproval_request", fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver User? @relation("SiaApproval_approver", fields: [approverUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  decider User? @relation("SiaApproval_decider", fields: [decidedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([requestId, stageIndex, approverUserId])
+  @@index([approverUserId, status])
+}
+
+model SiaContext {
+  id String @id @default(cuid())
+  siaId String
+  organizationId String?
+  key String
+  value String
+  category String @default("LEGACY")
+  status String @default("DRAFT")
+  projectId String?
+  sourceType String?
+  sourceId String?
+  ownerPersonId String?
+  confidence Float?
+  reviewAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sia SiaIdentity @relation("SiaContext_sia", fields: [siaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  organization Organization? @relation("SiaContext_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("SiaContext_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person? @relation("SiaContext_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([siaId, organizationId, key])
+  @@index([siaId, organizationId, category, status])
+  @@index([siaId, organizationId, status, updatedAt])
+}
+
+model SiaIdentity {
+  id String @id @default(cuid())
+  name String @default("SIA")
+  title String @default("MAXPASE GROUP Virtual CEO")
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  description String?
+  configuration String?
+  configurationVersion Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  communicationMessages CommunicationMessage[] @relation("CommunicationMessage_sia")
+  actions SiaAction[] @relation("SiaAction_sia")
+  approvals SiaApproval[] @relation("SiaApproval_sia")
+  contexts SiaContext[] @relation("SiaContext_sia")
+  roleAssignments SiaRoleAssignment[] @relation("SiaRoleAssignment_sia")
+  runs SiaRun[] @relation("SiaRun_sia")
+  tools SiaTool[] @relation("SiaTool_sia")
+}
+
+model SiaRoleAssignment {
+  id String @id @default(cuid())
+  siaId String
+  organizationId String
+  roleId String
+  includeDescendants Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  sia SiaIdentity @relation("SiaRoleAssignment_sia", fields: [siaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("SiaRoleAssignment_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  role Role @relation("SiaRoleAssignment_role", fields: [roleId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([siaId, organizationId, roleId])
+}
+
+model SiaRun {
+  id String @id @default(cuid())
+  siaId String
+  userId String
+  organizationId String
+  projectId String?
+  idempotencyKey String
+  fingerprint String
+  intent String
+  toolKey String?
+  provider String
+  model String?
+  status String @default("PENDING")
+  failureCode String?
+  latencyMs Int?
+  inputTokens Int?
+  outputTokens Int?
+  estimatedCost Float?
+  rationale String?
+  conversationPrompt String?
+  conversationResponse String?
+  conversationContext String?
+  auditId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sia SiaIdentity @relation("SiaRun_sia", fields: [siaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user User @relation("SiaRun_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("SiaRun_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("SiaRun_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  audit AuditEvent? @relation("SiaRun_audit", fields: [auditId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([userId, siaId, idempotencyKey])
+  @@index([siaId, organizationId, createdAt])
+  @@index([userId, conversationContext, createdAt])
+}
+
+model SiaTool {
+  id String @id @default(cuid())
+  siaId String
+  key String
+  name String
+  description String?
+  permissionKey String?
+  enabled Boolean @default(false)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  sia SiaIdentity @relation("SiaTool_sia", fields: [siaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@unique([siaId, key])
+}
+
+model WorkflowDefinition {
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  scopeKey String
+  key String
+  version Int
+  name String
+  description String?
+  status String @default("DRAFT")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  recurringWork RecurringWork[] @relation("RecurringWork_definition")
+  organization Organization @relation("WorkflowDefinition_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  instances WorkflowInstance[] @relation("WorkflowInstance_definition")
+  states WorkflowState[] @relation("WorkflowState_definition")
+  transitions WorkflowTransition[] @relation("WorkflowTransition_definition")
+  leadPolicies NiceJobsLeadPolicy[] @relation("NiceJobsLeadPolicy_definition")
+  @@unique([organizationId, scopeKey, key, version])
+}
+
+model WorkflowHistory {
+  id String @id @default(cuid())
+  instanceId String
+  transitionId String
+  actorUserId String
+  fromState String
+  toState String
+  reason String?
+  instanceVersion Int
+  idempotencyKey String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  instance WorkflowInstance @relation("WorkflowHistory_instance", fields: [instanceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  transition WorkflowTransition @relation("WorkflowHistory_transition", fields: [transitionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("WorkflowHistory_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([instanceId, idempotencyKey])
+  @@unique([instanceId, instanceVersion])
+}
+
+model WorkflowInstance {
+  id String @id @default(cuid())
+  definitionId String
+  organizationId String
+  projectId String?
+  resourceType String
+  resourceId String
+  title String
+  creatorUserId String
+  currentStateId String
+  version Int @default(0)
+  status String @default("PENDING")
+  idempotencyKey String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  checks ControlCheck[] @relation("ControlCheck_instance")
+  requests OperationalRequest[] @relation("OperationalRequest_workflowInstance")
+  history WorkflowHistory[] @relation("WorkflowHistory_instance")
+  definition WorkflowDefinition @relation("WorkflowInstance_definition", fields: [definitionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("WorkflowInstance_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("WorkflowInstance_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  currentState WorkflowState @relation("WorkflowInstance_currentState", fields: [currentStateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  lead NiceJobsLead? @relation("NiceJobsLead_workflowInstance")
+  @@unique([creatorUserId, idempotencyKey])
+  @@index([organizationId, projectId, status])
+}
+
+model WorkflowState {
+  id String @id @default(cuid())
+  definitionId String
+  key String
+  name String
+  initial Boolean @default(false)
+  terminal Boolean @default(false)
+  instances WorkflowInstance[] @relation("WorkflowInstance_currentState")
+  definition WorkflowDefinition @relation("WorkflowState_definition", fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fromTransitions WorkflowTransition[] @relation("WorkflowTransition_fromState")
+  toTransitions WorkflowTransition[] @relation("WorkflowTransition_toState")
+  @@unique([definitionId, key])
+}
+
+model WorkflowTransition {
+  id String @id @default(cuid())
+  definitionId String
+  key String
+  fromStateId String
+  toStateId String
+  requiredPermission String
+  requireReason Boolean @default(false)
+  controlPointId String?
+  history WorkflowHistory[] @relation("WorkflowHistory_transition")
+  definition WorkflowDefinition @relation("WorkflowTransition_definition", fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fromState WorkflowState @relation("WorkflowTransition_fromState", fields: [fromStateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  toState WorkflowState @relation("WorkflowTransition_toState", fields: [toStateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  controlPoint ControlPoint? @relation("WorkflowTransition_controlPoint", fields: [controlPointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([definitionId, key])
+}
+
+model Batch {
+  id String @id @default(cuid())
+  programId String
+  name String
+  status String @default("PLANNED")
+  startDate DateTime? @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  capacity Int?
+  locationId String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  program Program @relation("Batch_program", fields: [programId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  location Location? @relation("Batch_location", fields: [locationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  responsibilities Responsibility[] @relation("Responsibility_batch")
+  @@index([programId, status, startDate])
+}
+
+model Brand {
+  id String @id @default(cuid())
+  organizationId String
+  parentBrandId String?
+  name String
+  slug String
+  description String?
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  website String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  hrAssignments HrAssignment[] @relation("HrAssignment_brand")
+  organization Organization @relation("Brand_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  parentBrand Brand? @relation("Brand_parentBrand", fields: [parentBrandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  childBrands Brand[] @relation("Brand_parentBrand")
+  products Product[] @relation("Product_brand")
+  programs Program[] @relation("Program_brand")
+  projects Project[] @relation("Project_brand")
+  @@unique([organizationId, slug])
+  @@index([parentBrandId])
+}
+
+model CompanyProfile {
+  id String @id @default(cuid())
+  organizationId String @unique
+  groupId String?
+  legalName String?
+  displayName String
+  shortName String?
+  companyType String?
+  country String?
+  region String?
+  description String?
+  identifiers String?
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("CompanyProfile_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  group GroupProfile? @relation("CompanyProfile_group", fields: [groupId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  relationshipsFrom CompanyRelationship[] @relation("CompanyRelationship_fromCompany")
+  relationshipsTo CompanyRelationship[] @relation("CompanyRelationship_toCompany")
+  ownerships OwnershipRelationship[] @relation("OwnershipRelationship_company")
+  @@index([groupId])
+}
+
+model CompanyRelationship {
+  id String @id @default(cuid())
+  fromCompanyId String
+  toCompanyId String
+  relationship String
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  fromCompany CompanyProfile @relation("CompanyRelationship_fromCompany", fields: [fromCompanyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  toCompany CompanyProfile @relation("CompanyRelationship_toCompany", fields: [toCompanyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([fromCompanyId, toCompanyId, relationship])
+}
+
+model DepartmentProfile {
+  id String @id @default(cuid())
+  organizationId String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("DepartmentProfile_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model ExecutionBlocker {
+  niceJobsLeadId String?
+  niceJobsAssignmentId String?
+  reporterUserId String?
+  reason String?
+  revision Int @default(0)
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  taskId String?
+  goalId String?
+  description String
+  ownerPersonId String?
+  dependencyTaskId String?
+  expectedResolution DateTime? @db.Timestamptz(3)
+  status String @default("OPEN")
+  resolvedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  niceJobsLead NiceJobsLead? @relation("ExecutionBlocker_niceJobsLead", fields: [niceJobsLeadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  niceJobsAssignment NiceJobsAssignment? @relation("ExecutionBlocker_niceJobsAssignment", fields: [niceJobsAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reporter User? @relation("ExecutionBlocker_reporter", fields: [reporterUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("ExecutionBlocker_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("ExecutionBlocker_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  task Task? @relation("ExecutionBlocker_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goal Goal? @relation("ExecutionBlocker_goal", fields: [goalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person? @relation("ExecutionBlocker_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  dependency Task? @relation("ExecutionBlocker_dependency", fields: [dependencyTaskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId, status])
+  @@index([niceJobsAssignmentId, status, id])
+}
+
+model ExecutiveHistory {
+  id String @id @default(cuid())
+  recordId String
+  actorUserId String
+  fromStatus String?
+  toStatus String
+  reason String
+  observation Float?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  record ExecutiveRecord @relation("ExecutiveHistory_record", fields: [recordId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("ExecutiveHistory_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([recordId, createdAt])
+}
+
+model ExecutiveRecord {
+  id String @id @default(cuid())
+  kind String
+  organizationId String
+  projectId String?
+  ownerPersonId String
+  title String
+  status String
+  payload String
+  sourceKey String @unique
+  version Int @default(0)
+  dueAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  history ExecutiveHistory[] @relation("ExecutiveHistory_record")
+  organization Organization @relation("ExecutiveRecord_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("ExecutiveRecord_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person @relation("ExecutiveRecord_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId, kind, status])
+  @@index([projectId, kind, status])
+  @@index([dueAt])
+}
+
+model Goal {
+  id String @id @default(cuid())
+  organizationId String
+  programId String?
+  projectId String?
+  productId String?
+  ownerPersonId String?
+  accountablePersonId String?
+  parentGoalId String?
+  startDate DateTime? @db.Timestamptz(3)
+  completionDate DateTime? @db.Timestamptz(3)
+  progressMode String @default("MANUAL")
+  description String?
+  priority String @default("NORMAL")
+  targetDate DateTime? @db.Timestamptz(3)
+  progress Float @default(0)
+  title String
+  status GoalStatus @default(DRAFT)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_goal")
+  program Program? @relation("Goal_program", fields: [programId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product? @relation("Goal_product", fields: [productId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  owner Person? @relation("Goal_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  accountable Person? @relation("Goal_accountable", fields: [accountablePersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  parentGoal Goal? @relation("Goal_parentGoal", fields: [parentGoalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  childGoals Goal[] @relation("Goal_parentGoal")
+  organization Organization @relation("Goal_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("Goal_project", fields: [projectId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  progressUpdates ProgressUpdate[] @relation("ProgressUpdate_goal")
+  responsibilities Responsibility[] @relation("Responsibility_goal")
+  tasks Task[] @relation("Task_goal")
+}
+
+model GroupProfile {
+  id String @id @default(cuid())
+  organizationId String @unique
+  name String
+  description String?
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  companies CompanyProfile[] @relation("CompanyProfile_group")
+  organization Organization @relation("GroupProfile_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model Location {
+  id String @id @default(cuid())
+  companyOrganizationId String
+  organizationId String
+  name String
+  type String @default("OTHER")
+  status String @default("PLANNED")
+  address String?
+  city String?
+  region String?
+  country String?
+  postalCode String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  batches Batch[] @relation("Batch_location")
+  company Organization @relation("Location_company", fields: [companyOrganizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("Location_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  responsibilities Responsibility[] @relation("Responsibility_location")
+  @@index([companyOrganizationId, organizationId, status])
+}
+
+model Milestone {
+  id String @id @default(cuid())
+  projectId String
+  name String
+  description String?
+  status ProjectStatus @default(PLANNED)
+  priority String @default("NORMAL")
+  ownerPersonId String?
+  targetDate DateTime? @db.Timestamptz(3)
+  completionDate DateTime? @db.Timestamptz(3)
+  sequence Int @default(0)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  project Project @relation("Milestone_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person? @relation("Milestone_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  responsibilities Responsibility[] @relation("Responsibility_milestone")
+  tasks Task[] @relation("Task_milestone")
+  @@index([projectId, sequence])
+}
+
+model Organization {
+  id String @id @default(cuid())
+  type OrganizationType
+  name String
+  slug String @unique
+  description String?
+  status LifecycleStatus @default(ACTIVE)
+  parentId String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  automationRules AutomationRule[] @relation("AutomationRule_organization")
+  communicationConsents CommunicationConsent[] @relation("CommunicationConsent_organization")
+  communicationMessages CommunicationMessage[] @relation("CommunicationMessage_organization")
+  communicationPolicies CommunicationPolicy[] @relation("CommunicationPolicy_organization")
+  communicationRateBuckets CommunicationRateBucket[] @relation("CommunicationRateBucket_organization")
+  communicationTemplates CommunicationTemplate[] @relation("CommunicationTemplate_organization")
+  communicationThreads CommunicationThread[] @relation("CommunicationThread_organization")
+  integrations Integration[] @relation("Integration_organization")
+  integrationEvents IntegrationEvent[] @relation("IntegrationEvent_organization")
+  scheduledJobs ScheduledJob[] @relation("ScheduledJob_organization")
+  financeExceptions NiceJobsFinanceException[] @relation("NiceJobsFinanceException_company")
+  divisionFinanceExceptions NiceJobsFinanceException[] @relation("NiceJobsFinanceException_division")
+  incentivePolicies NiceJobsIncentivePolicy[] @relation("NiceJobsIncentivePolicy_company")
+  divisionIncentivePolicies NiceJobsIncentivePolicy[] @relation("NiceJobsIncentivePolicy_division")
+  auditEvents AuditEvent[] @relation("AuditEvent_organization")
+  employments Employment[] @relation("Employment_company")
+  hrDepartments HrAssignment[] @relation("HrAssignment_department")
+  memberships Membership[] @relation("Membership_organization")
+  roles Role[] @relation("Role_organization")
+  niceJobsContentFiles NiceJobsContentFile[] @relation("NiceJobsContentFile_company")
+  niceJobsScopedFiles NiceJobsContentFile[] @relation("NiceJobsContentFile_organization")
+  knowledgeCollections NiceJobsKnowledge[] @relation("NiceJobsKnowledge_company")
+  knowledgeScopes NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_organization")
+  niceJobsPortalSettings NiceJobsPortalSetting[] @relation("NiceJobsPortalSetting_company")
+  controlPoints ControlPoint[] @relation("ControlPoint_organization")
+  escalations Escalation[] @relation("Escalation_organization")
+  notifications Notification[] @relation("Notification_organization")
+  operationalEvents OperationalEvent[] @relation("OperationalEvent_organization")
+  operationalRequests OperationalRequest[] @relation("OperationalRequest_organization")
+  recurringWork RecurringWork[] @relation("RecurringWork_organization")
+  reminders Reminder[] @relation("Reminder_organization")
+  siaActions SiaAction[] @relation("SiaAction_organization")
+  siaContexts SiaContext[] @relation("SiaContext_organization")
+  siaRoles SiaRoleAssignment[] @relation("SiaRoleAssignment_organization")
+  siaRuns SiaRun[] @relation("SiaRun_organization")
+  workflowDefinitions WorkflowDefinition[] @relation("WorkflowDefinition_organization")
+  workflowInstances WorkflowInstance[] @relation("WorkflowInstance_organization")
+  brands Brand[] @relation("Brand_organization")
+  company CompanyProfile? @relation("CompanyProfile_organization")
+  department DepartmentProfile? @relation("DepartmentProfile_organization")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_organization")
+  executiveRecords ExecutiveRecord[] @relation("ExecutiveRecord_organization")
+  goals Goal[] @relation("Goal_organization")
+  group GroupProfile? @relation("GroupProfile_organization")
+  companyLocations Location[] @relation("Location_company")
+  locations Location[] @relation("Location_organization")
+  parent Organization? @relation("Organization_parent", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children Organization[] @relation("Organization_parent")
+  ownershipsAsOwner OwnershipRelationship[] @relation("OwnershipRelationship_ownerOrg")
+  divisionProducts Product[] @relation("Product_division")
+  products Product[] @relation("Product_organization")
+  companyPrograms Program[] @relation("Program_company")
+  programs Program[] @relation("Program_division")
+  projects Project[] @relation("Project_organization")
+  reporting ReportingRelationship[] @relation("ReportingRelationship_organization")
+  responsibilities Responsibility[] @relation("Responsibility_organization")
+  responsibleTeams Responsibility[] @relation("Responsibility_team")
+  tasks Task[] @relation("Task_organization")
+  team TeamProfile? @relation("TeamProfile_organization")
+  performanceFrameworks NiceJobsPerformanceFramework[] @relation("NiceJobsPerformanceFramework_company")
+  divisionPerformanceFrameworks NiceJobsPerformanceFramework[] @relation("NiceJobsPerformanceFramework_division")
+  niceJobsApplications NiceJobsApplication[] @relation("NiceJobsApplication_company")
+  niceJobsTemplates NiceJobsTemplate[] @relation("NiceJobsTemplate_company")
+  niceJobsAreas NiceJobsVersionArea[] @relation("NiceJobsVersionArea_division")
+  niceJobsAdmissions NiceJobsAdmission[] @relation("NiceJobsAdmission_company")
+  niceJobsAssignments NiceJobsAssignment[] @relation("NiceJobsAssignment_division")
+  leadsCompany NiceJobsLead[] @relation("NiceJobsLead_company")
+  leadsDivision NiceJobsLead[] @relation("NiceJobsLead_division")
+  leadPoliciesCompany NiceJobsLeadPolicy[] @relation("NiceJobsLeadPolicy_company")
+  leadPoliciesDivision NiceJobsLeadPolicy[] @relation("NiceJobsLeadPolicy_division")
+  niceJobsReferralLinks NiceJobsReferralLink[] @relation("NiceJobsReferralLink_company")
+  niceJobsSourceConnections NiceJobsSourceConnection[] @relation("NiceJobsSourceConnection_company")
+  niceJobsSourceEvents NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_company")
+  niceJobsProfiles NiceJobsWorkerProfile[] @relation("NiceJobsWorkerProfile_company")
+  @@index([type])
+  @@index([parentId])
+}
+
+model OwnershipRelationship {
+  id String @id @default(cuid())
+  companyId String
+  ownerPersonId String?
+  ownerOrgId String?
+  percentage Float?
+  ownershipType String @default("UNSPECIFIED")
+  notes String?
+  status LifecycleStatus @default(ACTIVE)
+  effectiveFrom DateTime? @db.Timestamptz(3)
+  effectiveTo DateTime? @db.Timestamptz(3)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  company CompanyProfile @relation("OwnershipRelationship_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ownerPerson Person? @relation("OwnershipRelationship_ownerPerson", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ownerOrg Organization? @relation("OwnershipRelationship_ownerOrg", fields: [ownerOrgId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([companyId])
+  @@index([ownerPersonId])
+  @@index([ownerOrgId])
+}
+
+model Product {
+  id String @id @default(cuid())
+  organizationId String
+  divisionId String?
+  brandId String?
+  name String
+  slug String
+  description String?
+  type String @default("PRODUCT")
+  lifecycle String @default("CONCEPT")
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  goals Goal[] @relation("Goal_product")
+  division Organization? @relation("Product_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("Product_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  brand Brand? @relation("Product_brand", fields: [brandId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  programs Program[] @relation("Program_product")
+  projects Project[] @relation("Project_product")
+  responsibilities Responsibility[] @relation("Responsibility_product")
+  niceJobsTemplates NiceJobsTemplate[] @relation("NiceJobsTemplate_product")
+  @@unique([organizationId, slug])
+}
+
+model Program {
+  writeSequence Int @default(0)
+  id String @id @default(cuid())
+  companyOrganizationId String
+  organizationId String
+  name String
+  slug String
+  description String?
+  kind String @default("PROGRAM")
+  status String @default("DRAFT")
+  durationDays Int?
+  capacity Int?
+  priceMinor Int?
+  currency String?
+  brandId String?
+  productId String?
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  batches Batch[] @relation("Batch_program")
+  goals Goal[] @relation("Goal_program")
+  company Organization @relation("Program_company", fields: [companyOrganizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("Program_division", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  brand Brand? @relation("Program_brand", fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product? @relation("Program_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  projects Project[] @relation("Project_program")
+  responsibilities Responsibility[] @relation("Responsibility_program")
+  @@unique([companyOrganizationId, slug])
+  @@index([organizationId, status])
+}
+
+model ProgressUpdate {
+  id String @id @default(cuid())
+  goalId String
+  value Float
+  actorPersonId String
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  goal Goal @relation("ProgressUpdate_goal", fields: [goalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor Person @relation("ProgressUpdate_actor", fields: [actorPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([goalId, createdAt])
+}
+
+model Project {
+  id String @id @default(cuid())
+  organizationId String
+  programId String?
+  productId String?
+  brandId String?
+  ownerPersonId String?
+  accountablePersonId String?
+  completionDate DateTime? @db.Timestamptz(3)
+  health String @default("UNKNOWN")
+  priority String @default("NORMAL")
+  startDate DateTime? @db.Timestamptz(3)
+  targetDate DateTime? @db.Timestamptz(3)
+  name String
+  slug String
+  description String?
+  status ProjectStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  communicationMessages CommunicationMessage[] @relation("CommunicationMessage_project")
+  communicationPolicies CommunicationPolicy[] @relation("CommunicationPolicy_project")
+  communicationThreads CommunicationThread[] @relation("CommunicationThread_project")
+  memberships Membership[] @relation("Membership_project")
+  siaActions SiaAction[] @relation("SiaAction_project")
+  siaMemories SiaContext[] @relation("SiaContext_project")
+  siaRuns SiaRun[] @relation("SiaRun_project")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_project")
+  executiveRecords ExecutiveRecord[] @relation("ExecutiveRecord_project")
+  goals Goal[] @relation("Goal_project")
+  milestones Milestone[] @relation("Milestone_project")
+  program Program? @relation("Project_program", fields: [programId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  brand Brand? @relation("Project_brand", fields: [brandId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  owner Person? @relation("Project_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  accountable Person? @relation("Project_accountable", fields: [accountablePersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("Project_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product? @relation("Project_product", fields: [productId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  responsibilities Responsibility[] @relation("Responsibility_project")
+  tasks Task[] @relation("Task_project")
+  @@unique([organizationId, slug])
+}
+
+model ReportingRelationship {
+  id String @id @default(cuid())
+  organizationId String
+  personId String
+  managerPersonId String
+  status LifecycleStatus @default(ACTIVE)
+  startDate DateTime? @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("ReportingRelationship_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  person Person @relation("ReportingRelationship_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  manager Person @relation("ReportingRelationship_manager", fields: [managerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([organizationId, personId, managerPersonId])
+  @@index([organizationId])
+}
+
+model Responsibility {
+  id String @id @default(cuid())
+  organizationId String
+  personId String
+  projectId String?
+  productId String?
+  goalId String?
+  taskId String?
+  milestoneId String?
+  programId String?
+  batchId String?
+  locationId String?
+  teamId String?
+  kind String @default("RESPONSIBLE")
+  title String
+  status LifecycleStatus @default(ACTIVE)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("Responsibility_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  person Person @relation("Responsibility_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("Responsibility_project", fields: [projectId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product? @relation("Responsibility_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goal Goal? @relation("Responsibility_goal", fields: [goalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  task Task? @relation("Responsibility_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  milestone Milestone? @relation("Responsibility_milestone", fields: [milestoneId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  program Program? @relation("Responsibility_program", fields: [programId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  batch Batch? @relation("Responsibility_batch", fields: [batchId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  location Location? @relation("Responsibility_location", fields: [locationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  team Organization? @relation("Responsibility_team", fields: [teamId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([organizationId])
+  @@index([personId])
+}
+
+model Task {
+  niceJobsAssignmentId String?
+  evidenceRequired Boolean @default(false)
+  revision Int @default(0)
+  id String @id @default(cuid())
+  organizationId String
+  projectId String?
+  goalId String?
+  milestoneId String?
+  description String?
+  priority String @default("NORMAL")
+  ownerPersonId String?
+  assigneePersonId String?
+  creatorPersonId String?
+  startDate DateTime? @db.Timestamptz(3)
+  dueDate DateTime? @db.Timestamptz(3)
+  completionDate DateTime? @db.Timestamptz(3)
+  estimatedHours Float?
+  title String
+  status TaskStatus @default(TODO)
+  metadata String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  knowledgeReferences NiceJobsKnowledgeWorkLink[] @relation("NiceJobsKnowledgeWorkLink_task")
+  sopSteps NiceJobsSopStep[] @relation("NiceJobsSopStep_task")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_task")
+  blockingRecords ExecutionBlocker[] @relation("ExecutionBlocker_dependency")
+  responsibilities Responsibility[] @relation("Responsibility_task")
+  niceJobsAssignment NiceJobsAssignment? @relation("Task_niceJobsAssignment", fields: [niceJobsAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  milestone Milestone? @relation("Task_milestone", fields: [milestoneId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner Person? @relation("Task_owner", fields: [ownerPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignee Person? @relation("Task_assignee", fields: [assigneePersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator Person? @relation("Task_creator", fields: [creatorPersonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  organization Organization @relation("Task_organization", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  project Project? @relation("Task_project", fields: [projectId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  goal Goal? @relation("Task_goal", fields: [goalId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  prerequisites TaskDependency[] @relation("TaskDependency_task")
+  dependents TaskDependency[] @relation("TaskDependency_prerequisite")
+  performanceSupportReviews NiceJobsPerformanceReview[] @relation("NiceJobsPerformanceReview_supportTask")
+  monthlyActivity NiceJobsMonthlyActivityTask? @relation("NiceJobsMonthlyActivityTask_task")
+  evidence TaskEvidence[] @relation("TaskEvidence_task")
+  @@index([organizationId, projectId])
+  @@index([assigneePersonId, dueDate])
+  @@index([organizationId, status, dueDate])
+  @@index([niceJobsAssignmentId, assigneePersonId, status, id])
+}
+
+model TaskDependency {
+  id String @id @default(cuid())
+  taskId String
+  prerequisiteId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  task Task @relation("TaskDependency_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  prerequisite Task @relation("TaskDependency_prerequisite", fields: [prerequisiteId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([taskId, prerequisiteId])
+  @@index([prerequisiteId])
+}
+
+model TeamProfile {
+  id String @id @default(cuid())
+  organizationId String @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation("TeamProfile_organization", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model NiceJobsPerformanceAttention {
+  id String @id @default(cuid())
+  snapshotId String
+  metricKey String
+  status String @default("OPEN")
+  revision Int @default(0)
+  reason String
+  resolution String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime? @db.Timestamptz(3)
+  snapshot NiceJobsPerformanceSnapshot @relation("NiceJobsPerformanceAttention_snapshot", fields: [snapshotId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([snapshotId, metricKey])
+  @@index([status, snapshotId, id])
+}
+
+model NiceJobsPerformanceFramework {
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  jobVersionId String
+  name String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  company Organization @relation("NiceJobsPerformanceFramework_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsPerformanceFramework_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  jobVersion NiceJobsVersion @relation("NiceJobsPerformanceFramework_jobVersion", fields: [jobVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  versions NiceJobsPerformanceVersion[] @relation("NiceJobsPerformanceVersion_framework")
+  @@index([companyId, divisionId, jobVersionId, id])
+}
+
+model NiceJobsPerformanceReview {
+  id String @id @default(cuid())
+  snapshotId String
+  reviewerUserId String
+  feedback String
+  privateNote String?
+  released Boolean @default(false)
+  followup String?
+  supportTaskId String?
+  acknowledgedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  snapshot NiceJobsPerformanceSnapshot @relation("NiceJobsPerformanceReview_snapshot", fields: [snapshotId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User @relation("NiceJobsPerformanceReview_reviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supportTask Task? @relation("NiceJobsPerformanceReview_supportTask", fields: [supportTaskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([snapshotId, released, id])
+}
+
+model NiceJobsPerformanceSnapshot {
+  id String @id @default(cuid())
+  assignmentId String
+  frameworkVersionId String
+  periodStart DateTime @db.Timestamptz(3)
+  periodEnd DateTime @db.Timestamptz(3)
+  revision Int @default(0)
+  supersedesId String? @unique
+  correctionReason String?
+  results String
+  status String
+  generatedByUserId String
+  generatedAt DateTime @default(now()) @db.Timestamptz(3)
+  incentiveEarnings NiceJobsIncentiveEarning[] @relation("NiceJobsIncentiveEarning_snapshot")
+  attention NiceJobsPerformanceAttention[] @relation("NiceJobsPerformanceAttention_snapshot")
+  reviews NiceJobsPerformanceReview[] @relation("NiceJobsPerformanceReview_snapshot")
+  assignment NiceJobsAssignment @relation("NiceJobsPerformanceSnapshot_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  frameworkVersion NiceJobsPerformanceVersion @relation("NiceJobsPerformanceSnapshot_frameworkVersion", fields: [frameworkVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supersedes NiceJobsPerformanceSnapshot? @relation("NiceJobsPerformanceSnapshot_supersedes", fields: [supersedesId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  correction NiceJobsPerformanceSnapshot? @relation("NiceJobsPerformanceSnapshot_supersedes")
+  generatedBy User @relation("NiceJobsPerformanceSnapshot_generatedBy", fields: [generatedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  pips NiceJobsPip[] @relation("NiceJobsPip_snapshot")
+  @@unique([assignmentId, frameworkVersionId, periodStart, periodEnd, revision])
+  @@index([assignmentId, periodEnd, id])
+  @@index([frameworkVersionId, status, periodEnd, id])
+}
+
+model NiceJobsPerformanceVersion {
+  id String @id @default(cuid())
+  frameworkId String
+  number Int
+  revision Int @default(0)
+  status String @default("DRAFT")
+  ownerUserId String
+  period String
+  timezone String
+  effectiveAt DateTime @db.Timestamptz(3)
+  definition String
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  snapshots NiceJobsPerformanceSnapshot[] @relation("NiceJobsPerformanceSnapshot_frameworkVersion")
+  framework NiceJobsPerformanceFramework @relation("NiceJobsPerformanceVersion_framework", fields: [frameworkId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  owner User @relation("NiceJobsPerformanceVersion_owner", fields: [ownerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([frameworkId, number])
+  @@index([frameworkId, status, effectiveAt, id])
+}
+
+model NiceJobsPip {
+  id String @id @default(cuid())
+  assignmentId String
+  snapshotId String
+  managerId String
+  title String
+  reason String
+  workerMessage String
+  privateNote String?
+  objectives String
+  supportActions String
+  startAt DateTime @db.Timestamptz(3)
+  reviewAt DateTime @db.Timestamptz(3)
+  status String @default("DRAFT")
+  revision Int @default(0)
+  released Boolean @default(false)
+  requiredAck Boolean @default(false)
+  acknowledgedAt DateTime? @db.Timestamptz(3)
+  outcome String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  assignment NiceJobsAssignment @relation("NiceJobsPip_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  snapshot NiceJobsPerformanceSnapshot @relation("NiceJobsPip_snapshot", fields: [snapshotId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  manager Person @relation("NiceJobsPip_manager", fields: [managerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviews NiceJobsPipReview[] @relation("NiceJobsPipReview_pip")
+  @@index([assignmentId, released, status, id])
+  @@index([managerId, status, reviewAt, id])
+}
+
+model NiceJobsPipReview {
+  id String @id @default(cuid())
+  pipId String
+  actorUserId String
+  kind String
+  progress String?
+  comment String
+  privateNote String?
+  evidence String
+  nextAction String?
+  released Boolean @default(false)
+  changeSnapshot String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  pip NiceJobsPip @relation("NiceJobsPipReview_pip", fields: [pipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("NiceJobsPipReview_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([pipId, released, id])
+}
+
+model NiceJobsApplication {
+  reviewRequestId String? @unique
+  reviewNeedsMore Boolean @default(false)
+  id String @id @default(cuid())
+  reference String @unique @default(uuid())
+  applicationId String? @unique
+  candidateId String
+  creatorUserId String
+  companyId String
+  versionId String
+  divisionId String
+  status String @default("DRAFT")
+  eligibilityStatus String @default("NOT_CONFIGURED")
+  screeningStatus String @default("NOT_CONFIGURED")
+  answers String @default("{}")
+  candidateMessage String?
+  activeKey String? @unique
+  revision Int @default(0)
+  submittedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  reviewRequest OperationalRequest? @relation("NiceJobsApplication_reviewRequest", fields: [reviewRequestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  candidate Person @relation("NiceJobsApplication_candidate", fields: [candidateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsApplication_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("NiceJobsApplication_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  area NiceJobsVersionArea @relation("NiceJobsApplication_area", fields: [versionId, divisionId], references: [versionId, divisionId], onDelete: Restrict, onUpdate: NoAction)
+  history NiceJobsApplicationHistory[] @relation("NiceJobsApplicationHistory_application")
+  interviews NiceJobsInterview[] @relation("NiceJobsInterview_application")
+  offers NiceJobsOffer[] @relation("NiceJobsOffer_application")
+  onboarding NiceJobsOnboarding? @relation("NiceJobsOnboarding_application")
+  @@index([companyId, candidateId, id])
+  @@index([companyId, divisionId, status, id])
+  @@index([companyId, divisionId, id])
+  @@index([companyId, versionId, status, id])
+}
+
+model NiceJobsApplicationHistory {
+  id String @id @default(cuid())
+  applicationId String
+  revision Int
+  eventId String @unique
+  action String
+  previousState String
+  nextState String
+  internalReason String?
+  candidateMessage String?
+  evidence String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  application NiceJobsApplication @relation("NiceJobsApplicationHistory_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([applicationId, revision])
+}
+
+model NiceJobsApplicationSequence {
+  year Int @id
+  value Int
+}
+
+model NiceJobsInterview {
+  id String @id @default(cuid())
+  reference String @unique @default(uuid())
+  applicationId String
+  number Int
+  type String
+  status String @default("PENDING")
+  revision Int @default(0)
+  scheduledAt DateTime? @db.Timestamptz(3)
+  duration Int
+  location String?
+  instructions String?
+  completedAt DateTime? @db.Timestamptz(3)
+  createdByUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  application NiceJobsApplication @relation("NiceJobsInterview_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsInterview_creator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  interviewers NiceJobsInterviewer[] @relation("NiceJobsInterviewer_interview")
+  @@unique([applicationId, number])
+  @@index([applicationId, status, id])
+  @@index([scheduledAt, applicationId])
+}
+
+model NiceJobsInterviewEvaluation {
+  id String @id @default(cuid())
+  interviewId String
+  userId String
+  answers String
+  scores String
+  weightedScore Float
+  notes String
+  recommendation String
+  submittedAt DateTime @default(now()) @db.Timestamptz(3)
+  interviewer NiceJobsInterviewer @relation("NiceJobsInterviewEvaluation_interviewer", fields: [interviewId, userId], references: [interviewId, userId], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([interviewId, userId])
+}
+
+model NiceJobsInterviewer {
+  interviewId String
+  userId String
+  personId String
+  id String @id @default(cuid())
+  evaluation NiceJobsInterviewEvaluation? @relation("NiceJobsInterviewEvaluation_interviewer")
+  interview NiceJobsInterview @relation("NiceJobsInterviewer_interview", fields: [interviewId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  user User @relation("NiceJobsInterviewer_user", fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([interviewId, userId])
+  @@index([userId, interviewId])
+}
+
+model NiceJobsOffer {
+  id String @id @default(cuid())
+  reference String @unique @default(uuid())
+  applicationId String
+  number Int
+  status String @default("DRAFT")
+  revision Int @default(0)
+  snapshot String
+  activeKey String? @unique
+  issuedAt DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  viewedAt DateTime? @db.Timestamptz(3)
+  acceptedAt DateTime? @db.Timestamptz(3)
+  declinedAt DateTime? @db.Timestamptz(3)
+  declineReason String?
+  createdByUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  application NiceJobsApplication @relation("NiceJobsOffer_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsOffer_creator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  onboarding NiceJobsOnboarding? @relation("NiceJobsOnboarding_offer")
+  @@unique([applicationId, number])
+  @@index([applicationId, status, id])
+}
+
+model NiceJobsTemplate {
+  id String @id @default(cuid())
+  companyId String
+  productId String
+  code String
+  status String @default("DRAFT")
+  visibility String @default("INTERNAL")
+  revision Int @default(0)
+  publishedVersionId String? @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  knowledgeVersions NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_job")
+  company Organization @relation("NiceJobsTemplate_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product @relation("NiceJobsTemplate_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  publishedVersion NiceJobsVersion? @relation("NiceJobsTemplate_publishedVersion", fields: [publishedVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  versions NiceJobsVersion[] @relation("NiceJobsVersion_template")
+  @@unique([companyId, code])
+  @@index([companyId, status, id])
+}
+
+model NiceJobsVersion {
+  writeSequence Int @default(0)
+  id String @id @default(cuid())
+  templateId String
+  number Int
+  title String
+  description String?
+  engagement String @default("PART_TIME_INCENTIVE")
+  context String?
+  configuration String?
+  status String @default("DRAFT")
+  revision Int @default(0)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  incentivePolicies NiceJobsIncentivePolicy[] @relation("NiceJobsIncentivePolicy_jobVersion")
+  knowledgeVersions NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_jobVersion")
+  performanceFrameworks NiceJobsPerformanceFramework[] @relation("NiceJobsPerformanceFramework_jobVersion")
+  publishedFor NiceJobsTemplate? @relation("NiceJobsTemplate_publishedVersion")
+  template NiceJobsTemplate @relation("NiceJobsVersion_template", fields: [templateId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  areas NiceJobsVersionArea[] @relation("NiceJobsVersionArea_version")
+  assignments NiceJobsAssignment[] @relation("NiceJobsAssignment_version")
+  leadEligibility NiceJobsLeadEligibility[] @relation("NiceJobsLeadEligibility_version")
+  referralLinks NiceJobsReferralLink[] @relation("NiceJobsReferralLink_version")
+  trainingPlan NiceJobsTrainingPlan? @relation("NiceJobsTrainingPlan_version")
+  @@unique([templateId, number])
+  @@index([templateId, status, id])
+}
+
+model NiceJobsVersionArea {
+  versionId String
+  divisionId String
+  id String @id @default(cuid())
+  applications NiceJobsApplication[] @relation("NiceJobsApplication_area")
+  version NiceJobsVersion @relation("NiceJobsVersionArea_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsVersionArea_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([versionId, divisionId])
+  @@index([divisionId, versionId])
+}
+
+model NiceJobsAdmission {
+  writeSequence Int @default(0)
+  id String @id @default(cuid())
+  referralId String
+  enquiryId String?
+  companyId String
+  externalApplicationId String?
+  externalAdmissionId String
+  eventReference String @unique
+  status String @default("PENDING_VERIFICATION")
+  evidenceReference String
+  verificationEvidenceReference String?
+  recordedByUserId String
+  verifiedByUserId String?
+  recordedAt DateTime @default(now()) @db.Timestamptz(3)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  incentiveEarning NiceJobsIncentiveEarning? @relation("NiceJobsIncentiveEarning_admission")
+  referral NiceJobsReferralLink @relation("NiceJobsAdmission_referral", fields: [referralId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  enquiry NiceJobsLead? @relation("NiceJobsAdmission_enquiry", fields: [enquiryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("NiceJobsAdmission_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  recordedBy User @relation("NiceJobsAdmission_recordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  verifiedBy User? @relation("NiceJobsAdmission_verifiedBy", fields: [verifiedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sourceEvents NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_admission")
+  @@unique([companyId, externalAdmissionId])
+  @@index([enquiryId, companyId, recordedAt])
+  @@index([referralId, status, id])
+  @@index([referralId, status, verifiedAt, id])
+  @@index([companyId, status, id])
+}
+
+model NiceJobsAssignment {
+  onboardingId String? @unique
+  readinessReviewId String? @unique
+  activatedAt DateTime? @db.Timestamptz(3)
+  activatedByUserId String?
+  id String @id @default(cuid())
+  profileId String
+  versionId String
+  divisionId String
+  managerId String?
+  status String @default("PREPARED")
+  lifecycle String @default("APPLICANT")
+  revision Int @default(0)
+  startDate DateTime? @db.Timestamptz(3)
+  endDate DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  incentiveEarnings NiceJobsIncentiveEarning[] @relation("NiceJobsIncentiveEarning_assignment")
+  wallets NiceJobsWallet[] @relation("NiceJobsWallet_assignment")
+  knowledgeReceipts NiceJobsKnowledgeReceipt[] @relation("NiceJobsKnowledgeReceipt_assignment")
+  knowledgeVersions NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_assignment")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_niceJobsAssignment")
+  tasks Task[] @relation("Task_niceJobsAssignment")
+  performanceSnapshots NiceJobsPerformanceSnapshot[] @relation("NiceJobsPerformanceSnapshot_assignment")
+  pips NiceJobsPip[] @relation("NiceJobsPip_assignment")
+  onboarding NiceJobsOnboarding? @relation("NiceJobsAssignment_onboarding", fields: [onboardingId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  readinessReview NiceJobsTrainingReview? @relation("NiceJobsAssignment_readinessReview", fields: [readinessReviewId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activatedBy User? @relation("NiceJobsAssignment_activatedBy", fields: [activatedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  profile NiceJobsWorkerProfile @relation("NiceJobsAssignment_profile", fields: [profileId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  version NiceJobsVersion @relation("NiceJobsAssignment_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsAssignment_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  manager Person? @relation("NiceJobsAssignment_manager", fields: [managerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  dailyReports NiceJobsDailyReport[] @relation("NiceJobsDailyReport_assignment")
+  ownedLeads NiceJobsLead[] @relation("NiceJobsLead_currentWorkerAssignment")
+  leadActivities NiceJobsLeadActivity[] @relation("NiceJobsLeadActivity_workerAssignment")
+  leadAssignments NiceJobsLeadAssignment[] @relation("NiceJobsLeadAssignment_workerAssignment")
+  leadFollowups NiceJobsLeadFollowup[] @relation("NiceJobsLeadFollowup_workerAssignment")
+  monthlyActivityPlans NiceJobsMonthlyActivityPlan[] @relation("NiceJobsMonthlyActivityPlan_assignment")
+  referralLink NiceJobsReferralLink? @relation("NiceJobsReferralLink_assignment")
+  @@unique([profileId, versionId, divisionId])
+  @@index([divisionId, status, id])
+  @@index([divisionId, id])
+  @@index([divisionId, lifecycle, id])
+  @@index([profileId, status, id])
+  @@index([versionId, id])
+  @@index([managerId, status, id])
+}
+
+model NiceJobsDailyReport {
+  id String @id @default(cuid())
+  assignmentId String
+  reportDate String
+  timezone String
+  revision Int @default(0)
+  supersedesId String? @unique
+  taskSnapshot String
+  operationalSnapshot String?
+  blockerSnapshot String
+  notes String?
+  correctionReason String?
+  submittedByUserId String
+  submittedByPersonId String
+  submittedAt DateTime @default(now()) @db.Timestamptz(3)
+  assignment NiceJobsAssignment @relation("NiceJobsDailyReport_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  supersedes NiceJobsDailyReport? @relation("NiceJobsDailyReport_supersedes", fields: [supersedesId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  correction NiceJobsDailyReport? @relation("NiceJobsDailyReport_supersedes")
+  submittedBy User @relation("NiceJobsDailyReport_submittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([assignmentId, reportDate, revision])
+  @@index([assignmentId, reportDate, id])
+}
+
+model NiceJobsLead {
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  policyId String
+  workflowInstanceId String? @unique
+  name String
+  phone String
+  email String?
+  location String?
+  metadata String?
+  source String
+  externalReference String?
+  priority String @default("NORMAL")
+  currentWorkerAssignmentId String?
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  knowledgeReferences NiceJobsKnowledgeWorkLink[] @relation("NiceJobsKnowledgeWorkLink_lead")
+  blockers ExecutionBlocker[] @relation("ExecutionBlocker_niceJobsLead")
+  admissions NiceJobsAdmission[] @relation("NiceJobsAdmission_enquiry")
+  company Organization @relation("NiceJobsLead_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsLead_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  policy NiceJobsLeadPolicy @relation("NiceJobsLead_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workflowInstance WorkflowInstance? @relation("NiceJobsLead_workflowInstance", fields: [workflowInstanceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  currentWorkerAssignment NiceJobsAssignment? @relation("NiceJobsLead_currentWorkerAssignment", fields: [currentWorkerAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activities NiceJobsLeadActivity[] @relation("NiceJobsLeadActivity_lead")
+  assignments NiceJobsLeadAssignment[] @relation("NiceJobsLeadAssignment_lead")
+  followups NiceJobsLeadFollowup[] @relation("NiceJobsLeadFollowup_lead")
+  @@unique([companyId, divisionId, source, externalReference])
+  @@index([companyId, divisionId, id])
+  @@index([companyId, divisionId, phone])
+  @@index([companyId, divisionId, email])
+  @@index([currentWorkerAssignmentId, priority, id])
+  @@index([policyId, id])
+  @@index([companyId, divisionId, source, createdAt, id])
+}
+
+model NiceJobsLeadActivity {
+  id String @id @default(cuid())
+  leadId String
+  eventId String @unique
+  workerAssignmentId String?
+  kind String
+  visibility String @default("WORKER")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lead NiceJobsLead @relation("NiceJobsLeadActivity_lead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  event OperationalEvent @relation("NiceJobsLeadActivity_event", fields: [eventId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workerAssignment NiceJobsAssignment? @relation("NiceJobsLeadActivity_workerAssignment", fields: [workerAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([leadId, visibility, id])
+  @@index([workerAssignmentId, kind, createdAt, leadId])
+}
+
+model NiceJobsLeadAssignment {
+  id String @id @default(cuid())
+  leadId String
+  workerAssignmentId String
+  assignedByUserId String
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+  unassignedAt DateTime? @db.Timestamptz(3)
+  reason String
+  status String @default("ACTIVE")
+  lead NiceJobsLead @relation("NiceJobsLeadAssignment_lead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workerAssignment NiceJobsAssignment @relation("NiceJobsLeadAssignment_workerAssignment", fields: [workerAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignedBy User @relation("NiceJobsLeadAssignment_assignedBy", fields: [assignedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  followups NiceJobsLeadFollowup[] @relation("NiceJobsLeadFollowup_assignmentHistory")
+  @@index([leadId, status, id])
+  @@index([workerAssignmentId, assignedAt, id])
+}
+
+model NiceJobsLeadEligibility {
+  policyId String
+  versionId String
+  id String @id @default(cuid())
+  policy NiceJobsLeadPolicy @relation("NiceJobsLeadEligibility_policy", fields: [policyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  version NiceJobsVersion @relation("NiceJobsLeadEligibility_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([policyId, versionId])
+  @@index([versionId, policyId])
+}
+
+model NiceJobsLeadFollowup {
+  id String @id @default(cuid())
+  leadId String
+  assignmentHistoryId String
+  workerAssignmentId String
+  scheduledAt DateTime @db.Timestamptz(3)
+  type String
+  purpose String
+  notes String?
+  status String @default("SCHEDULED")
+  revision Int @default(0)
+  completedAt DateTime? @db.Timestamptz(3)
+  outcome String?
+  nextAction String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  knowledgeReferences NiceJobsKnowledgeWorkLink[] @relation("NiceJobsKnowledgeWorkLink_followup")
+  lead NiceJobsLead @relation("NiceJobsLeadFollowup_lead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignmentHistory NiceJobsLeadAssignment @relation("NiceJobsLeadFollowup_assignmentHistory", fields: [assignmentHistoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  workerAssignment NiceJobsAssignment @relation("NiceJobsLeadFollowup_workerAssignment", fields: [workerAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([workerAssignmentId, status, scheduledAt, id])
+  @@index([leadId, status, id])
+}
+
+model NiceJobsLeadPolicy {
+  id String @id @default(cuid())
+  companyId String
+  divisionId String
+  name String
+  definitionId String
+  status String @default("ACTIVE")
+  allowedSources String
+  followupRequiredStates String
+  claimAllowed Boolean @default(false)
+  unassignAllowed Boolean @default(false)
+  createdByUserId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  leads NiceJobsLead[] @relation("NiceJobsLead_policy")
+  eligibility NiceJobsLeadEligibility[] @relation("NiceJobsLeadEligibility_policy")
+  company Organization @relation("NiceJobsLeadPolicy_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  division Organization @relation("NiceJobsLeadPolicy_division", fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  definition WorkflowDefinition @relation("NiceJobsLeadPolicy_definition", fields: [definitionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  createdBy User @relation("NiceJobsLeadPolicy_createdBy", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([companyId, divisionId, status, id])
+}
+
+model NiceJobsMonthlyActivityPlan {
+  id String @id @default(cuid())
+  assignmentId String
+  month String
+  configuration String
+  status String @default("OPEN")
+  revision Int @default(0)
+  startDay String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  closedAt DateTime? @db.Timestamptz(3)
+  closingNote String?
+  assignment NiceJobsAssignment @relation("NiceJobsMonthlyActivityPlan_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activities NiceJobsMonthlyActivityTask[] @relation("NiceJobsMonthlyActivityTask_plan")
+  @@unique([assignmentId, month])
+}
+
+model NiceJobsMonthlyActivityTask {
+  id String @id @default(cuid())
+  planId String
+  templateId String
+  date String
+  taskId String @unique
+  plan NiceJobsMonthlyActivityPlan @relation("NiceJobsMonthlyActivityTask_plan", fields: [planId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  task Task @relation("NiceJobsMonthlyActivityTask_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([planId, templateId, date])
+}
+
+model NiceJobsMonthlyActivityTemplate {
+  id String @id @default(cuid())
+  companyId String
+  productId String
+  divisionId String
+  title String
+  description String?
+  frequency String
+  weekday Int?
+  evidenceRequired Boolean @default(false)
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([companyId, productId, divisionId, id])
+}
+
+model NiceJobsOnboarding {
+  id String @id @default(cuid())
+  reference String @unique @default(uuid())
+  applicationId String @unique
+  offerId String @unique
+  planId String
+  status String @default("NOT_STARTED")
+  readinessStatus String @default("PENDING")
+  revision Int @default(0)
+  reviewerUserId String?
+  reviewerPersonId String?
+  readinessReviewerUserId String?
+  readinessReviewerPersonId String?
+  startedAt DateTime? @db.Timestamptz(3)
+  orientationCompletedAt DateTime? @db.Timestamptz(3)
+  ojtStartedAt DateTime? @db.Timestamptz(3)
+  ojtCompletedAt DateTime? @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  assignment NiceJobsAssignment? @relation("NiceJobsAssignment_onboarding")
+  application NiceJobsApplication @relation("NiceJobsOnboarding_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  offer NiceJobsOffer @relation("NiceJobsOnboarding_offer", fields: [offerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  plan NiceJobsTrainingPlan @relation("NiceJobsOnboarding_plan", fields: [planId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User? @relation("NiceJobsOnboarding_reviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  readinessReviewer User? @relation("NiceJobsOnboarding_readinessReviewer", fields: [readinessReviewerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  progress NiceJobsTrainingProgress[] @relation("NiceJobsTrainingProgress_onboarding")
+  reviews NiceJobsTrainingReview[] @relation("NiceJobsTrainingReview_onboarding")
+  @@index([status, id])
+  @@index([planId, status, id])
+  @@index([readinessStatus, id])
+  @@index([reviewerUserId, reviewerPersonId, status, id])
+  @@index([readinessReviewerUserId, readinessReviewerPersonId, status, id])
+}
+
+model NiceJobsReferralLink {
+  id String @id @default(cuid())
+  assignmentId String @unique
+  versionId String
+  companyId String
+  token String @unique
+  destination String
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  admissions NiceJobsAdmission[] @relation("NiceJobsAdmission_referral")
+  assignment NiceJobsAssignment @relation("NiceJobsReferralLink_assignment", fields: [assignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  version NiceJobsVersion @relation("NiceJobsReferralLink_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("NiceJobsReferralLink_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sourceEvents NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_referral")
+  @@index([companyId, status, id])
+}
+
+model NiceJobsSourceConnection {
+  id String @id @default(cuid())
+  companyId String
+  name String
+  credentialReference String
+  status String @default("DRAFT")
+  approvalReference String?
+  creatorUserId String
+  approvedByUserId String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  activatedAt DateTime? @db.Timestamptz(3)
+  company Organization @relation("NiceJobsSourceConnection_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator User @relation("NiceJobsSourceConnection_creator", fields: [creatorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approvedBy User? @relation("NiceJobsSourceConnection_approvedBy", fields: [approvedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  events NiceJobsSourceEvent[] @relation("NiceJobsSourceEvent_connection")
+  @@index([companyId, status, id])
+}
+
+model NiceJobsSourceEvent {
+  id String @id @default(cuid())
+  connectionId String
+  companyId String
+  referralId String?
+  admissionId String?
+  externalEventId String
+  eventType String
+  externalApplicationId String?
+  externalAdmissionId String?
+  externalTransactionId String?
+  amountMinor BigInt?
+  currency String?
+  fingerprint String
+  payload String
+  status String @default("PENDING_REVIEW")
+  failureCode String?
+  attempts Int @default(1)
+  occurredAt DateTime @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+  reviewedByUserId String?
+  submittedByUserId String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  reviewEvidence String?
+  connection NiceJobsSourceConnection @relation("NiceJobsSourceEvent_connection", fields: [connectionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("NiceJobsSourceEvent_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  referral NiceJobsReferralLink? @relation("NiceJobsSourceEvent_referral", fields: [referralId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  admission NiceJobsAdmission? @relation("NiceJobsSourceEvent_admission", fields: [admissionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewedBy User? @relation("NiceJobsSourceEvent_reviewedBy", fields: [reviewedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  submittedBy User? @relation("NiceJobsSourceEvent_submittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([connectionId, externalEventId])
+  @@index([companyId, eventType, status, id])
+  @@index([referralId, eventType, status, id])
+  @@index([companyId, externalTransactionId])
+  @@unique([companyId, externalTransactionId, eventType])
+}
+
+model NiceJobsTrainingPlan {
+  id String @id @default(cuid())
+  versionId String @unique
+  configuration String
+  fingerprint String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  enrollments NiceJobsOnboarding[] @relation("NiceJobsOnboarding_plan")
+  version NiceJobsVersion @relation("NiceJobsTrainingPlan_version", fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+}
+
+model NiceJobsTrainingProgress {
+  id String @id @default(cuid())
+  onboardingId String
+  phase String
+  key String
+  status String @default("PENDING")
+  attempt Int @default(0)
+  revision Int @default(0)
+  dueAt DateTime? @db.Timestamptz(3)
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+  startedAt DateTime? @db.Timestamptz(3)
+  playbackSecond Int?
+  completedAt DateTime? @db.Timestamptz(3)
+  onboarding NiceJobsOnboarding @relation("NiceJobsTrainingProgress_onboarding", fields: [onboardingId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  submissions NiceJobsTrainingSubmission[] @relation("NiceJobsTrainingSubmission_progress")
+  @@unique([onboardingId, phase, key])
+  @@index([onboardingId, phase, status, id])
+  @@index([onboardingId, id])
+}
+
+model NiceJobsTrainingReview {
+  id String @id @default(cuid())
+  onboardingId String
+  submissionId String? @unique
+  kind String
+  outcome String
+  privateNotes String
+  feedback String?
+  requirements String?
+  reviewerUserId String
+  reviewerPersonId String
+  eventId String @unique
+  reviewedAt DateTime @default(now()) @db.Timestamptz(3)
+  activatedAssignment NiceJobsAssignment? @relation("NiceJobsAssignment_readinessReview")
+  onboarding NiceJobsOnboarding @relation("NiceJobsTrainingReview_onboarding", fields: [onboardingId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  submission NiceJobsTrainingSubmission? @relation("NiceJobsTrainingReview_submission", fields: [submissionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User @relation("NiceJobsTrainingReview_reviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  event OperationalEvent @relation("NiceJobsTrainingReview_event", fields: [eventId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([onboardingId, kind, id])
+  @@index([reviewerUserId, kind, outcome, id])
+}
+
+model NiceJobsTrainingSubmission {
+  id String @id @default(cuid())
+  progressId String
+  attempt Int
+  data String
+  result String @default("PENDING")
+  score Float?
+  actorUserId String
+  actorPersonId String
+  submittedAt DateTime @default(now()) @db.Timestamptz(3)
+  review NiceJobsTrainingReview? @relation("NiceJobsTrainingReview_submission")
+  progress NiceJobsTrainingProgress @relation("NiceJobsTrainingSubmission_progress", fields: [progressId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("NiceJobsTrainingSubmission_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([progressId, attempt])
+}
+
+model NiceJobsWorkerProfile {
+  id String @id @default(cuid())
+  personId String
+  companyId String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  assignments NiceJobsAssignment[] @relation("NiceJobsAssignment_profile")
+  person Person @relation("NiceJobsWorkerProfile_person", fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  company Organization @relation("NiceJobsWorkerProfile_company", fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([companyId, personId])
+}
+
+model TaskEvidence {
+  id String @id @default(cuid())
+  taskId String
+  actorUserId String
+  actorPersonId String
+  data String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  task Task @relation("TaskEvidence_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation("TaskEvidence_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([taskId, actorPersonId, createdAt])
+}

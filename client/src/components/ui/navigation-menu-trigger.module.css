@@ -1,0 +1,62 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--nj-line);
+  border-radius: 14px;
+  background: var(--nj-tint);
+  color: var(--nj-primary);
+  font: 600 14px/1 var(--nj-font);
+}
+
+.trigger[data-hover="true"] {
+  border-color: var(--nj-primary);
+}
+
+.trigger[aria-expanded="true"] {
+  border-color: var(--nj-button);
+  background: var(--nj-button);
+  color: white;
+}
+
+.trigger:focus-visible,
+.trigger[data-focus-visible="true"] {
+  outline: 2px solid var(--nj-focus);
+  outline-offset: 3px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.icon > span {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.icon > :first-child { transform: translateY(-6px); }
+.icon > :last-child { transform: translateY(6px); }
+.trigger[aria-expanded="true"] .icon > :first-child { transform: rotate(45deg); }
+.trigger[aria-expanded="true"] .icon > :nth-child(2) { transform: scaleX(0); }
+.trigger[aria-expanded="true"] .icon > :last-child { transform: rotate(-45deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .icon > span { transition: transform 160ms ease-out; }
+  .trigger { transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out; }
+}
+
+@media (forced-colors: active) {
+  .icon > span { background: ButtonText; forced-color-adjust: none; }
+}
