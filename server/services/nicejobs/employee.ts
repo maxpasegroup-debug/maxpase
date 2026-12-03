@@ -1,5 +1,6 @@
 import { readAssignedWork, workConditions, workLockReason } from "./participant-work";
 import { matchesAcceptedOffer } from "./offer-acceptance";
+import { enableActivatedApplicantWorkspace } from "./applicant-workspace-access";
 import { workspaceAssignments } from "./participant-lead-assignments";
 import { readLevelEligibility, type LevelRule } from "./level-eligibility";
 import { opportunityProfile } from "./opportunity-configuration";
@@ -147,7 +148,12 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
     await member(db, b, e.application.candidateId, scope.organizationId);
     if (c.managerId) { if (c.managerId === e.application.candidateId) throw new NiceJobsError("Self-supervision is forbidden"); await member(db, b, c.managerId, scope.organizationId); }
     const existing = await db.niceJobsAssignment.findUnique({ where: { onboardingId: e.id }, include: assignmentInclude });
-    if (existing) { if (existing.managerId !== (c.managerId ?? null) || existing.startDate?.getTime() !== c.startDate.getTime()) throw new NiceJobsError("Activation replay mismatch"); return existing; }
+    if (existing) {
+      if (existing.managerId !== (c.managerId ?? null) || existing.startDate?.getTime() !== c.startDate.getTime() ||
+          existing.profile.personId !== e.application.candidateId || existing.divisionId !== scope.organizationId ||
+          existing.versionId !== e.plan.versionId || existing.readinessReviewId !== proof.id) throw new NiceJobsError("Activation replay mismatch");
+      return existing;
+    }
     if (c.revision !== e.revision) throw new NiceJobsError("Readiness changed; refresh before activation");
     if (c.startDate > now()) throw new NiceJobsError("Activation cannot start in the future");
     await db.person.update({ where: { id: e.application.candidateId }, data: { writeSequence: { increment: 1 } }, select: { id: true } });
@@ -188,8 +194,13 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
       const b = await boundary(db, userId), prior = await db.operationalEvent.findUnique({ where: { reference }, include: { audit: true } });
       // Reauthorize before returning any previously stored mutation result.
       let a: Assignment;
-      if (c.operation === "ACTIVATE") a = await activation(db, b, c);
-      else if ("assignmentId" in c && c.assignmentId) a = await management(db, b, c.assignmentId, c.operation === "SET_MANAGER" ? "nicejobs.work.manage" : c.operation === "REMIND" ? "reminder.manage" : "nicejobs.work.manage");
+      if (c.operation === "ACTIVATE") {
+        a = await activation(db, b, c);
+        if (a.status === "ACTIVE" && a.lifecycle === "ACTIVE" && (!a.endDate || a.endDate > now())) {
+          await active(db, b, a);
+          await enableActivatedApplicantWorkspace(db, b, a, now());
+        }
+      } else if ("assignmentId" in c && c.assignmentId) a = await management(db, b, c.assignmentId, c.operation === "SET_MANAGER" ? "nicejobs.work.manage" : c.operation === "REMIND" ? "reminder.manage" : "nicejobs.work.manage");
       else if (c.operation === "RESOLVE_BLOCKER") {
         const blocker = await db.executionBlocker.findUnique({ where: { id: c.blockerId }, select: { niceJobsAssignmentId: true } });
         if (!blocker?.niceJobsAssignmentId) throw new AccessError("Blocker unavailable"); a = await management(db, b, blocker.niceJobsAssignmentId, "nicejobs.blocker.manage");

@@ -2,9 +2,15 @@ import { isHttpsResource } from "@server/services/security/urls";
 import { z } from "zod";
 import { quizConfiguration } from "./onboarding-input";
 
+function isOrientationVideo(value: string) {
+  if (isHttpsResource(value)) return true;
+  return process.env.NODE_ENV === "development" &&
+    /^http:\/\/localhost(?::\d+)?\/images\/local-training\/[a-z0-9-]+\.mp4$/.test(value);
+}
+
 export const preOfferConfiguration = z.object({
   videoTitle: z.string().trim().min(1).max(200),
-  videoUrl: z.url().max(2000).refine(isHttpsResource, "Use an approved HTTPS video URL"),
+  videoUrl: z.url().max(2000).refine(isOrientationVideo, "Use an approved HTTPS video URL"),
   videoVersion: z.string().trim().min(1).max(100),
   comprehension: quizConfiguration,
   policies: z.array(z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{0,49}$/), title: z.string().trim().min(1).max(200), version: z.string().trim().min(1).max(100), text: z.string().trim().min(1).max(12000) }).strict()).min(1).max(10)

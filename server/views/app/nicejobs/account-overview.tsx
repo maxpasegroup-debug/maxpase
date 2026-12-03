@@ -1,6 +1,6 @@
 import { participantInitials } from "@client/lib/participant-language";
 import type { ReactNode } from "react";
-import { ChevronRight, Clock3, Fingerprint, Pencil, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock3, Fingerprint, Pencil, type LucideIcon } from "lucide-react";
 import { Avatar, Card, CardBody, Chip } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
@@ -9,7 +9,7 @@ import overview from "@client/app/app/nicejobs/overview.module.css";
 
 type SettingsGroup = {
   title: string;
-  items: { label: string; href: string; Icon: LucideIcon; value?: string }[];
+  items: { label: string; href: string; Icon: LucideIcon; value?: string; disclosure?: { id: string; panel?: ReactNode } }[];
 };
 
 type AccountOverviewProps = {
@@ -62,13 +62,18 @@ export function AccountOverview({
           <h2 id="account-settings" tabIndex={-1}>Account settings</h2>
           {groups.map(({ title, items }) => <section key={title} className={styles.settingsGroup}>
             <h3>{title}</h3>
-            <ul>{items.map(({ label, href, Icon, value }) => <li key={label}>
-              <Link href={href} prefetch={false} className={styles.item}>
+            <ul>{items.map(({ label, href, Icon, value, disclosure }) => <li key={label}
+              id={disclosure?.panel ? "profile-preference" : undefined} tabIndex={disclosure?.panel ? -1 : undefined}>
+              <Link id={disclosure?.id} href={href} prefetch={false} className={styles.item}
+                aria-expanded={disclosure ? Boolean(disclosure.panel) : undefined}
+                aria-controls={disclosure?.panel ? disclosure.id + "-panel" : undefined}>
                 <Icon size={17} aria-hidden="true" />
                 <span>{label}</span>
                 {value && <small>{value}</small>}
-                <ChevronRight size={14} aria-hidden="true" />
+                {disclosure?.panel ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
               </Link>
+              {disclosure?.panel && <div id={disclosure.id + "-panel"} role="region" aria-labelledby={disclosure.id}
+                className={styles.inlinePanel}>{disclosure.panel}</div>}
             </li>)}</ul>
           </section>)}
           {signOut && <div className={styles.signOut}>{signOut}</div>}

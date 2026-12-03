@@ -1,4 +1,4 @@
-import { saveParticipantAccount } from "@server/controllers/forms/participant-account";
+import { saveParticipantAccount, saveParticipantPayoutDetails } from "@server/controllers/forms/participant-account";
 import { Router, urlencoded } from "express";
 import { runForm, verifyFormOrigin } from "../http/forms";
 import { jobsPhoneSignupAction, jobsChangeRecoveryEmailAction, jobsPhoneLoginAction, jobsVerifyEmailAction, jobsResendVerificationAction, jobsFinishSignupAction, jobsActivatePinAction, jobsPinResetAction, jobsEmailLoginAction, jobsPasswordResetAction, portalLogoutAction } from "@server/controllers/forms/portal";
@@ -43,6 +43,7 @@ forms.post("/intro-media/manage-nice-jobs-intro-media", runForm(form => manageNi
 forms.post("/monthly-target/save-monthly-earning-target", runForm(form => saveMonthlyEarningTargetAction({}, form)));
 forms.post("/candidate-vision/save-candidate-vision", runForm(form => saveCandidateVision({}, form)));
 forms.post("/dashboard/participant-account", runForm(saveParticipantAccount));
+forms.post("/dashboard/participant-payout-details", runForm(saveParticipantPayoutDetails));
 forms.post("/dashboard/dashboard-notification", runForm(form => dashboardNotificationAction({}, form)));
 forms.post("/ecosystem/complete-opportunity-ecosystem", runForm(completeOpportunityEcosystemAction));
 forms.post("/about-you/save-about-you", runForm(form => saveAboutYou({}, form)));

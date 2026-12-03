@@ -1,14 +1,18 @@
 import { employeeService } from "@server/services/nicejobs/employee";
 import { workspaceAssignments } from "@server/services/nicejobs/participant-lead-assignments";
 import { participantCalendar, type TimelineEntry } from "@client/lib/participant-calendar";
-import { Link } from "@client/components/ui/navigation";
+import { Anchor, Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { prisma } from "@server/models/db";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import type { OverviewPageProps } from "./overview-types";
-import styles from "@client/app/app/nicejobs/overview.module.css";
+import {
+  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarCheck2, CalendarDays,
+  CheckCheck, ChevronRight, ClipboardList, Clock3, FileText, ListTodo, MessageCircle, UserCheck,
+} from "lucide-react";
+import styles from "@client/app/app/nicejobs/participant-calendar.module.css";
 
 type Props = {
   base: string;
@@ -18,86 +22,131 @@ type Props = {
   entries: TimelineEntry[];
   partial?: boolean;
 };
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const fullDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "UTC" });
+const dayAndMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+const entryIcons = {
+  Learning: BookOpen, Application: FileText, Admission: UserCheck,
+  Assignment: ClipboardList, Work: CheckCheck, Due: Clock3,
+};
+function civilDate(day: string) { return new Date(day + "T12:00:00Z"); }
+function activityCount(count: number) { return count === 1 ? "1 activity" : count + " activities"; }
+
 export function ActivityCalendar({ base, query, timezone, now, entries, partial }: Props) {
   const days = participantCalendar(now, timezone, entries);
-  const selected = days.find((d) => d.day === query.day) ?? days[29];
-  const week = Math.floor(days.indexOf(selected) / 7);
-  const weekDays = days.slice(week * 7, (week + 1) * 7);
+  const today = days[days.length - 1];
+  const selected = days.find(day => day.day === query.day) ?? today;
+  const start = civilDate(days[0].day);
+  const end = civilDate(today.day);
+  const selection = civilDate(selected.day);
+  const firstColumn = (start.getUTCDay() + 6) % 7;
+  const weekStart = days.indexOf(selected) - (selection.getUTCDay() + 6) % 7;
+  const week = days.slice(Math.max(0, weekStart), weekStart + 7);
+  const activeDays = days.filter(day => day.entries.length > 0);
+  const latestActive = activeDays.at(-1);
+  const total = days.reduce((sum, day) => sum + day.entries.length, 0);
+  const learningDays = days.map(day => day.entries.filter(entry => entry.kind === "Learning").length);
+  const peak = Math.max(1, ...days.map(day => day.entries.length));
   const url = (day: string) => base + "?view=progress-30&day=" + day;
-  const learningDays = days.filter((d) => d.entries.some((e) => e.kind === "Learning"));
-  const label = (day: string) =>
-    new Date(day + "T12:00:00Z").toLocaleDateString("en-IN", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-  return (
-    <div className={styles.page}>
-      <header>
-        <h1 className={styles.heading}>30-Day Progress</h1>
-        <p>
-          Recorded activity from {label(days[0].day)} to {label(days[29].day)} · {timezone}
+  const range = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).formatRange(start, end);
+
+  return <div className={styles.page}>
+    <header className={styles.pageHeader}>
+      <div>
+        <h1>30-Day Progress</h1>
+        <p className={styles.period}><CalendarDays size={16} aria-hidden="true"/>{range}
+          <span className={styles.timezone}>{timezone.replaceAll("_", " ")}</span>
         </p>
-      </header>
-      {partial && (
-        <Feedback tone="warning">
-          Some activity is unavailable. Open the original record for its latest status.
-        </Feedback>
-      )}
-      <section className={styles.card}>
-        <h2>Activity calendar</h2>
-        <nav
-          aria-label="Select activity date"
-          className="grid grid-cols-5 gap-2 sm:grid-cols-7 lg:grid-cols-10"
-        >
-          {days.map((day) => (
-            <Link
-              key={day.day}
-              href={url(day.day)}
-              aria-current={day === selected ? "date" : undefined}
-              className={day === selected ? styles.button : styles.secondary}
-              aria-label={label(day.day) + ", " + day.entries.length + " activities"}
-            >
-              {label(day.day)}
-            </Link>
-          ))}
-        </nav>
-      </section>
-      <section className={styles.card}>
-        <h2>{label(selected.day)}</h2>
-        {selected.entries.length ? (
-          <ul>
-            {selected.entries.map((e) => (
-              <li key={e.id}>
-                <Link href={e.href}>{e.title}</Link> · {e.kind}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>No activity recorded for this date.</p>
-        )}
-        <div className={styles.actions}>
-          <Link href={url(days[29].day)}>View today</Link>
-          <Link href={base + "?view=missions"}>Continue a mission</Link>
+      </div>
+      <Link className={styles.reportLink} href={base + "?view=monthly-review"}>Monthly performance <ArrowUpRight size={16} aria-hidden="true"/></Link>
+    </header>
+    {partial && <Feedback tone="warning">Some activity is unavailable. Open the original record for its latest status.</Feedback>}
+
+    <section aria-label="30-day activity summary" className={styles.summary}>
+      <dl className={styles.metrics}>
+        <div><dt>Recorded activities</dt><dd>{total}</dd></div>
+        <div><dt>Active days</dt><dd>{activeDays.length}<small> / 30</small></dd></div>
+        <div><dt>Learning completions</dt><dd>{learningDays.reduce((sum, count) => sum + count, 0)}</dd></div>
+      </dl>
+      <figure className={styles.chart}>
+        <figcaption>Daily activity</figcaption>
+        <div className={styles.bars} aria-hidden="true">{days.map(day =>
+          <span key={day.day} data-active={day.entries.length > 0 || undefined}
+            style={{ height: day.entries.length ? (day.entries.length / peak * 100) + "%" : undefined }}/>)}</div>
+        <div className={styles.axis} aria-hidden="true"><span>{shortDate.format(start)}</span><span>{shortDate.format(end)}</span></div>
+      </figure>
+    </section>
+
+    <div className={styles.panels}>
+      <section aria-labelledby="activity-calendar-title" className={styles.panel}>
+        <div className={styles.panelHead}>
+          <h2 id="activity-calendar-title">Activity calendar</h2>
+          <Link className={styles.todayLink} href={url(today.day)} prefetch={false} scroll={false}>Today</Link>
+        </div>
+        <div className={styles.calendarBody}>
+          <div className={styles.weekdays} aria-hidden="true">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
+          <nav className={styles.days} aria-label="Select activity date">
+            {days.map((day, index) => {
+              const date = civilDate(day.day);
+              const count = day.entries.length;
+              const isToday = day.day === today.day;
+              const label = fullDate.format(date) + (isToday ? ", today" : "") + ", " + activityCount(count);
+              return <Link key={day.day} href={url(day.day)} prefetch={false} scroll={false}
+                className={styles.day} aria-label={label} title={label}
+                aria-current={selected.day === day.day ? "date" : undefined}
+                data-active={count > 0 || undefined} data-today={isToday || undefined}
+                style={index === 0 ? { gridColumnStart: firstColumn + 1 } : undefined}>
+                <span>{date.getUTCDate()}{(index === 0 || date.getUTCDate() === 1) &&
+                  <small>{date.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</small>}</span>
+                <i className={styles.dot} aria-hidden="true"/>
+              </Link>;
+            })}
+          </nav>
+          <div className={styles.calendarKey}>
+            <div className={styles.legend} aria-hidden="true"><span><i/>Recorded activity</span><span><i/>Selected</span></div>
+            <Anchor className={styles.jump} href="#daily-activity">View day’s activity <ArrowDown size={13} aria-hidden="true"/></Anchor>
+          </div>
+        </div>
+        <div className={styles.week}>
+          <div><strong>Weekly summary</strong><span>{shortDate.format(civilDate(week[0].day))} – {shortDate.format(civilDate(week[week.length - 1].day))}</span></div>
+          <b>{activityCount(week.reduce((sum, day) => sum + day.entries.length, 0))}</b>
         </div>
       </section>
-      <section className={styles.card}>
-        <h2>Weekly summary</h2>
-        <p>
-          {label(weekDays[0].day)} – {label(weekDays.at(-1)!.day)} ·{" "}
-          {weekDays.reduce((n, d) => n + d.entries.length, 0)} recorded activities
-        </p>
-        <p>
-          {learningDays.reduce((n, d) => n + d.entries.filter((e) => e.kind === "Learning").length, 0)} learning
-          activities completed over {learningDays.length} days in this window.
-        </p>
-        <div className={styles.actions}>
-          <Link href={base + "?view=monthly-review"}>Monthly performance</Link>
-          <Link href={base + "?view=mentor"}>Ask Mentor</Link>
+
+      <section aria-labelledby="selected-activity-title" className={styles.panel} id="daily-activity" tabIndex={-1}>
+        <div className={styles.agendaHead}>
+          <span className={styles.dateTile} aria-hidden="true">
+            <small>{selection.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</small>
+            <strong>{selection.getUTCDate()}</strong>
+          </span>
+          <div><p>{selection.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })}</p>
+            <h2 id="selected-activity-title" aria-live="polite">{dayAndMonth.format(selection)}</h2></div>
+        </div>
+        <div className={styles.agendaBody}>
+          <h3>Day’s activity <span>{selected.entries.length}</span></h3>
+          {selected.entries.length ? <ul className={styles.entries}>
+            {selected.entries.map(entry => {
+              const Icon = entryIcons[entry.kind];
+              return <li key={entry.kind + "-" + entry.id}><Link className={styles.entry} href={entry.href}>
+                <span className={styles.entryIcon} data-kind={entry.kind}><Icon size={17} aria-hidden="true"/></span>
+                <span className={styles.entryCopy}><small>{entry.kind}</small><strong>{entry.title}</strong></span>
+                <ChevronRight size={16} aria-hidden="true"/>
+              </Link></li>;
+            })}
+          </ul> : <div className={styles.empty}>
+            <span className={styles.emptyIcon}><CalendarCheck2 size={25} aria-hidden="true"/></span>
+            <p>No activity recorded for this date.</p>
+            {latestActive && <Link href={url(latestActive.day)} scroll={false} prefetch={false}>View latest active day <ArrowRight size={14} aria-hidden="true"/></Link>}
+          </div>}
+        </div>
+        <div className={styles.footerLinks}>
+          <Link href={base + "?view=missions"}><ListTodo size={16} aria-hidden="true"/>Continue a mission</Link>
+          <Link href={base + "?view=mentor"}><MessageCircle size={16} aria-hidden="true"/>Ask Mentor</Link>
         </div>
       </section>
     </div>
-  );
+  </div>;
 }
 
 export async function ParticipantCalendar({ userId, context, base, query, worker }: OverviewPageProps) {

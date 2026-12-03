@@ -1,5 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { participantCalendar } from "@client/lib/participant-calendar";
+import { participantCalendar, type TimelineEntry } from "@client/lib/participant-calendar";
 import { overviewLinks, overviewSection } from "@client/lib/overview-navigation";
 import { isParticipantDashboardView } from "@client/lib/nicejobs-dashboard";
 import { seedScenario } from "@demo/scenarios";
@@ -7,6 +9,7 @@ import { derive, applyCommand } from "@demo/engine";
 import { demoProfile, recommendedMission } from "@demo/participant-activity";
 import { participantNextStep } from "@server/services/nicejobs/daily-mentor";
 import { journeyProfile } from "@server/services/nicejobs/journey-profile";
+import { ActivityCalendar } from "@server/views/app/nicejobs/participant-calendar";
 
 describe("the shared Today, Mentor and earning-plan action", () => {
   const base = "/sites/jobs/gateway";
@@ -41,6 +44,58 @@ describe("participant calendar and navigation", () => {
       expect(overviewSection(view)).toBeTruthy();
       expect(isParticipantDashboardView(view,{control:"boss"})).toBe(false);
     }
+  });
+});
+
+describe("30-Day Progress date selection", () => {
+  const base = "/sites/jobs/gateway";
+  const entries: TimelineEntry[] = [
+    { id: "lesson", at: "2027-01-01T08:00:00Z", kind: "Learning", title: "Read the role overview", href: base + "?view=my-onboarding&reference=lesson" },
+    { id: "task", at: "2027-01-01T18:35:00Z", kind: "Work", title: "Welcome a learner", href: base + "?view=mission-details&task=welcome" },
+    { id: "practice", at: "2027-01-01T09:00:00Z", kind: "Learning", title: "Finish practice", href: base + "?view=my-onboarding&reference=practice" },
+    { id: "admission", at: "2026-12-27T09:00:00Z", kind: "Admission", title: "Record an admission", href: base + "?view=admission-tracker" },
+    { id: "old-task", at: "2026-12-03T09:00:00Z", kind: "Due", title: "Outside the window", href: base + "?view=mission-details&task=old-task" },
+  ];
+  function render(day: string, partial = false) {
+    return renderToStaticMarkup(createElement(ActivityCalendar, {
+      base, query: { day }, now: new Date("2027-01-01T19:00:00Z"), timezone: "Asia/Kolkata", entries, partial,
+    })).replaceAll("&amp;", "&");
+  }
+  function selectedLink(html: string) {
+    return html.match(/<a\b[^>]*aria-current="date"[^>]*>/g);
+  }
+
+  it("keeps all 30 days linkable across New Year and opens the selected day's original activity", () => {
+    const html = render("2027-01-01");
+    const dates = new Set([...html.matchAll(/href="\/sites\/jobs\/gateway\?view=progress-30&day=(\d{4}-\d{2}-\d{2})"/g)].map(match => match[1]));
+    expect(dates.size).toBe(30);
+    expect(dates.has("2026-12-04")).toBe(true);
+    expect(dates.has("2027-01-02")).toBe(true);
+    expect(selectedLink(html)).toHaveLength(1);
+    expect(selectedLink(html)?.[0]).toContain('href="' + base + '?view=progress-30&day=2027-01-01"');
+    expect(selectedLink(html)?.[0]).toContain("2 activities");
+    expect(html).toContain('href="' + entries[0].href + '"');
+    expect(html).not.toContain('href="' + entries[1].href + '"');
+  });
+
+  it("defaults an expired deep link to local today and still shows available records during a partial read", () => {
+    const html = render("2026-12-03", true);
+    expect(selectedLink(html)?.[0]).toContain('href="' + base + '?view=progress-30&day=2027-01-02"');
+    expect(html).toContain('href="' + entries[1].href + '"');
+    expect(html).not.toContain('href="' + entries[0].href + '"');
+    expect(html).toContain("Some activity is unavailable");
+  });
+
+  it.each([
+    ["2026-12-04", "4 Dec – 6 Dec", "0 activities"],
+    ["2026-12-29", "28 Dec – 2 Jan", "3 activities"],
+  ])("retains the window totals and clips the selected calendar week for %s", (day, range, count) => {
+    const text = render(day).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Recorded activities 4");
+    expect(text).toContain("Active days 3 / 30");
+    expect(text).toContain("Learning completions 2");
+    expect(text).toContain(`Weekly summary ${range} ${count}`);
+    expect(text).toContain("No activity recorded for this date");
   });
 });
 describe("participant activity in Rahul's isolated session", () => {

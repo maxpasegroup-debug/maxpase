@@ -3,12 +3,13 @@ import { z } from "zod";
 import { requestPortal } from "@server/services/portals/request";
 import { getPortalSession } from "@server/services/portals/session";
 import { requireSession } from "@server/services/auth/guards";
-import { headers } from "@server/http/context";
+import { headers, revalidatePath } from "@server/http/context";
 import { siteByHost } from "@server/services/portals/sites";
 import { AccessError } from "@server/services/authorization/engine";
 import { participantAccount } from "@server/services/nicejobs/participant-account";
+import { participantPayoutDetails, PayoutDetailsError } from "@server/services/nicejobs/participant-payout-details";
 import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
-import { consumeSecurityBudget, securityKey } from "@server/services/security/rate-limit";
+import { consumeSecurityBudget, RateLimitError, securityKey } from "@server/services/security/rate-limit";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
 
 export async function saveParticipantAccount(form: FormData): Promise<{ message?: string; error?: string }> {
@@ -45,5 +46,30 @@ export async function saveParticipantAccount(form: FormData): Promise<{ message?
     if (e instanceof z.ZodError) return { error: "Check the fields and try again." };
     safeDiagnostic("operation_failed");
     return { error: "Could not save this change. Review the page and retry." };
+  }
+}
+
+export async function saveParticipantPayoutDetails(form: FormData) {
+  const { site } = await requestPortal("jobs", true);
+  try {
+    const session = await getPortalSession(site);
+    if (!session) return { error: "Sign in again to save your bank details." };
+    await participantPayoutDetails.save(session.userId, {
+      accountHolderName: form.get("accountHolderName"),
+      bankName: form.get("bankName"),
+      accountNumber: form.get("accountNumber"),
+      confirmAccountNumber: form.get("confirmAccountNumber"),
+      ifsc: form.get("ifsc"),
+      currentPin: form.get("currentPin"),
+      expectedRevision: form.get("expectedRevision"),
+    });
+    revalidatePath("/sites/jobs/gateway");
+    revalidatePath("/gateway");
+    return { message: "Your bank details have been saved." };
+  } catch (error) {
+    if (error instanceof PayoutDetailsError) return { error: error.message, stale: error.code === "CONFLICT" };
+    if (error instanceof AccessError || error instanceof RateLimitError) return { error: error.message };
+    safeDiagnostic("operation_failed");
+    return { error: "Could not save your bank details. Please try again." };
   }
 }

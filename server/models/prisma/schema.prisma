@@ -581,6 +581,14 @@ model NiceJobsPaymentReceipt {
   verifiedBy User @relation("NiceJobsPaymentReceipt_verifiedBy", fields: [verifiedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 }
 
+model NiceJobsPayoutDetail {
+  userId String @id
+  encryptedDetails Bytes
+  revision Int
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  user User @relation("NiceJobsPayoutDetail_owner", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
 model NiceJobsPayoutIntent {
   id String @id @default(cuid())
   statementId String @unique
@@ -979,6 +987,7 @@ model User {
   incentiveVersions NiceJobsIncentiveVersion[] @relation("NiceJobsIncentiveVersion_owner")
   reviewedIncentiveVersions NiceJobsIncentiveVersion[] @relation("NiceJobsIncentiveVersion_reviewer")
   verifiedPayoutReceipts NiceJobsPaymentReceipt[] @relation("NiceJobsPaymentReceipt_verifiedBy")
+  payoutDetail NiceJobsPayoutDetail? @relation("NiceJobsPayoutDetail_owner")
   payoutIntents NiceJobsPayoutIntent[] @relation("NiceJobsPayoutIntent_creator")
   settlementPeriods NiceJobsSettlementPeriod[] @relation("NiceJobsSettlementPeriod_creator")
   wallets NiceJobsWallet[] @relation("NiceJobsWallet_creator")

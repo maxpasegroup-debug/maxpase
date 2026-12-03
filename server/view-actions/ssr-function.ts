@@ -31,4 +31,4 @@ export { submitPinLogin, submitPinRegistration, finishRegistration } from "./por
 export { introductionCatalog, startIntroduction, updateIntroduction } from "./introduction";
 export { enterDemoAction, exitDemoAction, demoCommandAction } from "./demo";
 
-export { saveParticipantAccount } from "./participant-account";
+export { saveParticipantAccount, saveParticipantPayoutDetails } from "./participant-account";

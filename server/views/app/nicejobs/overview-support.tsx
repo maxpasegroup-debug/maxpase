@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, CircleHelp, Headset, MessageCircle, MessagesSquare, Ticket, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, CircleHelp, Headset, Landmark, MessageCircle, MessagesSquare, Ticket, type LucideIcon } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Faq } from "@client/app/sites/jobs-ui/faq-item";
 import { jobsContact, signupQuestions } from "@client/app/sites/jobs-ui/landing-data";
@@ -9,6 +9,7 @@ import accountStyles from "@client/app/app/nicejobs/overview-account.module.css"
 const topics = [
   { key: "chat", title: "Chat with Support", description: "Get help with your next step", icon: MessagesSquare },
   { key: "request", title: "Raise a Request", description: "Report an issue or ask a question", icon: Ticket },
+  { key: "payout", title: "Bank and payouts", description: "Update your account or check a payment", icon: Landmark },
   { key: "faqs", title: "FAQs", description: "Find quick answers", icon: CircleHelp },
   { key: "tutorials", title: "Tutorials", description: "How to use NICEJOBS", icon: BookOpen },
 ] satisfies { key: string; title: string; description: string; icon: LucideIcon }[];
@@ -19,22 +20,35 @@ const answers = [
   { key: "earnings", label: "Earnings", text: "My Earnings shows the earnings recorded for your account. For a question about a specific payment, include its reference when you contact the team.", view: "earnings-overview", action: "View earnings" },
 ];
 
-export function OverviewSupport({ base, query, worker, requests }: Pick<OverviewPageProps, "base" | "query" | "worker"> & { requests?: React.ReactNode }) {
+export function OverviewSupport({ base, query, worker, realm, requests }: Pick<OverviewPageProps, "base" | "query" | "worker"> & {
+  realm?: OverviewPageProps["realm"];
+  requests?: React.ReactNode;
+}) {
   const help = base + "?view=worker-help";
-  const topic = topics.find(item => item.key === query.topic);
+  const availableTopics = topics.filter(item => item.key !== "payout" || realm === "jobs");
+  const topic = availableTopics.find(item => item.key === query.topic);
   const answer = answers.find(item => item.key === query.question);
   return <div className={styles.page}>
     <header><h1 className={styles.heading}>Support &amp; Help</h1></header>
     <div className={accountStyles.helpBody}>
       <div className={accountStyles.helpHeader}><span><Headset size={34} aria-hidden="true" /></span><h2>How can we help you?</h2></div>
       <nav aria-label="Support options" className={accountStyles.helpOptions}>
-        {topics.map(({key, title, description, icon: Icon}) => <Link key={key} href={help + "&topic=" + key + "#support-topic"} prefetch={false}
+        {availableTopics.map(({key, title, description, icon: Icon}) => <Link key={key} href={help + "&topic=" + key + "#support-topic"} prefetch={false}
           className={accountStyles.helpOption} aria-current={topic?.key === key ? "page" : undefined}>
           <span className={styles.icon}><Icon size={20} /></span><span><strong>{title}</strong><small>{description}</small></span><ChevronRight size={17}/>
         </Link>)}
       </nav>
       {topic && <section id="support-topic" className={styles.card} aria-labelledby="support-heading">
         <h2 id="support-heading">{topic.title}</h2>
+        {topic.key === "payout" && <>
+          <p>Add or update the account holder, account number and IFSC in your profile. Have your Nice Jobs sign-in PIN ready to save the details.</p>
+          <div className={styles.actions}>
+            <Link className={styles.button} href={base + "?view=worker-profile&section=payout#profile-preference"}>Manage bank details</Link>
+            <Link className={styles.secondary} href={base + "?view=worker-payouts"}>View payout records</Link>
+          </div>
+          <p>For a missing or unexpected payment, share its payout reference if you have one. Keep your bank account number and PIN private.</p>
+          <Link href={help + "&topic=request#support-topic"}>Raise a payout question</Link>
+        </>}
         {topic.key === "chat" && <>
           <p><MessageCircle size={16} className="inline" /> The NICEJOBS help guide can point you to the right page. What do you need help with?</p>
           <div className={styles.actions}>{answers.map(item => <Link key={item.key} className={styles.secondary} href={help + "&topic=chat&question=" + item.key + "#support-topic"}>{item.label}</Link>)}</div>

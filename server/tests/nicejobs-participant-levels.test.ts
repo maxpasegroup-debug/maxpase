@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Prisma } from "@prisma/client";
 import { buildParticipantLevels } from "@server/services/nicejobs/participant-levels";
 import { evaluateLevelRule, readLevelEligibility } from "@server/services/nicejobs/level-eligibility";
+import { applicationService } from "@server/services/nicejobs/applications";
+import { onboardingService } from "@server/services/nicejobs/onboarding";
+import { readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
+import { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import { applyCommand, derive } from "@demo/engine";
 import { demoQuizPolicy, quizzes } from "@demo/catalog";
 import { seedScenario } from "@demo/scenarios";
@@ -40,6 +44,57 @@ describe("live participant journey",()=>{
     expect(inProgress[1].progress).toBe(86);
     expect(buildParticipantLevels({...base,eligibility:new Map([["nidus",evaluateLevelRule(requirement,true,3)]])}).slice(1,3).map(l=>l.status)).toEqual(["Completed","Available"]);
     expect(buildParticipantLevels({...base,jobs:[],training:[]})[1].status).toBe("Active");
+  });
+
+  it("moves the map’s current flag through the published opportunities and stops at the last completed level", async () => {
+    const applicant = { age: 24, education: "Graduate", location: "Kochi", minutes: 30, experience: "", consent: "accepted" };
+    const setup = { niceJobsApplicant: applicant, niceJobsEarningPreferences: { reason: "Study costs", minutes: 30 },
+      niceJobsOnboarding: { opportunityEcosystemCompletedAt: "2026-01-01T10:00:00Z", initialEarningPlanCompletedAt: "2026-01-01T11:00:00Z" } };
+    const applications: Input["applications"] = [];
+    const training: Input["training"] = [];
+    vi.spyOn(applicationService, "opportunities").mockResolvedValue({ records: [aira, nidus], nextCursor: null });
+    vi.spyOn(applicationService, "list").mockResolvedValue({ records: applications, nextCursor: null, hasMore: false });
+    vi.spyOn(onboardingService, "list").mockResolvedValue({
+      company: { id: "company", name: "Company", type: "COMPANY", status: "ACTIVE", company: { status: "ACTIVE" } },
+      records: training, nextCursor: null,
+    });
+    const eligibility = vi.spyOn(applicationService, "levelEligibility").mockResolvedValue(evaluateLevelRule(requirement, false, 0));
+    const profile = journeyProfile(JSON.stringify(setup));
+    const read = () => readParticipantJourney("participant", profile, true, true, false);
+    function accept(code: string, reference: string) {
+      applications.push({ code, reference, title: code, status: "OFFER_ACCEPTED", updatedAt: new Date() } as Input["applications"][number]);
+      training.push({ reference, status: "OJT", readinessStatus: "PENDING", orientation: { required: 1, completed: 1 },
+        ojt: { required: 2, completed: 2 } } as Input["training"][number]);
+    }
+    try {
+      const start = await readParticipantJourney("participant", journeyProfile(null), false, true, false);
+      expect(start.active).toMatchObject({ id: "level-1", status: "Active", progress: 20 });
+      const planned = await read();
+      expect(planned.levels[0]).toMatchObject({ status: "Completed", progress: 100 });
+      expect(planned.active).toMatchObject({ id: "level-2", status: "Available" });
+
+      accept("JOB-001", "advisor");
+      eligibility.mockResolvedValue(evaluateLevelRule(requirement, false, 3));
+      expect((await read()).levels.slice(1, 3).map(level => level.status)).toEqual(["Active", "Locked"]);
+      Object.assign(training[0], { status: "READY", readinessStatus: "READY" });
+      eligibility.mockResolvedValue(evaluateLevelRule(requirement, true, 2));
+      expect((await read()).active).toMatchObject({ id: "level-2", status: "Active" });
+      eligibility.mockResolvedValue(evaluateLevelRule(requirement, true, 3));
+      const unlocked = await read();
+      expect(unlocked.levels[1]).toMatchObject({ status: "Completed", progress: 100 });
+      expect(unlocked.active).toMatchObject({ id: "level-3", status: "Available" });
+      expect(unlocked.active.application).toBeUndefined();
+
+      accept("JOB-DCM", "mentor");
+      expect((await read()).active).toMatchObject({ id: "level-3", status: "Active" });
+      Object.assign(training[1], { status: "READY", readinessStatus: "READY" });
+      const finished = await read();
+      expect(finished.error).toBe(false);
+      expect(finished.levels.map(level => level.status)).toEqual(["Completed", "Completed", "Completed", "Coming soon", "Coming soon"]);
+      expect(finished.active).toMatchObject({ id: "level-3", status: "Completed", progress: 100 });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 describe("demo assessment attempts",()=>{

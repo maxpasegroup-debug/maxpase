@@ -1,0 +1,64 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import type { ParticipantLevel } from "@server/services/nicejobs/participant-levels";
+import { ParticipantLevels } from "@server/views/app/nicejobs/participant-levels";
+import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
+
+const readJourney = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/participant-journey-read", () => ({ readParticipantJourney: readJourney }));
+vi.mock(import("@server/services/nicejobs/onboarding"), async importOriginal => {
+  const original = await importOriginal();
+  return { ...original, onboardingService: { ...original.onboardingService, detail: vi.fn().mockImplementation(
+    async (_user: string, reference: string) => ({ reference, progress: [
+      { id: "induction", title: "Induction", required: true, phase: "ORIENTATION", complete: true },
+    ] }),
+  ) } };
+});
+
+const base = "/sites/jobs/gateway";
+const complete: ParticipantLevel = { id: "level-1", name: "Welcome", role: "Participant", description: "", status: "Completed" };
+const aira: ParticipantLevel = { ...complete, id: "level-2", name: "AIRA", training: { reference: "aira-enrollment" } as ParticipantLevel["training"] };
+const nidus: ParticipantLevel = { ...complete, id: "level-3", name: "Nidus", status: "Available", job: { id: "published-nidus" } as ParticipantLevel["job"] };
+const future: ParticipantLevel = { ...complete, id: "level-4", name: "Future chapter", status: "Coming soon" };
+
+async function page(levels: ParticipantLevel[], active: ParticipantLevel, selected?: ParticipantLevel) {
+  readJourney.mockResolvedValue({ levels, active, error: false });
+  const props = { base, userId: "learner", view: selected ? "level-details" : "journey-map", query: { level: selected?.id },
+    context: { account: { journey: { applicant: {}, ecosystemComplete: true, preferences: { minutes: 30 }, initialPlanComplete: true }, target: 25000 },
+      navigation: { data: null } },
+  } as unknown as OverviewPageProps;
+  return renderToStaticMarkup(await ParticipantLevels(props));
+}
+
+function destination(html: string, label: string) {
+  const anchor = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].find(match => match[2].replace(/<[^>]+>/g, "").trim() === label);
+  return anchor?.[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
+}
+
+it("takes a participant from a completed chapter to the next actionable chapter in published order", async () => {
+  const levels = [complete, aira, nidus, future];
+  const orientation = await page(levels, nidus, complete);
+  expect(destination(orientation, "Continue to Nidus")).toBe(base + "?view=level-details&level=level-3");
+  const trained = await page(levels, nidus, aira);
+  expect(destination(trained, "Continue to Nidus")).toBe(base + "?view=level-details&level=level-3");
+  expect(destination(trained, "Review training")).toBe(base + "?view=my-onboarding&reference=aira-enrollment");
+  expect(trained).toContain("mission-details&amp;reference=aira-enrollment&amp;activity=induction");
+  expect(trained).not.toContain("Open current mission");
+  expect(destination(await page(levels, nidus), "Continue journey")).toBe(base + "?view=opportunity-details&versionId=published-nidus");
+});
+
+it("preserves a current enrollment and never continues into a locked or future chapter", async () => {
+  const enrolled: ParticipantLevel = { ...aira, status: "Active" };
+  const locked: ParticipantLevel = { ...nidus, status: "Locked" };
+  const levels = [complete, enrolled, locked, future];
+  expect(destination(await page(levels, enrolled, complete), "Continue to AIRA")).toBe(base + "?view=level-details&level=level-2");
+  expect(destination(await page(levels, enrolled, enrolled), "Open current mission")).toBe(base + "?view=mission-details&reference=aira-enrollment");
+  const settled = [complete, aira, locked, future];
+  expect(destination(await page(settled, aira, aira), "Return to journey map")).toBe(base + "?view=journey-map");
+  const final: ParticipantLevel = { ...nidus, status: "Completed" };
+  const finished = [complete, aira, final, future];
+  expect(destination(await page(finished, final, final), "Return to journey map")).toBe(base + "?view=journey-map");
+  const map = await page(finished, final);
+  expect(destination(map, "Review Nidus")).toBe(base + "?view=level-details&level=level-3");
+  expect(map).not.toContain("Continue journey");
+});

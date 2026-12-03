@@ -63,6 +63,8 @@
 .item svg { flex: none; color: var(--nj-primary); }
 .item svg:last-child, .item small { color: var(--nj-muted); }
 .item small { font-size: .71rem; }
+.item[aria-expanded="true"] { background: var(--nj-tint); }
+.inlinePanel { display: grid; gap: 12px; min-width: 0; padding: 12px 4px 0; }
 .signOut { padding-top: 4px; }
 .signOut .logout { border: 0; background: transparent; box-shadow: none; min-height: 44px; width: 100%; justify-content: flex-start; padding-inline: 6px; gap: 9px; border-radius: 8px; color: var(--nj-muted); font-weight: 550; font-size: .88rem; }
 .legal { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding-inline: 8px; }
@@ -72,6 +74,38 @@
 .account .editor { max-width: 100%; }
 .editor > :global(.nj-form) { max-width: 38rem; }
 .editor > a { align-self: start; min-height: 44px; color: var(--nj-primary); }
+.bankOverview, .bankForm {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 18px;
+}
+.bankIdentity {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--nj-tint);
+  overflow-wrap: anywhere;
+}
+.bankIdentity p, .bankFacts dt { color: var(--nj-muted); font-size: .87rem; }
+.bankIdentity strong { font-size: .92rem; }
+.bankIdentity p { margin: 4px 0 0; }
+.bankFacts, .bankFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+}
+.bankFacts { gap: 8px; }
+.bankFacts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.bankFields { border: 0; align-items: start; }
+.bankFields legend { margin-bottom: 14px; font-weight: 650; }
+.bankActions, .bankLinks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.bankActions button { min-height: 44px; }
+.bankLinks { border-top: 1px solid var(--nj-line); }
+.bankLinks a { min-height: 44px; display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .88rem; }
+.bankLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container account (max-width: 47.99rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }

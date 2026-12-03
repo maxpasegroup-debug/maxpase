@@ -17,6 +17,7 @@ async function main() {
   url.pathname = "/" + database;
   process.env.NICEJOBS_POSTGRES_URL = process.env.DATABASE_URL = url.href;
   process.env.NICEJOBS_WELCOME_STORAGE = "package";
+  process.env.NICEJOBS_PAYOUT_DETAILS_KEY = randomBytes(32).toString("base64");
   const { prisma } = await import("@server/models/db");
   try {
     execFileSync(process.execPath, ["scripts/postgres-tool.mjs", "deploy"], { stdio: "pipe" });
@@ -318,6 +319,12 @@ async function main() {
       assert.equal((await authenticationService.validate(welcomeToken, config.AUTH_SECRET, "jobs"))?.userId, localUser.id);
       assert.equal(localUser.emailVerifiedAt, null);
       assert.equal(await prisma.emailAuthChallenge.count({ where: { userId: localUser.id } }), 0);
+      const { checkParticipantPayoutDetails } = await import("./test-participant-payout-details");
+      await checkParticipantPayoutDetails(prisma, applicant.userId, localUser.id, director.id, pin, (fields, signedIn) =>
+        internalForm(origin + "/api/jobs/forms/dashboard/participant-payout-details", {
+          method: "POST", headers: { origin, accept: "application/json", ...(signedIn && { cookie: sessionCookie }) },
+          body: new URLSearchParams(fields),
+        }));
       for (const details of [
         { nationalNumber: "2025550182", email: localEmail, pin },
         { nationalNumber: localContact.nationalNumber, email: "another-applicant@example.invalid", pin },
@@ -502,7 +509,9 @@ async function main() {
       companyId: career.parentId!, productId: product.id, code: "QA-OTHER",
       versions: { create: { number: 1, title: "Another opportunity", areas: { create: { divisionId: career.id } } } },
     }, select: { versions: { select: { id: true } } } });
-    await financeFixture.activateVersion(otherJob.versions[0].id, { personId: account.personId!, userId: account.id });
+    const activatedApplicant = await financeFixture.activateVersion(otherJob.versions[0].id, { personId: account.personId!, userId: account.id });
+    const { checkActivatedWorkspaceAccess } = await import("./test-activated-workspace-access");
+    await checkActivatedWorkspaceAccess(prisma, account.id, { userId: director.id, personId: person.id }, activatedApplicant.id);
     const withOtherJob = await readOutcomes(dates);
     assert.equal(withOtherJob.onboardingCompletions, 4);
     assert.equal(withOtherJob.activeParticipants, 2);

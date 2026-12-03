@@ -6,3 +6,12 @@ export async function saveParticipantAccount(
 ): Promise<{ message?: string; error?: string }> {
   return submitForm("dashboard/participant-account", form);
 }
+
+type PayoutDetailsState = { message?: string; error?: string; stale?: boolean };
+
+export async function saveParticipantPayoutDetails(
+  _previous: PayoutDetailsState,
+  form: FormData,
+): Promise<PayoutDetailsState> {
+  return submitForm("dashboard/participant-payout-details", form);
+}

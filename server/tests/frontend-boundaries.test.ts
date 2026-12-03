@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Form } from "@client/components/ui/form";
 import { CsrfContext } from "@client/components/ui/csrf";
 import { navigationHref } from "@server/services/security/urls";
@@ -45,4 +45,20 @@ describe("shared forms and content", () => {
       expect(navigationHref(value)).toBeUndefined();
     }
   });
+});
+
+it("accepts local orientation recordings only from the development media directory", () => {
+  const field = preOfferConfiguration.shape.videoUrl;
+  const video = "http://localhost:3000/images/local-training/aira-orientation.mp4";
+  try {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(field.safeParse(video).success).toBe(true);
+    expect(field.safeParse(video.replace("localhost", "example.org")).success).toBe(false);
+    expect(field.safeParse(video.replace("/local-training/", "/other/")).success).toBe(false);
+    vi.stubEnv("NODE_ENV", "production");
+    expect(field.safeParse(video).success).toBe(false);
+    expect(field.safeParse("https://example.org/role.mp4").success).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

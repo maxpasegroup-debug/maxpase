@@ -53,7 +53,8 @@ export async function SupportRequests({
           <ParticipantAccountForm realm={realm} type="request" label="Send request">
             <HiddenField name="key" value={randomUUID()} />
             <TextField name="subject" label="Subject" isRequired minLength={3} maxLength={100} />
-            <TextAreaField name="message" label="How can we help?" isRequired minLength={10} maxLength={1500} />
+            <TextAreaField name="message" label="How can we help?" isRequired minLength={10} maxLength={1500}
+              description={realm === "jobs" ? "For payout questions, include the payment reference if available. Keep your bank account number and PIN private." : undefined} />
           </ParticipantAccountForm>
         </section>
       )}

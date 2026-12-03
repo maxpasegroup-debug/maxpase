@@ -64,9 +64,15 @@ export async function ParticipantLevels(props: OverviewPageProps) {
       name: level.name, role: level.role, state: level.status, progress: level.progress, visualState: states[level.status], link: levelLink(base, level), openOnSelect: true,
       action: level.status === "Locked" ? "View requirements" : level.status === "Coming soon" ? "Preview chapter" : "Open level"
     }))}/>{summary}</div><nav className={s.tabs}>
-      <LinkButton color="primary" href={continueUrl(base, active, setupPath)}>Continue journey</LinkButton><Link href={link(base, "missions")}>My missions</Link><Link href={link(base, "home")}>Back to Today</Link></nav></section>;
+      {active.status === "Completed"
+        ? <LinkButton color="primary" href={levelLink(base, active)}>Review {active.name}</LinkButton>
+        : <LinkButton color="primary" href={continueUrl(base, active, setupPath)}>Continue journey</LinkButton>}
+      <Link href={link(base, "missions")}>My missions</Link><Link href={link(base, "home")}>Back to Today</Link></nav></section>;
   if (!selected) return <Feedback>Choose a level from <Link href={link(base, "journey-map")}>My Journey</Link>.</Feedback>;
   const level = selected;
+  const nextChapter = level.status === "Completed"
+    ? levels.slice(levels.indexOf(level) + 1).find(chapter => chapter.status === "Available" || chapter.status === "Active")
+    : undefined;
   const back = <Link className={s.back} href={link(base, "journey-map")}><ArrowLeft size={16}/> My Journey</Link>;
   if (level.status === "Coming soon") return <section className={s.page}>{back}<div className={s.panel}><LockKeyhole size={26}/><span className={s.caption}>Level {levels.indexOf(level)+1} · Coming soon</span><h1>{level.name}</h1><p>{level.description}</p></div></section>;
   const detail = level.training && level.status !== "Locked" ? await dashboardRead(() => onboardingService.detail(userId, level.training!.reference, true, typeof props.query.after === "string" ? props.query.after : undefined)) : null;
@@ -86,6 +92,12 @@ export async function ParticipantLevels(props: OverviewPageProps) {
           {detail.data.nextCursor && <Link href={link(base,"level-details",{level:level.id,after:detail.data.nextCursor})}>More missions</Link>}</>}
         {detail?.status === "UNAVAILABLE" && <Feedback>Assigned learning could not be loaded. <Link href={levelLink(base,level)}>Reload level</Link></Feedback>}
         {!detail?.data && <p>{level.application ? "Open your application to review the current assignment and its next step." : "Review the published opportunity and its requirements before applying."}</p>}
-        <LinkButton href={continueUrl(base,level,setupPath)}>{level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity"}</LinkButton></>}
+        {level.status !== "Completed" && <LinkButton href={continueUrl(base,level,setupPath)}>{level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity"}</LinkButton>}</>}
+      {level.status === "Completed" && <nav className={s.tabs} aria-label="After completing this level">
+        {nextChapter
+          ? <LinkButton color="primary" href={levelLink(base, nextChapter)}>Continue to {nextChapter.name}</LinkButton>
+          : <LinkButton color="primary" href={link(base, "journey-map")}>Return to journey map</LinkButton>}
+        {level.training && <Link href={link(base, "my-onboarding", { reference: level.training.reference })}>Review training</Link>}
+      </nav>}
       </section>{summary}</div></section>;
 }

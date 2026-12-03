@@ -20,6 +20,7 @@ prisma/dev.db
 .private/
 .local/
 .next-dev/
+/client/public/images/local-training/
 
 # Locally generated project documentation and PDF exports
 /output/nicejobs-documentation/

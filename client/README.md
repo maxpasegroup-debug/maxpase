@@ -41,6 +41,8 @@ For backend development, run `npm run dev` from `server/`. Nodemon restarts the 
 
 For a fresh checkout, copy `server/.env.example` to `server/.env`, set the database connection and supply independent random values for `AUTH_SECRET`, `NICEJOBS_PIN_PEPPER`, and `NICEJOBS_OTP_SECRET`. Seed a new installation only after applying the database migrations.
 
+Participant bank details require `NICEJOBS_PAYOUT_DETAILS_KEY` in the server environment. Generate a separate 32-byte key per environment with `openssl rand -base64 32`. Retain the key securely alongside your recovery plan. Restoring an encrypted record requires the same key, and replacing the key requires re-encrypting existing records first.
+
 ## Database and private file storage
 
 The canonical PostgreSQL schema is [schema.prisma](../server/models/prisma/schema.prisma). Commit SQL migrations alongside schema changes. Run `npm run prisma:generate` to regenerate the typed client and `npm run db:setup` to apply pending migrations. Restart the development server after changing the database connection or regenerating Prisma. Existing sessions must have a matching session record in the selected database.
