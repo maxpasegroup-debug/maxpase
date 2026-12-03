@@ -1,8 +1,8 @@
 .dashboard {
-  --accent: var(--nj-brand, var(--nj-primary, #465fff));
-  --accent-soft: var(--nj-brand-soft, var(--nj-tint, #eef2ff));
+  --accent: var(--nj-brand);
+  --accent-soft: var(--nj-brand-soft);
   --radius: 14px;
-  --panel-shadow: 0 2px 5px rgb(25 28 55 / 4%);
+  --panel-shadow: var(--nj-shadow);
   container-type: inline-size;
   --gutter: clamp(16px, 1.45vw, 24px);
   display: grid; gap: var(--gutter); min-width: 0;
@@ -19,8 +19,8 @@
   border-radius: 8px; font: inherit; font-size: .8125rem; font-weight: 600; line-height: 1.25; text-decoration: none;
 }
 .pageActions > :is(a,button):hover { background: var(--nj-paper); }
-.pageActions .actionsTrigger { background: var(--nj-button); border-color: var(--nj-button); color: white; box-shadow: 0 2px 4px rgb(40 30 110 / 12%); }
-.pageActions .actionsTrigger:hover { background: var(--nj-button-hover, #394cda); }
+.pageActions .actionsTrigger { background: var(--nj-button); border-color: var(--nj-button); color: var(--nj-button-ink); box-shadow: var(--nj-shadow); }
+.pageActions .actionsTrigger:hover { background: var(--nj-button-hover); }
 .actionsMenu { min-width: 212px; padding: 5px; border: 1px solid var(--nj-line); background: var(--nj-surface); border-radius: 12px; box-shadow: 0 12px 35px #172b471a; }
 .actionsMenu nav { display: grid; width: 100%; }
 .actionsMenu a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 7px; color: var(--nj-ink); font-size: .875rem; text-decoration: none; }
@@ -42,6 +42,7 @@ a.metric:is(:hover,:focus-visible) { border-color: color-mix(in srgb,var(--accen
 .metricIcon[data-tone="mint"] { --icon: #13735f; }
 .metricIcon[data-tone="gold"] { --icon: #a45c1c; }
 .metricIcon[data-tone="blue"] { --icon: #4166ac; }
+.metricIcon[data-tone="violet"] { --icon: light-dark(#6956a6, #c9b7fa); }
 :global([data-admin-theme="dark"]) .metricIcon[data-tone="mint"] { --icon: #73d4b8; }
 :global([data-admin-theme="dark"]) .metricIcon[data-tone="gold"] { --icon: #f0bd84; }
 :global([data-admin-theme="dark"]) .metricIcon[data-tone="blue"] { --icon: #9bbbf5; }
@@ -75,9 +76,13 @@ a.metric:hover .metricArrow { color: var(--accent); }
 .barPlot { position: relative; min-width: 0; height: clamp(110px,10vw,158px); display: flex; justify-content: space-around; align-items: end; }
 .barsGrid { position: absolute; inset: 0; pointer-events: none; }
 .barsGrid i { width: 100%; border-top: 1px dashed var(--nj-line); }
-.barSlot { cursor: crosshair; height: 100%; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: end; position: relative; }
-.barSlot i { width: 44%; max-width: 45px; min-width: 2px; border-radius: 4px 4px 0 0; background: color-mix(in srgb,var(--accent) 74%,var(--nj-surface)); transition: background .15s; }
-.barSlot:last-of-type i,.barSlot[data-active="true"] i { background: var(--accent); }
+.barSlot,.weekSlot { cursor: crosshair; height: 100%; flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: end; position: relative; }
+.weeklyLine { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--admin-bar-active); overflow: visible; pointer-events: none; }
+.weekSlot i { position: absolute; width: 8px; height: 8px; transform: translateY(50%); border: 2px solid var(--admin-bar-active); border-radius: 50%; background: var(--nj-surface); }
+.weekSlot:last-of-type i,.weekSlot[data-active="true"] i { background: var(--admin-bar-active); }
+.weekSlot[data-active="true"] i { outline: 3px solid color-mix(in srgb,var(--admin-bar-active) 24%,transparent); }
+.barSlot i { width: 44%; max-width: 45px; min-width: 2px; border-radius: 4px 4px 0 0; background: var(--admin-bar); transition: background .15s; }
+.barSlot:last-of-type i,.barSlot[data-active="true"] i { background: var(--admin-bar-active); }
 .barSlot i[data-zero="true"] { height: 1px; }
 .barTooltip { pointer-events: none; position: absolute; z-index: 1; top: 0; transform: translateX(-50%); display: grid; gap: 3px; min-width: 90px; max-width: 70%; padding: 7px 10px; border: 1px solid var(--nj-line); border-radius: 8px; background: var(--nj-surface); box-shadow: 0 4px 12px rgb(24 23 52 / 12%); color: var(--nj-ink); font-size: .75rem; line-height: 1.4; }
 .barTooltip span { color: var(--nj-muted); }
@@ -95,17 +100,17 @@ a.metric:hover .metricArrow { color: var(--accent); }
 .barData :is(td,th) { border-bottom: 1px solid var(--nj-line); }
 .barData :is(td,th):last-child { text-align: end; }
 .barData tbody th { font-weight: 450; }
-.gaugePanel { display: flex; flex-direction: column; }
-.gaugeBody { flex: 1; display: flex; align-items: center; justify-content: space-evenly; flex-wrap: wrap; gap: 16px; padding: 18px clamp(16px,1.6vw,24px); }
-.gauge { position: relative; flex: 0 1 128px; }
-.gauge svg { display: block; width: 100%; }
+.gaugePanel { display: flex; flex-direction: column; container: assignment / inline-size; }
+.gaugeBody { flex: 1; display: grid; grid-template-columns: minmax(0,.8fr) minmax(0,1fr); align-items: center; gap: clamp(14px,5cqi,32px); width: 100%; max-width: 40rem; margin-inline: auto; padding: 18px clamp(16px,5cqi,28px); }
+.gauge { position: relative; width: 100%; max-width: 156px; aspect-ratio: 1; justify-self: center; }
+.gauge svg { display: block; width: 100%; height: 100%; }
 .gauge circle { stroke-width: 13; }
 .arcTrack { stroke: var(--nj-line); }
 .arcValue { stroke: var(--accent); }
 .gaugeValue { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; }
-.gaugeValue strong { font-size: clamp(1.32rem,2.1vw,1.75rem); letter-spacing: -.045em; line-height: 1.1; font-weight: 650; }
+.gaugeValue strong { font-size: clamp(1.25rem,5.5cqi,1.75rem); letter-spacing: -.045em; line-height: 1.1; font-weight: 650; }
 .gaugeValue span { color: var(--nj-muted); font-size: .75rem; }
-.gaugeLegend { flex: 1 1 108px; display: grid; gap: 10px; margin: 0; max-width: 210px; }
+.gaugeLegend { display: grid; min-width: 0; gap: 10px; margin: 0; }
 .gaugeLegend > div { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; }
 .gaugeLegend > div:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--nj-line); }
 .gaugeLegend dt { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--nj-muted); }
@@ -183,7 +188,7 @@ a.metric:hover .metricArrow { color: var(--accent); }
 .day { color: var(--nj-ink); text-decoration: none; }
 .day[data-in-range="true"] { color: var(--accent); background: var(--accent-soft); }
 .day[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--accent); }
-.day[data-boundary="true"],.day:hover { background: var(--nj-button); color: white; }
+.day[data-boundary="true"],.day:hover { background: var(--nj-button); color: var(--nj-button-ink); }
 .outsideDay,.futureDay { color: var(--nj-muted); }
 .calendarFoot { flex-wrap: wrap; gap: 6px; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--nj-line); font-size: .78rem; }
 .bottomGrid { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
@@ -215,7 +220,6 @@ a.metric:hover .metricArrow { color: var(--accent); }
 }
 @container (max-width:720px) {
   .overviewGrid[data-paired="true"],.snapshotRow[data-paired="true"],.bottomGrid { grid-template-columns: minmax(0,1fr); }
-  .gauge { max-width: 250px; }
   .barPlot { height: 135px; }
   .panelHeading { padding: 16px; }
   .snapshotGrid,.opportunityBody { padding: 0 15px 15px; }
@@ -236,13 +240,19 @@ a.metric:hover .metricArrow { color: var(--accent); }
   .featuredMetrics .metricArrow { position: static; grid-column: 3; width: 13px; }
   .metricCopy small { font-size: .82rem; }
   .featuredMetrics .metricCopy em { font-size: .73rem; }
-  .gaugeBody { padding-block: 15px; }
   .barAxis span { white-space: normal; }
+}
+@container assignment (max-width:360px) {
+  .gaugeBody { grid-template-columns: minmax(0,1fr); gap: 14px; padding-block: 12px 18px; }
+  .gauge { width: min(100%,112px); }
+  .gaugeLegend { width: 100%; max-width: 26ch; justify-self: center; }
 }
 @media(prefers-reduced-motion:reduce) {
   .featuredMetrics .metric,.barSlot i,.opportunityLink { transition: none; }
 }
 @media(forced-colors:active) {
+  .weeklyLine { color: CanvasText; }
+  .weekSlot i { border-color: CanvasText; }
   .barSlot i { background: Highlight; forced-color-adjust: none; }
   .arcTrack { stroke: GrayText; }
   .arcValue { stroke: Highlight; }

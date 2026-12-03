@@ -51,7 +51,7 @@ export async function jobsPhoneSignupAction(_state: PortalLoginState, form: Form
       }
       await setPortalCookie(site, session.token, session.session.expiresAt);
       await clearJobsIntroCompletion();
-      destination = registered.created ? paths.signup + "/complete" : paths.gateway;
+      destination = registered.created ? paths.signup + "/introduction" : paths.gateway;
     } else {
       const result = await jobsEmailAuth.beginRegistration(registered.userId);
       await clearJobsIntroCompletion();
@@ -124,6 +124,7 @@ export async function jobsVerifyEmailAction(_state: PortalLoginState, form: Form
     const result = await jobsEmailAuth.completeRegistration({ challengeId: form.get("challengeId"), code: form.get("code") }, config.AUTH_SECRET);
     await setPortalCookie(site, result.token, result.session.expiresAt);
     await clearJobsRegistrationProof();
+    await clearJobsIntroCompletion();
   } catch (error) {
     if (!(error instanceof RateLimitError || error instanceof ZodError)) safeDiagnostic("authentication_failed");
     return { challengeId: String(form.get("challengeId") ?? ""), error: error instanceof RateLimitError ? error.message : "Invalid or expired code. Request a new code if needed." };
@@ -162,7 +163,7 @@ export async function jobsFinishSignupAction(_state: PortalLoginState, form: For
     if (!(error instanceof RateLimitError)) safeDiagnostic("authentication_failed");
   }
   if (!signedIn) redirect(paths.login);
-  redirect(`${paths.signup}/complete`);
+  redirect(`${paths.signup}/introduction`);
 }
 export async function jobsActivatePinAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);

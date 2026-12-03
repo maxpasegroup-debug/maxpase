@@ -22,13 +22,15 @@ import { KnowledgeWorkspace, knowledgeViews } from "./knowledge-workspace";
 import { LeadWorkspace, leadViews } from "./lead-workspace";
 import { WorkforceControlWorkspace, workforceControlViews } from "./workforce-control-workspace";
 import { BossSia } from "@client/app/app/nicejobs/boss-sia";
-import { CompanyRegistry, ProductRegistry } from "./registry-workspace";
+import { CompanyRegistry } from "./registry-workspace";
+import { ProductRegistry } from "@client/app/app/nicejobs/product-registry";
 import { BossJobSetup } from "./boss-job-setup";
 import { MonthlyActivityPlansWorkspace } from "./monthly-activity-plans-workspace";
 import { ProgrammeManagement } from "./programme-management";
 import { AdminNotifications } from "./admin-notifications";
 import { AdminRecordSearch } from "./admin-record-search";
 import { ParticipantManagementWorkspace } from "./participant-management-workspace";
+import { participantManagement } from "@server/services/nicejobs/participant-management";
 import { MentorWorkspace } from "./mentor-workspace";
 import { AnalyticsWorkspace } from "./analytics-workspace";
 import { AdminAuditHistory } from "./admin-audit-history";
@@ -55,10 +57,12 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const props = { userId, realm, base, query: { ...scopedQuery, view, control: "boss", ...(view === "content-management" && nav.divisionId ? { organizationId: nav.divisionId } : {}) } };
     const introMedia = view === "intro-video" ? await niceJobsIntroMedia.listForBoss(userId) : null;
     const allowedHref = (destination: string) => nav.groups.some(g => g.entries.some(e => e.view === destination)) ? href(destination) : undefined;
-    const [directorData, hasUnreadNotifications] = await Promise.all([
-      view === "office-admin" && realm === "jobs" ? workforceCommandCenter.executiveOverview(
+    const isDirectorOverview = view === "office-admin" && realm === "jobs";
+    const [directorData, incompleteProfileCount, hasUnreadNotifications] = await Promise.all([
+      isDirectorOverview ? workforceCommandCenter.executiveOverview(
         userId, scope.divisionId ? { divisionId: scope.divisionId } : {}, { from: query.registrationFrom, to: query.registrationTo, opportunity: query.opportunity },
       ) : null,
+      isDirectorOverview && allowedHref("registered-participants") ? participantManagement.incompleteProfileCount(userId, scope) : null,
       realm === "jobs" && allowedHref("admin-notifications")
         ? adminWorkspaceTools.notifications(userId, { ...scope, companyId: nav.companyId, read: "unread" })
           .then(inbox => inbox.records.length > 0)
@@ -71,10 +75,10 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const companiesHref = allowedHref("founder-companies");
     const productsHref = allowedHref("founder-programmes");
     const setupHref = allowedHref("job-setup");
-    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard accountName={accountName} groups={nav.groups} base={base} query={scopedQuery} data={directorData} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
+    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard accountName={accountName} groups={nav.groups} base={base} query={scopedQuery} data={directorData} incompleteProfileCount={incompleteProfileCount} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
       : view === "founder-companies" ? <CompanyRegistry realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} setupHref={setupHref} />
-      : view === "founder-programmes" ? <ProductRegistry data={await niceJobsControlPanel.productRegistry(userId, scope)} companiesHref={companiesHref} setupHref={setupHref} />
-      : view === "job-setup" ? <BossJobSetup userId={userId} realm={realm} base={base} companiesHref={companiesHref} productsHref={productsHref} /> : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
+      : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} setupHref={setupHref} />
+      : view === "job-setup" ? <BossJobSetup userId={userId} realm={realm} templatesHref={href("templates")} companiesHref={companiesHref} productsHref={productsHref} /> : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
        : ["registered-participants", "staff-access"].includes(view) ? <ParticipantManagementWorkspace {...props} view={view}/>
       : view === "admin-search" ? <AdminRecordSearch {...props}/>
       : view === "admin-notifications" ? <AdminNotifications {...props}/>

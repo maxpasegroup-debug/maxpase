@@ -4,30 +4,41 @@
   border: 1px solid var(--nj-line); border-radius: var(--radius,14px); background: var(--nj-surface); color: var(--nj-ink);
   box-shadow: var(--panel-shadow); scroll-margin-top: 88px; container-type: inline-size;
 }
-.heading { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 12px; padding: clamp(17px,1.7vw,26px) clamp(17px,1.8vw,28px) 0; }
+.heading { padding: 22px clamp(17px,1.8vw,28px) 0; padding-inline-end: min(54%,25rem); min-height: 72px; }
 .heading h2 { margin: 0; color: var(--nj-ink); font-size: 1.1rem; font-weight: 650; line-height: 1.35; letter-spacing: -.025em; }
 .heading p { margin: 4px 0 0; color: var(--nj-muted); font-size: .875rem; line-height: 1.4; }
-.heading > div { grid-area: 1/1; pointer-events: none; }
-.dateControl { grid-area: 1/1/auto/-1; }
+.dateControl { margin-inline: clamp(17px,1.8vw,28px); }
 .dateControl summary,.values summary { display: flex; align-items: center; cursor: pointer; list-style: none; }
 .dateControl summary::-webkit-details-marker,.values summary::-webkit-details-marker { display: none; }
-.dateControl summary { margin-left: auto; width: max-content; max-width: 100%; gap: 7px; padding: 9px 12px; border: 1px solid var(--nj-line); border-radius: 8px; background: var(--nj-surface); color: var(--nj-ink); font-size: .8125rem; font-weight: 550; line-height: 1.25; }
-.dateControl summary:hover,.dateControl[open] summary { background: var(--nj-paper); color: var(--report-blue); }
+.dateControl summary { position: absolute; inset-block-start: 17px; inset-inline-end: clamp(17px,1.8vw,28px); gap: 10px; max-width: 53%; padding: 6px 12px 6px 7px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--nj-ink); background: var(--nj-surface); line-height: 1.25; }
+.dateControl summary small,.dateControl summary strong { display: block; }
+.dateControl summary small { color: var(--nj-muted); font-size: .7rem; }
+.dateControl summary strong { margin-top: 2px; font-size: .83rem; font-weight: 650; }
+.calendarIcon { display: grid; place-items: center; flex: none; width: 31px; height: 31px; border-radius: 7px; background: var(--nj-brand-soft,var(--nj-paper)); color: var(--report-blue); }
+.dateControl summary:hover,.dateControl[open] summary { border-color: var(--report-blue); }
 .dateControl[open] > summary > svg:last-child,.values[open] > summary > svg { transform: rotate(180deg); }
-.datePresets { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 26px; }
-.datePresets a { padding: 5px 9px; border: 1px solid var(--nj-line); border-radius: 7px; color: var(--nj-muted); text-decoration: none; font-size: .82rem; }
-.datePresets a:is(:hover,[aria-current="true"]) { color: var(--report-blue); background: var(--nj-paper); }
-.panel .filters { display: flex; flex-flow: row wrap; gap: 10px; align-items: flex-end; padding-top: 10px; }
-.filters > [data-slot="base"] { flex: 1 1 120px; min-width: 0; }
-.panel .filters button { min-height: 38px; padding-inline: 14px; border: none; border-radius: 8px; background: var(--nj-button); color: white; font-weight: 600; }
-.panel .filters a { align-self: end; padding-bottom: 9px; color: var(--report-blue); font-size: .82rem; }
+.dateControl :is(summary,a):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.dateEditor { display: grid; grid-template-columns: minmax(12rem,.8fr) minmax(0,1.6fr); align-items: center; gap: 18px; margin-top: 12px; padding: 16px; border: 1px solid var(--nj-line); border-radius: 12px; background: var(--nj-paper); }
+.dateEditor h3 { margin: 0 0 8px; color: var(--nj-ink); font-size: .82rem; font-weight: 650; }
+.datePresets > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.datePresets a { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border: 1px solid var(--nj-line); border-radius: 20px; color: var(--nj-ink); background: var(--nj-surface); text-decoration: none; font-size: .78rem; }
+.datePresets a:is(:hover,[aria-current="true"]) { color: var(--report-blue); border-color: currentColor; }
+.datePresets a[aria-current="true"] { background: var(--nj-brand-soft,var(--nj-surface)); }
+.panel .filters { display: block; min-width: 0; border-inline-start: 1px solid var(--nj-line); padding-inline-start: 18px; }
+.dateFields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) auto; gap: 9px; align-items: end; }
+.dateFields > [data-slot="base"] { min-width: 0; }
+.dateFields [data-slot="label"] { display: inline-flex; align-items: baseline; gap: 2px; font-size: .78rem; color: var(--nj-muted); }
+.dateFields [data-slot="input-wrapper"] { background: var(--nj-surface); min-height: 40px; height: 40px; }
+.dateFields input { min-width: 0; width: 100%; }
+.dateFields button { min-height: 40px; padding-inline: 13px; border: none; border-radius: 8px; background: var(--nj-button); color: var(--nj-button-ink,white); font-weight: 600; }
 .error { margin: 10px 22px 0; color: var(--nj-danger,#b14324); font-size: .875rem; font-weight: 600; }
-.segments { position: absolute; top: clamp(17px,1.7vw,26px); right: calc(clamp(17px,1.8vw,28px) + 132px); display: flex; align-items: center; width: max-content; max-width: 100%; padding: 3px; background: var(--nj-paper); border: 1px solid var(--nj-line); border-radius: 8px; }
+.chartToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px clamp(17px,1.8vw,28px) 0; }
+.segments { display: flex; flex-wrap: wrap; align-items: center; max-width: 100%; padding: 3px; background: var(--nj-paper); border: 1px solid var(--nj-line); border-radius: 8px; }
 .segments button { appearance: none; border: 0; background: transparent; cursor: pointer; padding: 4px 10px; width: auto; min-width: 0; height: auto; min-height: 27px; font-family: inherit; font-size: .8125rem; font-weight: 550; line-height: 1.25; color: var(--nj-muted); border-radius: 5px; }
 .segments button:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .segments button:hover { color: var(--nj-ink); }
 .segments button[aria-pressed="true"] { background: var(--nj-surface); color: var(--nj-ink); box-shadow: 0 1px 4px #10182820; }
-.legend { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 24px; padding: 20px clamp(17px,1.8vw,28px) 0; }
+.legend { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 24px; }
 .seriesLabel { display: grid; grid-template-columns: 8px auto auto; align-items: start; gap: 7px; scroll-margin-top: 88px; }
 .swatch { align-self: start; margin-top: 5px; width: 8px; height: 8px; border-radius: 50%; }
 .seriesLabel h3,.seriesLabel strong { margin: 0; color: var(--nj-ink); font-size: .825rem; font-weight: 600; line-height: 1.4; }
@@ -64,16 +75,23 @@
 .values th,.values td { padding: 8px 6px; border-bottom: 1px solid var(--nj-line); text-align: left; }
 .values tbody th { font-weight: 450; }
 .values tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
-@container (max-width:735px) {
-  .segments { position: static; margin: 15px 17px 0; }
+@container (max-width:760px) {
+  .dateEditor { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .panel .filters { border: 0; border-top: 1px solid var(--nj-line); padding: 12px 0 0; }
 }
-@container (max-width:420px) {
-  .heading { grid-template-columns: minmax(0,1fr); gap: 10px; }
-  .heading > div,.dateControl { grid-area: auto; }
-  .dateControl summary { margin-left: 0; }
+@container (max-width:480px) {
+  .heading { padding: 17px 17px 0; min-height: 0; }
+  .dateControl { margin-top: 12px; }
+  .dateControl summary { position: static; width: 100%; max-width: none; }
+  .dateControl summary > svg:last-child { margin-inline-start: auto; }
+  .dateEditor { padding: 12px; }
+  .dateFields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dateFields button { grid-column: 1/-1; }
   .legend { gap: 10px 16px; }
   .axis .midLabel { display: none; }
-  .panel .filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding-top: 14px; }
+}
+@container (max-width:340px) {
+  .dateFields { grid-template-columns: minmax(0,1fr); }
 }
 @media(forced-colors:active) {
   .gridLine,.hover line { stroke: GrayText; }

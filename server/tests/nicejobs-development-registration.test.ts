@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { applicantAccess, ApplicantContactConflict, applicantPermissionKeys, createApplicantAccess } from "@server/services/nicejobs/applicant-access";
-import { jobsPhoneLoginAction, jobsPhoneSignupAction } from "@server/controllers/forms/portal";
+import { jobsPhoneLoginAction, jobsPhoneSignupAction, jobsVerifyEmailAction } from "@server/controllers/forms/portal";
 import { authenticationService } from "@server/services/auth/service";
 import { jobsEmailAuth } from "@server/services/auth/jobs-email-auth";
 import { hasJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
@@ -115,6 +115,54 @@ it("validates a direct production signup and starts email verification without a
   } finally {
     registration.mockRestore();
     delivery.mockRestore();
+  }
+});
+
+it("opens PIN setup only after successful registration OTP verification", async () => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/registration_test");
+  const verification = vi.spyOn(jobsEmailAuth, "completeRegistration");
+  const form = new FormData();
+  form.set("challengeId", randomUUID());
+  form.set("code", "123456");
+  try {
+    await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      await setJobsIntroCompletion("previous-registration", "en");
+      verification.mockRejectedValueOnce(new Error("Expired code"));
+      expect(await jobsVerifyEmailAction({}, form)).toMatchObject({ error: expect.stringContaining("Invalid or expired code") });
+      const now = new Date();
+      verification.mockResolvedValueOnce({ token: "verified-session", session: {
+        id: "session", userId: "applicant", createdAt: now, expiresAt: new Date(now.getTime() + 3600000)
+      } });
+      await expect(jobsVerifyEmailAction({}, form)).rejects.toMatchObject({
+        status: 303, location: "/sites/jobs/signup/setup-pin"
+      });
+      expect(await hasJobsIntroCompletion()).toBe(false);
+    });
+  } finally {
+    verification.mockRestore();
+  }
+});
+
+it("opens the tutorial after local PIN registration", async () => {
+  const { register } = fixture();
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/registration_test");
+  const registration = vi.spyOn(applicantAccess, "register").mockImplementation(register);
+  const now = new Date();
+  const login = vi.spyOn(authenticationService, "loginJobsPin").mockResolvedValueOnce({
+    token: "test-session", session: { id: "session", userId: "user", createdAt: now, expiresAt: new Date(now.getTime() + 3600000) }
+  });
+  try {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ ...input, acknowledge: "on", acceptLegal: "on" })) form.set(key, value);
+    await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      await expect(jobsPhoneSignupAction({}, form)).rejects.toMatchObject({
+        status: 303, location: "/sites/jobs/signup/introduction"
+      });
+    });
+  } finally {
+    registration.mockRestore();
+    login.mockRestore();
   }
 });
 

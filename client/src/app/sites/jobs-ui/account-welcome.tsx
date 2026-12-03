@@ -1,31 +1,26 @@
-"use client";
+import { ArrowRight, Check } from "lucide-react";
 import { LinkButton } from "@client/components/ui/link-button";
-import { Feedback } from "@client/components/ui/feedback";
 import { Image } from "@client/components/ui/media";
-
-import { ArrowRight } from "lucide-react";
+import { JobsAuthBrand } from "./auth-shell";
 import styles from "./account-welcome.module.css";
 
-export function AccountWelcome({ continueHref }: { continueHref: string }) {
+export function AccountWelcome({ homeHref, continueHref }: { homeHref: string; continueHref: string }) {
   return (
     <main className={styles.page} aria-labelledby="welcome-title">
-      <div className={styles.panel}>
-        <Feedback tone="success" className={styles.status}>
-          Your Nice Jobs account was created successfully.
-        </Feedback>
-        <div className={styles.message}>
-          <h1 id="welcome-title" className={styles.title}>Welcome to <strong>NICEJOBS!</strong></h1>
+      <div className={styles.frame}>
+        <header className={styles.masthead}><JobsAuthBrand href={homeHref} /></header>
+        <div className={styles.spread}>
+          <div className={styles.copy}>
+            <p className={styles.status}><Check size={16} strokeWidth={3} aria-hidden="true" />Account created</p>
+            <h1 id="welcome-title" className={styles.title}>Welcome to <span>Nice Jobs.</span></h1>
+            <p className={styles.intro}>Tell us a little about yourself to start building your Nice Jobs profile.</p>
+            <LinkButton href={continueHref} color="primary" className={styles.action}
+              endContent={<ArrowRight size={19} aria-hidden="true" />}>Set up my profile</LinkButton>
+          </div>
+          <div className={styles.art} aria-hidden="true">
+            <Image src="/images/nicejobs-welcome-pass-navy.svg" alt="" width={680} height={600} preload />
+          </div>
         </div>
-        <div className={styles.actions}>
-          <LinkButton href={continueHref} radius="full" className={styles.continueButton}
-            endContent={<ArrowRight size={20} aria-hidden="true" />}>
-            Continue
-          </LinkButton>
-        </div>
-      </div>
-      <div className={styles.art} aria-hidden="true">
-        <Image src="/images/nicejobs-welcome-doorway.webp" alt="" fill preload
-          sizes="(max-width: 700px) 100vw, 47vw" />
       </div>
     </main>
   );

@@ -2,9 +2,23 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { CompanyRegistry } from "@server/views/app/nicejobs/registry-workspace";
+import { ProductRegistry } from "@client/app/app/nicejobs/product-registry";
 
 vi.mock("@server/view-actions/ssr-function", () => ({ updateRegistryDetails: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
+
+it("distinguishes restricted programmes from an empty catalogue and shows only authorized workspace links", () => {
+  const render = (programmes: [] | null, setupHref?: string) => renderToStaticMarkup(createElement(ProductRegistry, {
+    company: "Career Hub", data: { products: [], programmes }, setupHref,
+  }));
+  const restricted = render(null);
+  expect(restricted).toContain("Programme read access is required");
+  expect(restricted).not.toContain("No programmes are available");
+  expect(restricted).not.toContain("Set up launch jobs");
+  const empty = render([], "/sites/jobs/gateway?view=job-setup");
+  expect(empty).toContain("No programmes are available");
+  expect(empty).toContain("Set up launch jobs");
+});
 
 it("offers editing independently for the company and each visible brand", () => {
   const data: Parameters<typeof CompanyRegistry>[0]["data"] = {

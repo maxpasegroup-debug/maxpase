@@ -8,15 +8,20 @@ import { niceJobsService as service } from "@server/services/nicejobs/service";
 import { referralService } from "@server/services/nicejobs/referrals";
 import { niceJobsSourceService } from "@server/services/nicejobs/source-events";
 import { participantManagement } from "@server/services/nicejobs/participant-management";
-export type JobActionState = { success?: string; error?: string };
+export type JobActionState = { success?: string; error?: string; createdVersionId?: string };
 export async function niceJobsAction(_state: JobActionState, form: FormData): Promise<JobActionState> {
   const userId = await requireWorkforceFormActor(form);
   try {
     const action = String(form.get("operation")), id = String(form.get("id") ?? ""), revision = Number(form.get("revision"));
     const version = { title: form.get("title"), description: String(form.get("description") ?? "") || null, context: String(form.get("context") ?? "") || null, engagement: form.get("engagement"), divisionIds: form.getAll("divisionIds") };
+    let createdVersionId: string | undefined;
     switch (action) {
       case "invite-appointed-director": await participantManagement.invite(userId, id); return { success: "Activation email sent to the appointed Director." };
-      case "create": await service.create(userId, { ...version, code: form.get("code"), visibility: form.get("visibility") }); break;
+      case "create": {
+        const draft = await service.create(userId, { ...version, code: form.get("code"), visibility: form.get("visibility") });
+        createdVersionId = draft.id;
+        break;
+      }
       case "edit": {
         const prior = (await service.detail(userId, id)).version;
         await service.edit(userId, id, revision, { ...version, configuration: prior.configuration ? JSON.parse(prior.configuration) : null }); break;
@@ -44,7 +49,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
       default: throw new NiceJobsError("Unknown operation");
     }
     revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway");
-    return { success: "Saved" };
+    return createdVersionId ? { success: "Draft saved", createdVersionId } : { success: "Saved" };
   } catch (e) {
     if (e instanceof NiceJobsError) return { error: e.message };
     if (e instanceof AccessError) return { error: "You do not have permission for this operation." };

@@ -31,7 +31,7 @@ export default async function InitialEarningPlanPage({ params, searchParams }: {
   const selected = choices.find(choice => choice.reference === opportunity);
   const plan = selected && await initialEarningPlan.plan(session.userId, selected.reference);
   const path = paths.signup + "/target-complete";
-  return <JobsAuthShell paths={paths} mode="signup" eyebrow="MY EARNING OPPORTUNITY" title={plan ? "Make a plan for the next 30 days" : "Your personal earning plan"} description={plan ? "Review the plan for your available time and earning goal." : "Set aside time to explore the roles and prepare your first application."}>
+  return <JobsAuthShell sidebar="none" paths={paths} mode="signup" eyebrow="MY EARNING OPPORTUNITY" title={plan ? "Make a plan for the next 30 days" : "Your personal earning plan"} description={plan ? "Review the plan for your available time and earning goal." : "Set aside time to explore the roles and prepare your first application."}>
     <section className={styles.content}>
       {error && <Feedback tone="danger">Your plan could not be saved. Review your selection and try again.</Feedback>}
       {plan ? <><JourneyPlan plan={plan}/><Anchor href={path}>Change opportunity</Anchor>

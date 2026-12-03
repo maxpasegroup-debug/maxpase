@@ -17,7 +17,7 @@
 .estimate small { margin-top: 4px; color: var(--nj-primary); font-size: 13px; font-weight: 700; }
 .note, .disclaimer { color: var(--nj-muted) !important; font-size: 13px !important; }
 .disclaimer { margin: 0; line-height: 1.45; }
-.error { margin: 0; color: #97324d; font-size: 12px; }
+.error { margin: 0; color: var(--nj-danger-ink); font-size: 12px; }
 .continue { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 11px 18px; border: 0; border-radius: 12px; color: white; background: var(--nj-button); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 .continue:hover { background: #49298f; }
 .continue:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }

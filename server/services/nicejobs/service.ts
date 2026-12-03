@@ -121,7 +121,10 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       await areas(db, b, data.divisionIds, "nicejobs.job.create");
       await trainingAuthority(db, b, data, null);
       await opportunityReferences(db, b, data.configuration?.opportunity ?? null, data.divisionIds);
-      const t = await db.niceJobsTemplate.create({ data: { companyId: b.company.id, productId: b.product.id, code: data.code, visibility: data.visibility } });
+      const t = await db.niceJobsTemplate.create({ data: { companyId: b.company.id, productId: b.product.id, code: data.code, visibility: data.visibility } }).catch((error: unknown) => {
+        if (error && typeof error === "object" && "code" in error && error.code === "P2002") throw new input.NiceJobsError("This job code is already in use. Enter a different code.");
+        throw error;
+      });
       const v = await db.niceJobsVersion.create({ data: { templateId: t.id, number: 1, ...submittedJobListing(data), engagement: data.engagement, context: data.context, configuration: data.configuration ? JSON.stringify(data.configuration) : null, areas: { create: data.divisionIds.map(divisionId => ({ divisionId })) } } });
       await audit(db, b, "job.created", "NiceJobsTemplate", t.id, b.company.id, { versionId: v.id, number: 1, status: "DRAFT" });
       await audit(db, b, "version.created", "NiceJobsVersion", v.id, b.company.id, { number: 1 });
@@ -216,11 +219,28 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       });
     });
   }
-  async function jobs(userId: string, raw: unknown = {}) {
+  async function jobs(userId: string, raw: unknown = {}, order: "asc" | "desc" = "asc") {
     return client.$transaction(async db => {
       const b = await boundary(db, userId), { q, ids } = query(b, raw, "nicejobs.job.read");
       const template: Prisma.NiceJobsTemplateWhereInput = { companyId: b.company.id, productId: b.product.id, ...(q.jobId ? { id: q.jobId } : {}), ...(q.status && ["PAUSED", "ARCHIVED", "PUBLISHED"].includes(q.status) ? { status: q.status } : q.status ? { status: { not: "ARCHIVED" } } : {}) };
-      const rows = await db.niceJobsVersion.findMany({ where: { template, ...(q.status === "PUBLISHED" ? { publishedFor: { is: template } } : {}), ...(q.status && !["PAUSED", "ARCHIVED"].includes(q.status) ? { status: q.status } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}) }, every: { divisionId: { in: ids }, division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } }, ...(q.after ? { id: { gt: q.after } } : {}) }, include: versionInclude, orderBy: { id: "asc" }, take: q.limit + 1 });
+      const text = { contains: q.search, mode: "insensitive" } as const;
+      const currentPublication = { publishedFor: { is: template } };
+      const versionStatus: Prisma.NiceJobsVersionWhereInput =
+        q.status === "PAUSED" || q.status === "PUBLISHED" ? currentPublication
+        : q.status === "ARCHIVED" ? { OR: [{ publishedAt: null }, currentPublication] }
+        : q.status ? { status: q.status } : {};
+      const rows = await db.niceJobsVersion.findMany({
+        where: {
+          template, ...versionStatus,
+          ...(q.search && { AND: [{ OR: [{ title: text }, { template: { code: text } }] }] }),
+          areas: {
+            some: q.divisionId ? { divisionId: q.divisionId } : {},
+            every: { divisionId: { in: ids }, division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } },
+          },
+          ...(q.after && { id: order === "desc" ? { lt: q.after } : { gt: q.after } }),
+        },
+        include: versionInclude, orderBy: { id: order }, take: q.limit + 1,
+      });
       return { records: rows.slice(0, q.limit), nextCursor: rows.length > q.limit ? rows[q.limit - 1].id : null };
     });
   }

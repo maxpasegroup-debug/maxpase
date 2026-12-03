@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { completeOpportunityEcosystemAction } from "@server/controllers/forms/ecosystem";
+import { acknowledgeWelcomeIntroduction, completeOpportunityEcosystemAction } from "@server/controllers/forms/ecosystem";
 import { saveMonthlyEarningTargetAction } from "@server/controllers/forms/monthly-target";
 import { completeInitialEarningPlanAction } from "@server/controllers/forms/initial-earning-plan";
 import { journeyProfile, nextPlanningStep } from "@server/services/nicejobs/journey-profile";
-import { aboutYouOptions } from "@server/services/nicejobs/candidate-about-you";
+import { aboutYouOptions, candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
 import { saveAboutYou } from "@server/controllers/forms/about-you";
 import { createContext, requests } from "@server/http/context";
 
@@ -31,6 +31,25 @@ beforeEach(() => {
 });
 
 const answers = { age: 24, education: "Graduate", location: "Kozhikode", minutes: 45, experience: "", consent: "accepted" };
+
+it("remembers the tutorial acknowledgement per applicant and opens welcome on retry", async () => {
+  let metadata = JSON.stringify({ identitySource: "SELF_REGISTRATION", developmentPinSignup: true });
+  db.user.findUnique.mockImplementation(async () => ({ status: "ACTIVE", person: { id: "person", status: "ACTIVE", metadata } }));
+  db.person.updateMany.mockImplementation(async input => {
+    expect(input.where).toEqual({ id: "person", metadata });
+    metadata = input.data.metadata;
+    return { count: 1 };
+  });
+  expect((await candidateAboutYou.readOnboardingProgress("user")).introductionPending).toBe(true);
+  for (let request = 0; request < 2; request++) {
+    await expect(requests.run(createContext(new Headers()), acknowledgeWelcomeIntroduction)).rejects.toMatchObject({
+      status: 303, location: "/sites/jobs/signup/complete"
+    });
+    expect((await candidateAboutYou.readOnboardingProgress("user")).introductionPending).toBe(false);
+  }
+  expect(JSON.parse(metadata)).toMatchObject({ developmentPinSignup: true, niceJobsOnboarding: { welcomeIntroductionAcknowledgedAt: expect.any(String) } });
+  expect(db.person.updateMany).toHaveBeenCalledTimes(1);
+});
 it("reads existing application answers without carrying over their language preference", () => {
   const legacy = JSON.stringify({ niceJobsApplicant: { ...answers, language: "ml" } });
   expect(journeyProfile(legacy).applicant).toEqual(answers);

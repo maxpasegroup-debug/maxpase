@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="600" viewBox="0 0 680 600" fill="none">
+  <defs>
+    <linearGradient id="studio" x1=".08" y1="0" x2=".92" y2="1">
+      <stop stop-color="#ebe8f1"/><stop offset=".53" stop-color="#dfdaeb"/><stop offset="1" stop-color="#c7bed8"/>
+    </linearGradient>
+    <linearGradient id="strap" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#403052"/><stop offset=".45" stop-color="#745991"/><stop offset="1" stop-color="#9d86b5"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".94" y2=".78">
+      <stop stop-color="#797381"/><stop offset=".18" stop-color="#fff"/><stop offset=".36" stop-color="#afa9b8"/>
+      <stop offset=".5" stop-color="#f3f0f6"/><stop offset=".69" stop-color="#797280"/><stop offset=".88" stop-color="#eeebf1"/><stop offset="1" stop-color="#9e98a5"/>
+    </linearGradient>
+    <linearGradient id="sleeve" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fdfbff"/><stop offset=".46" stop-color="#d4cfde"/><stop offset=".72" stop-color="#b5adbe"/><stop offset="1" stop-color="#f7f3fb"/>
+    </linearGradient>
+    <linearGradient id="card" x1=".02" y1="1" x2=".91" y2="0">
+      <stop stop-color="#211c32"/><stop offset=".56" stop-color="#392c50"/><stop offset="1" stop-color="#5d4777"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0" y1="1" x2=".8" y2="0">
+      <stop stop-color="#ac98d2"/><stop offset=".65" stop-color="#dfd3ec"/><stop offset="1" stop-color="#faf3e6"/>
+    </linearGradient>
+    <linearGradient id="bridge" x1="0" y1="0" x2="1" y2=".9">
+      <stop stop-color="#a685cf"/><stop offset=".48" stop-color="#8265af"/><stop offset="1" stop-color="#46345c"/>
+    </linearGradient>
+    <linearGradient id="right" x1=".7" y1="0" x2=".3" y2="1">
+      <stop stop-color="#f9f5de"/><stop offset=".48" stop-color="#e5d9ee"/><stop offset="1" stop-color="#baa1d6"/>
+    </linearGradient>
+    <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
+      <path d="M0 .5h4" stroke="#e2cce9" stroke-opacity=".27"/><path d="M1 0v4" stroke="#271d36" stroke-opacity=".16"/>
+    </pattern>
+    <filter id="shadow" x="-.45" y="-.3" width="2" height="1.8" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <clipPath id="face"><rect x="211" y="181" width="254" height="300" rx="11"/></clipPath>
+    <path id="ribbon" d="M179-91C188-24 261 73 315 110l24 16 19-28-24-14c-46-28-101-111-117-175z"/>
+  </defs>
+
+  <path fill="url(#studio)" d="M0 0h680v600H0z"/>
+  <!-- Low relief across the studio backdrop catches the same upper-left light as the pass. -->
+  <g stroke="#fff" stroke-opacity=".36" stroke-width="1.3">
+    <path d="M-90 342 270-18M-90 354 282-18M403 633l319-319m-305 319 305-305"/>
+  </g>
+  <g transform="rotate(8 338 154)">
+    <g filter="url(#shadow)" fill="#3d294f">
+      <rect x="224" y="187" width="275" height="328" rx="20" opacity=".31"/>
+      <path d="M211-56c19 67 86 148 143 184l13-18C308 66 256-7 241-61z" opacity=".21"/>
+    </g>
+
+    <!-- A loop of woven tape doubles back through a brushed metal clasp. -->
+    <path d="M446-85c-11 65-53 153-99 201l-24-21c38-45 76-127 85-180z" fill="#554360"/>
+    <path d="M446-85c-11 65-53 153-99 201l-24-21c38-45 76-127 85-180z" fill="url(#weave)"/>
+    <path d="M440-69c-14 67-56 148-95 184" stroke="#b097b8" stroke-opacity=".65" stroke-width="2" stroke-dasharray="3 3"/>
+    <use href="#ribbon" fill="url(#strap)"/><use href="#ribbon" fill="url(#weave)"/>
+    <path d="M185-82c11 65 82 155 134 190l19 12" stroke="#ead7e8" stroke-opacity=".54" stroke-width="2" stroke-dasharray="3 3"/>
+    <rect x="324" y="102" width="27" height="24" rx="5" fill="url(#metal)" stroke="#87818c"/>
+    <rect x="329" y="98" width="17" height="16" rx="3" fill="#695372"/>
+    <path d="M337 124v14" stroke="#78717e" stroke-width="9"/>
+    <path d="M335 124v13" stroke="#e4dfe7" stroke-width="3"/>
+
+    <!-- A translucent holder with a recessed slot and a printed insert. -->
+    <rect x="198" y="149" width="280" height="347" rx="20" fill="#a49caa"/>
+    <rect x="197" y="146" width="280" height="347" rx="20" fill="url(#sleeve)" stroke="#f8f5fb" stroke-width="2"/>
+    <rect x="202" y="151" width="270" height="337" rx="16" stroke="#afa9b6"/>
+    <rect x="308" y="155" width="60" height="10" rx="5" fill="#8f8799" stroke="#fff" stroke-width="1.4"/>
+    <rect x="322" y="133" width="30" height="28" rx="9" stroke="#746e79" stroke-width="6"/>
+    <rect x="322" y="132" width="30" height="28" rx="9" stroke="url(#metal)" stroke-width="4.5"/>
+
+    <rect x="211" y="181" width="254" height="300" rx="11" fill="url(#card)"/>
+    <g clip-path="url(#face)">
+      <g transform="rotate(-34 400 400)" stroke="#ccb4e2" stroke-opacity=".18">
+        <path id="curve" d="M147 425q171-5 214-105t154-99"/>
+        <use href="#curve" y="7"/><use href="#curve" y="14"/><use href="#curve" y="21"/><use href="#curve" y="28"/>
+        <use href="#curve" y="35"/><use href="#curve" y="42"/><use href="#curve" y="49"/><use href="#curve" y="56"/>
+        <use href="#curve" y="63"/><use href="#curve" y="70"/><use href="#curve" y="77"/>
+      </g>
+      <!-- Three folded planes form the Nice Jobs monogram. -->
+      <g transform="translate(8 0)">
+        <path d="m259 379 24-116h39l-24 116z" fill="url(#left)"/>
+        <path d="m283 263 39 0 44 116h-40z" fill="url(#bridge)"/>
+        <path d="m326 379 29-116h39l-28 116z" fill="url(#right)"/>
+        <path d="m259 378 24-115h39m5 115 28-115h39" stroke="#fff3ef" stroke-opacity=".55"/>
+      </g>
+    </g>
+    <g font-family="Arial, Helvetica, sans-serif" fill="#fffaf6">
+      <text x="231" y="216" font-size="18" font-weight="700" letter-spacing="-.8">Nice Jobs</text>
+      <text x="231" y="448" font-size="22" font-weight="500" letter-spacing="-.8">Participant</text>
+    </g>
+    <path d="M231 414h214" stroke="#c0adc9" stroke-opacity=".47"/>
+    <g transform="translate(428 439)">
+      <circle r="11" fill="#d5e8bf"/><path d="m-5 0 3.2 3.3L5-4" stroke="#345043" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <rect x="211" y="181" width="254" height="300" rx="11" stroke="#fff" stroke-opacity=".23"/>
+  </g>
+</svg>

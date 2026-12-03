@@ -6,7 +6,7 @@ import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { Slider, Button } from "@client/components/ui/primitives";
 import { TargetProjection } from "./profile-charts";
-import { ChartSpline, Info, Minus, Plus } from "lucide-react";
+import { ArrowRight, ChartSpline, Info, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useActionState, useId, useState } from "react";
 import { saveMonthlyEarningTargetAction, type MonthlyTargetActionState } from "@server/view-actions/ssr-function";
@@ -23,16 +23,16 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
   const isProfile = mode === "PROFILE";
   const controlSize = isProfile ? "sm" : "md";
   const saveButton = <SubmitButton color="primary" size={controlSize} className={styles.submit} pending={pending} pendingLabel="Saving..."
-    aria-label={isProfile && !pending ? "Save target" : undefined} endContent={isProfile ? undefined : <span aria-hidden="true">→</span>}>
+    aria-label={isProfile && !pending ? "Save target" : undefined} endContent={isProfile ? undefined : <ArrowRight size={17} aria-hidden="true" />}>
     {isProfile ? <span>Save<span className={styles.saveDetail}> target</span></span> : "Continue"}
   </SubmitButton>;
   const cancel = <Button type="button" size="sm" variant="light" isDisabled={pending} onPress={()=>setAmount(initial?.toString()??"50000")}>Cancel</Button>;
   const formattedAmount = isProfile && amount && Number.isSafeInteger(Number(amount)) && Number(amount) > 0
     ? rupees.format(Number(amount)) : undefined;
-  return <Form action={action} className={isProfile ? `${styles.form} ${styles.profileForm}` : styles.form}>
+  return <Form action={action} className={`${styles.form} ${isProfile ? styles.profileForm : styles.onboardingForm}`}>
     <HiddenField name="mode" value={mode}/>{targetMonth && <HiddenField name="targetMonth" value={targetMonth}/>}
-    {!isProfile && <label className={styles.label} htmlFor="nicejobs-monthly-target">Monthly target</label>}
     <div className={styles.targetRow}>
+      {!isProfile && <label className={styles.label} htmlFor="nicejobs-monthly-target">Monthly earning target</label>}
       <TextField className={styles.amountField} size={controlSize}
         startContent={<span aria-hidden="true" className={styles.currency}>₹</span>}
         endContent={formattedAmount && <span aria-hidden="true" className={styles.formattedAmount}>₹{formattedAmount}</span>}
@@ -45,8 +45,8 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
         <Button type="button" size={controlSize} isIconOnly variant="flat" aria-label="Increase target by 1,000 rupees" onPress={() => setAmount(String(Math.min(Number.MAX_SAFE_INTEGER, Number(amount) + 1000)))}><Plus size={isProfile ? 14 : 18}/></Button>
       </div>
       {isProfile && saveButton}{isProfile && amount!==String(initial??50000) && cancel}
+      {!isProfile && <p id="target-help" className={styles.helper}>Enter an amount or adjust it in ₹1,000 steps.</p>}
     </div>
-    {!isProfile && <p id="target-help" className={styles.helper}>Type an amount or adjust it in ₹1,000 steps.</p>}
     {isProfile && <div>
       <div className={styles.footer}>
         <p className={styles.disclaimer}>Earnings aren’t guaranteed.</p>
@@ -68,10 +68,23 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
         </AnimatePresence>
       </div>
     </div>}
-    {mode === "ONBOARDING" && <><TextAreaField label="Why do you want to earn?" name="reason" isRequired maxLength={500} defaultValue={reason}/><TextField label="How many minutes can you realistically commit each day?" name="minutes" type="number" min={5} max={720} isRequired defaultValue={minutes?.toString()}/></>}
-    {!isProfile && <p className={styles.disclaimer}><Info size={16} aria-hidden="true" /> This is a personal planning target. Earnings are not guaranteed.</p>}
+    {!isProfile && <div className={styles.planFields}>
+      <div>
+        <label className={styles.label} id="target-reason-label" htmlFor="target-reason">Why do you want to earn?</label>
+        <TextAreaField id="target-reason" aria-labelledby="target-reason-label" name="reason" minRows={2} isRequired maxLength={500} defaultValue={reason}/>
+      </div>
+      <div>
+        <label className={styles.label} id="target-minutes-label" htmlFor="target-minutes">Daily time commitment</label>
+        <TextField id="target-minutes" aria-labelledby="target-minutes-label" name="minutes" type="number" min={5} max={720} isRequired defaultValue={minutes?.toString()}
+          endContent={<span className={styles.unit} aria-hidden="true">min / day</span>} aria-describedby="minutes-help"/>
+        <p id="minutes-help" className={styles.helper}>Choose 5 to 720 minutes.</p>
+      </div>
+    </div>}
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     {state.message && <Feedback tone="success" toast>{state.message}</Feedback>}
-    {mode === "ONBOARDING" && saveButton}
+    {!isProfile && <div className={styles.planFooter}>
+      <p className={styles.disclaimer}><Info size={16} aria-hidden="true" /> This is a planning target. Earnings are not guaranteed.</p>
+      {saveButton}
+    </div>}
   </Form>;
 }

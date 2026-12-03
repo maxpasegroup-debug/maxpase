@@ -8,7 +8,7 @@ export default async function PortalLanding({ params, searchParams }: {
 }) {
   if ((await searchParams).intro === "1") {
     const { paths } = await requestPortal((await params).site);
-    redirect(paths.signup + "?intro=1");
+    redirect(paths.signup);
   }
   return null;
 }

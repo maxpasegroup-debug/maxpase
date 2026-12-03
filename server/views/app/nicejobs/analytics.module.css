@@ -46,7 +46,7 @@
 .check { margin: 0; font-size: .875rem; }
 .actions :is(button, a) { min-height: 42px; padding-inline: 14px; border-radius: 9px; font-weight: 580; }
 .actions a { display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .875rem; }
-.filterFooter .actions button[type="submit"] { appearance: none; border: 1px solid transparent; background: var(--nj-button); color: white; }
+.filterFooter .actions button[type="submit"] { appearance: none; border: 1px solid transparent; background: var(--nj-button); color: var(--nj-button-ink, white); }
 .filterFooter .actions button[type="submit"]:enabled:hover { background: var(--nj-button-hover); }
 .heading .actions button { border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); }
 .actions :is(button, a):hover, .panel a:hover { text-decoration: underline; text-underline-offset: 3px; }

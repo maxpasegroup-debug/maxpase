@@ -1,3 +1,4 @@
+import { ProgrammeVacancies } from "@server/views/app/nicejobs/programme-vacancies";
 import type { ReactNode } from "react";
 import { getAuthorizedPortalSession } from "@server/services/portals/session";
 import { databaseUnreachable } from "@server/models/database-errors";
@@ -15,7 +16,7 @@ export default async function LandingLayout({ children, params }: {
     throw error;
   });
   const name = authorized?.access.displayName ?? null;
-  return <AccountDrawer signedIn={name !== null} home={paths.home} signup={paths.signup} landing={<JobsLanding paths={paths} name={name} />}>
+  return <AccountDrawer home={paths.home} signup={paths.signup} landing={<JobsLanding paths={paths} name={name} vacancies={site.id === "jobs" && <ProgrammeVacancies heading="h3"/>} />}>
     {children}
   </AccountDrawer>;
 }

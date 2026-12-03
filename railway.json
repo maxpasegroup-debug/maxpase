@@ -1,6 +1,7 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "deploy": {
+    "preDeployCommand": ["npm --prefix server run db:setup && npm --prefix server run seed"],
     "healthcheckPath": "/api/ready",
     "healthcheckTimeout": 150
   }

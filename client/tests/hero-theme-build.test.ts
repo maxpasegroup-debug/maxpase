@@ -17,4 +17,24 @@ it("builds the shared HeroUI theme and component utilities from the client style
   const result = await postcss([tailwind()]).process(css, { from: fileURLToPath(stylesheet) });
   expect(result.css).toContain("--heroui-primary:");
   expect(result.css).toContain(".tap-highlight-transparent");
+  expect(result.css).toContain(".text-primary-foreground");
+  const colors = new Map<string, string>();
+  result.root.walkRules(rule => {
+    if ([".text-primary", ".text-secondary", ".text-primary-foreground"].includes(rule.selector)) {
+      rule.walkDecls("color", declaration => { colors.set(rule.selector, declaration.value); });
+    }
+  });
+  expect(colors.get(".text-primary")).toBe("var(--nj-primary)");
+  expect(colors.get(".text-secondary")).toBe("var(--nj-secondary-ink)");
+  expect(colors.get(".text-primary-foreground")).toContain("--heroui-primary-foreground");
+});
+
+it("keeps the anchor color reset below link-button color utilities", async () => {
+  const globals = await readFile(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  postcss.parse(globals).walkRules(/^(a|\.nj-dashboard a)$/, rule => {
+    rule.walkDecls("color", declaration => {
+      expect(declaration.important).toBeFalsy();
+      expect(rule.parent).toMatchObject({ type: "atrule", name: "layer", params: "base" });
+    });
+  });
 });

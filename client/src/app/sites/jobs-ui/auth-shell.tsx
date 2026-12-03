@@ -7,26 +7,38 @@ import styles from "./auth.module.css";
 
 export type JobsAuthPaths = { home: string; login: string; signup: string };
 
-export function JobsAuthShell({ paths, title, eyebrow, description, mode, children }: {
+export function JobsAuthBrand({ href }: { href: string }) {
+  return <Link className={styles.brand} href={href} aria-label="NICEJOBS home">
+    <span className={styles.brandMark} aria-hidden="true">N</span>
+    <span>NICEJOBS<small>Career Hub by AIRA Skill City</small></span>
+  </Link>;
+}
+
+export function JobsAuthShell({ paths, title, eyebrow, description, mode, sidebar = "photo", children }: {
   paths: JobsAuthPaths;
   title: string;
   eyebrow: string;
   description: string;
   mode: "signup" | "login" | "reset" | "verify";
+  sidebar?: "photo" | "illustration" | "badge" | "none";
   children: ReactNode;
 }) {
-  return <main className={`${styles.page} ${mode === "signup" ? styles.signupPage : ""} ${mode === "login" ? styles.loginPage : ""}`}>
-    <aside className={styles.story} aria-label="Nice Jobs">
-      <Image className={styles.storyImage} src="/images/nicejobs-cinematic-hero.webp" alt="" fill sizes="100vw" preload />
+  const illustration = sidebar === "badge" ? "/images/nicejobs-welcome-pass-navy.svg"
+    : sidebar === "illustration" ? "/images/nicejobs-profile-journey.svg" : undefined;
+  return <main className={`${styles.page} ${sidebar === "none" ? styles.centered : ""} ${mode === "signup" ? styles.signupPage : ""} ${mode === "login" ? styles.loginPage : ""}`}>
+    {sidebar !== "none" && <aside className={illustration ? `${styles.story} ${styles.profileStory} ${sidebar === "badge" ? styles.badgeStory : ""}` : styles.story} aria-label="Nice Jobs">
+      {illustration ? <div className={styles.profileArt}>
+        <Image src={illustration} alt="" fill sizes="(max-width: 850px) 34vw, 41vw" preload />
+      </div> : <Image className={styles.storyImage} src="/images/nicejobs-cinematic-hero.webp" alt="" fill sizes="100vw" preload />}
       <div className={styles.storyContent}>
         <p>NICEJOBS · CAREER HUB</p>
         <h2>Your next step starts here.</h2>
         <span>Explore in-house opportunities, gain practical experience and grow through guided work.</span>
       </div>
-    </aside>
+    </aside>}
     <div className={styles.content}>
       <header className={styles.header}>
-        <Link className={styles.brand} href={paths.home} aria-label="NICEJOBS home"><span className={styles.brandMark}>N</span><span>NICEJOBS<small>Career Hub by AIRA Skill City</small></span></Link>
+        <JobsAuthBrand href={paths.home} />
         <nav aria-label="Account navigation"><Link aria-current={mode === "login" ? "page" : undefined} href={paths.login}>Sign in</Link><Link aria-current={mode === "signup" ? "page" : undefined} href={paths.signup}>Create account</Link></nav>
       </header>
       <div className={styles.formWrap}>

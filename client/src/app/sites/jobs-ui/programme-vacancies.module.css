@@ -1,0 +1,8 @@
+.listing { margin: 22px 0; padding: 18px 20px; background: var(--nj-surface, Canvas); color: var(--nj-ink, CanvasText); border: 1px solid var(--nj-line, #b7c5d0); border-radius: 12px; }
+.listing :is(h2,h3) { margin: 0; color: inherit; font-size: 1.15rem; font-weight: 650; line-height: 1.3; letter-spacing: -.025em; }
+.listing dl, .listing p { margin: 10px 0 0; }
+.listing dl > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; padding: 10px 0; }
+.listing dl > div + div { border-top: 1px solid var(--nj-line, #b7c5d0); }
+.listing dt { font-weight: 600; overflow-wrap: anywhere; }
+.listing dd { margin: 0; font-variant-numeric: tabular-nums; }
+.listing p { font-size: .9rem; color: var(--nj-muted, inherit); }

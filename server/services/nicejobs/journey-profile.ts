@@ -28,15 +28,26 @@ export const personalPlanSteps = [
   "Compare its eligibility, training and time requirements with your availability.",
   "Apply when eligible and check your application before preparing for assigned learning."
 ];
+function readJourneyMetadata(raw: string | null) {
+  try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+function savedApplicant(value: unknown) {
+  return value ? storedApplicantProfile.safeParse(value).data ?? null : null;
+}
+
+export function hasApplicantProfile(raw: string | null) {
+  return savedApplicant(readJourneyMetadata(raw)?.niceJobsApplicant) !== null;
+}
+
 export function journeyProfile(raw: string | null) {
-  let meta;
-  try { meta = JSON.parse(raw ?? "{}"); } catch { meta = null; }
+  const meta = readJourneyMetadata(raw);
   const savedPersonalPlan = personalPlan.safeParse(meta?.niceJobsPersonalPlan).data;
   return {
     ...(savedPersonalPlan && {personalPlan:savedPersonalPlan}),
     ...(z.iso.datetime().safeParse(meta?.niceJobsOnboarding?.opportunityEcosystemCompletedAt).success && {ecosystemComplete:true as const}),
     ...(z.iso.datetime().safeParse(meta?.niceJobsOnboarding?.initialEarningPlanCompletedAt).success && {initialPlanComplete:true as const}),
-    applicant: storedApplicantProfile.safeParse(meta?.niceJobsApplicant).data ?? null,
+    applicant: savedApplicant(meta?.niceJobsApplicant),
     preferences: earningPreferences.safeParse(meta?.niceJobsEarningPreferences).data ?? null,
     plan: journeyPlan.safeParse(meta?.niceJobsJourneyPlan).data ?? null
   };

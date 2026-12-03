@@ -1,4 +1,4 @@
-import { redirect } from "@server/http/context";
+import { redirect, revalidatePath } from "@server/http/context";
 import { requestPortal } from "@server/services/portals/request";
 import { getPortalSession } from "@server/services/portals/session";
 import { candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
@@ -6,6 +6,21 @@ import { consumeSecurityBudget, securityKey, RateLimitError } from "@server/serv
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsError } from "@server/services/nicejobs/input";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
+
+export async function acknowledgeWelcomeIntroduction() {
+  const { site, paths } = await requestPortal("jobs", true);
+  const session = await getPortalSession(site);
+  if (!session) redirect(paths.login);
+  try {
+    await candidateAboutYou.acknowledgeWelcomeIntroduction(session.userId);
+  } catch {
+    safeDiagnostic("operation_failed");
+    return { error: "Could not save your progress. Please try again." };
+  }
+  revalidatePath(paths.signup + "/introduction");
+  revalidatePath(paths.signup + "/complete");
+  redirect(paths.signup + "/complete");
+}
 
 export async function completeOpportunityEcosystemAction() {
   const { site, paths } = await requestPortal("jobs", true);

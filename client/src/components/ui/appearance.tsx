@@ -28,12 +28,19 @@ export function useAppearanceChooserOpen() {
 }
 
 /** Workspaces with their own theme switch can handle first-visit appearance locally. */
-export function useWorkspaceAppearanceControls() {
+export function useWorkspaceAppearanceControls(mode: Mode) {
   const register = useContext(AppearanceContext)?.setWorkspaceControls;
   useLayoutEffect(() => {
     register?.(true);
     return () => register?.(false);
   }, [register]);
+  // Portaled menus and dialogs need the same theme as the workspace.
+  useLayoutEffect(() => {
+    const classes = document.documentElement.classList;
+    const previous = classes.contains("dark") ? "dark" : "light";
+    classes.replace(previous, mode);
+    return () => { classes.replace(mode, previous); };
+  }, [mode]);
 }
 
 export function AppearanceButton() {

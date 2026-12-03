@@ -16,16 +16,18 @@ export function DashboardTrendChart({ series, range, period }: { series: ChartSe
   const chosen = series.find(item => item.id === selection);
   const shown = chosen ? [chosen] : series;
   return <>
-    {series.length > 1 && <div className={styles.segments} role="group" aria-label="Displayed statistics">
-      {[{ id: "all", shortLabel: "Overview" }, ...series].map(option => <Button key={option.id} size="sm" variant="light"
-        aria-pressed={chosen ? chosen.id === option.id : option.id === "all"} onPress={() => setSelection(option.id)}>{option.shortLabel}</Button>)}
-    </div>}
-    <div className={styles.legend}>
-      {series.map(item => <div key={item.id} id={item.id} className={styles.seriesLabel} data-muted={Boolean(chosen && chosen.id !== item.id)}>
-        <span className={styles.swatch} style={{ backgroundColor: item.color }} />
-        <div><h3>{item.title}</h3><small>{item.scope}</small></div>
-        <strong>{numbers.format(item.data.selectedCount)}</strong>
-      </div>)}
+    <div className={styles.chartToolbar}>
+      <div className={styles.legend}>
+        {series.map(item => <div key={item.id} id={item.id} className={styles.seriesLabel} data-muted={Boolean(chosen && chosen.id !== item.id)}>
+          <span className={styles.swatch} style={{ backgroundColor: item.color }} />
+          <div><h3>{item.title}</h3><small>{item.scope}</small></div>
+          <strong>{numbers.format(item.data.selectedCount)}</strong>
+        </div>)}
+      </div>
+      {series.length > 1 && <div className={styles.segments} role="group" aria-label="Displayed statistics">
+        {[{ id: "all", shortLabel: "Overview" }, ...series].map(option => <Button key={option.id} size="sm" variant="light"
+          aria-pressed={chosen ? chosen.id === option.id : option.id === "all"} onPress={() => setSelection(option.id)}>{option.shortLabel}</Button>)}
+      </div>}
     </div>
     <TrendPlot series={shown} range={range} period={period}/>
   </>;

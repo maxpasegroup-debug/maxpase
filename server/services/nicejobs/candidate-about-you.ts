@@ -41,6 +41,11 @@ function onboardingObject(metadata: Record<string, unknown>) {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
+function needsWelcomeIntroduction(metadata: Record<string, unknown>, aboutYou: AboutYou | null) {
+  return metadata.identitySource === "SELF_REGISTRATION" && !aboutYou &&
+    !onboardingObject(metadata).welcomeIntroductionAcknowledgedAt;
+}
+
 function hasCompletedEcosystem(metadata: Record<string, unknown>) {
   const value = onboardingObject(metadata).opportunityEcosystemCompletedAt;
   return typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -103,6 +108,7 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
       const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, person: { select: { status: true, metadata: true } } } });
       if (user?.status !== "ACTIVE" || user.person?.status !== "ACTIVE") throw new AccessError("Account unavailable");
       const aboutYou = readAboutYouMetadata(user.person.metadata);
+      const introductionPending = needsWelcomeIntroduction(metadataObject(user.person.metadata) ?? {}, aboutYou);
       let ecosystemCompletedAt: string | null = null;
       let monthlyTargetCompletedAt: string | null = null;
       let initialEarningPlanCompletedAt: string | null = null;
@@ -115,7 +121,23 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
         const planCompleted = metadata?.niceJobsOnboarding?.initialEarningPlanCompletedAt;
         if (typeof planCompleted === "string" && Number.isFinite(Date.parse(planCompleted))) initialEarningPlanCompletedAt = planCompleted;
       } catch { /* Invalid profile metadata is treated as incomplete. */ }
-      return { aboutYou, ecosystemCompletedAt, monthlyTargetCompletedAt, initialEarningPlanCompletedAt };
+      return { aboutYou, introductionPending, ecosystemCompletedAt, monthlyTargetCompletedAt, initialEarningPlanCompletedAt };
+    }, profileTransactionOptions);
+  }
+  async function acknowledgeWelcomeIntroduction(userId: string) {
+    return client.$transaction(async db => {
+      const scope = await requirePortalAccess(db, userId, "jobs");
+      const user = await db.user.findUnique({ where: { id: userId }, select: { person: { select: { id: true, status: true, metadata: true } } } });
+      if (user?.person?.status !== "ACTIVE") throw new AccessError("Account unavailable");
+      const person = user.person;
+      const metadata = metadataObject(person.metadata);
+      if (!metadata) throw new NiceJobsError("Could not read your onboarding progress.");
+      if (!needsWelcomeIntroduction(metadata, readAboutYouMetadata(person.metadata))) return;
+      const onboarding = { ...onboardingObject(metadata), welcomeIntroductionAcknowledgedAt: now().toISOString() };
+      const updated = await db.person.updateMany({ where: { id: person.id, metadata: person.metadata },
+        data: { metadata: JSON.stringify({ ...metadata, niceJobsOnboarding: onboarding }) } });
+      if (!updated.count) throw new NiceJobsError("Your profile changed. Please try again.");
+      await writeProfileAudit(db, userId, person.id, scope.divisionId, "nicejobs.onboarding.introduction.acknowledged", ["niceJobsOnboarding.welcomeIntroductionAcknowledgedAt"]);
     }, profileTransactionOptions);
   }
   async function completeOpportunityEcosystem(userId: string) {
@@ -211,6 +233,6 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
       return completedAt;
     }, profileTransactionOptions);
   }
-  return { read, save, readOnboardingProgress, completeOpportunityEcosystem, readMonthlyEarningTarget, saveMonthlyEarningTarget, completeInitialEarningPlan };
+  return { read, save, readOnboardingProgress, acknowledgeWelcomeIntroduction, completeOpportunityEcosystem, readMonthlyEarningTarget, saveMonthlyEarningTarget, completeInitialEarningPlan };
 }
 export const candidateAboutYou = createCandidateAboutYou();

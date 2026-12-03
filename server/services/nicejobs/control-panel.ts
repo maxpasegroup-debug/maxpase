@@ -10,6 +10,7 @@ import { boundedRead } from "@server/services/domain/query-bounds";
 import { configuredTrainingPlan } from "./training-programme";
 import { opportunityProfile } from "./opportunity-configuration";
 import { createRegistryDetails } from "./registry-details";
+import { vacancyPermissions } from "./programme-vacancies";
 import { managementDivisionIds } from "./management-scope";
 
 const scopeInput = z.object({ companyId: z.string().min(1).max(200).optional(), divisionId: z.string().min(1).max(200).optional() }).strict();
@@ -38,18 +39,28 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
     if (!ids.length) throw new AccessError("Product registry unavailable");
     const canReadProducts = b.ctx.organizationIds("product.read").includes(b.company.id);
     const programmeIds = divisionIds("nicejobs.job.read", "program.read");
+    const vacancyEditors = divisionIds(...vacancyPermissions);
     const [products, programmes] = await Promise.all([
       boundedRead(take => client.product.findMany({
         where: { organizationId: b.company.id, divisionId: { in: ids }, ...(canReadProducts ? {} : { id: b.product.id }) },
-        select: { id: true, name: true, type: true, lifecycle: true, division: { select: { name: true } } },
+        select: { id: true, name: true, description: true, type: true, lifecycle: true, division: { select: { name: true } } },
         orderBy: { name: "asc" }, take
       })),
       programmeIds.length ? boundedRead(take => client.program.findMany({
         where: { companyOrganizationId: b.company.id, organizationId: { in: programmeIds }, status: { not: "ARCHIVED" } },
-        select: { id: true, name: true, status: true }, orderBy: { name: "asc" }, take
+        select: {
+          id: true, name: true, description: true, status: true, kind: true, durationDays: true, capacity: true,
+          productId: true, organizationId: true, niceJobsVacancy: { select: { count: true } }, division: { select: { name: true } },
+        }, orderBy: { name: "asc" }, take
       })) : null
     ]);
-    return { products, programmes };
+    const visibleProducts = new Map(products.map(product => [product.id, product.name]));
+    return {
+      products,
+      programmes: programmes?.map(({ productId, niceJobsVacancy, ...programme }) => ({
+        ...programme, vacancyCount: niceJobsVacancy?.count ?? null, canEditVacancy: vacancyEditors.includes(programme.organizationId), productName: productId ? visibleProducts.get(productId) ?? null : null,
+      })) ?? null,
+    };
   }
   async function programmes(userId: string, raw: unknown, after?: unknown) {
     const { scope, b, divisionIds } = await managementScope(userId, raw);

@@ -22,7 +22,7 @@ function WeeklyChange({ current, previous }: { current: number; previous: number
   </div>;
 }
 
-export function ActivityBars({ buckets, title, scope, measure, weekly = false }: {
+export function ActivityChart({ buckets, title, scope, measure, weekly = false }: {
   buckets: Bucket[]; title: string; scope: string; measure: string; weekly?: boolean;
 }) {
   const cursor = useChartCursor(buckets.length);
@@ -38,8 +38,11 @@ export function ActivityBars({ buckets, title, scope, measure, weekly = false }:
   const bucket = buckets[index];
   const detail = trendRangeLabel(bucket.from, bucket.to) + " · " + numbers.format(bucket.count) + " " + measure;
 
-  return <section className={styles.barPanel} aria-labelledby="activity-bars-title">
-    <header className={styles.chartHeading}><div><h2 id="activity-bars-title">{title}</h2><p>{scope}</p></div></header>
+  const weeklyPoints = weekly ? buckets.map((week, i) =>
+    [(i + .5) * 100 / buckets.length, 100 - week.count * 100 / top].join(",")
+  ).join(" ") : "";
+  return <section className={styles.barPanel} aria-labelledby="activity-chart-title">
+    <header className={styles.chartHeading}><div><h2 id="activity-chart-title">{title}</h2><p>{scope}</p></div></header>
     <div className={styles.barSummary}>
       <div><strong>{numbers.format(weekly ? buckets[last].count : total)}</strong>
         <span>{weekly ? "in the last 7 days" : "in this period"}</span></div>
@@ -49,9 +52,13 @@ export function ActivityBars({ buckets, title, scope, measure, weekly = false }:
       <div className={styles.barScale} aria-hidden="true">{ticks.map(tick => <span key={tick}>{numbers.format(tick)}</span>)}</div>
       <div className={styles.barPlot} {...cursor.controls} aria-label={title + " by period"} aria-valuetext={detail}>
         <div className={styles.barsGrid} aria-hidden="true">{ticks.map(tick => <i key={tick}/>)}</div>
-        {buckets.map((b, i) => <span className={styles.barSlot} key={b.from} data-active={selected === i} aria-hidden="true"
+        {weekly && <svg aria-hidden="true" className={styles.weeklyLine} viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polyline points={weeklyPoints} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>}
+        {buckets.map((b, i) => <span className={weekly ? styles.weekSlot : styles.barSlot} key={b.from} data-active={selected === i} aria-hidden="true"
           onPointerEnter={() => cursor.select(i)} onPointerDown={() => cursor.select(i)}>
-          <i data-zero={b.count === 0} style={{ height: b.count > 0 ? b.count * 100 / top + "%" : undefined }}/>
+          {weekly ? <i style={{ bottom: b.count * 100 / top + "%" }}/> :
+            <i data-zero={b.count === 0} style={{ height: b.count > 0 ? b.count * 100 / top + "%" : undefined }}/>}
         </span>)}
         {peak === 0 && selected === null && <span className={styles.chartEmpty}>No {measure} in this period</span>}
         {selected !== null && <div aria-hidden="true" className={styles.barTooltip}

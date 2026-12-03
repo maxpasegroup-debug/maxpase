@@ -30,7 +30,7 @@ function VerifyEmail({ challengeId, deliveryError, paths }: { challengeId?: stri
   const undelivered = Boolean(deliveryError && !resend.challengeId && !changed.challengeId);
   useEffect(() => { if (changed.challengeId || resend.challengeId) setMode("code"); }, [changed.challengeId, resend.challengeId]);
   useEffect(() => { if (changed.deliveryPending) setMode("resend"); }, [changed.deliveryPending]);
-  return <AccountLayout paths={paths} mode="signup" title="Verify your email." description="After verification, you can create your six-digit PIN.">
+  return <AccountLayout paths={paths} mode="signup" title="Verify your email." description="Verify your email, then set your PIN. The welcome tutorial follows.">
     <Feedback>Your account is saved. Verification is required before sign-in.</Feedback>
     <p className={styles.switch}>Closed this window? <Link href={paths.login.replace(/\/login$/, "/verify-email")}>Continue verification</Link></p>
     <Modal isOpen={ready && open} onOpenChange={setOpen} isDismissable={false} hideCloseButton scrollBehavior="inside" aria-label="Verify your email">
@@ -45,7 +45,7 @@ function VerifyEmail({ challengeId, deliveryError, paths }: { challengeId?: stri
         <Button type="button" aria-current={mode === "edit" ? "page" : undefined} onClick={() => setMode("edit")}>Edit email</Button>
       </nav>
       <MotionPanel view={mode}>
-        {mode === "code" && activeChallenge && <Form action={verify} className={styles.form} aria-busy={verifying}><fieldset disabled={verifying}><HiddenField name="challengeId" value={activeChallenge} /><div className={styles.field}><label htmlFor="signup-code">Email code</label><SixDigitField id="signup-code" name="code" autoComplete="one-time-code" isRequired autoFocus /></div><SubmitButton color="primary" className={styles.button} pending={verifying} pendingLabel="Verifying..." endContent={<ArrowRight size={18} />}>Verify and create PIN</SubmitButton></fieldset>{proof.error && <Feedback tone="danger">{proof.error}</Feedback>}</Form>}
+        {mode === "code" && activeChallenge && <Form action={verify} className={styles.form} aria-busy={verifying}><fieldset disabled={verifying}><HiddenField name="challengeId" value={activeChallenge} /><div className={styles.field}><label htmlFor="signup-code">Email code</label><SixDigitField id="signup-code" name="code" autoComplete="one-time-code" isRequired autoFocus /></div><SubmitButton color="primary" className={styles.button} pending={verifying} pendingLabel="Verifying..." endContent={<ArrowRight size={18} />}>Verify and continue</SubmitButton></fieldset>{proof.error && <Feedback tone="danger">{proof.error}</Feedback>}</Form>}
         {mode === "resend" && <Form action={requestCode} className={styles.form} aria-busy={requesting}><fieldset disabled={requesting}><PhoneField prefix="resend" /><div className={styles.field}><label htmlFor="resend-email">Registered email</label><TextField id="resend-email" name="email" type="email" autoComplete="email" isRequired /></div><SubmitButton color="primary" className={styles.button} pending={requesting} pendingLabel="Requesting..." endContent={<ArrowRight size={18} />}>Send a new code</SubmitButton></fieldset>{resend.error && <Feedback tone="danger">{resend.error}</Feedback>}{resend.message && <Feedback>{resend.message}</Feedback>}</Form>}
         {mode === "edit" && <Form action={changeEmail} className={styles.form} aria-busy={changing}><fieldset disabled={changing}><HiddenField name="challengeId" value={activeChallenge ?? ""} /><div className={styles.field}><label htmlFor="corrected-email">New recovery email</label><TextField id="corrected-email" name="email" type="email" autoComplete="email" maxLength={254} isRequired /></div><SubmitButton color="primary" className={styles.button} pending={changing} pendingLabel="Updating..." isDisabled={!activeChallenge} endContent={<ArrowRight size={18} />}>Update email and send code</SubmitButton></fieldset>{changed.error && !changed.deliveryPending && <Feedback tone="danger">{changed.error}</Feedback>}{changed.message && <Feedback>{changed.message}</Feedback>}</Form>}
       </MotionPanel>
@@ -54,7 +54,7 @@ function VerifyEmail({ challengeId, deliveryError, paths }: { challengeId?: stri
   </AccountLayout>;
 }
 
-export function ApplicantPhoneSignupForm({ paths, localPinSignup, focusName = false }: { paths: JobsAuthPaths; localPinSignup: boolean; focusName?: boolean }) {
+export function ApplicantPhoneSignupForm({ paths, localPinSignup }: { paths: JobsAuthPaths; localPinSignup: boolean }) {
   const [state, action, pending] = useActionState(jobsPhoneSignupAction, {} as PortalLoginState);
   const [step, setStep] = useState<"details" | "mobile" | "email" | "pin">("details");
   const [details, setDetails] = useState({ displayName: "", country: "IN", nationalNumber: "" });
@@ -66,7 +66,7 @@ export function ApplicantPhoneSignupForm({ paths, localPinSignup, focusName = fa
     <ol className={styles.steps} aria-label="Account setup progress"><li aria-current={step === "details" ? "step" : undefined}>Your details</li><li aria-current={step === "email" ? "step" : undefined}>Email</li><li>PIN</li><li>Terms</li></ol>
     {step === "details" || step === "mobile" ? <Form method="post" key={step} className={styles.form} onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); if (step === "details") { setDetails({ ...details, displayName: String(data.get("displayName") ?? "") }); setStep("mobile"); return; } setDetails({ ...details, country: String(data.get("country") ?? ""), nationalNumber: String(data.get("nationalNumber") ?? "") }); setStep("email"); }}>
       {step === "details" ? <div className={styles.field}><label htmlFor="jobs-name">Full name</label>
-        <TextField id="jobs-name" autoFocus={focusName} name="displayName" defaultValue={details.displayName}
+        <TextField id="jobs-name" name="displayName" defaultValue={details.displayName}
           autoComplete="name" minLength={2} maxLength={120} isRequired
           validate={value => value && value.trim().length < 2 ? "Enter at least two characters for your name." : null} />
       </div> : <PhoneField prefix="signup" initialCountry={details.country} initialNumber={details.nationalNumber} />}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Card } from "@client/components/ui/primitives";
 import { Image } from "@client/components/ui/media";
@@ -41,7 +42,7 @@ const workspaceTools = [
   { name: "Earnings", icon: Wallet, text: "See which incentives are pending, which credits have been approved and which payments have a transfer receipt." }
 ] as const;
 
-export function JobsLanding({ paths, name }: { paths: Paths; name: string | null }) {
+export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: string | null; vacancies?: ReactNode }) {
   const signedIn = name !== null;
   const action = signedIn
     ? <Link href={paths.gateway} className={styles.primaryButton}>Open workspace <ArrowUpRight size={18} aria-hidden="true" /></Link>
@@ -102,6 +103,7 @@ export function JobsLanding({ paths, name }: { paths: Paths; name: string | null
             <dd>Help aspiring candidates understand preparation programmes and admissions steps. Listen to their questions and follow up on the next step in their preparation.</dd>
           </div>
         </dl>
+        {vacancies}
         <Link href={paths.opportunities} className={styles.catalogueLink}>See current openings <ArrowUpRight size={18} aria-hidden="true"/></Link>
       </div>
       <div className={styles.rolePhoto} data-home-reveal="">
@@ -140,7 +142,7 @@ export function JobsLanding({ paths, name }: { paths: Paths; name: string | null
       </div>
       <div className={styles.invitationContent} data-home-reveal="">
         <h2 id="invitation-title">Make Your<br/>Next <span>Move.</span></h2>
-        <p className={styles.invitationDescription}>{signedIn ? "Return to your workspace to see your next step." : "Listen to the introduction in your preferred language, then create your account to take the next step."}</p>
+        <p className={styles.invitationDescription}>{signedIn ? "Return to your workspace to see your next step." : "Register with your mobile number and email. After you verify your email, you can listen to the introduction in your preferred language."}</p>
         {action}
         <ul className={styles.closingBenefits}>
           {closingBenefits.map(({ label, icon: Icon }) => <li key={label}><Icon aria-hidden="true" size={25} strokeWidth={1.7}/>{label}</li>)}

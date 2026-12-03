@@ -1,0 +1,129 @@
+import type { ReactNode } from "react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
+import { Anchor } from "@client/components/ui/navigation";
+import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
+import { candidateDisclosure } from "@server/services/nicejobs/applications";
+import { launchOpportunities, launchRoleCodes } from "@server/services/nicejobs/in-house-opportunity";
+import { configurationSections } from "@server/services/nicejobs/input";
+import type { niceJobsService } from "@server/services/nicejobs/service";
+import { TemplateStatus } from "./job-template-library";
+import styles from "@client/app/app/nicejobs/job-template-details.module.css";
+
+type Detail = Awaited<ReturnType<typeof niceJobsService.detail>>;
+type Section = "overview" | "setup" | "publication";
+type SectionHref = (section: Section, editor?: string) => string;
+const navigation = [
+  { key: "overview", label: "Overview", Icon: LayoutList },
+  { key: "setup", label: "Setup", Icon: FolderCog },
+  { key: "publication", label: "Publication", Icon: ClipboardCheck },
+] as const;
+const dates = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"});
+const sections = {
+  eligibility: "Eligibility", application: "Application form", screening: "Screening", interview: "Interview",
+  management: "Management review", offer: "Offer", orientation: "Orientation", ojt: "On-the-job training",
+  readiness: "Readiness assessment", sop: "Standard operating procedures", dailyWork: "Daily work", kpi: "Performance indicators",
+  reporting: "Reporting", incentive: "Incentives", pip: "Performance improvement", exitDisciplinary: "Exit and disciplinary process", opportunity: "Opportunity terms",
+} satisfies Record<typeof configurationSections[number], string>;
+
+function ConfigurationSummary({ configuration }: { configuration: string | null }) {
+  let saved: Record<string, {reference?: string} | null> = {};
+  try { saved = JSON.parse(configuration ?? "{}") ?? {}; }
+  catch { return <p>The configuration summary for this version could not be read.</p>; }
+  return <dl className={styles.configList}>
+    {configurationSections.map(key => <div key={key}><dt>{sections[key]}</dt>
+      <dd className={saved[key] ? styles.configured : undefined}>{saved[key] ? <><Check size={14} aria-hidden="true"/>{saved[key]?.reference || "Configured"}</> : "Not set"}</dd>
+    </div>)}
+  </dl>;
+}
+
+function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail; targets: string[]; sectionHref: SectionHref}) {
+  const {version, setup, publicationIssues} = detail;
+  if (!setup.required) {
+    const hasTerms = Boolean(candidateDisclosure(version.configuration));
+    const issues = version.template.visibility === "PUBLIC" || hasTerms ? publicationIssues : [];
+    return <section className={styles.card}><h2><ClipboardCheck/>Publication requirements</h2>
+      {issues.length ? <ul className={styles.issues}>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul> :
+        <p>{version.template.visibility === "INTERNAL" && !hasTerms
+          ? "This internal job has no programme checklist." : "All required publication details are recorded."}</p>}
+    </section>;
+  }
+  const complete = setup.items.filter(item => !item.issues.length).length;
+  return <section className={styles.card}><h2><ClipboardCheck/>Publication checklist</h2>
+    <label className={styles.progress}>{complete} of {setup.items.length} checks complete
+      <progress value={complete} max={setup.items.length || 1}/></label>
+    <ul className={styles.checklist}>{setup.items.map(item => <li key={item.key}>
+      <span className={item.issues.length ? styles.pending : styles.done} aria-label={item.issues.length ? "Requires attention" : "Complete"} role="img">
+        {item.issues.length ? <CircleAlert size={16}/> : <Check size={16}/>}
+      </span>
+      <div><strong>{item.title}</strong>
+        {item.issues.length > 0 && <ul className={styles.issues}>{item.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+        {targets.includes(item.target) && <Anchor className={styles.inlineLink} href={sectionHref("setup", item.target)}>Review settings <ArrowRight size={14}/></Anchor>}
+      </div>
+    </li>)}</ul>
+  </section>;
+}
+
+export function JobTemplateDetails({detail, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit}: {
+  detail: Detail; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
+  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean;
+}) {
+  const job = detail.version;
+  const engagement = job.engagement === "NOT_CONFIRMED" ? "Pending confirmation" : job.engagement === "PART_TIME_INCENTIVE"
+    ? "Part-time / incentive-based" : job.engagement.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
+  const history = [
+    {label: "Created", date: job.createdAt},
+    ...(job.publishedAt ? [{label: "Published", date: job.publishedAt}] : []),
+    {label: "Last updated", date: job.updatedAt},
+  ];
+  return <div className={styles.page}>
+    <Anchor className={styles.back} href={backHref}><ArrowLeft size={15}/> Back to job templates</Anchor>
+    <header className={styles.hero}>
+      <div className={styles.identity}>
+        <span className={styles.jobIcon}><BriefcaseBusiness size={28} strokeWidth={1.65} aria-hidden="true"/></span>
+        <div className={styles.titleBlock}>
+          <div className={styles.meta}><span>{job.template.code}</span><span>Version {job.number}</span><TemplateStatus job={job}/></div>
+          <h1>{job.title}</h1>
+          <p className={styles.company}><Building2 size={15} aria-hidden="true"/>{job.template.company.name}</p>
+        </div>
+        {canEdit && section !== "setup" && <Anchor className={styles.edit} href={sectionHref("setup", "job-basics")}><PencilLine size={16}/> Edit draft</Anchor>}
+      </div>
+      <nav aria-label="Job version sections" className={styles.nav}>{navigation.map(({key,label,Icon}) =>
+        <Anchor key={key} href={sectionHref(key)} aria-current={section === key ? "page" : undefined}><Icon size={16}/>{label}</Anchor>)}</nav>
+    </header>
+    <div className={styles.layout}>
+      <div className={styles.main}>
+        {section === "overview" && <>
+          <section className={styles.card}><h2><FileText/>Role overview</h2>
+            <p className={styles.description}>{job.description || "No job description has been added."}</p>
+            <dl className={styles.facts}>
+              <div><dt>Business areas</dt><dd>{job.areas.map(area => area.division.name).join(" / ")}</dd></div>
+              <div><dt>Engagement</dt><dd>{engagement}</dd></div>
+              {job.context && <div><dt>Department or context</dt><dd>{job.context}</dd></div>}
+            </dl>
+          </section>
+          <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}><OpportunityDisclosure disclosure={candidateDisclosure(job.configuration)}/></div></section>
+        </>}
+        {section === "setup" && <>
+          {editors && <section className={styles.card} id="job-setup"><h2><PencilLine/>Draft settings</h2><div className={styles.editors}>{editors}</div></section>}
+          <section className={styles.card}><h2><FolderCog/>Configuration summary</h2><ConfigurationSummary configuration={job.configuration}/></section>
+        </>}
+        {section === "publication" && <PublicationChecklist detail={detail} targets={targets} sectionHref={sectionHref}/>}
+      </div>
+      <aside className={styles.side} aria-label="Version information">
+        {section === "publication" && <section className={styles.card} id="job-publication"><h2><ClipboardCheck/>Publication actions</h2>
+          {job.template.visibility === "PUBLIC" && !launchRoleCodes.includes(job.template.code) && <p className={styles.launchNotice}>
+            Public launch postings are limited to {launchOpportunities.map(role => role.role).join(" and ")}.
+          </p>}
+          {actions ? <div className={styles.editors}>{actions}</div> : <p className={styles.quiet}><LockKeyhole size={16}/>
+            {job.template.status === "ARCHIVED" ? "This job is archived." : "No publication actions are available to your account for this version."}</p>}
+        </section>}
+        <section className={styles.card}><h2><History/>Version record</h2>
+          <dl className={styles.record}><div><dt>Audience</dt><dd>{job.template.visibility === "PUBLIC" ? "Public when published" : "Internal"}</dd></div>
+            {history.map(({label,date}) => <div key={label}><dt>{label}</dt><dd><time dateTime={date.toISOString()}>{dates.format(date)}</time></dd></div>)}
+          </dl>
+          <Anchor className={styles.versionLink} href={versionsHref}>View all versions <ArrowRight size={15}/></Anchor>
+        </section>
+      </aside>
+    </div>
+  </div>;
+}

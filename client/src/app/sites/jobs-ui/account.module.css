@@ -39,7 +39,7 @@
 .field { display: grid; min-width: 0; gap: 7px; }
 .field label { font-size: 14px; font-weight: 650; }
 .field input:where(:not([data-slot="input"])) { min-width: 0; height: 49px; width: 100%; border: 1px solid #bcb6c7; border-radius: 10px; padding: 10px 13px; color: var(--ink); background: var(--nj-surface); font: inherit; font-size: 16px; }
-.field input::placeholder { color: #797384; }
+.field input::placeholder { color: var(--nj-muted); opacity: 1; }
 .phoneRow {
   position: relative;
   display: grid;
@@ -146,8 +146,8 @@
 .acknowledge { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.5; cursor: pointer; }
 .alert, .status, .inlineError { margin: 0; font-size: 14px; line-height: 1.5; }
 .alert, .status { padding: 12px; border-radius: 8px; }
-.alert, .inlineError { color: light-dark(#912946, #ffabc0); }
-.alert { background: light-dark(#fff0f3, #432432); }
+.alert, .inlineError { color: var(--nj-danger-ink); }
+.alert { background: var(--nj-danger-surface); }
 .status { background: var(--nj-tint); color: var(--nj-ink); margin-block: 12px; }
 .verificationDialog { color: var(--nj-ink); background: var(--nj-surface); width: min(470px, calc(100% - 32px)); max-height: 88svh; margin: auto; border: 1px solid #ddd7e4; border-radius: 18px; padding: 24px; }
 .verificationHeader, .verifyChoices { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

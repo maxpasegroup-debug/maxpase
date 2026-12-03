@@ -1,12 +1,12 @@
 "use client";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { Anchor } from "@client/components/ui/navigation";
-import { TextField, TextAreaField } from "@client/components/ui/form-fields";
+import { NativeCheckbox, TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
-import { Checkbox, Progress, Button, Radio, RadioGroup } from "@client/components/ui/primitives";
-import { useActionState, useState } from "react";
+import { Progress, Button, Radio, RadioGroup } from "@client/components/ui/primitives";
+import { useActionState, useId, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import type { AboutYou } from "@server/services/nicejobs/candidate-about-you";
@@ -26,6 +26,7 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
   const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);
   const [selected, setSelected] = useState<AboutYou | "">(initial ?? "");
   const [step, setStep] = useState(0);
+  const consentId = useId();
   const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", minutes: String(saved?.minutes ?? ""), experience: saved?.experience ?? "", consent: "" });
   const update = (key: keyof typeof answers, value: string) => setAnswers(previous => ({ ...previous, [key]: value }));
   const onboarding = mode === "ONBOARDING";
@@ -50,7 +51,19 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
       {step === 3 && <TextField label="City or district" maxLength={160} isRequired value={answers.location} onValueChange={v => update("location", v)}/>}
       {step === 4 && <TextField label="Minutes each day" type="number" min={5} max={720} isRequired value={answers.minutes} onValueChange={v => update("minutes", v)}/>}
       {step === 5 && <TextAreaField label="Experience (optional)" maxLength={800} value={answers.experience} onValueChange={v => update("experience", v)}/>}
-      {step === 6 && <><p>{labels[selected as AboutYou]} · {answers.education} · {answers.location} · {answers.minutes} min/day</p><p><Anchor href={base + "/privacy"} target="_blank">Privacy policy</Anchor> · <Anchor href={base + "/terms"} target="_blank">Application terms</Anchor></p><Checkbox isRequired isSelected={answers.consent === "accepted"} onValueChange={v => update("consent", v ? "accepted" : "")}>I accept the privacy policy and application terms.</Checkbox></>}
+      {step === 6 && <>
+        <p>{labels[selected as AboutYou]} · {answers.education} · {answers.location} · {answers.minutes} min/day</p>
+        <div className={styles.consent}>
+          <NativeCheckbox id={consentId} required aria-labelledby={consentId + "-text"}
+            checked={answers.consent === "accepted"}
+            onChange={event => update("consent", event.currentTarget.checked ? "accepted" : "")} />
+          <span id={consentId + "-text"}>
+            <label htmlFor={consentId}>I accept the</label>{" "}
+            <Anchor href={base + "/privacy"} target="_blank">privacy policy</Anchor> and{" "}
+            <Anchor href={base + "/terms"} target="_blank">application terms</Anchor>.
+          </span>
+        </div>
+      </>}
       {step > 0 && <Button type="button" variant="light" onPress={() => setStep(step - 1)}>Back</Button>}
       <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{!last ? "Continue" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
     </fieldset>

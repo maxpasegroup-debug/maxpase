@@ -18,6 +18,7 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   const field = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const scope = { companyId: field("companyId"), divisionId: field("divisionId") };
   const search = field("search"), after = field("cursor"), participantId = field("participantId");
+  const setup = view === "registered-participants" && field("setup") === "incomplete" ? "incomplete" : undefined;
   const href = (destination: string, params: Record<string, string | undefined> = {}) => {
     const path = new URL(niceJobsControlHref(base, destination, scope), "https://nicejobs.local");
     for (const [key, value] of Object.entries(params)) if (value) path.searchParams.set(key, value);
@@ -26,7 +27,7 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   if (view === "registered-participants" && participantId) {
     const data = await service.detail(userId, participantId, scope);
     const { participant, account, consent } = data;
-    return <section className="nj-workspace"><Link href={href(view, { search, cursor: after })}>Back to registered participants</Link>
+    return <section className="nj-workspace"><Link href={href(view, { setup, search, cursor: after })}>{setup ? "Back to incomplete profiles" : "Back to registered participants"}</Link>
       <h1>{participant.name}</h1><p>{participant.niceJobsId ?? "Participant ID pending"} · Registered {day(participant.registeredAt)} UTC</p>
       {account && <><h2>Account</h2><dl className="nj-data-list">
         <div><dt>Status</dt><dd>{label(account.status)}</dd></div>
@@ -37,7 +38,8 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
         <div><dt>Registration notice</dt><dd>{consent.noticeVersion ? "Version " + consent.noticeVersion : "No acknowledgement recorded"}</dd></div>
         <div><dt>Terms and privacy</dt><dd>{consent.acceptance ? <>Accepted {day(consent.acceptance.acceptedAt)} UTC<br/>{consent.acceptance.termsVersion}<br/>{consent.acceptance.privacyVersion}</> : "No acceptance recorded"}</dd></div>
       </dl>
-      {data.enrollments && <><h2>Onboarding</h2><p>About You · {data.aboutYou ? label(data.aboutYou) : "Incomplete"}</p>
+      {data.enrollments && <><h2>Onboarding</h2><p>Profile setup · {data.profileComplete ? "Complete" : "Incomplete"}</p>
+        {data.aboutYou && <p>Current situation · {label(data.aboutYou)}</p>}
         {data.enrollments.length ? <ul>{data.enrollments.map(row => <li key={row.reference}><Link href={href("onboarding", { reference: row.reference })}>{row.application.area.version.title}</Link>
           {" · "}{label(row.status)} · Readiness {label(row.readinessStatus)}</li>)}</ul> : <p>No opportunity onboarding has started.</p>}
         {data.moreEnrollments && <Link href={href("onboarding", { search: participant.name })}>View more onboarding records</Link>}</>}
@@ -48,11 +50,12 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   }
   const isStaff = view === "staff-access";
   const searchForm = <Form method="get" action={base} className="nj-filters"><HiddenField name="view" value={view}/>
+    {setup && <HiddenField name="setup" value={setup}/>}
     {Object.entries(scope).map(([key, value]) => value && <HiddenField key={key} name={key} value={value}/>)}
     <TextField name="search" maxLength={120} defaultValue={search} label={isStaff ? "Staff name" : "Name or participant ID"}/>
-    <Button type="submit">Search</Button>{search && <Link href={href(view)}>Clear search</Link>}</Form>;
+    <Button type="submit">Search</Button>{search && <Link href={href(view, { setup })}>Clear search</Link>}</Form>;
   const nextPage = (cursor: string | null) => (realm !== "jobs" || after || cursor) && <nav aria-label="Directory pages">
-    {after && <Link href={href(view, { search })}>First page</Link>}{" "}{cursor && <Link href={href(view, { search, cursor })}>Next page</Link>}</nav>;
+    {after && <Link href={href(view, { setup, search })}>First page</Link>}{" "}{cursor && <Link href={href(view, { setup, search, cursor })}>Next page</Link>}</nav>;
   const empty = (message: string) => realm === "jobs" ? <DirectoryEmpty>{message}</DirectoryEmpty> : <p>{message}</p>;
   if (isStaff) {
     const appointmentId = field("appointmentId");
@@ -92,11 +95,22 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
         : empty("No matching staff appointments.")}
       {nextPage(data.next)}</section>;
   }
-  const data = await service.list(userId, { ...scope, search, after });
+  const data = await service.list(userId, { ...scope, search, after, setup });
+  const columns = ["Name", "Participant ID", "Registration date (UTC)"];
+  if (data.canReadSetup) columns.push("Profile setup");
   return <section className="nj-workspace nj-admin-directory"><h1>Registered participants</h1>
-    {realm === "jobs" && <p>Find a participant to review their account, consent and onboarding progress.</p>}
-    {searchForm}{data.records.length ? <DirectoryTable realm={realm} label="Registered participants" className="nj-table" columns={["Name", "Participant ID", "Registration date (UTC)"]}
-      rows={data.records.map(row => ({ key: row.id, sortValues: [row.name, row.niceJobsId ?? "Pending", row.registeredAt], cells: [<Link key={row.id} href={href(view, { participantId: row.id, search, cursor: after })}>{row.name}</Link>,
-        row.niceJobsId ?? "Pending", day(row.registeredAt)] }))}/> : empty("No matching registrations.")}
+    {realm === "jobs" && <p>{setup ? "Participants who registered and still need to submit their About You profile." : "Find a participant to review their account, consent and onboarding progress."}</p>}
+    {data.canReadSetup && <nav className="nj-tabs" aria-label="Filter by profile setup">
+      <Link href={href(view, { search })} aria-current={!setup ? "page" : undefined}>All registrations</Link>
+      <Link href={href(view, { setup: "incomplete", search })} aria-current={setup ? "page" : undefined}>Incomplete profiles</Link>
+    </nav>}
+    {searchForm}{data.records.length ? <DirectoryTable realm={realm} label={setup ? "Incomplete profiles" : "Registered participants"} className="nj-table" columns={columns}
+      rows={data.records.map(row => {
+        const status = row.profileComplete === null ? [] : [row.profileComplete ? "Complete" : "Incomplete"];
+        return { key: row.id, sortValues: [row.name, row.niceJobsId ?? "Pending", row.registeredAt, ...status], cells: [
+          <Link key={row.id} href={href(view, { participantId: row.id, setup, search, cursor: after })}>{row.name}</Link>,
+          row.niceJobsId ?? "Pending", day(row.registeredAt), ...status,
+        ] };
+      })}/> : empty(setup ? (search ? "No incomplete profiles match your search." : "No incomplete profiles found.") : "No matching registrations.")}
     {nextPage(data.next)}</section>;
 }

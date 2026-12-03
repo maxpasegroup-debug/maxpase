@@ -10,11 +10,11 @@ export function Feedback({ children, tone = "primary", toast = false, className 
   const text = toast && typeof children === "string" ? children : "";
   const previous = useRef("");
   useEffect(() => {
-    if (text && text !== previous.current) addToast({ title: text, color: tone, timeout: 6000 });
+    if (text && text !== previous.current) addToast({ title: text, color: tone, classNames: { title: "nj-feedback-text" }, timeout: 6000 });
     previous.current = text;
   }, [text, tone]);
   const alert = <Alert role={tone === "danger" ? "alert" : "status"} color={tone} variant="flat"
-    className={className} description={children} />;
+    className={className} classNames={{ description: "nj-feedback-text" }} description={children} />;
   return text ? <noscript>{alert}</noscript> : alert;
 }
 

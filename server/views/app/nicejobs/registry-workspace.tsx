@@ -4,7 +4,6 @@ import { Link } from "@client/components/ui/navigation";
 import type { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
 
 type CompanyData = Awaited<ReturnType<typeof niceJobsControlPanel.companyRegistry>>;
-type ProductData = Awaited<ReturnType<typeof niceJobsControlPanel.productRegistry>>;
 
 function brandFields(brand?: CompanyData["brands"][number]): RegistryField[] {
   return [
@@ -46,21 +45,5 @@ export function CompanyRegistry({ data, realm, divisionId, productsHref, setupHr
       {productsHref && <Link href={productsHref}>View products and programmes</Link>}
       {setupHref && <Link href={setupHref}>Review launch job requirements</Link>}
     </nav>}
-  </section>;
-}
-
-export function ProductRegistry({ data, companiesHref, setupHref }: { data: ProductData; companiesHref?: string; setupHref?: string }) {
-  return <section className="nj-workspace">
-    <h1>Products and programmes</h1>
-    <h2>Products and services</h2>
-    {data.products.length
-      ? <ul>{data.products.map(p => <li key={p.id}><strong>{p.name}</strong> · {p.division?.name} · {p.type} · {p.lifecycle}</li>)}</ul>
-      : <p>No products are visible in this scope.</p>}
-    <h2>Programmes</h2>
-    {data.programmes === null ? <p>Your role needs programme read access to view these records.</p>
-      : data.programmes.length ? <ul>{data.programmes.map(p => <li key={p.id}><strong>{p.name}</strong> · {p.status}</li>)}</ul>
-      : <p>No programmes are recorded in this scope.</p>}
-    {companiesHref && <p><Link href={companiesHref}>View company and brand registry</Link></p>}
-    {setupHref && <p><Link href={setupHref}>Set up launch jobs</Link></p>}
   </section>;
 }

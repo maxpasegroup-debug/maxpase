@@ -10,7 +10,7 @@
 .continue { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; padding: 11px 18px; border: 0; border-radius: 6px; color: white; background: var(--nj-button); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
 .continue:hover { background: #49298f; }
 .continue:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
-.error { margin: 0; padding: 10px 12px; border-left: 3px solid #dc5968; color: #822b47; background: #fbeaf0; font-size: 12px; line-height: 1.45; }
-@media (min-width: 340px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.error { margin: 0; padding: 10px 12px; border-left: 3px solid #dc5968; color: var(--nj-danger-ink); background: var(--nj-danger-surface); font-size: 12px; line-height: 1.45; }
+@media (min-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 541px) { .grid { gap: 11px; } .card { padding: 14px; } .card p { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) { .continue { transition: none; } }

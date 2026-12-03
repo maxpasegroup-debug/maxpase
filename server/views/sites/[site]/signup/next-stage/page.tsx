@@ -16,7 +16,7 @@ export default async function MonthlyEarningTargetPage({ params }: { params: Pro
   if (!progress.aboutYou) redirect(`${paths.signup}/about-you`);
   if (!progress.ecosystemCompletedAt) redirect(`${paths.signup}/next`);
   const account = await accountPreferences.account(session.userId);
-  return <JobsAuthShell paths={paths} mode="signup" eyebrow="YOUR PROFILE | STEP 3" title="What is your monthly earning target?" description="Tell us how much you would like to earn through NICEJOBS opportunities.">
+  return <JobsAuthShell sidebar="none" paths={paths} mode="signup" eyebrow="YOUR PROFILE / STEP 3" title="Set your earning goal" description="Choose a monthly target and the time you can give it each day.">
     <MonthlyTargetForm initial={account.target} reason={account.journey.preferences?.reason} minutes={account.journey.preferences?.minutes ?? account.journey.applicant?.minutes} mode="ONBOARDING"/>
   </JobsAuthShell>;
 }

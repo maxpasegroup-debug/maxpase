@@ -24,5 +24,7 @@ prisma/dev.db
 
 # Locally generated project documentation and PDF exports
 /output/nicejobs-documentation/
+/output/admin-theme-previews/
+/output/admin-chart-ideas/
 /output/pdf/*.pdf
 !/output/pdf/nicejobs-functional-test-report.pdf

@@ -26,7 +26,7 @@ export default async function OpportunityEcosystem({ params, searchParams }: { p
   const progress = await candidateAboutYou.readOnboardingProgress(session.userId);
   if (!progress.aboutYou) redirect(`${paths.signup}/about-you`);
   const query = await searchParams;
-  return <JobsAuthShell paths={paths} mode="signup" eyebrow="NICEJOBS" title="Find your opportunity" description="NICEJOBS is operated by AIRA Skill City Private Limited. These are the two in-house roles in the initial programme.">
+  return <JobsAuthShell sidebar="none" paths={paths} mode="signup" eyebrow="NICEJOBS" title="Find your opportunity" description="NICEJOBS is operated by AIRA Skill City Private Limited. These are the two in-house roles in the initial programme.">
     <section className={styles.content} aria-label="Launch roles">
       <div className={styles.grid}>{launchRoles.map(role => <Card as="article" className={styles.card} key={role.title}><CardBody><Building2 size={18} aria-hidden="true"/><h2>{role.title}</h2><p>{role.description}</p></CardBody></Card>)}</div>
       <p className={styles.supporting}>Registration and application are free. Apply when your chosen role opens for applications.</p>

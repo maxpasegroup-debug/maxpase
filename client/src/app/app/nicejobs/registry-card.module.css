@@ -36,7 +36,7 @@
   color: var(--nj-ink, #182037); background: var(--nj-surface, white);
 }
 .secondary:hover { color: var(--nj-primary, #3949c7); background: var(--nj-paper, #f7f8fa); }
-.save { color: white; border-color: transparent; background: var(--nj-button, #4456e6); }
+.save { color: var(--nj-button-ink, white); border-color: transparent; background: var(--nj-button, #4456e6); }
 .save:hover { background: var(--nj-button-hover, #3344bf); }
 .links { margin-top: 1.35rem; gap: .65rem 1.2rem; font-size: .9rem; }
 @media (max-width: 38rem) {

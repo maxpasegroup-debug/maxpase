@@ -116,7 +116,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   padding-inline: 1rem;
-  color: white;
+  color: var(--nj-button-ink, white);
   background: var(--nj-button);
 }
 

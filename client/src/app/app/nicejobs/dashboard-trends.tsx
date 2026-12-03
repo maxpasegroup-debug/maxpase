@@ -1,9 +1,6 @@
-import { CalendarDays, ChevronDown } from "lucide-react";
-import { Form } from "@client/components/ui/form";
-import { TextField } from "@client/components/ui/form-fields";
-import { HiddenField } from "@client/components/ui/hidden-field";
-import { Anchor } from "@client/components/ui/navigation";
-import { Button, Card } from "@client/components/ui/primitives";
+import { ChevronDown } from "lucide-react";
+import { Card } from "@client/components/ui/primitives";
+import { TrendDateControl } from "./trend-date-control";
 import type { workforceCommandCenter } from "@server/services/nicejobs/command-center";
 import styles from "./dashboard-trends.module.css";
 
@@ -31,27 +28,10 @@ export function DashboardTrends({ registration, admissions, additionalRange, tod
   const period = trendRangeLabel(range.from, range.to);
   return <Card as="section" shadow="none" id="dashboard-trends" className={styles.panel} aria-labelledby="dashboard-trends-title">
     <header className={styles.heading}>
-      <div><h2 id="dashboard-trends-title">Dashboard trends</h2><p>{period} · {range.interval} · UTC</p></div>
-      <details className={styles.dateControl} open={range.error ? true : undefined}>
-        <summary><CalendarDays size={15} aria-hidden="true"/> Date range <ChevronDown size={13} aria-hidden="true"/></summary>
-        <nav className={styles.datePresets} aria-label="Common trend periods">{[7, 30].map(days => {
-          const url = new URL(resetHref, "https://nicejobs.local");
-          const from = new Date(Date.parse(today) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-          url.searchParams.set("registrationFrom", from);
-          url.searchParams.set("registrationTo", today);
-          return <Anchor key={days} href={url.pathname + url.search + "#dashboard-trends"} aria-current={range.from === from && range.to === today ? "true" : undefined}>Last {days} days</Anchor>;
-        })}</nav>
-        <Form action={base + "#dashboard-trends"} method="get" className={styles.filters} aria-label="Trend date range">
-          <HiddenField name="view" value="office-admin" /><HiddenField name="companyId" value={companyId} />
-          {divisionId && <HiddenField name="divisionId" value={divisionId} />}
-          {opportunity && <HiddenField name="opportunity" value={opportunity} />}
-          <TextField label="Start date" name="registrationFrom" type="date" defaultValue={range.from} max={today} isRequired />
-          <TextField label="End date" name="registrationTo" type="date" defaultValue={range.to} max={today} isRequired />
-          <Button type="submit" color="primary">Apply dates</Button>
-          {hasFilter && <Anchor href={resetHref + "#dashboard-trends"}>Reset to this month</Anchor>}
-        </Form>
-      </details>
+      <div><h2 id="dashboard-trends-title">Dashboard trends</h2><p>{range.interval} · UTC</p></div>
     </header>
+    <TrendDateControl key={[range.from, range.to, range.error].join("/")} from={range.from} to={range.to} today={today} invalid={Boolean(range.error)}
+      hasFilter={hasFilter} base={base} resetHref={resetHref} companyId={companyId} divisionId={divisionId} opportunity={opportunity}/>
     {range.error && <p className={styles.error} role="alert">{range.error} Showing this month.</p>}
     {plottedRange && <DashboardTrendChart series={series} range={plottedRange} period={period}/>}
     <div className={styles.tables}>

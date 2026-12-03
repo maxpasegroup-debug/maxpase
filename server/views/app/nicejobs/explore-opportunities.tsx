@@ -1,4 +1,5 @@
 import { HiddenField } from "@client/components/ui/hidden-field";
+import { Image } from "@client/components/ui/media";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { TextField } from "@client/components/ui/form-fields";
@@ -6,7 +7,7 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { Button } from "@client/components/ui/primitives";
 import { OpportunitiesSkeleton } from "@client/components/ui/loading-skeleton";
 import { Link } from "@client/components/ui/navigation";
-import { ArrowRight, BriefcaseBusiness, Search } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, GraduationCap, Search, Users } from "lucide-react";
 import { ZodError } from "zod";
 import { AccessError } from "@server/services/authorization/engine";
 import { applicationService } from "@server/services/nicejobs/applications";
@@ -34,8 +35,18 @@ function ExploreState({ title, message, href, label }: { title: string; message:
   return <Feedback className={styles.state}><BriefcaseBusiness size={24} aria-hidden="true" /><h2>{title}</h2><p>{message}</p>{href && <Link href={href}>{label ?? "Try again"}<ArrowRight size={17} aria-hidden="true" /></Link>}</Feedback>;
 }
 
+function ExploreHeading() {
+  return <header className={styles.heading}>
+    <div className={styles.heroArt}><Image src="/images/nicejobs-guided-practice.webp" alt="" fill loading="eager" sizes="(max-width: 850px) 48vw, 480px" /></div>
+    <div className={styles.intro}>
+      <h1>Explore Opportunities</h1>
+      <p>Find a role that fits your interests. Review its requirements and terms before you apply.</p>
+    </div>
+  </header>;
+}
+
 export function ExploreLoading() {
-  return <div className={styles.explore}><header className={styles.heading}><p className={styles.kicker}>NICE JOBS</p><h1>Explore Opportunities</h1></header><OpportunitiesSkeleton label="Loading opportunities..." /></div>;
+  return <div className={styles.explore}><ExploreHeading /><OpportunitiesSkeleton label="Loading opportunities..." /></div>;
 }
 
 export async function ExploreOpportunities({ userId, base, query }: { userId: string; base: string; query: Query }) {
@@ -43,7 +54,7 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
   const divisionId = queryValue(query, "divisionId");
   const after = queryValue(query, "cursor");
   const versionId = queryValue(query, "versionId");
-  const heading = <header className={styles.heading}><p className={styles.kicker}>NICE JOBS</p><h1>Explore Opportunities</h1><p>See jobs that are open now. Read the work and terms before deciding what fits you.</p></header>;
+  const heading = <ExploreHeading />;
 
   if (versionId) redirect(base + "?view=opportunity-details&versionId=" + encodeURIComponent(versionId));
   try {
@@ -58,17 +69,67 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
       ]);
       const app = applications.data?.records[0], assignment = assignments.data?.find(a => a.versionId === job.id);
       const enrolled = app?.status === "OFFER_ACCEPTED" ? await dashboardRead(() => onboardingService.enrollment(userId,app.reference)) : null;
-      return [job.id,[
-        eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : "Open for applications",
-        enrolled?.data ? "Training · " + enrolled.data.status.replaceAll("_"," ").toLowerCase() : enrolled?.status === "UNAVAILABLE" ? "Training unavailable" : "Training awaiting enrollment",
-        assignment ? "Active assignment" : assignments.status === "UNAVAILABLE" ? "Assignment status unavailable" : app ? app.status.replaceAll("_"," ").toLowerCase() : applications.status === "UNAVAILABLE" ? "Application status unavailable" : "No application",
-        job.disclosure?.incentives ? "Incentive terms published" : "See compensation terms"
-      ]] as const;
+      const training = enrolled?.data?.status.replaceAll("_", " ").toLowerCase();
+      const incentives = job.disclosure?.incentives;
+      return [job.id, {
+        eligibility: eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : "Open for applications",
+        available: !eligibility || eligibility.data?.eligible === true,
+        application: assignment ? "Active assignment" : assignments.status === "UNAVAILABLE" ? "Assignment status unavailable" : app ? app.status.replaceAll("_", " ").toLowerCase() : applications.status === "UNAVAILABLE" ? "Unavailable" : "No application",
+        training: training || (applications.status === "UNAVAILABLE" || enrolled?.status === "UNAVAILABLE" ? "Unavailable" : app?.status === "OFFER_ACCEPTED" ? "Awaiting enrollment" : "After offer acceptance"),
+        incentives: incentives && incentives !== "Pending confirmation" && incentives !== "Not applicable" ? "Terms published" : incentives || "See compensation terms",
+      }] as const;
     })));
     const values = { search, divisionId };
-    return <div className={styles.explore}>{heading}<Form action={base} method="get" role="search" className={styles.filters}><HiddenField name="view" value="opportunities" /><TextField startContent={<Search size={18} aria-hidden="true" />} name="search" type="search" maxLength={120} defaultValue={search} placeholder="Job title" label="Search job titles" /><ChoiceField name="divisionId" defaultValue={divisionId} label="Area"
-      options={[{ value: "", label: "All areas" }, ...options.divisions.map(division => ({ value: division.id, label: division.name }))]} /><Button type="submit">Show jobs</Button>{(search || divisionId) && <Link className={styles.clear} href={exploreHref(base, {})}>Clear</Link>}</Form>
-      {page.records.length ? <div className={styles.list}>{[...page.records].sort((a, b) => Number(b.code === "JOB-001") - Number(a.code === "JOB-001")).map(job => <article className={styles.job} key={job.id}><div><p className={styles.kicker}>OPEN JOB</p><h2>{job.title}</h2><p className={styles.employer}>{job.disclosure?.legalEmployer ?? job.company}</p><p className={styles.summary}>{job.description}</p><div className={styles.tags}>{statuses.get(job.id)?.map(label=><span key={label}>{label}</span>)}</div></div><Link href={base+"?view=opportunity-details&versionId="+encodeURIComponent(job.id)} aria-label={`View details for ${job.title}`}>View details <ArrowRight size={17} aria-hidden="true" /></Link></article>)}</div> : <ExploreState title={page.nextCursor ? "No jobs on this page" : search || divisionId ? "No matching jobs" : "No jobs are open right now"} message={page.nextCursor ? "Other published jobs may be on the next page." : search || divisionId ? "Try another job title or area." : "Approved jobs will appear here when applications open."} href={search || divisionId ? exploreHref(base, {}) : undefined} label="Show all jobs" />}
+    return <div className={styles.explore}>
+      {heading}
+      <Form action={base} method="get" role="search" className={styles.filters} key={JSON.stringify(values)}>
+        <HiddenField name="view" value="opportunities" />
+        <div className={styles.field}>
+          <label htmlFor="opportunity-search">Search job titles</label>
+          <TextField id="opportunity-search" startContent={<Search size={17} aria-hidden="true" />}
+            name="search" type="search" maxLength={120} defaultValue={search} placeholder="Search by title" aria-label="Search job titles" />
+        </div>
+        <div className={styles.field}>
+          <span>Area</span>
+          <ChoiceField name="divisionId" defaultValue={divisionId} aria-label="Area"
+            options={[{ value: "", label: "All areas" }, ...options.divisions.map(division => ({ value: division.id, label: division.name }))]} />
+        </div>
+        <div className={styles.filterActions}>
+          <Button type="submit" color="primary">Show jobs</Button>
+          {(search || divisionId) && <Link className={styles.clear} href={exploreHref(base, {})}>Clear filters</Link>}
+        </div>
+      </Form>
+      {page.records.length ? <section aria-labelledby="published-roles">
+        <div className={styles.sectionHeading}>
+          <h2 id="published-roles">{search || divisionId ? "Matching roles" : "Published roles"}</h2>
+          <span>{after || page.nextCursor ? `${page.records.length} on this page` : page.records.length}</span>
+        </div>
+        <div className={styles.list}>
+          {[...page.records].sort((a, b) => Number(b.code === "JOB-001") - Number(a.code === "JOB-001")).map(job => {
+            const status = statuses.get(job.id)!;
+            const employer = job.disclosure?.legalEmployer ?? job.company;
+            const brand = job.disclosure?.brand || employer;
+            const Icon = job.code === "JOB-001" ? GraduationCap : job.code === "JOB-DCM" ? Users : BriefcaseBusiness;
+            return <article className={styles.job} key={job.id}>
+              <div className={styles.cardTop}>
+                <div className={styles.brand}><span className={styles.brandIcon}><Icon size={19} aria-hidden="true" /></span>{brand}</div>
+                <span className={styles.eligibility} data-available={status.available}>{status.eligibility}</span>
+              </div>
+              <h3>{job.title}</h3>
+              {job.description && <p className={styles.summary}>{job.description}</p>}
+              <dl className={styles.facts}>
+                {brand !== employer && <div><dt>Employer</dt><dd>{employer}</dd></div>}
+                <div><dt>Application</dt><dd>{status.application}</dd></div>
+                <div><dt>Training</dt><dd>{status.training}</dd></div>
+                <div><dt>Incentives</dt><dd>{status.incentives}</dd></div>
+              </dl>
+              <Link className={styles.details} href={base+"?view=opportunity-details&versionId="+encodeURIComponent(job.id)} aria-label={`View details for ${job.title}`}>
+                View details <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </article>;
+          })}
+        </div>
+      </section> : <ExploreState title={page.nextCursor ? "No jobs on this page" : search || divisionId ? "No matching jobs" : "No jobs are open right now"} message={page.nextCursor ? "Other published jobs may be on the next page." : search || divisionId ? "Try another job title or area." : "Approved jobs will appear here when applications open."} href={search || divisionId ? exploreHref(base, {}) : undefined} label="Show all jobs" />}
       {page.nextCursor && <Link className={styles.more} href={exploreHref(base, { ...values, cursor: page.nextCursor })}>Next page <ArrowRight size={17} aria-hidden="true" /></Link>}
     </div>;
   } catch (error) {

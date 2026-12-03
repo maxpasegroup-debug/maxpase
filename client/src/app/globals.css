@@ -1438,9 +1438,12 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+/* Link defaults must yield to component foreground and decoration utilities. */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 button,
@@ -1533,7 +1536,7 @@ input {
   border-radius: 6px;
   padding: 0 16px;
   background: var(--accent);
-  color: #fff;
+  color: var(--nj-button-ink, #fff);
   cursor: pointer;
   font-weight: 700;
 }
@@ -7314,8 +7317,8 @@ progress {
   font-weight: 550;
 }
 .nj-participant-nav a[aria-current="page"] {
-  background: #edf7f3;
-  color: var(--aira-deep-burgundy);
+  background: var(--nj-tint);
+  color: var(--nj-primary);
   border-bottom: 3px solid var(--aira-burgundy);
 }
 .nj-workspace :focus-visible {
@@ -7359,8 +7362,8 @@ progress {
   color: var(--aira-burgundy);
 }
 .nj-boss-groups a[aria-current="page"] {
-  color: var(--aira-deep-burgundy);
-  background: #edf7f3;
+  color: var(--nj-primary);
+  background: var(--nj-tint);
   border-bottom: 3px solid var(--aira-burgundy);
   font-weight: 650;
 }
@@ -7462,10 +7465,6 @@ progress {
 .nj-dashboard *::after {
   box-sizing: border-box;
 }
-.nj-dashboard a {
-  text-decoration: none;
-  color: inherit;
-}
 .nj-dashboard h1,
 .nj-dashboard h2,
 .nj-dashboard h3,
@@ -7497,7 +7496,8 @@ progress {
   left: 16px;
   top: -100px;
   z-index: 100;
-  background: white;
+  background: var(--nj-surface);
+  color: var(--nj-primary);
   padding: 12px;
 }
 .nj-dashboard-skip:focus {
@@ -7555,8 +7555,8 @@ progress {
   padding-top: 22px;
 }
 .nj-dashboard nav a[aria-current="page"] {
-  color: var(--aira-burgundy);
-  background: #e9f5ee;
+  color: var(--nj-primary);
+  background: var(--nj-tint);
   font-weight: 650;
 }
 .nj-dashboard-sidebar nav a[aria-current="page"] {
@@ -7652,7 +7652,7 @@ progress {
   position: absolute;
   right: 0;
   top: 0;
-  background: var(--aira-burgundy);
+  background: var(--nj-button);
   color: white;
   font-size: 10px;
   padding: 1px 4px;
@@ -7759,7 +7759,7 @@ progress {
   padding-block: 8px 12px;
 }
 .nj-dashboard-welcome h1 span {
-  color: var(--aira-light-gold);
+  color: var(--nj-lime);
 }
 .nj-dashboard-actions {
   display: grid;
@@ -7938,7 +7938,8 @@ progress {
   padding: 16px;
   border: 1px solid #dce5e0;
   border-radius: 8px;
-  background: #fff;
+  background: var(--nj-surface);
+  color: var(--nj-ink);
   min-width: 0;
 }
 .nj-dashboard-opportunities article .nj-dashboard-button {
@@ -8332,7 +8333,8 @@ progress {
   margin: 18px 0;
   border: 1px solid #ddd5c7;
   border-radius: 12px;
-  background: #fffdfa;
+  background: var(--nj-surface);
+  color: var(--nj-ink);
 }
 .nj-intro-status-list h2 {
   margin-top: 0 !important;
@@ -8346,7 +8348,7 @@ progress {
   border-top: 1px solid #eee8de;
 }
 .nj-intro-status-list code {
-  color: #635c54;
+  color: var(--nj-muted);
 }
 .nj-intro-select {
   display: grid;
@@ -9233,7 +9235,7 @@ a.nj-director-metric:hover {
   font-size: 11px;
 }
 .nj-director-shell :focus-visible {
-  outline: 3px solid #754be4;
+  outline: 3px solid var(--nj-focus);
   outline-offset: 3px;
 }
 .nj-director-shell .nj-boss-skip {
@@ -9243,8 +9245,8 @@ a.nj-director-metric:hover {
   left: 12px;
   padding: 10px 14px;
   border-radius: 8px;
-  color: white;
-  background: #5632c5;
+  color: var(--nj-button-ink);
+  background: var(--nj-button);
 }
 .nj-director-shell .nj-boss-skip:focus {
   top: 10px;
@@ -9497,12 +9499,12 @@ a.nj-director-metric:hover {
   min-height: 44px;
   border: 1px solid #c5d2cb;
   border-radius: 4px;
-  color: var(--aira-deep-burgundy);
-  background: #f4f8f5;
+  color: var(--nj-ink);
+  background: var(--nj-paper);
 }
 .nj-curriculum-days button[aria-pressed="true"] {
-  color: #fff;
-  background: var(--aira-burgundy);
+  color: var(--nj-button-ink, #fff);
+  background: var(--nj-button);
 }
 .nj-curriculum-day {
   border-top: 1px solid #d9e1dd;

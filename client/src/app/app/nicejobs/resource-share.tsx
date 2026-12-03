@@ -3,6 +3,7 @@ import { Anchor } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
 import { Button } from "@client/components/ui/primitives";
 import { useState } from "react";
+import styles from "./resource-library.module.css";
 import { Copy, Download, Mail, Share2 } from "lucide-react";
 
 export function ResourceShare({ material, label = "Approved customer material" }: { material: { title: string; text: string; url: string | null }; label?:string }) {
@@ -29,11 +30,15 @@ export function ResourceShare({ material, label = "Approved customer material" }
     const link=document.createElement("a");link.href=url;link.download=(material.title.replace(/[^\p{L}\p{N} -]/gu,"").trim()||"resource")+".txt";
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
-  return <section aria-label={label}><h3>{label}</h3><div className="nj-share-actions">
-    <Button type="button" isDisabled={pending} onPress={()=>run("share")}><Share2 size={16}/>Share</Button>
-    {material.text && <Button type="button" isDisabled={pending} onPress={()=>run("copy")}><Copy size={16}/>Copy message</Button>}
-    {material.url && <Button type="button" isDisabled={pending} onPress={()=>run("link")}><Copy size={16}/>Copy link</Button>}
-    {material.text && <Button type="button" onPress={download}><Download size={16}/>Download text</Button>}
-    <Anchor href={`mailto:?subject=${encodeURIComponent(material.title)}&body=${encodeURIComponent(body)}`}><Mail size={16}/>Email</Anchor>
-  </div>{status && <Feedback toast>{status}</Feedback>}</section>;
+  return <section className={styles.shareBox} aria-label={label}>
+    <h3><Share2 size={17} aria-hidden="true"/>{label}</h3>
+    <div className={styles.shareActions}>
+      {material.url && <Button type="button" className={styles.copy} isDisabled={pending} onPress={()=>run("link")}><Copy size={16}/>Copy link</Button>}
+      {material.text && <Button type="button" className={material.url ? undefined : styles.copy} isDisabled={pending} onPress={()=>run("copy")}><Copy size={16}/>Copy message</Button>}
+      <Button type="button" isDisabled={pending} onPress={()=>run("share")}><Share2 size={16}/>Share</Button>
+      <Anchor href={`mailto:?subject=${encodeURIComponent(material.title)}&body=${encodeURIComponent(body)}`}><Mail size={16}/>Email</Anchor>
+      {material.text && <Button type="button" onPress={download}><Download size={16}/>Download text</Button>}
+    </div>
+    {status && <Feedback toast>{status}</Feedback>}
+  </section>;
 }

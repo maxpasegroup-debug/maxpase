@@ -27,8 +27,8 @@ npm --prefix server run build
 npm --prefix server start
 ```
 
-The dedicated Railway service deploys the `development` branch. Set `APP_ORIGIN` to its exact public HTTPS origin so the generated Railway hostname accepts sign-ins and email links open on the same deployment.
+Select the intended repository and release branch when connecting the Railway service. Set `APP_ORIGIN` to its exact public HTTPS origin so the generated Railway hostname accepts sign-ins and email links open on the same deployment.
 
-The service runs `npm --prefix server run db:setup && npm --prefix server run seed` before starting each release against its dedicated PostgreSQL database. The seed creates the product record required by readiness on a fresh installation.
+[railway.json](railway.json) configures the pre-deploy command to apply pending migrations and seed the foundation records against the service's PostgreSQL database. The seed creates the product record required by readiness on a fresh installation.
 
 The production server listens on `PORT`, which defaults to `3001`. Railway checks `/api/ready` before routing traffic to a new release. It checks PostgreSQL, authentication settings, and the configured private bucket. For a launch with private files temporarily unavailable, see the [R2 setup options](client/README.md#database-and-private-file-storage). The image includes Chromium and Noto fonts for offer PDFs and runs the web server as the `node` user.

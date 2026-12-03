@@ -5,12 +5,23 @@
 .option:hover { border-color: var(--nj-focus); background: var(--nj-tint); }
 .option[data-selected="true"] { border-color: var(--nj-primary); background: var(--nj-tint); box-shadow: inset 0 0 0 1px var(--nj-primary); }
 .option:has(input:focus-visible) { outline: 3px solid var(--nj-primary); outline-offset: 3px; }
+.consent {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px;
+  color: var(--nj-ink); font-size: .9375rem; line-height: 1.6;
+}
+.consent input {
+  appearance: auto; width: 18px; height: 18px; margin: 3px 0 0; padding: 0;
+  accent-color: var(--nj-button); cursor: pointer;
+}
+.consent label { display: inline; color: inherit; font: inherit; cursor: pointer; }
+.consent a { display: inline; color: var(--nj-primary); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.consent :is(input, a):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .continue { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 12px 18px; border: 0; border-radius: 12px; color: white; background: var(--nj-button); font: inherit; font-weight: 800; cursor: pointer; }
 .continue:hover:not(:disabled) { background: var(--nj-button-hover); }
-.continue:disabled { opacity: .55; cursor: not-allowed; }
+.continue:disabled { color: var(--nj-muted); background: var(--nj-canvas); opacity: 1; cursor: not-allowed; }
 .continue:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
-.error, .success { margin: 0; padding: 12px 14px; border-radius: 6px; color: #822b47; background: #fbeaf0; line-height: 1.5; }
-.success { color: #275b44; background: #edf6ef; }
+.error, .success { margin: 0; padding: 12px 14px; border-radius: 6px; color: var(--nj-danger-ink); background: var(--nj-danger-surface); line-height: 1.5; }
+.success { color: var(--nj-success-ink); background: var(--nj-success-surface); }
 @media (min-width: 540px) { .options { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (prefers-reduced-motion: reduce) { .option { transition: none; } }
 

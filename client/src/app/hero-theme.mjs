@@ -4,6 +4,7 @@ export default heroui({
   defaultTheme: "light",
   themes: {
     light: {
+      layout: { hoverOpacity: ".9" },
       colors: {
         background: "#f8fafc",
         foreground: "#222f3c",

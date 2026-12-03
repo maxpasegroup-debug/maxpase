@@ -60,7 +60,6 @@ function RailGroup({ label, entries, Icon, selectedView, currentLocation, theme 
 }
 
 export function DirectorWorkspaceShell({ children, groups, activeView, base, homeHref, accountName = "Account", accountEmail, accountRole, company, division, query, hasUnreadNotifications }: Props) {
-  useWorkspaceAppearanceControls();
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -79,6 +78,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   const notifications = entries.find(entry => entry.view === "admin-notifications");
   const registry = entries.find(entry => entry.view === "founder-companies");
   const theme: Theme = dark ? "dark" : "light";
+  useWorkspaceAppearanceControls(theme);
 
   useEffect(() => {
     try {

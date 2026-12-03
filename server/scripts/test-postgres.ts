@@ -88,6 +88,33 @@ async function main() {
     await assert.rejects(employeeService.workforce(director.id, { divisionId: otherDivision.id }), /Workforce scope unavailable/);
     assert.deepEqual((await niceJobsControlPanel.productRegistry(director.id)).programmes?.map(p => p.name), [career.name + " programme"]);
 
+    const { updateProgrammeVacancy, publicProgrammeVacancies } = await import("@server/services/nicejobs/programme-vacancies");
+    const programme = await prisma.program.findFirstOrThrow({ where: { organizationId: career.id, slug: career.slug } });
+    const target = { programmeId: programme.id, divisionId: career.id };
+    const setCount = (count: string, expected: string) => updateProgrammeVacancy(director.id, { ...target, count, expected });
+    await assert.rejects(setCount("7", ""), /Programme unavailable/);
+    const publisher = await prisma.permission.findUniqueOrThrow({ where: { key: "nicejobs.job.publish" } });
+    const publicationGrant = await prisma.rolePermission.create({ data: { roleId: role.id, permissionId: publisher.id } });
+    await assert.rejects(updateProgrammeVacancy(director.id, { ...target, divisionId: otherDivision.id, count: "7", expected: "" }), /Programme unavailable/);
+    const otherProgramme = await prisma.program.findFirstOrThrow({ where: { slug: otherDivision.slug } });
+    await assert.rejects(updateProgrammeVacancy(director.id, { ...target, programmeId: otherProgramme.id, count: "7", expected: "" }), /Programme unavailable/);
+    await assert.rejects(setCount("-1", ""));
+    await assert.rejects(setCount("1.5", ""));
+    await setCount("7", "");
+    assert.deepEqual(await publicProgrammeVacancies(), []); // Draft programmes stay private.
+    const activeProgramme = await prisma.program.update({ where: { id: programme.id }, data: { status: "ACTIVE" } });
+    assert.deepEqual(await publicProgrammeVacancies(), [{ programme: { id: programme.id, name: programme.name }, count: 7 }]);
+    await assert.rejects(setCount("4", ""), /has changed/);
+    await setCount("0", "7");
+    assert.equal((await publicProgrammeVacancies())[0].count, 0);
+    assert.equal((await niceJobsControlPanel.productRegistry(director.id)).programmes?.[0].vacancyCount, 0);
+    await setCount("", "0");
+    assert.deepEqual(await publicProgrammeVacancies(), []);
+    const afterVacancies = await prisma.program.findUniqueOrThrow({ where: { id: programme.id } });
+    assert.equal(afterVacancies.updatedAt.getTime(), activeProgramme.updatedAt.getTime());
+    assert.equal(afterVacancies.capacity, activeProgramme.capacity);
+    await prisma.rolePermission.deleteMany({ where: { roleId: publicationGrant.roleId, permissionId: publicationGrant.permissionId } });
+
     const { applicantAccess } = await import("@server/services/nicejobs/applicant-access");
     const { createJobsEmailAuth } = await import("@server/services/auth/jobs-email-auth");
     const { jobsRegistrationPin } = await import("@server/services/auth/jobs-pin-activation");
@@ -311,7 +338,7 @@ async function main() {
       });
       const created = await signup({}, "application/json");
       assert.equal(created.status, 200);
-      assert.equal((await created.json()).destination, "/sites/jobs/signup/complete");
+      assert.equal((await created.json()).destination, "/sites/jobs/signup/introduction");
       const welcomeCookie = created.headers.getSetCookie().find(value => value.startsWith("nice_jobs_session="));
       assert.ok(welcomeCookie && /HttpOnly/i.test(welcomeCookie));
       const localUser = await prisma.user.findUniqueOrThrow({ where: { email: localEmail } });
@@ -351,6 +378,16 @@ async function main() {
       assert.equal((await authenticationService.validate(retryToken, config.AUTH_SECRET, "jobs"))?.userId, localUser.id);
       assert.equal(await prisma.user.count({ where: { email: localEmail } }), 1);
       assert.equal(await prisma.membership.count({ where: { personId: localUser.personId! } }), 1);
+      const { participantManagement } = await import("@server/services/nicejobs/participant-management");
+      const incompleteSearch = { divisionId: career.id, setup: "incomplete", search: "Local applicant" };
+      assert.deepEqual((await participantManagement.list(director.id, incompleteSearch)).records.map(row => row.id), [localUser.id]);
+      const countBeforeProfile = await participantManagement.incompleteProfileCount(director.id, { divisionId: career.id });
+      assert.ok(countBeforeProfile !== null && countBeforeProfile > 0);
+      const introResult = await internalForm(forms + "acknowledge-introduction", {
+        method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
+        body: new URLSearchParams()
+      });
+      assert.equal(introResult.headers.get("location"), "/sites/jobs/signup/complete");
       const profileResult = await internalForm(origin + "/api/jobs/forms/about-you/save-about-you", {
         method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
         body: new URLSearchParams({
@@ -362,6 +399,9 @@ async function main() {
       assert.equal(profileResult.headers.get("location"), "/sites/jobs/signup/next");
       const { candidateAboutYou } = await import("@server/services/nicejobs/candidate-about-you");
       assert.equal(await candidateAboutYou.read(localUser.id), "STUDENT");
+      assert.deepEqual((await participantManagement.list(director.id, incompleteSearch)).records, []);
+      assert.equal(await participantManagement.incompleteProfileCount(director.id, { divisionId: career.id }), countBeforeProfile - 1);
+      assert.equal((await participantManagement.detail(director.id, localUser.id)).profileComplete, true);
       process.env.NICEJOBS_DEV_SKIP_EMAIL_OTP = "false";
       assert.equal(await authenticationService.validate(retryToken, config.AUTH_SECRET, "jobs"), null);
       assert.equal(await authenticationService.loginJobsPin({ ...localContact, pin }, secret), null);

@@ -16,5 +16,5 @@
 .form :is(input, textarea)[data-slot="input"] { padding: 0; border: 0; outline-width: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--nj-ink); }
 .form button { justify-self: start; min-height: 44px; padding: 0 22px; border-radius: 99px; background: var(--nj-button); color: white; font-weight: 650; }
 .success { color: var(--nj-primary) !important; }
-.error { color: #b34842 !important; }
+.error { color: var(--nj-danger-ink) !important; }
 @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }

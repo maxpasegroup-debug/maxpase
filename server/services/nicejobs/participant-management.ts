@@ -6,15 +6,18 @@ import { createEmployeeService } from "./employee";
 import { managementDivisionIds } from "./management-scope";
 import { createStaffRoleManagement } from "./staff-role-management";
 import { readAboutYouMetadata } from "./candidate-about-you";
+import { hasApplicantProfile } from "./journey-profile";
 import { createBossService } from "@server/services/group/boss-service";
 import { createNiceJobsDirectorInvite } from "@server/services/auth/nicejobs-director-invite";
 
 const id = z.string().trim().min(1).max(200);
 const scopeInput = z.object({ companyId: id.optional(), divisionId: id.optional() });
 const pageInput = scopeInput.extend({ search: z.string().trim().max(120).default(""), after: id.optional(), limit: z.number().int().min(1).max(100).default(25) }).strict();
+const registrationInput = pageInput.extend({ setup: z.literal("incomplete").optional() });
+const profileBatchSize = 100;
 type Page = z.infer<typeof pageInput>;
 const result = z.object({
-  id: z.string(), personId: z.string(), name: z.string(), niceJobsId: z.string().nullable(), registeredAt: z.string(),
+  id: z.string(), personId: z.string(), name: z.string(), niceJobsId: z.string().nullable(), registeredAt: z.string(), metadata: z.string().nullable(),
 });
 const acceptance = z.object({ termsVersion: z.string().min(1), privacyVersion: z.string().min(1), acceptedAt: z.iso.datetime({ offset: true }) });
 function personFacts(raw: string | null) {
@@ -35,15 +38,16 @@ export function createParticipantManagement(client: PrismaClient = prisma) {
     return { companyId: b.company.id, productId: b.product.id, divisionId, can };
   }
 
-  async function registrations(divisionId: string, q: Page, participantId?: string) {
+  async function registrations(divisionId: string, q: Page, includeMetadata: boolean, asOf: Date, participantId?: string) {
     const rows = await client.$queryRaw`
       SELECT u.id, p.id AS "personId", p."displayName" AS name, p."niceJobsId",
+             ${includeMetadata ? Prisma.sql`p.metadata` : Prisma.sql`NULL::text`} AS metadata,
              to_char(min(e."createdAt") AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "registeredAt"
       FROM "AuditEvent" e
       JOIN "User" u ON u.id = e."entityId"
       JOIN "Person" p ON p.id = u."personId"
       WHERE e."organizationId" = ${divisionId} AND e.action = 'nicejobs.applicant.registered'
-        AND e."entityType" = 'User' AND e.result = 'SUCCESS' AND e."createdAt" <= ${new Date()}
+        AND e."entityType" = 'User' AND e.result = 'SUCCESS' AND e."createdAt" <= ${asOf}
         ${participantId ? Prisma.sql`AND u.id = ${participantId}` : Prisma.empty}
         ${q.after ? Prisma.sql`AND u.id > ${q.after}` : Prisma.empty}
         ${q.search ? Prisma.sql`AND (strpos(lower(p."displayName"), lower(${q.search})) > 0
@@ -52,17 +56,45 @@ export function createParticipantManagement(client: PrismaClient = prisma) {
     return z.array(result).parse(rows);
   }
 
+  async function* directoryPages(divisionId: string, q: z.infer<typeof registrationInput>, canReadSetup: boolean) {
+    const asOf = new Date();
+    let after = q.after;
+    for (;;) {
+      const rows = await registrations(divisionId, { ...q, after }, canReadSetup, asOf);
+      yield rows.flatMap(({ metadata, ...row }) => {
+        const profileComplete = canReadSetup ? hasApplicantProfile(metadata) : null;
+        return q.setup && profileComplete ? [] : [{ ...row, profileComplete }];
+      });
+      if (rows.length <= q.limit) return;
+      after = rows[rows.length - 1].id;
+    }
+  }
+
   async function list(userId: string, raw: unknown = {}) {
-    const q = pageInput.parse(raw), scope = await access(userId, q, "audit.read");
-    const rows = await registrations(scope.divisionId, q);
-    return { records: rows.slice(0, q.limit), next: rows.length > q.limit ? rows[q.limit - 1].id : null };
+    const q = registrationInput.parse(raw), scope = await access(userId, q, "audit.read");
+    const canReadSetup = scope.can("nicejobs.onboarding.read");
+    if (q.setup && !canReadSetup) throw new AccessError("Profile setup unavailable");
+    const records = [];
+    for await (const page of directoryPages(scope.divisionId, { ...q, limit: q.setup ? profileBatchSize : q.limit }, canReadSetup)) {
+      records.push(...page);
+      if (records.length > q.limit) return { records: records.slice(0, q.limit), next: records[q.limit - 1].id, canReadSetup };
+    }
+    return { records, next: null, canReadSetup };
+  }
+
+  async function incompleteProfileCount(userId: string, raw: unknown = {}) {
+    const scope = await access(userId, scopeInput.strict().parse(raw), "audit.read");
+    if (!scope.can("nicejobs.onboarding.read")) return null;
+    let count = 0;
+    for await (const page of directoryPages(scope.divisionId, { setup: "incomplete", search: "", limit: profileBatchSize }, true)) count += page.length;
+    return count;
   }
 
   async function detail(userId: string, participantId: string, raw: unknown = {}) {
     const q = scopeInput.strict().parse(raw), scope = await access(userId, q, "audit.read");
-    const [participant] = await registrations(scope.divisionId, { ...q, search: "", limit: 1 }, id.parse(participantId));
-    if (!participant) throw new AccessError("Registration unavailable");
-    const person = await client.person.findUniqueOrThrow({ where: { id: participant.personId }, select: { metadata: true } });
+    const [row] = await registrations(scope.divisionId, { ...q, search: "", limit: 1 }, true, new Date(), id.parse(participantId));
+    if (!row) throw new AccessError("Registration unavailable");
+    const { metadata, ...participant } = row;
     const [account, enrollments, assignments] = await Promise.all([
       scope.can("user.read") ? client.user.findUnique({ where: { id: participant.id, personId: participant.personId },
         select: { email: true, jobsPhone: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true } }) : null,
@@ -78,7 +110,8 @@ export function createParticipantManagement(client: PrismaClient = prisma) {
         select: { id: true, status: true, version: { select: { title: true } } }, orderBy: { id: "desc" }, take: 11,
       }) : null,
     ]);
-    return { participant, consent: personFacts(person.metadata), account, aboutYou: enrollments === null ? null : readAboutYouMetadata(person.metadata),
+    return { participant, consent: personFacts(metadata), account, aboutYou: enrollments === null ? null : readAboutYouMetadata(metadata),
+      profileComplete: enrollments === null ? null : hasApplicantProfile(metadata),
       enrollments: enrollments?.slice(0, 10) ?? null, moreEnrollments: Boolean(enrollments?.[10]),
       assignments: assignments?.slice(0, 10) ?? null, moreAssignments: Boolean(assignments?.[10]) };
   }
@@ -126,6 +159,6 @@ export function createParticipantManagement(client: PrismaClient = prisma) {
     if (!await mayInvite(userId, scope)) throw new AccessError("Staff invitation unavailable");
     await createNiceJobsDirectorInvite(client).send(userId, { userId: id.parse(targetId) });
   }
-  return { list, detail, staff, invite };
+  return { list, incompleteProfileCount, detail, staff, invite };
 }
 export const participantManagement = createParticipantManagement();

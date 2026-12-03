@@ -2,7 +2,11 @@
 
 import { requestPortal } from "@server/services/portals/request";
 import { readPublicIntroCatalog } from "@server/services/nicejobs/public-catalog";
-import { sendPlayback } from "./submit-form";
+import { sendPlayback, submitForm } from "./submit-form";
+
+export async function acknowledgeWelcomeIntroduction(_state: { error?: string }, form: FormData): Promise<{ error?: string }> {
+  return submitForm("portal/acknowledge-introduction", form);
+}
 
 export async function introductionCatalog() {
   const { paths } = await requestPortal("jobs");

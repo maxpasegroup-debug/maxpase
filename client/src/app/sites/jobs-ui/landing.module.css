@@ -231,15 +231,28 @@
   .workspaceTools { grid-template-columns: 1fr; }
 }
 
+.tutorialPage {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 100svh;
+  padding: clamp(12px, 3vw, 36px);
+  background: var(--nj-canvas);
+}
 .introDialog {
   --accent: var(--nj-primary);
   --ink: var(--nj-ink);
   --muted: var(--nj-muted);
+  width: min(100%, 620px);
+  min-width: 0;
+  border: 1px solid var(--nj-line);
+  border-radius: 20px;
+  background: var(--nj-surface);
   padding: max(20px, env(safe-area-inset-top)) clamp(20px, 5vw, 38px) max(32px, env(safe-area-inset-bottom));
   color: var(--ink);
 }
-.introDialogHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--nj-line); }
-.introDialog h2 { margin: 8px 0 0; color: var(--ink); font-size: clamp(24px, 4vw, 33px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.introDialogHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--nj-line); }
+.introDialog h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 4vw, 33px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .introAnimation {
   aspect-ratio: 1;
   background-position: center;
@@ -260,11 +273,9 @@
 .introAnimation canvas { display: block; width: 100%; height: 100%; opacity: 0; }
 .introAnimation[data-loaded="true"] { background-image: none; }
 .introAnimation[data-loaded="true"] canvas { opacity: 1; }
-.introDialog .introDialogHeader > button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--nj-canvas); color: var(--ink); cursor: pointer; }
 .introLead, .videoHint, .introUnavailableMessage { margin: 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.55; }
-.modalTitle { display: block; padding: 0; }
 .languageTrigger { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); color: var(--nj-ink); font: inherit; cursor: pointer; }
-.introContinueRow, .playerActions { border-top: 1px solid var(--nj-line); padding-top: 16px; margin-top: 18px; }
+.introContinueRow { border-top: 1px solid var(--nj-line); padding-top: 16px; margin-top: 18px; }
 .introContinue { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 11px; color: white; background: var(--nj-button); text-decoration: none; font-size: 15px; font-weight: 700; cursor: pointer; }
 .introContinue:disabled { background: var(--nj-canvas); color: var(--nj-muted); cursor: default; }
 .introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
@@ -298,7 +309,7 @@
 .playbackControls .playToggle { width: 52px; height: 52px; background: var(--nj-button); color: white; }
 .playbackControls .playToggle:hover { background: var(--nj-button-hover); }
 .playbackControls :disabled { opacity: .58; cursor: default; }
-.videoError { padding: 10px 12px; border-radius: 8px; color: #912946; background: #fff0f3; }
+.videoError { padding: 10px 12px; border-radius: 8px; color: var(--nj-danger-ink); background: var(--nj-danger-surface); }
 @media (prefers-reduced-motion: reduce) {
   .waveIcon[data-playing="true"] path { animation: none; }
 }
@@ -307,7 +318,7 @@
 :global(.dark) .nav { background: var(--nj-surface); }
 :global(.dark) .navIndicator, :global(.dark) .headerActions > .primaryButton,
 :global(.dark) .heroBenefits li:first-child svg, :global(.dark) .benefitIcon,
-:global(.dark) .introDialogHeader > button, :global(.dark) .playbackControls button:hover {
+:global(.dark) .playbackControls button:hover {
   background: var(--nj-tint); color: var(--nj-ink);
 }
 

@@ -1,3 +1,4 @@
+import { updateProgrammeVacancy } from "@server/services/nicejobs/programme-vacancies";
 import { ZodError } from "zod";
 import { revalidatePath } from "@server/http/context";
 import { AccessError } from "@server/services/authorization/engine";
@@ -36,5 +37,20 @@ export async function saveRegistryDetails(form: FormData) {
     if (error instanceof NiceJobsError) return { error: error.message };
     safeDiagnostic("operation_failed");
     return { error: "The changes could not be saved. Reload the record and try again." };
+  }
+}
+
+export async function saveProgrammeVacancy(form: FormData) {
+  const userId = await requireWorkforceFormActor(form);
+  try {
+    await updateProgrammeVacancy(userId, { programmeId: form.get("programmeId"), divisionId: form.get("divisionId"), count: form.get("count"), expected: form.get("expected") });
+    for (const path of ["/", "/opportunities", "/sites/jobs", "/sites/jobs/opportunities", "/sites/jobs/gateway", "/gateway", "/app/nicejobs"]) revalidatePath(path);
+    return { message: form.get("count") === "" ? "Vacancy listing removed." : "Vacancy count saved." };
+  } catch (error) {
+    if (error instanceof ZodError) return { error: "Enter a whole number between 0 and 2,147,483,647, or leave the field blank." };
+    if (error instanceof AccessError) return { error: "You don’t have permission to edit vacancies for this programme." };
+    if (error instanceof NiceJobsError) return { error: error.message };
+    safeDiagnostic("operation_failed");
+    return { error: "The vacancy count could not be saved. Please try again." };
   }
 }

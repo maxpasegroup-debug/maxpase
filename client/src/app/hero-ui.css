@@ -2,7 +2,15 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @plugin "./hero-theme.mjs";
+@custom-variant dark (&:where(.dark, .dark *));
 @source "../../../server/node_modules/@heroui/theme/dist/components/{accordion,alert,avatar,chip,toast,button,card,checkbox,drawer,dropdown,form,input,link,listbox,menu,modal,popover,progress,radio,scroll-shadow,select,slider,table,skeleton,spinner,toggle}.js";
 @source "../components/ui";
 @source "../../../server/views/app/nicejobs/{participant-profile,profile-application-chart,about-you-profile}.tsx";
 @source "./app/nicejobs/{profile-charts,monthly-target-form}.tsx";
+
+/* Text on an unfilled control needs its own color. Solid variants use their
+   paired background and foreground utilities, including on hover. */
+@layer utilities {
+  .text-primary { color: var(--nj-primary); }
+  .text-secondary { color: var(--nj-secondary-ink); }
+}

@@ -1,41 +1,56 @@
+import { ArrowRight, BookOpen, Building2, ChevronDown, ClipboardList, GraduationCap, ShieldCheck } from "lucide-react";
 import { JourneyPublicationForm } from "@client/app/app/nicejobs/journey-publication-form";
-import { futureChapters } from "@server/services/nicejobs/future-chapters";
-import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
-import { Feedback } from "@client/components/ui/feedback";
-import { Link } from "@client/components/ui/navigation";
-import { niceJobsService } from "@server/services/nicejobs/service";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
+import { Anchor } from "@client/components/ui/navigation";
+import { futureChapters } from "@server/services/nicejobs/future-chapters";
+import { launchOpportunities } from "@server/services/nicejobs/in-house-opportunity";
+import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
+import { niceJobsService } from "@server/services/nicejobs/service";
+import styles from "@client/app/app/nicejobs/launch-setup.module.css";
 
-const launchRoles: Record<string, string> = {
-  "JOB-001": "Academic Advisor",
-  "JOB-DCM": "Defence Career Mentor"
-};
+type LaunchRole = Awaited<ReturnType<typeof niceJobsService.launchSetup>>[number];
 
-export async function BossJobSetup({ userId, base, realm, companiesHref, productsHref }: { userId: string; base: string; realm: string; companiesHref?: string; productsHref?: string }) {
+function LaunchCard({ role: { code, version, setup }, templatesHref }: { role: LaunchRole; templatesHref: string }) {
+  const definition = launchOpportunities.find(role => role.code === code)!;
+  const Icon = code === "JOB-001" ? GraduationCap : ShieldCheck;
+  const rawStatus = version && (version.template.status === "ARCHIVED" || version.publishedAt ? version.template.status : version.status);
+  const status = rawStatus ? rawStatus.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) : "No draft";
+  const checks = setup?.items ?? [];
+  const complete = checks.filter(item => !item.issues.length).length;
+  const issues = setup?.issues ?? [];
+  const needsSetup = issues.length > 0 && rawStatus === "DRAFT";
+  const href = version ? templatesHref + "&versionId=" + encodeURIComponent(version.id) : undefined;
+
+  return <article className={styles.card} aria-labelledby={"launch-" + code}>
+    <div className={styles.cardBody}>
+      <div className={styles.cardTop}><span className={styles.icon}><Icon size={25} aria-hidden="true"/></span>
+        <span className={styles.status} data-status={rawStatus}>{status}</span></div>
+      <div><p className={styles.brand}>{definition.name}</p><h2 id={"launch-" + code}>{version?.title ?? definition.role}</h2>
+        <p className={styles.meta}>{code}{version && <> · Version {version.number} · {version.template.visibility === "PUBLIC" ? "Public" : "Internal"}</>}</p></div>
+      {checks.length > 0 && <label className={styles.progress}><span>Publication checklist <strong>{complete} / {checks.length}</strong></span>
+        <progress value={complete} max={checks.length}/></label>}
+      {issues.length ? <details className={styles.requirements}><summary>{issues.length} outstanding {issues.length === 1 ? "requirement" : "requirements"} <ChevronDown size={16}/></summary>
+        <ul>{issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul></details>
+        : <p className={styles.note}>{!version ? "A launch draft is required to configure this role." : setup?.ready ? "All setup requirements are complete." : "Review the role configuration."}</p>}
+    </div>
+    {href && <div className={styles.cardFooter}><Anchor className={styles.action} href={href + "&section=" + (needsSetup ? "setup" : "publication")}>
+      {needsSetup ? "Continue setup" : "Review publication"} <ArrowRight size={16} aria-hidden="true"/></Anchor></div>}
+  </article>;
+}
+
+export async function BossJobSetup({ userId, realm, templatesHref, companiesHref, productsHref }: { userId: string; realm: string; templatesHref: string; companiesHref?: string; productsHref?: string }) {
   const [options, roles, previews] = await Promise.all([niceJobsService.options(userId), niceJobsService.launchSetup(userId), dashboardRead(() => futureChapters.read(userId))]);
-  const recorded = roles.filter(role => role.version);
-  return <section className="nj-workspace" aria-labelledby="job-setup-heading">
-    <header><p>Boss / Nice Jobs</p><h1 id="job-setup-heading">Set up launch jobs</h1><p>Complete each role in order. A draft is never shown as an open job.</p></header>
-    <nav aria-label="Launch job registries">
-      {companiesHref && <p><Link href={companiesHref}>Company and brand registry</Link></p>}
-      {productsHref && <p><Link href={productsHref}>Products and programmes</Link></p>}
-    </nav>
-    <p>Verify the programme, fees, taxes and written terms before linking a partner opportunity.</p>
-    <ol className="nj-setup-stages" aria-label="Job setup steps"><li>Employer and role</li><li>Terms and manager</li><li>Orientation</li><li>Training</li><li>Human review and publication</li></ol>
-    {roles.map(({ code, version, setup }) => {
-      const status = version?.publishedAt ? version.template.status : version?.status ?? "NOT CREATED";
-      const issues = setup?.issues ?? ["Create the unpublished job draft."];
-      const current = !!version?.publishedAt && version.template.publishedVersionId === version.id && version.template.status === "PUBLISHED" && setup?.ready;
-      return <article className="nj-programme-checklist" key={code} aria-labelledby={`job-${code}`}>
-        <header><h2 id={`job-${code}`}>{version?.title ?? launchRoles[code]}</h2><span className="nj-setup-status">{current ? "Open" : status.replaceAll("_", " ")}</span></header>
-        <p>{code}{version ? ` · version ${version.number}` : " · no draft recorded"}</p>
-        {version && setup && <Feedback>{setup.ready ? "Configuration complete; authorized review and publication are still required." : `${issues.length} setup requirements remain. This job cannot open.`}</Feedback>}
-        {issues.length > 0 && <><h3>What is missing</h3><ul>{issues.map((issue, index) => <li key={`${code}-${index}`}>{issue}</li>)}</ul></>}
-        {version && <Link href={`${base}?view=templates&versionId=${encodeURIComponent(version.id)}&companyId=${encodeURIComponent(options.companyId)}`}>Configure and review this job</Link>}
-      </article>;
-    })}
-    {recorded.length < 2 && options.canSeedLaunch && <JobForm realm={realm} operation="seed-launch" label={recorded.length ? "Create missing launch draft" : "Create the two launch drafts"} confirm />}
-    {previews.data?.canPublish && <JourneyPublicationForm realm={realm} welcome={previews.data.welcome} chapters={previews.data.chapters} expected={previews.data.expected}/>}
-    <p>Other historical jobs remain in the job registry. They are outside this launch setup.</p>
+  const missing = roles.filter(role => !role.version).length;
+  return <section className={styles.page} aria-labelledby="job-setup-heading">
+    <header className={styles.heading}><div><h1 id="job-setup-heading">Launch job setup</h1><p>Prepare each role and review its publication requirements.</p></div>
+      <Anchor className={styles.library} href={templatesHref}><ClipboardList size={17} aria-hidden="true"/>Job templates</Anchor></header>
+    <div className={styles.grid}>{roles.map(role => <LaunchCard key={role.code} role={role} templatesHref={templatesHref}/>)}</div>
+    {missing > 0 && options.canSeedLaunch && <div className={styles.panel}><JobForm realm={realm} operation="seed-launch" label={missing === 1 ? "Create missing launch draft" : "Create launch drafts"} confirm/></div>}
+    {(companiesHref || productsHref) && <nav className={styles.related} aria-label="Launch job registries">
+      {companiesHref && <Anchor href={companiesHref}><Building2 size={20}/><span>Companies &amp; brands</span><ArrowRight size={16}/></Anchor>}
+      {productsHref && <Anchor href={productsHref}><BookOpen size={20}/><span>Products, programmes &amp; vacancies</span><ArrowRight size={16}/></Anchor>}
+    </nav>}
+    {previews.data?.canPublish && <details className={styles.chapters}><summary><span>Edit participant journey chapters</span><ChevronDown size={18}/></summary>
+      <div><JourneyPublicationForm realm={realm} welcome={previews.data.welcome} chapters={previews.data.chapters} expected={previews.data.expected}/></div></details>}
   </section>;
 }

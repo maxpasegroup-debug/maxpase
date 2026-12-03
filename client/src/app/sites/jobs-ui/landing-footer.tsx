@@ -26,10 +26,10 @@ export function LandingFooter({ paths, signedIn }: { paths: ReturnType<typeof po
         <section className={styles.intro} aria-labelledby="footer-intro-title">
           <IntroIcon size={25} strokeWidth={1.7} aria-hidden="true" />
           <div>
-            <h2 id="footer-intro-title">{signedIn ? "Your workspace" : "Start with the introduction"}</h2>
-            <p>{signedIn ? "Review your applications, training and next steps." : "Listen in English, Malayalam, Tamil, Hindi or Kannada before you apply."}</p>
+            <h2 id="footer-intro-title">{signedIn ? "Your workspace" : "Create your account"}</h2>
+            <p>{signedIn ? "Review your applications, training and next steps." : "Verify your email to hear the welcome introduction in your preferred language."}</p>
             {signedIn ? <Link href={paths.gateway} className={styles.listenButton}>Open workspace</Link>
-              : <StartNow signup={paths.signup} label="Choose your language" className={styles.listenButton} />}
+              : <StartNow signup={paths.signup} label="Register now" className={styles.listenButton} />}
           </div>
         </section>
       </div>

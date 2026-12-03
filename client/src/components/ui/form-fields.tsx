@@ -1,5 +1,6 @@
 "use client";
 import { fieldError } from "@client/components/ui/feedback";
+import type { ComponentProps } from "react";
 
 import { Input, Textarea, type InputProps, type TextAreaProps } from "@heroui/input";
 
@@ -8,6 +9,11 @@ type FieldProps = Omit<InputProps, "value" | "defaultValue"> & {
   defaultValue?: string | number;
 };
 const slots = { inputWrapper: "nj-field-frame", input: "nj-field-input" };
+
+// A separate label lets consent text include independently focusable policy links.
+export function NativeCheckbox(props: Omit<ComponentProps<"input">, "type">) {
+  return <input {...props} type="checkbox" />;
+}
 
 export function TextField({ value, defaultValue, ...props }: FieldProps) {
   return <Input errorMessage={fieldError} variant="bordered" labelPlacement="outside-top" classNames={slots} {...props}

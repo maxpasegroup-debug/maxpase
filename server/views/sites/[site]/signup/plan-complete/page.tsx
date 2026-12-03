@@ -18,7 +18,7 @@ export default async function PlanComplete({ params }: { params: Promise<{ site:
   if (!progress.ecosystemCompletedAt) redirect(`${paths.signup}/next`);
   if (!progress.monthlyTargetCompletedAt) redirect(`${paths.signup}/next-stage`);
   if (!progress.initialEarningPlanCompletedAt) redirect(`${paths.signup}/target-complete`);
-  return <JobsAuthShell paths={paths} mode="signup" eyebrow="INITIAL PLAN SAVED" title="Your earning goal is saved" description="Open Today to see your next activity or review the opportunities available to you.">
+  return <JobsAuthShell sidebar="badge" paths={paths} mode="signup" eyebrow="INITIAL PLAN SAVED" title="Your earning goal is saved" description="Open Today to see your next activity or review the opportunities available to you.">
     <p className={styles.status}><Check size={16} aria-hidden="true"/> Your progress is saved.</p>
     <LinkButton color="primary" href={paths.gateway + "?view=home"}>Go to Today <ArrowRight size={18}/></LinkButton>
   </JobsAuthShell>;

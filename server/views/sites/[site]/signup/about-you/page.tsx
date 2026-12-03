@@ -17,8 +17,8 @@ export default async function AboutYouPage({ params, searchParams }: { params: P
   let initial: AboutYou | null;
   let account: Awaited<ReturnType<typeof accountPreferences.account>>;
   try { [initial, account] = await Promise.all([candidateAboutYou.read(session.userId), accountPreferences.account(session.userId)]); }
-  catch { return <JobsAuthShell paths={paths} mode="signup" eyebrow="YOUR PROFILE" title="Tell us about yourself" description="This helps us understand your current situation."><Feedback tone="danger">We could not load your profile right now. Please try again.</Feedback></JobsAuthShell>; }
-  return <JobsAuthShell paths={paths} mode="signup" eyebrow="YOUR PROFILE / STEP 1" title="Tell us about yourself" description="This helps us understand your current situation.">
+  catch { return <JobsAuthShell sidebar="illustration" paths={paths} mode="signup" eyebrow="YOUR PROFILE" title="Tell us about yourself" description="This helps us understand your current situation."><Feedback tone="danger">We could not load your profile right now. Please try again.</Feedback></JobsAuthShell>; }
+  return <JobsAuthShell sidebar="illustration" paths={paths} mode="signup" eyebrow="YOUR PROFILE / STEP 1" title="Tell us about yourself" description="This helps us understand your current situation.">
     <AboutYouForm returnApplication={z.uuid().safeParse((await searchParams).application).data} saved={account.journey.applicant} base={paths.signup.replace(/\/signup$/, "")} options={aboutYouOptions} initial={initial} mode="ONBOARDING"/>
   </JobsAuthShell>;
 }

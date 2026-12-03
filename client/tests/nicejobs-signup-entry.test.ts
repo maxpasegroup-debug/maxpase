@@ -1,77 +1,76 @@
-import { renderToString } from "react-dom/server";
 import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Signup from "@server/views/sites/[site]/signup/page";
-import { SignupIntroduction } from "@client/app/sites/jobs-ui/signup-introduction";
+import SetupPin from "@server/views/sites/[site]/signup/setup-pin/page";
+import WelcomeTutorial from "@server/views/sites/[site]/signup/introduction/page";
+import RegistrationComplete from "@server/views/sites/[site]/signup/complete/page";
+import { AccountWelcome } from "@client/app/sites/jobs-ui/account-welcome";
+import Landing from "@server/views/sites/[site]/page";
 import { Introduction } from "@client/app/sites/jobs-ui/start-now";
+import { StartNow } from "@client/app/sites/jobs-ui/account-drawer";
 import { ApplicantPhoneSignupForm } from "@client/app/sites/[site]/signup/phone-form";
+import { SetupPinForm } from "@client/app/sites/[site]/signup/setup-pin/setup-pin-form";
 
-const paths = { home: "/sites/jobs", login: "/sites/jobs/login", signup: "/sites/jobs/signup" };
-const proof = vi.hoisted(() => vi.fn());
+const { progress, session, candidate } = vi.hoisted(() => ({ progress: vi.fn(), session: vi.fn(), candidate: vi.fn() }));
+const paths = { home: "/sites/jobs", login: "/sites/jobs/login", signup: "/sites/jobs/signup", gateway: "/sites/jobs/gateway" };
 vi.mock("@server/services/portals/request", () => ({ requestPortal: async () => ({ site: { id: "jobs" }, paths }) }));
-vi.mock("@server/services/auth/jobs-intro-proof", () => ({ hasJobsIntroCompletion: proof }));
-vi.mock("@server/view-actions/ssr-function", () => ({ submitPinLogin: vi.fn(), submitPinRegistration: vi.fn(), finishRegistration: vi.fn(), introductionCatalog: vi.fn(), jobsPhoneSignupAction: vi.fn(), startIntroduction: vi.fn(), updateIntroduction: vi.fn() }));
-vi.mock("@client/app/sites/jobs-ui/account-drawer", () => ({
-  useAccountDrawerControls: () => ({ dismiss: vi.fn(), saving: false, setSaving: vi.fn(), language: "", setLanguage: vi.fn() }),
-  useAccountDrawerDismiss: () => vi.fn()
-}));
+vi.mock("@server/services/portals/session", () => ({ getPortalSession: session }));
+vi.mock("@server/models/db", () => ({ prisma: { user: { findUnique: candidate } } }));
+vi.mock("@server/services/nicejobs/candidate-about-you", () => ({ candidateAboutYou: { readOnboardingProgress: progress } }));
+vi.mock("@server/view-actions/ssr-function", () => ({ submitPinLogin: vi.fn(), submitPinRegistration: vi.fn(), finishRegistration: vi.fn(), acknowledgeWelcomeIntroduction: vi.fn(), introductionCatalog: vi.fn(), jobsPhoneSignupAction: vi.fn(), startIntroduction: vi.fn(), updateIntroduction: vi.fn() }));
+const params = Promise.resolve({ site: "jobs" });
+const route = (intro?: string) => ({ params, searchParams: Promise.resolve({ intro }) });
+const redirectedTo = (path: string) => ({ digest: expect.stringContaining(";" + path + ";") });
 
-const entry = (intro?: string) => Signup({ params: Promise.resolve({ site: "jobs" }), searchParams: Promise.resolve({ intro }) });
-
-describe("signup drawer entry", () => {
-  afterEach(() => {
-    proof.mockReset();
-    vi.unstubAllEnvs();
-  });
+describe("registration and welcome introduction", () => {
+  afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
   it.each([
-    ["development", "true", true],
-    ["development", "false", false],
-    ["production", "true", false],
-  ] as const)("selects the database-backed PIN signup flow in %s with the OTP test flag set to %s", async (mode, flag, expected) => {
+    ["development", "true", true], ["development", "false", false], ["production", "true", false],
+  ] as const)("opens registration first in %s with the OTP test flag set to %s", async (mode, flag, expected) => {
     vi.stubEnv("NODE_ENV", mode);
     vi.stubEnv("NICEJOBS_DEV_SKIP_EMAIL_OTP", flag);
-    vi.stubEnv("DATABASE_URL", "postgresql://cluster.example.invalid/nicejobs");
-    proof.mockResolvedValueOnce(false);
-    expect((await entry("1")).props.localPinSignup).toBe(expected);
-    expect((await entry()).props.localPinSignup).toBe(expected);
-  });
-
-  it("renders the tutorial before the drawer portal mounts on a direct visit", async () => {
-    const page = await entry("1");
-    expect(page.type).toBe(SignupIntroduction);
-    const html = renderToString(page);
-    expect(html).toContain("Choose your language");
-    expect(html).toMatch(/<a\b[^>]*href="\/sites\/jobs\/signup"[^>]*>Skip introduction/);
-    for (const code of ["en", "ml", "ta", "hi", "kn"]) {
-      const option = html.match(new RegExp(`<option\\b[^>]*value="${code}"[^>]*>`))?.[0];
-      expect(option).toBeDefined();
-      expect(option).not.toContain("disabled");
+    for (const query of [route(), route("1")]) {
+      const page = await Signup(query);
+      expect(page.type).toBe(ApplicantPhoneSignupForm);
+      expect(page.props.localPinSignup).toBe(expected);
+      expect(renderToString(page)).toContain('name="displayName"');
     }
+    expect(progress).not.toHaveBeenCalled();
   });
 
-  it("offers a direct signup link in the pending production drawer before choosing a language", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const html = renderToString(createElement(Introduction, {
-      signup: "/signup", selectedLanguage: "", setSelectedLanguage: vi.fn(), languageMenuOpen: false,
-      setLanguageMenuOpen: vi.fn(), onClose: vi.fn(), saving: false, setSaving: vi.fn()
-    }));
-    expect(html).toMatch(/<a\b[^>]*href="\/signup"[^>]*>Skip introduction/);
+  it("sends Start Now and bookmarked landing introductions to registration", async () => {
+    expect(renderToString(createElement(StartNow, { signup: paths.signup }))).toContain('href="/sites/jobs/signup"');
+    await expect(Landing(route("1"))).rejects.toMatchObject(redirectedTo(paths.signup));
   });
 
-  it("uses the completion cookie to restore the account form on refresh", async () => {
-    proof.mockResolvedValueOnce(true);
-    const restored = await entry("1");
-    expect(restored.type).toBe(SignupIntroduction);
-    expect(restored.props.completed).toBe(true);
-    expect(renderToString(restored)).toContain('name="displayName"');
+  it("keeps the tutorial behind registration and PIN setup", async () => {
+    session.mockResolvedValueOnce(null);
+    await expect(WelcomeTutorial(route())).rejects.toMatchObject(redirectedTo(paths.signup));
+    session.mockResolvedValue({ userId: "applicant", needsJobsPinActivation: true });
+    await expect(WelcomeTutorial(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/setup-pin"));
+    candidate.mockResolvedValue({ jobsPhone: "+12025550147" });
+    expect((await SetupPin(route("1"))).type).toBe(SetupPinForm);
+    expect(progress).not.toHaveBeenCalled();
   });
 
-  it("opens the production account form directly without playback", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const page = await entry();
-    expect(page.type).toBe(ApplicantPhoneSignupForm);
-    expect(renderToString(page)).toContain('name="displayName"');
-    expect(proof).not.toHaveBeenCalled();
+  it("shows the tutorial before the welcome page for a registered applicant", async () => {
+    session.mockResolvedValue({ userId: "applicant", needsJobsPinActivation: false });
+    progress.mockResolvedValue({ introductionPending: true });
+    await expect(RegistrationComplete(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/introduction"));
+    const page = await WelcomeTutorial(route());
+    expect(page.type).toBe(Introduction);
+    const html = renderToString(page);
+    expect(html).toContain("Skip introduction");
+    expect(html).toContain("Play introduction");
+    for (const code of ["en", "ml", "ta", "hi", "kn"]) expect(html).toContain('value="' + code + '"');
+  });
+
+  it("opens the welcome page after the tutorial has been acknowledged", async () => {
+    session.mockResolvedValue({ userId: "applicant", needsJobsPinActivation: false });
+    progress.mockResolvedValue({ introductionPending: false });
+    await expect(WelcomeTutorial(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/complete"));
+    expect((await RegistrationComplete(route())).type).toBe(AccountWelcome);
   });
 });

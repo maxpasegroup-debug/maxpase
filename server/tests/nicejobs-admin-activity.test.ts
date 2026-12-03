@@ -69,6 +69,7 @@ it("displays zero for an authorized empty cohort and omits outcomes outside the 
   expect(career.outcomes).toMatchObject({ registration: { total: 0, thisMonth: 0, selectedCount: 0 }, activeParticipants: null, pending: null, eligible: null, admissionTrend: null });
   expect(count).not.toHaveBeenCalled();
   const careerHtml = render(career);
+  expect(careerHtml).not.toContain("Incomplete profiles");
   expect(careerHtml).toContain("Total registered participants</small><strong>0</strong>");
   expect(careerHtml).toContain("New registrations this month</small><strong>0</strong>");
   expect(careerHtml).toContain("Registration trend");
@@ -138,6 +139,25 @@ it("round-trips custom dates and scope through the form and refresh link", async
   expect(html).toContain("divisionId=career&amp;opportunity=JOB-DCM#dashboard-trends");
   expect(html).toContain("Reset to this month");
   expect(html).toContain("29 Feb 2024</th><td>3</td>");
+});
+
+it("links the incomplete profile count, including zero, to the scoped registration filter", async () => {
+  const findMany = vi.fn().mockResolvedValue([]);
+  const db = { organization: { findMany }, auditEvent: { findMany }, $queryRaw: vi.fn().mockResolvedValue([]) };
+  const data = await createWorkforceCommandCenter(db as unknown as PrismaClient).executiveOverview("director", { divisionId: "career" });
+  const groups = [{ key: "participants", label: "Participants", entries: [{ view: "registered-participants", label: "Registered participants" }] }];
+  const render = (count: number | null, navigation = groups) => renderToStaticMarkup(createElement(DirectorDashboard, {
+    data, groups: navigation, base: "/sites/jobs/gateway", realm: "jobs", division: "Career Hub", incompleteProfileCount: count,
+    query: { companyId: "company", divisionId: "career", registrationFrom: "2024-01-01", opportunity: "JOB-001", cursor: "previous" },
+    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+  }));
+  for (const count of [0, 32]) {
+    const card = render(count).match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(anchor => anchor.includes("Incomplete profiles"));
+    expect(card).toContain("Incomplete profiles</small><strong>" + count + "</strong>");
+    expect(card).toContain('href="/sites/jobs/gateway?view=registered-participants&amp;companyId=company&amp;divisionId=career&amp;setup=incomplete"');
+  }
+  expect(render(null)).not.toContain("Incomplete profiles");
+  expect(render(32, [])).not.toContain("Incomplete profiles");
 });
 
 it.each(["JOB-001", "JOB-DCM"])("applies %s to the referral and assignment within the admission grant", async opportunity => {

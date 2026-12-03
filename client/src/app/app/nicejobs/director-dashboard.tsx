@@ -2,13 +2,13 @@ import { Anchor, Link } from "@client/components/ui/navigation";
 import type { ReactNode } from "react";
 import { randomUUID } from "node:crypto";
 import { ArrowUpRight, ChevronDown, ChevronRight, CircleAlert, FileBarChart2, Wallet } from "lucide-react";
-import { BriefcaseBusiness, CalendarDays, CircleDollarSign, LibraryBig, GraduationCap, PlayCircle, ClipboardCheck, RefreshCw, Sparkles, UsersRound, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, CircleDollarSign, LibraryBig, GraduationCap, PlayCircle, ClipboardCheck, RefreshCw, Sparkles, UsersRound, UserRoundPen, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
 import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities, type LaunchOpportunityCode } from "@server/services/nicejobs/in-house-opportunity";
 import { StatementDownload } from "@server/views/app/nicejobs/statement-download";
 import { adminReportCsv, dashboardReportRows } from "@server/services/nicejobs/admin-report";
 import { dashboardPeriod } from "@server/services/nicejobs/dashboard-period";
-import { ActivityBars, AssignmentGauge } from "./dashboard-overview-charts";
+import { ActivityChart, AssignmentGauge } from "./dashboard-overview-charts";
 import { DashboardActions } from "./dashboard-actions";
 import { DashboardCalendar } from "./dashboard-calendar";
 import styles from "./director-dashboard.module.css";
@@ -140,7 +140,7 @@ function dashboardMoney(amount: bigint | string, code: string) {
 
 export { DirectorWorkspaceShell } from "./director-workspace-shell";
 
-export function DirectorDashboard({ groups, base, query, data, assistance, realm, division, accountName }: { accountName?: string; groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; assistance: Assistance; realm: string; division: string }) {
+export function DirectorDashboard({ groups, base, query, data, incompleteProfileCount = null, assistance, realm, division, accountName }: { accountName?: string; groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; incompleteProfileCount?: number | null; assistance: Assistance; realm: string; division: string }) {
   const hasView = (view: string) => groups.some(group => group.entries.some(entry => entry.view === view));
   const actionHref = (view: string) => {
     const target = new URL(niceJobsControlHref(base, view, query), "https://nicejobs.local");
@@ -165,11 +165,16 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
   }
   const numbers = new Intl.NumberFormat("en-IN");
   const cardHref = (view: string) => hasView(view) ? actionHref(view) : null;
+  const directoryHref = cardHref("registered-participants");
   const metrics = [
     ...(registration ? [
-      { key: "registered", label: "Total registered participants", Icon: UsersRound, tone: "blue", value: numbers.format(registration.total), note: "Career Hub self-registrations", href: hasView("registered-participants") ? actionHref("registered-participants") : null },
+      { key: "registered", label: "Total registered participants", Icon: UsersRound, tone: "blue", value: numbers.format(registration.total), note: "Career Hub self-registrations", href: directoryHref },
       { key: "newRegistrations", label: registration.isMonthToDate ? "New registrations this month" : "New registrations in range", Icon: UserRoundPlus, tone: "mint", value: numbers.format(registration.selectedCount), note: registration.isMonthToDate ? "Month to date · UTC" : trendRangeLabel(registration.from, registration.to) + " · UTC", href: null },
     ] : []),
+    ...(incompleteProfileCount !== null && directoryHref ? [{
+      key: "incompleteProfiles", label: "Incomplete profiles", Icon: UserRoundPen, tone: "gold",
+      value: numbers.format(incompleteProfileCount), note: "Awaiting About You submission", href: directoryHref + "&setup=incomplete",
+    }] : []),
     { key: "opportunities", label: "Active opportunities", Icon: BriefcaseBusiness, tone: "violet", ...displayCount(data, "opportunities", "Published launch opportunities"), href: cardHref("published") },
     { key: "inTraining", label: "In training", Icon: GraduationCap, tone: "gold", ...displayCount(data, "inTraining"), href: cardHref("training-management") },
     { key: "incentives", label: "Posted incentives this month", Icon: CircleDollarSign, tone: "mint", ...displayIncentives(data), href: cardHref("finance-incentives") },
@@ -220,7 +225,7 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
     reportHref.searchParams.set("registrationTo", reportPeriod.to);
   }
   if (data.opportunity) reportHref.searchParams.set("opportunity", data.opportunity);
-  const headlineKeys = ["registered", "activeParticipants", "opportunities", "pendingAdmissions"];
+  const headlineKeys = ["registered", "incompleteProfiles", "activeParticipants", "opportunities", "pendingAdmissions"];
   const allMetrics = [...metrics, ...opportunityMetrics];
   const featured = headlineKeys.flatMap(key => {
     const metric = allMetrics.find(item => item.key === key && item.value !== "—");
@@ -232,9 +237,9 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
   const active = data.metrics.find(metric => metric.key === "active" && metric.state === "AVAILABLE");
   const assigned = workers?.value, activeAssignments = active?.value;
   const hasAssignments = assigned != null && activeAssignments != null && activeAssignments <= assigned;
-  const bars = registration ? <ActivityBars title="Weekly registrations" scope="Last 6 weeks · Career Hub" measure="registrations" weekly buckets={registration.recentWeeks}/>
-    : admissionTrend ? <ActivityBars title="Verified admissions" scope={trendRangeLabel(admissionTrend.from, admissionTrend.to) + " · " + opportunityName} measure="eligible admissions" buckets={admissionTrend.buckets}/>
-    : analytics.mission ? <ActivityBars title="Mission completions" scope={trendRangeLabel(analytics.from, analytics.to) + " · " + opportunityName} measure="mission completions" buckets={analytics.mission.buckets.map(b => ({ ...b, count: b.completions }))}/>
+  const activityChart = registration ? <ActivityChart title="Weekly registrations" scope="Last 6 weeks · Career Hub" measure="registrations" weekly buckets={registration.recentWeeks}/>
+    : admissionTrend ? <ActivityChart title="Verified admissions" scope={trendRangeLabel(admissionTrend.from, admissionTrend.to) + " · " + opportunityName} measure="eligible admissions" buckets={admissionTrend.buckets}/>
+    : analytics.mission ? <ActivityChart title="Mission completions" scope={trendRangeLabel(analytics.from, analytics.to) + " · " + opportunityName} measure="mission completions" buckets={analytics.mission.buckets.map(b => ({ ...b, count: b.completions }))}/>
     : null;
   const funnel = data.outcomes.enquiryFunnel ? <EnquiryFunnel funnel={data.outcomes.enquiryFunnel} opportunityName={opportunityName} /> : null;
   const calendar = trendRange ? <DashboardCalendar key={trendRange.from + trendRange.to} from={trendRange.from} to={trendRange.to} today={data.asOf.toISOString().slice(0, 10)} reportHref={dashboardHref(data.opportunity, false)} /> : null;
@@ -261,8 +266,8 @@ export function DirectorDashboard({ groups, base, query, data, assistance, realm
       </div>
     </header>
     {featured.length > 0 && <MetricCards metrics={featured} label="Dashboard highlights" featured/>}
-    {(bars || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && bars)}>
-      {bars}{secondary}
+    {(activityChart || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && activityChart)}>
+      {activityChart}{secondary}
     </div>}
     {data.appeals.length > 0 && <section className={styles.panel}>
       <header className={styles.panelHeading}><h2>Appeals awaiting your review</h2></header><ul className={styles.activityList}>{data.appeals.map(appeal =>

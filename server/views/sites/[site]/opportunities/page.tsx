@@ -1,3 +1,4 @@
+import { ProgrammeVacancies } from "@server/views/app/nicejobs/programme-vacancies";
 import { Feedback } from "@client/components/ui/feedback";
 import { Link } from "@client/components/ui/navigation";
 import { notFound, redirect } from "next/navigation";
@@ -25,5 +26,6 @@ export default async function Opportunities({ params, searchParams }: { params: 
     <div className="nj-public-inner"><Link className="nj-public-back" href={paths.home}><ArrowLeft size={17} /> Nice Jobs</Link><header className="nj-public-heading"><p className="portal-kicker">OPPORTUNITIES</p><h1>Find your next step.</h1><p>Explore current openings. Applications are reviewed by people; guidance helps you prepare your answers.</p></header>
       {!page ? <Feedback className="nj-public-empty"><h2>Opportunities are temporarily unavailable.</h2><p>Please try again later.</p></Feedback> : page.records.length ? <div className="nj-public-list">{page.records.map(job => <article key={job.id}><div><p className="portal-kicker">JOB / {job.code}</p><h2>{job.title}</h2><p className="nj-public-company">{job.disclosure?.legalEmployer}</p><p>{job.engagement.replaceAll("_", " ")}</p>{job.description && <p>{job.description}</p>}<OpportunityDisclosure disclosure={job.disclosure} /></div><Link className="portal-button" href={session ? `${paths.gateway}?view=opportunities&versionId=${encodeURIComponent(job.id)}` : `${paths.signup}?versionId=${encodeURIComponent(job.id)}`}>Apply now<ArrowRight size={18} /></Link></article>)}</div> : <section className="nj-public-empty"><h2>No {kind} are accepting applications right now.</h2><p>New opportunities will appear here when applications open.</p></section>}
       {page?.nextCursor && <Link className="portal-button" href={`${paths.opportunities}?kind=${kind}&after=${encodeURIComponent(page.nextCursor)}`}>More opportunities<ArrowRight size={18} /></Link>}
+      <ProgrammeVacancies heading="h2"/>
     </div></main>;
 }

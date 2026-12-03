@@ -8,7 +8,7 @@ export { completeOpportunityEcosystemAction } from "./ecosystem";
 export { completeInitialEarningPlanAction } from "./initial-earning-plan";
 export { manageNiceJobsIntroMedia, type IntroMediaState } from "./intro-media";
 export { saveMonthlyEarningTargetAction, type MonthlyTargetActionState } from "./monthly-target";
-export { updateRegistryDetails } from "./registry-details";
+export { saveVacancyCount, updateRegistryDetails } from "./registry-details";
 export { updateStaffAccess } from "./staff-access";
 export { saveMentorScenario } from "./mentor-scenario";
 export { publishFutureChapters, publishNiceJobsIntroVideo, type IntroVideoActionState } from "./portal-setting";
@@ -28,7 +28,7 @@ export {
 } from "./portal";
 export { niceJobsAction, type JobActionState } from "./workforce";
 export { submitPinLogin, submitPinRegistration, finishRegistration } from "./portal";
-export { introductionCatalog, startIntroduction, updateIntroduction } from "./introduction";
+export { acknowledgeWelcomeIntroduction, introductionCatalog, startIntroduction, updateIntroduction } from "./introduction";
 export { enterDemoAction, exitDemoAction, demoCommandAction } from "./demo";
 
 export { saveParticipantAccount, saveParticipantPayoutDetails } from "./participant-account";
