@@ -62,7 +62,7 @@ describe("registration and welcome introduction", () => {
     const page = await WelcomeTutorial(route());
     expect(page.type).toBe(Introduction);
     const html = renderToString(page);
-    expect(html).toContain("Skip introduction");
+    expect(html).not.toMatch(/>(?:Replay|Skip(?: introduction)?)</);
     expect(html).toContain("Play introduction");
     for (const code of ["en", "ml", "ta", "hi", "kn"]) expect(html).toContain('value="' + code + '"');
   });

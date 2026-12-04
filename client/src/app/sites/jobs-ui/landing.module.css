@@ -251,7 +251,7 @@
   padding: max(20px, env(safe-area-inset-top)) clamp(20px, 5vw, 38px) max(32px, env(safe-area-inset-bottom));
   color: var(--ink);
 }
-.introDialogHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--nj-line); }
+.introDialogHeader { padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--nj-line); }
 .introDialog h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 4vw, 33px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .introAnimation {
   aspect-ratio: 1;
@@ -281,7 +281,8 @@
 .introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
 .introDialog :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 2px; }
 .introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--accent); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
-.introSkip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
+.introCompletion { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; color: var(--nj-ink); }
+.introCompletionAction { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
 .introDialog video { display: block; width: 100%; max-height: 44svh; border-radius: 14px; background: #171220; }
 .introCarousel { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 15px; background: #181322; }
 .introSlide { object-fit: cover; }
@@ -310,6 +311,7 @@
 .playbackControls .playToggle:hover { background: var(--nj-button-hover); }
 .playbackControls :disabled { opacity: .58; cursor: default; }
 .videoError { padding: 10px 12px; border-radius: 8px; color: var(--nj-danger-ink); background: var(--nj-danger-surface); }
+.videoError :global(.nj-feedback-text) { color: var(--nj-danger-ink); }
 @media (prefers-reduced-motion: reduce) {
   .waveIcon[data-playing="true"] path { animation: none; }
 }

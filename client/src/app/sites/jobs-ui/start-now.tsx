@@ -10,12 +10,12 @@ import { acknowledgeWelcomeIntroduction, introductionCatalog, startIntroduction,
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { IntroCarousel } from "./intro-carousel";
 import { IntroAnimation } from "./intro-animation";
-import { ArrowLeft, ArrowRight, AudioLines, FastForward, Gauge, Pause, Play, Rewind, SkipForward } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, FastForward, Gauge, Pause, Play, Rewind, RotateCcw, SkipForward } from "lucide-react";
 import styles from "./landing.module.css";
 
-type Introduction = { languageCode: string; languageName: string; title: string; mediaType: "AUDIO" | "VIDEO"; durationSeconds: number; hasThumbnail: boolean; mediaUrl: string; thumbnailUrl: string };
+type Recording = { languageCode: string; languageName: string; title: string; mediaType: "AUDIO" | "VIDEO"; durationSeconds: number; hasThumbnail: boolean };
+type Introduction = Recording & { playbackId: number; mediaUrl: string; thumbnailUrl: string };
 type PublicLanguage = { languageCode: string; languageName: string };
-type Recording = Omit<Introduction, "mediaUrl" | "thumbnailUrl">;
 function whileOpen<T>(request: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -25,6 +25,7 @@ function whileOpen<T>(request: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 const sessionRequestTimeout = 15_000;
+const welcomeDelayMs = 8_000;
 const languageChoices = [
   { code: "en", nativeName: "English", englishName: "English" },
   { code: "ml", nativeName: "മലയാളം", englishName: "Malayalam" },
@@ -60,12 +61,11 @@ function languageLabel(language: PublicLanguage) {
 export function Introduction({ base }: { base: string }) {
   const [saved, acknowledge, leaving] = useActionState(acknowledgeWelcomeIntroduction, {});
   const continueForm = useRef<HTMLFormElement>(null);
-  const [saving, setSaving] = useState(false);
+  const welcomeTimer = useRef<number | undefined>(undefined);
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const video = useRef<HTMLVideoElement>(null), audio = useRef<HTMLAudioElement>(null), sessionOpen = useRef(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const finishing = useRef(false);
   const [buffering, setBuffering] = useState(false);
   const [speed, setSpeed] = useState(1);
   const generation = useRef(0);
@@ -107,31 +107,34 @@ export function Introduction({ base }: { base: string }) {
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(welcomeTimer.current);
       generation.current++;
       starting.current?.abort();
-      if (sessionOpen.current && !finishing.current) {
+      if (sessionOpen.current) {
         sessionOpen.current = false;
         void report("ABANDONED", 0).catch(() => {});
       }
     };
   }, [report]);
   async function continueToIntroduction() {
-    if (!selectedLanguage || selectedUnavailable || starting.current) return;
+    if (!selectedLanguage || selectedUnavailable || starting.current || leaving) return;
+    window.clearTimeout(welcomeTimer.current);
     const controller = new AbortController();
     starting.current = controller;
-    const timer = setTimeout(() => controller.abort(), sessionRequestTimeout);
-    const visit = generation.current;
+    let timer: number | undefined;
+    const visit = ++generation.current;
     setError(""); setLoadingPlayer(true);
     try {
-      await queue.current;
+      await whileOpen(queue.current, controller.signal);
       controller.signal.throwIfAborted();
+      timer = window.setTimeout(() => controller.abort(), sessionRequestTimeout);
       const result = await whileOpen(startIntroduction(csrf, selectedLanguage), controller.signal);
       if (visit !== generation.current) return;
       if (!result.ok) throw new Error(result.error);
       const session = result.data;
       const recording = session.introduction;
       const mediaPath = `${base}/intro-media/${encodeURIComponent(recording.languageCode)}`;
-      setActive({ ...recording, durationSeconds: session.durationSeconds, mediaUrl: mediaPath + "/media",
+      setActive({ ...recording, playbackId: visit, durationSeconds: session.durationSeconds, mediaUrl: mediaPath + "/media",
         thumbnailUrl: recording.hasThumbnail ? mediaPath + "/thumbnail" : "/images/nice-jobs-hero-v2.webp" });
       sessionOpen.current = true; setBuffering(false); setSpeed(1); setPosition(0); setDuration(session.durationSeconds); setComplete(false);
     } catch (cause) {
@@ -140,7 +143,7 @@ export function Introduction({ base }: { base: string }) {
           : cause instanceof Error ? cause.message : "Could not start the introduction. Try again.");
       }
     } finally {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       starting.current = null;
       if (visit === generation.current) setLoadingPlayer(false);
     }
@@ -149,8 +152,13 @@ export function Introduction({ base }: { base: string }) {
     if (!active || !playing || complete) return;
     const element = currentMedia();
     if (!element) return;
+    let pending = false;
     const timer = window.setInterval(() => {
-      if (element && !element.paused && !element.ended) void report("PLAYING", element.currentTime).catch(() => setError("Connection interrupted. Keep this introduction open and retry playback."));
+      if (pending || element.paused || element.ended) return;
+      pending = true;
+      void report("PLAYING", element.currentTime)
+        .catch(() => { if (sessionOpen.current) setError("Connection interrupted. Keep this introduction open and retry playback."); })
+        .finally(() => { pending = false; });
     }, 4000);
     return () => window.clearInterval(timer);
   }, [active, complete, playing, report]);
@@ -173,25 +181,15 @@ export function Introduction({ base }: { base: string }) {
     media.playbackRate = speed === 1 ? 2 : 1;
     setSpeed(media.playbackRate);
   }
-  async function finish() {
-    if (finishing.current || !sessionOpen.current) return;
-    finishing.current = true;
-    setSaving(true);
+  function finish(position: number) {
+    if (!sessionOpen.current || leaving) return;
+    sessionOpen.current = false;
+    setPlaying(false);
+    setComplete(true);
     setError("");
-    const media = currentMedia();
-    media?.pause();
-    try {
-      const result = await report("ENDED", media?.currentTime ?? 0);
-      if (!result.complete) throw new Error("Could not save playback progress. You can skip to the welcome page.");
-      sessionOpen.current = false;
-      setComplete(true);
-      continueForm.current?.requestSubmit();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save playback progress. You can skip to the welcome page.");
-    } finally {
-      finishing.current = false;
-      setSaving(false);
-    }
+    // Playback credit is independent of the applicant's choice to replay or continue.
+    void report("ENDED", position).catch(() => {});
+    welcomeTimer.current = window.setTimeout(() => continueForm.current?.requestSubmit(), welcomeDelayMs);
   }
   const mediaEvents = {
     onLoadedMetadata: (event: React.SyntheticEvent<HTMLMediaElement>) => {
@@ -207,29 +205,20 @@ export function Introduction({ base }: { base: string }) {
     onPlaying: () => setBuffering(false),
     onWaiting: () => setBuffering(true),
     onPause: () => { setPlaying(false); setBuffering(false); },
-    onEnded: () => void finish(),
+    onEnded: (event: React.SyntheticEvent<HTMLMediaElement>) => finish(event.currentTarget.currentTime),
     onError: () => { setBuffering(false); setError("This introduction could not load. Please try again."); }
   };
   return <main className={styles.tutorialPage}>
     <section className={styles.introDialog} aria-labelledby="intro-title">
       <header className={styles.introDialogHeader}>
-        <div>
-          {active && <Button type="button" className={styles.introBack} isDisabled={saving} onClick={() => {
-            currentMedia()?.pause();
-            if (sessionOpen.current) void report("ABANDONED", 0).catch(() => {});
-            sessionOpen.current = false;
-            setActive(null); setPlaying(false); setComplete(false); setError("");
-          }} aria-label="Choose another language"><ArrowLeft size={16}/> {active.languageName}</Button>}
-          <h1 id="intro-title" lang={active?.languageCode}>{active ? active.title : "Welcome tutorial"}</h1>
-        </div>
-        <Form ref={continueForm} action={acknowledge}>
-          <Button type="submit" isDisabled={saving || leaving} variant="bordered" className={styles.introSkip}
-            endContent={complete ? <ArrowRight size={16} aria-hidden="true" /> : <SkipForward size={16} aria-hidden="true" />}>
-            {leaving ? "Opening welcome page…" : complete ? "Continue to welcome" : "Skip introduction"}
-          </Button>
-        </Form>
+        {active && <Button type="button" className={styles.introBack} isDisabled={complete} onClick={() => {
+          currentMedia()?.pause();
+          if (sessionOpen.current) void report("ABANDONED", 0).catch(() => {});
+          sessionOpen.current = false;
+          setActive(null); setPlaying(false); setComplete(false); setError("");
+        }} aria-label="Choose another language"><ArrowLeft size={16}/> {active.languageName}</Button>}
+        <h1 id="intro-title" lang={active?.languageCode}>{active ? active.title : "Welcome tutorial"}</h1>
       </header>
-      {saved.error && <Feedback tone="danger">{saved.error}</Feedback>}
       <MotionPanel view={panel}>
         {loadingPlayer && <IntroductionSkeleton player count={languageChoices.length} label="Loading introduction…" />}
         {!loadingPlayer && !active && <>
@@ -263,8 +252,8 @@ export function Introduction({ base }: { base: string }) {
         </>}
         {!loadingPlayer && active && <>
           {active.mediaType === "VIDEO"
-            ? <video autoPlay ref={video} key={active.mediaUrl} src={active.mediaUrl} playsInline preload="metadata" aria-label={active.title} {...mediaEvents} />
-            : <><IntroCarousel cover={active.thumbnailUrl} position={position} /><audio autoPlay ref={audio} key={active.mediaUrl} src={active.mediaUrl} preload="metadata" aria-label={active.title} {...mediaEvents} /></>}
+            ? <video autoPlay ref={video} key={active.playbackId} src={active.mediaUrl} playsInline preload="metadata" aria-label={active.title} {...mediaEvents} />
+            : <><IntroCarousel cover={active.thumbnailUrl} position={position} /><audio autoPlay ref={audio} key={active.playbackId} src={active.mediaUrl} preload="metadata" aria-label={active.title} {...mediaEvents} /></>}
           {error && <Feedback tone="danger" className={styles.videoError}>{error}</Feedback>}
           <div className={styles.introProgress}>
             <AudioLines size={23} className={styles.waveIcon} data-playing={playing && !buffering && !complete} aria-hidden="true"/>
@@ -272,7 +261,17 @@ export function Introduction({ base }: { base: string }) {
               : <Progress size="sm" className={styles.playbackProgress} maxValue={duration || active.durationSeconds || 1} value={position} aria-label="Introduction playback progress" aria-valuetext={`${playbackTime(position)} of ${playbackTime(duration || active.durationSeconds)}`}/>}
             <span>{playbackTime(position)} / {playbackTime(duration || active.durationSeconds)}</span>
           </div>
-          {!complete && <fieldset className={styles.playbackControls} aria-label="Playback controls" disabled={saving}>
+          <Form ref={continueForm} action={acknowledge} onSubmit={() => window.clearTimeout(welcomeTimer.current)}>
+            {complete && <div className={styles.introCompletion}>
+              <span role="status">Introduction complete</span>
+              <Button type="button" isDisabled={leaving} variant="bordered" className={styles.introCompletionAction}
+                onPress={() => void continueToIntroduction()} startContent={<RotateCcw size={16} aria-hidden="true" />}>Replay</Button>
+              <Button type="submit" isDisabled={leaving} variant="bordered" className={styles.introCompletionAction}
+                endContent={<SkipForward size={16} aria-hidden="true" />}>Skip</Button>
+            </div>}
+            {saved.error && <Feedback className={styles.videoError} tone="danger">{saved.error}</Feedback>}
+          </Form>
+          {!complete && <fieldset className={styles.playbackControls} aria-label="Playback controls">
             <Button isIconOnly type="button" onClick={changeSpeed} aria-label="Double playback speed" aria-pressed={speed === 2} title={speed === 2 ? "Return to normal speed" : "Play at double speed"}><Gauge aria-hidden="true"/></Button>
             <Button isIconOnly type="button" onClick={() => seek(-10)} aria-label="Back 10 seconds" title="Back 10 seconds"><Rewind aria-hidden="true"/></Button>
             <Button isIconOnly type="button" className={styles.playToggle} onClick={() => void togglePlayback()} aria-label={playing ? "Pause playback" : "Play introduction"} title={playing ? "Pause playback" : "Play introduction"}>{playing ? <Pause aria-hidden="true"/> : <Play aria-hidden="true"/>}</Button>

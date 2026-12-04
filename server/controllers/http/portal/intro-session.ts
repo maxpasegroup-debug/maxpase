@@ -36,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ si
       jar.delete(cookieName);
       return reply({ complete: true });
     }
-    if (body.status === "ENDED" || body.status === "SKIPPED") return reply({ complete: false, error: "Play the introduction through to finish it, or choose Skip introduction to open the welcome page." }, 409);
+    if (body.status === "ENDED" || body.status === "SKIPPED") return reply({ complete: false, error: "Full playback could not be verified for this session." }, 409);
     return reply({ complete: false });
   } catch { return reply({ error: "Playback could not be verified. Please try again." }, 400); }
 }

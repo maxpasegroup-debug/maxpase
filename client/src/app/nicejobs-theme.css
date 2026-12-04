@@ -14,8 +14,8 @@
   --nj-muted: #536473;
   --nj-primary: #335f80;
   --nj-secondary-ink: light-dark(#425c17, #dafa83);
-  --nj-danger-ink: light-dark(#942641, #ffb3c3);
-  --nj-danger-surface: light-dark(#fff0f3, #402631);
+  --nj-danger-ink: #942641;
+  --nj-danger-surface: #fff0f3;
   --nj-success-ink: light-dark(#215e40, #a5e5bf);
   --nj-success-surface: light-dark(#edf6ef, #203b30);
   --danger: var(--nj-danger-ink);
@@ -396,6 +396,8 @@ body {
   --nj-tint: #293c4d;
   --nj-line: #415362;
   --nj-ink: #eef3f7;
+  --nj-danger-ink: #ffb3c3;
+  --nj-danger-surface: #402631;
   --nj-muted: #b8c7d3;
   --nj-primary: #aed1ee;
   --nj-button: #3a6385;
