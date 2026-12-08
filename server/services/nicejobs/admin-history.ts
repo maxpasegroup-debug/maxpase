@@ -49,16 +49,19 @@ export function createAdminHistory(client: PrismaClient = prisma) {
       const assignment = opportunityAssignments(b.company.id, b.product.id, ids, q.opportunity);
       const events = { companyId: b.company.id, referral: { companyId: b.company.id, assignment } };
       const terms = { contains: q.search, mode: "insensitive" } as const;
-      const where: Prisma.NiceJobsAdmissionWhereInput = {
+      const scope: Prisma.NiceJobsAdmissionWhereInput = {
         companyId: b.company.id, referral: { companyId: b.company.id, version: assignment.version, assignment },
-        status: q.admissionQueue ? "PENDING_VERIFICATION" : q.status,
+        ...(q.admissionQueue && { status: "PENDING_VERIFICATION" }),
         ...(q.enquiry === "LINKED" && { enquiryId: { not: null } }),
         ...(q.enquiry === "UNLINKED" && { enquiryId: null }),
         ...(q.evidence && { sourceEvents: q.evidence === "MISSING" ? { none: events } : { some: { ...events, ...(q.evidence === "VERIFIED" && { status: "VERIFIED" }) } } }),
-        AND: [olderThan(q.cursor, "recordedAt"), ...(q.search ? [{ OR: [
+        ...(q.search && { OR: [
           { id: q.search }, { externalAdmissionId: terms }, { externalApplicationId: terms }, { eventReference: terms },
-        ] }] : [])],
+        ] }),
       };
+      const where = { ...scope, status: q.admissionQueue ? "PENDING_VERIFICATION" : q.status, AND: [olderThan(q.cursor, "recordedAt")] };
+      const totals = await db.niceJobsAdmission.groupBy({ by: ["status"], where: scope, _count: true });
+      const statusCounts: Record<string, number> = Object.fromEntries(totals.map(row => [row.status, row._count]));
       const rows = await db.niceJobsAdmission.findMany({ where, orderBy: [{ recordedAt: "desc" }, { id: "desc" }], take: q.limit + 1,
         select: {
           id: true, externalAdmissionId: true, externalApplicationId: true, enquiryId: true, eventReference: true,
@@ -83,7 +86,7 @@ export function createAdminHistory(client: PrismaClient = prisma) {
         };
       });
       const last = records.at(-1);
-      return { records, divisions, canFilterEnquiries: ids.some(id => leadIds.includes(id)), companyId: b.company.id,
+      return { records, divisions, statusCounts, canFilterEnquiries: ids.some(id => leadIds.includes(id)), companyId: b.company.id,
         nextCursor: rows.length > q.limit && last ? last.recordedAt.toISOString() + "|" + last.id : null };
     });
   }

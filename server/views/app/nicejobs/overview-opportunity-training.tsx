@@ -48,15 +48,15 @@ export type LearningTopic = {
   key: string; title: string; minutes: number; icon: typeof BookOpen; lessons: readonly (readonly string[])[];
 };
 
-export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, children }: {
-  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; children?: ReactNode;
+export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, assignedLessons, children }: {
+  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; assignedLessons?: ReactNode; children?: ReactNode;
 }) {
   const topic = library.find(item => item.key === topicKey);
   const page = base + "?view=training-resources";
   if (topic) {
     const Icon = topic.icon;
     return <section className={layout.page}>
-      <Link className={styles.back} href={page}><ChevronLeft size={16}/> Training &amp; Resources</Link>
+      <Link className={styles.back} href={page}><ChevronLeft size={16}/> My Training</Link>
       <header><span className={styles.topicIcon}><Icon size={23}/></span><h1 className={layout.heading}>{topic.title}</h1>
         <p className={layout.subtitle}>{topic.lessons.length} modules · {topic.minutes} min of self-guided practice</p></header>
       <div className={styles.lessonList}>{topic.lessons.map(([title, instruction], index) =>
@@ -65,7 +65,8 @@ export function TrainingLibrary({ base, topicKey, library = topics, livePractice
     </section>;
   }
   return <section className={layout.page}>
-    <header><h1 className={layout.heading}>Training &amp; Resources</h1><p className={layout.subtitle}>Choose a practice guide or continue your assigned learning.</p></header>
+    <header><h1 className={layout.heading}>My Training</h1><p className={layout.subtitle}>Choose a practice guide or continue your assigned learning.</p></header>
+    {assignedLessons}
     <div className={styles.library}>{library.map(({ key, title, minutes, icon: Icon, lessons }) =>
       <Link key={key} className={styles.libraryCard} href={page + "&topic=" + key}>
         {key === "aira" || key === "nidus" ? <span className={styles.wordmark} aria-hidden="true"><b>{key === "aira" ? "AIRA" : "NIDUS"}</b><small>{key === "aira" ? "Startup Skool" : "Academy"}</small></span> :
@@ -85,7 +86,7 @@ export async function OverviewTraining({ base, query, context, userId }: Overvie
   const library = topics.filter(topic => topic.key !== "aira" && topic.key !== "nidus" || allowed.has(topic.key));
   if (topicKey) {
     if (library.some(topic => topic.key === topicKey)) return <TrainingLibrary base={base} topicKey={topicKey} library={library} livePracticeTopic={topicKey === "aira" || topicKey === "nidus" ? topicKey : "communication"}/>;
-    return <section className={layout.page}><h1 className={layout.heading}>Training &amp; Resources</h1>
+    return <section className={layout.page}><h1 className={layout.heading}>My Training</h1>
       <Feedback>{unavailable ? "Your learning access could not be checked." : "This guide is unavailable for your current learning path."}</Feedback>
       <Link href={page}>Back to learning</Link></section>;
   }
@@ -95,8 +96,10 @@ export async function OverviewTraining({ base, query, context, userId }: Overvie
   const approved = lessons.filter(({item})=>item.complete).sort((a,b)=>(b.item.completedAt?.getTime() ?? 0)-(a.item.completedAt?.getTime() ?? 0));
   const recommended = lessons.find(({item})=>item.actionable && !!item.startedAt) ?? lessons.find(({item,track})=>item.actionable && item.id===track.nextRequirement?.id) ?? lessons.find(({item})=>item.actionable);
   const lessonUrl = (reference:string,activity:string) => base+"?"+new URLSearchParams({view:"mission-details",reference,activity});
-  return <TrainingLibrary base={base} library={library}>
-    {!enrollments.length && assigned?.status !== "UNAVAILABLE" && context.navigation.status !== "UNAVAILABLE" &&
+  const { AdvisorAssignedLessons } = await import("./advisor-training");
+  const assignedLessons = await AdvisorAssignedLessons({ userId, base, query });
+  return <TrainingLibrary base={base} library={library} assignedLessons={assignedLessons}>
+    {!assignedLessons && !enrollments.length && assigned?.status !== "UNAVAILABLE" && context.navigation.status !== "UNAVAILABLE" &&
       <p>No opportunity training has been assigned yet. You can use the general practice guides above.</p>}
     {recommended && <section className={layout.card}><h2>Recommended next lesson</h2><p>{recommended.track.title}</p>
       <Link href={lessonUrl(recommended.track.reference,recommended.item.id)}>{recommended.item.startedAt ? "Resume" : "Start"} {recommended.item.title} <ArrowRight size={15}/></Link></section>}
@@ -109,6 +112,6 @@ export async function OverviewTraining({ base, query, context, userId }: Overvie
       !!assigned.data?.records.length && <section className={layout.card}><h2>Assigned training</h2>
         <div className={styles.choices}>{assigned.data.records.map(row =>
           <Link key={row.reference} href={base + "?view=my-onboarding&reference=" + encodeURIComponent(row.reference)}><BookOpen size={17}/>{row.title}<ArrowRight size={15}/></Link>)}</div>
-        {assigned.data.nextCursor && <Link href={base + "?view=my-onboarding"}>All assigned training</Link>}</section>)}
+        {assigned.data.nextCursor && <Link href={base + "?view=my-onboarding&section=records"}>All assigned training</Link>}</section>)}
   </TrainingLibrary>;
 }

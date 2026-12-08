@@ -1,4 +1,3 @@
-import { developmentPinSignup } from "@server/services/auth/development-signup";
 import { randomBytes, createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -237,14 +236,17 @@ export function createNiceJobsIntroMedia(client: PrismaClient = prisma, localSes
     const key = hash(token);
     if (token.startsWith("local.")) {
       const row = localSessions?.get(key);
-      const { update, ...result } = advancePlayback(row, status, position, developmentPinSignup());
+      const { update, ...result } = advancePlayback(row, status, position);
       if (row && update) Object.assign(row, update);
       return result;
     }
     return client.$transaction(async db => {
       const row = await db.niceJobsIntroPlaybackSession.findUnique({ where: { tokenHash: key } });
-      const { update, ...result } = advancePlayback(row, status, position, developmentPinSignup());
-      if (row && update) await db.niceJobsIntroPlaybackSession.update({ where: { id: row.id }, data: update });
+      const { update, ...result } = advancePlayback(row, status, position);
+      if (row && update) {
+        const saved = await db.niceJobsIntroPlaybackSession.updateMany({ where: { id: row.id, lastHeartbeatAt: row.lastHeartbeatAt, status: row.status, completedAt: null }, data: update });
+        if (!saved.count) return { complete: false };
+      }
       return result;
     });
   }

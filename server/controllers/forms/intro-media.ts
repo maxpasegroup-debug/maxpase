@@ -1,5 +1,5 @@
 import { getSession } from "@server/services/auth/session";
-import { getPortalSession } from "@server/services/portals/session";
+import { getWorkspacePortalSession } from "@server/services/portals/session";
 import { requestPortal } from "@server/services/portals/request";
 import { AccessError } from "@server/services/authorization/engine";
 import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
@@ -11,7 +11,7 @@ export async function manageNiceJobsIntroMedia(_state: IntroMediaState, form: Fo
   const realm = String(form.get("realm") ?? "corporate");
   if (realm !== "corporate" && realm !== "jobs") return { error: "Sign in with an authorized NICEJOBS account." };
   const user = realm === "jobs"
-    ? await (async () => { const { site } = await requestPortal("jobs", true); return getPortalSession(site); })()
+    ? await (async () => { const { site } = await requestPortal("jobs", true); return getWorkspacePortalSession(site); })()
     : await getSession();
   if (!user) return { error: "Sign in with an authorized NICEJOBS account." };
   try {

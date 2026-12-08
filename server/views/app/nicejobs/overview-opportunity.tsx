@@ -79,7 +79,7 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
       <Link href={route("share-resources",assignment ? {assignmentId:assignment.id} : {})}>Share resources</Link>
       <Link href={route("missions")}>Open my missions</Link><Link href={route("mentor",application ? {reference:application.reference} : {})}>Ask Mentor</Link>
       {assignment && <Link href={route("admission-tracker",{opportunity:assignment.id})}>Start working</Link>}
-    </nav><Disclosure title="Full published terms" className={styles.terms}><OpportunityDisclosure disclosure={disclosure ?? null}/></Disclosure>
+    </nav><Disclosure title="Full published terms"><OpportunityDisclosure disclosure={disclosure ?? null}/></Disclosure>
     <div className={styles.choices}>{records.filter(other => other.id !== job.id).map(other => <Link key={other.id} href={route("opportunity-details",{versionId:other.id})}>{other.title}<ArrowRight size={15}/></Link>)}</div>
   </section>;
 }

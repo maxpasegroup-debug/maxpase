@@ -1,3 +1,4 @@
+import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, ChevronRight, FilePenLine, FolderOpen, Globe2, LockKeyhole, Plus, Search } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
 import { Form } from "@client/components/ui/form";
@@ -49,7 +50,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
       <div className={styles.editor}>
         <JobForm realm="jobs" operation="create" label="Save draft">
           {options.readJobs && <HiddenField name="openDraft" value="1" />}
-          <JobDraftFields divisions={options.divisions.filter(d => options.createIds.includes(d.id)).map(({id, name}) => ({id, name}))} selectedDivision={selectedDivision}/>
+          <JobDraftFields divisions={options.divisions.filter(d => options.createIds.includes(d.id)).map(({id, name}) => ({id, name}))} selectedDivision={selectedDivision} canAddBusinessArea={options.canAddBusinessArea}/>
         </JobForm>
       </div>
     </div>;
@@ -63,10 +64,10 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
       </div>}
     </header>
     <section className={styles.library} aria-label="Job library">
-      <nav className={styles.tabs} aria-label="Job template views">
+      <AdminTabNav className={styles.tabs} aria-label="Job template views">
         {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
           <Anchor key={view} href={href({view, status: undefined})} aria-current={mode === view ? "page" : undefined}>{label}</Anchor>)}
-      </nav>
+      </AdminTabNav>
       <Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
         <WorkspaceReturnFields query={query}/><HiddenField name="view" value={mode}/><HiddenField name="companyId" value={options.companyId}/>
         {typeof query.jobId === "string" && <HiddenField name="jobId" value={query.jobId}/>}
@@ -94,7 +95,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
       </div>}
       {jobs?.nextCursor && <div className={styles.pagination}><Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15}/></Anchor></div>}
     </section>
-    {mode === "templates" && options.canCreate && (options.canSeed || options.canSeedOpportunities) && <Disclosure className={styles.setup} title="Catalogue setup">
+    {mode === "templates" && options.canCreate && (options.canSeed || options.canSeedOpportunities) && <Disclosure title="Catalogue setup">
       {options.canSeed && <JobForm realm="jobs" operation="seed" label="Configure initial catalogue" confirm/>}
       {options.canSeedOpportunities && <JobForm realm="jobs" operation="seed-opportunities" label="Create initial opportunity drafts" confirm/>}
     </Disclosure>}

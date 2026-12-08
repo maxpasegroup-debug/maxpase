@@ -40,7 +40,7 @@ it.each([true, false])("opens the five packaged recordings on a fresh catalog (c
   expect(items.map(item => item.languageCode).sort()).toEqual(["en", "hi", "kn", "ml", "ta"]);
   for (const item of items) {
     const media = await service.publicFile(item.languageCode, "media");
-    expect(media?.file.mime).toBe("audio/mpeg");
+    expect(media?.file.mime).toBe(item.languageCode === "en" ? "video/mp4" : "audio/mpeg");
     expect(media?.bytes.length).toBeGreaterThan(0);
     const { introduction, durationSeconds } = await service.startSession(item.languageCode);
     expect({ ...introduction, durationSeconds }).toEqual(item);
@@ -64,6 +64,9 @@ it("plays a bundled introduction locally during a PostgreSQL outage and returns 
     const service = createNiceJobsIntroMedia(db as unknown as PrismaClient, new Map());
     expect((await service.publicCatalog()).items).toHaveLength(5);
     const session = await service.startSession("kn");
+    const skipped = await service.startSession("kn");
+    expect(await service.playbackHeartbeat(skipped.token, "SKIPPED", 0)).toMatchObject({ complete: true, skipped: true });
+    expect(await service.playbackHeartbeat(skipped.token, "ENDED", 19)).toMatchObject({ complete: true, skipped: true });
     expect(db.organization.findUnique).toHaveBeenCalledTimes(1);
     expect(db.niceJobsIntroPlaybackSession.create).not.toHaveBeenCalled();
     expect((await service.playbackHeartbeat(session.token, "ENDED", 19)).complete).toBe(false);

@@ -14,7 +14,7 @@ export function portalViewPath(path: string) {
       path === "/sites/jobs" || path.startsWith("/sites/jobs/")) {
     return path;
   }
-  if (path === "/" || portalRoutes.has(path.split("/")[1])) {
+  if (path === "/" || path === "/aira/apply" || portalRoutes.has(path.split("/")[1])) {
     return "/sites/jobs" + (path === "/" ? "" : path);
   }
   return null;

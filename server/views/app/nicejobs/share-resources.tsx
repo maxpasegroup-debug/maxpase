@@ -13,6 +13,7 @@ import { resourceKinds } from "@server/services/nicejobs/knowledge-input";
 import { linkUrl, referralService } from "@server/services/nicejobs/referrals";
 import type { OverviewPageProps } from "./overview-types";
 import ui from "@client/app/app/nicejobs/overview.module.css";
+import { PbaDemoShare } from "./pba-demo";
 
 export async function ShareResources({userId, base, query, realm}:OverviewPageProps) {
   const search=typeof query.search==="string"?query.search.trim().slice(0,120):"";
@@ -30,6 +31,7 @@ export async function ShareResources({userId, base, query, realm}:OverviewPagePr
   ]) : [null,null];
   const ref=referral?.data, url=ref?.available && ref.link ? linkUrl(ref.link.destination,ref.link.token):null;
   return <section className={ui.page}><h1 className={ui.heading}>Share &amp; Resources</h1>
+    {realm === "jobs" && <PbaDemoShare/>}
     {choices.status === "UNAVAILABLE" && <Feedback tone="warning">Your assignment list could not be loaded. <Link href={href()}>Try again</Link></Feedback>}
     {assignments.length > 1 && <nav className={ui.actions} aria-label="Resource opportunity">{assignments.map(a => <Link key={a.id} href={href({assignmentId:a.id})} aria-current={a.id===selected?.id ? "page" : undefined}>{a.title}</Link>)}</nav>}
     <section className={ui.card}><h2>My referral link</h2>{url ? <><Anchor href={url} target="_blank" rel="noopener noreferrer">Open my referral link</Anchor>

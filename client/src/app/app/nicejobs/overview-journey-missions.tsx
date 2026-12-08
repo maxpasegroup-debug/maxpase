@@ -130,7 +130,7 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
         </article>;
       })}
       {!chosen.rows.some(matches) && <p className={s.empty}>{chosen.key === "completed" ? "No completed missions match these filters." : "No missions match this selection."}</p>}
-      {truncated && <Link href={href(base, "my-onboarding")}>Open all training records <ArrowRight size={14}/></Link>}
+      {truncated && <Link href={href(base, "my-onboarding", {section:"records"})}>Open all training records <ArrowRight size={14}/></Link>}
     </section>
     <aside className={s.stack}>
       <section className={s.panel}><h2>{showPractice ? "Today’s practice" : "Today’s Progress"}</h2><div className={s.progressValue}><strong>{percent}%</strong><span>{done} of {daily.length} completed</span></div>

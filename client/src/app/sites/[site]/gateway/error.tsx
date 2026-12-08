@@ -1,11 +1,7 @@
 "use client";
 
-import { Feedback } from "@client/components/ui/feedback";
-import { Button } from "@client/components/ui/primitives";
+import { PageRecovery } from "@client/components/ui/page-recovery";
 
-export default function GatewayError({ reset }: { reset: () => void }) {
-  return <section className="public-page"><div>
-    <Feedback tone="danger"><h1>Gateway temporarily unavailable</h1></Feedback>
-    <Button color="primary" type="button" onPress={reset}>Try again</Button>
-  </div></section>;
+export default function GatewayError({ retry }: { retry: () => void }) {
+  return <PageRecovery title="Your workspace couldn’t load" message="Try again to load your workspace." actionLabel="Try again" onRetry={retry}/>;
 }

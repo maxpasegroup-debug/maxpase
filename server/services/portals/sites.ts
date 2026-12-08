@@ -25,7 +25,7 @@ export function siteByHost(host: string | null) {
   return portalSites.find(site => name === site.domain || name === "www." + site.domain);
 }
 export function localHost(host: string | null) { return ["localhost", "127.0.0.1", "[::1]"].includes(hostName(host) ?? ""); }
-export function portalPaths(site: PortalSite, local = false) { const base = local ? `/sites/${site.id}` : ""; return { home: base || "/", login: base + "/login", gateway: base + "/gateway", opportunities: base + "/opportunities", signup: base + "/signup" }; }
+export function portalPaths(site: PortalSite, local = false) { const base = local ? `/sites/${site.id}` : ""; return { home: base || "/", login: base + "/login", gateway: base + "/gateway", admin: base + "/admin", opportunities: base + "/opportunities", signup: base + "/signup" }; }
 export function portalHostAllowed(site: PortalSite, host: string | null, development: boolean) { return siteByHost(host)?.id === site.id || localHost(host) && (development || process.env.APP_ORIGIN === "http://" + host); }
 export function validatePortalOrigin(site: PortalSite, host: string | null, origin: string | null, development: boolean) {
   if (!portalHostAllowed(site, host, development)) throw new Error("Invalid gateway host");

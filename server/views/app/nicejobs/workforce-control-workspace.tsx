@@ -1,3 +1,4 @@
+import { WorkforceControlNav } from "@client/app/app/nicejobs/workforce-control-nav";
 import { Form } from "@client/components/ui/form";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { ChoiceField } from "@client/components/ui/choice-field";
@@ -31,7 +32,8 @@ export async function WorkforceControlWorkspace({ userId, realm, base, query }: 
   const href = (changes: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const key of ["view", "companyId", "divisionId", "status", "cursor", "ruleId", "exceptionId"]) if (value(key)) p.set(key, value(key)!); for (const [key, val] of Object.entries(changes)) { if (val) p.set(key, val); else p.delete(key); } return base + "?" + p.toString(); };
   const commandLink = (kind: string) => href({ view: kind, cursor: undefined, ruleId: undefined, exceptionId: undefined, status: undefined });
   try {
-    const nav = <nav aria-label="Workforce control" className="nj-tabs">{tabs.map(([key, label]) => <Link key={key} href={commandLink(key)} aria-current={view === key || view === "automation-detail" && key === "automation-workflows" ? "page" : undefined}>{label}</Link>)}</nav>;
+    const nav = <WorkforceControlNav current={view === "automation-detail" ? "automation-workflows" : view}
+      tabs={tabs.map(([id, label]) => ({ id, label, href: commandLink(id) }))}/>;
     if (view === "workforce-command") {
       const data = await workforceCommandCenter.overview(userId, { ...(value("divisionId") ? { divisionId: value("divisionId") } : {}) });
       return <section className="nj-workspace nj-command"><header><p>Nice Jobs / {data.company}</p><h1>Workforce Command Center</h1><p>Updated {data.asOf.toISOString()} UTC</p></header>{nav}<ManagerQueue queue={data.managerQueue} route={route}/><Form method="get" className="nj-filters"><HiddenField name="view" value={view} />{scopeFields()}<ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"

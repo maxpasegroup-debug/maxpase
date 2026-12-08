@@ -74,6 +74,11 @@ export async function prepareNiceJobsAdmin(client: PrismaClient, raw: unknown) {
         throw new AdminProvisionError("The existing appointment is unavailable for activation.");
       return { userId: existing.id, active: false };
     }
+    const administrator = await db.membership.findFirst({
+      where: { organizationId: division.id, scopeKey: "hr-nicejobs-director", roles: { some: { roleId: role.id } } },
+      select: { id: true },
+    });
+    if (administrator) throw new AdminProvisionError("A Nice Jobs administrator already exists. Use the existing administrator account.");
     if (await db.person.findFirst({ where: { OR: [{ email: { equals: email, mode: "insensitive" } }, { phone }] }, select: { id: true } }))
       throw new AdminProvisionError("Email or mobile already belongs to another person.");
     const person = await db.person.create({ data: { displayName: name, email, phone,

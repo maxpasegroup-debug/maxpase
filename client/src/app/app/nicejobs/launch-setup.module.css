@@ -6,7 +6,7 @@
 .library, .action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 9px 15px; border-radius: 9px; font-size: .88rem; font-weight: 650; }
 a.library { background: var(--nj-surface); border: 1px solid var(--nj-line); color: var(--nj-ink); }
 .grid, .related { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.card, .panel, .chapters { min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 16px; }
+.card, .panel { min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 16px; }
 .card { display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; box-shadow: var(--nj-shadow); }
 .cardBody { display: grid; gap: 18px; padding: clamp(18px, 2.4vw, 30px); }
 .icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: var(--nj-brand-soft); color: var(--nj-brand); }
@@ -36,8 +36,6 @@ a.action:hover { background: var(--nj-button-hover); }
 .related a svg { color: var(--nj-brand); flex: none; }
 .related a svg:last-child { margin-left: auto; }
 .related a:hover, .library:hover { border-color: var(--nj-brand); }
-.chapters > summary { padding: 15px 20px; }
-.chapters > div, .panel { padding: 18px; }
-.chapters > div { border-top: 1px solid var(--nj-line); }
+.panel { padding: 18px; }
 .page :is(a, summary):focus-visible { outline: 2px solid var(--nj-focus, currentColor); outline-offset: 2px; }
 @container (max-width: 650px) { .grid, .related { grid-template-columns: minmax(0, 1fr); } }

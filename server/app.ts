@@ -26,11 +26,11 @@ export function createApp() {
       "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" });
     next();
   });
-  app.get(["/boss/login", "/staff/login"], (_req, res) => res.redirect(302, "/login"));
+  app.get(["/boss/login", "/staff/login"], (_req, res) => res.redirect(302, "/admin"));
   app.get(["/app/boss/nicejobs", "/app/nicejobs"], (req, res) => {
-    res.redirect(302, "/gateway" + req.originalUrl.slice(req.path.length));
+    res.redirect(302, "/admin" + req.originalUrl.slice(req.path.length));
   });
-  app.use("/api/jobs/forms", forms);
+  app.use(["/api/jobs/forms", "/api/jobs/admin/forms"], forms);
   app.use(api);
   app.use("/api", (_req, res) => { res.sendStatus(404); });
   const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {

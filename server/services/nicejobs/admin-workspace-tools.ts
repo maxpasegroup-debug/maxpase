@@ -1,11 +1,10 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { readTransaction } from "@server/models/read-transaction";
 import { AccessError } from "@server/services/authorization/engine";
-import { createOperationsService } from "@server/services/domain/operations-service";
-import { sortedResultPage } from "@server/services/domain/query-bounds";
-import { resolveResource } from "@server/services/domain/operations-scope";
+import { setNotificationRead } from "@server/services/domain/operational-events";
+import { boundResource, resolveResource, type DB, type Resource } from "@server/services/domain/operations-scope";
 import { createEmployeeService } from "./employee";
 import { managementDivisionIds } from "./management-scope";
 
@@ -63,18 +62,65 @@ export function createAdminWorkspaceTools(client: PrismaClient = prisma) {
     });
   }
 
-  async function notifications(userId: string, raw: unknown) {
-    const q = inboxInput.parse(raw);
-    const b = await employee.boundary(client, userId);
+  async function inboxScope(db: DB, userId: string, q: z.infer<typeof scope>) {
+    const b = await employee.boundary(db, userId);
     const ids = managementDivisionIds(b.ctx, b.company.id, q.divisionId, "nicejobs.command.read", "notification.read");
     if (q.companyId && q.companyId !== b.company.id || !ids.length) throw new AccessError("Admin inbox unavailable");
-    // The domain service checks the recipient, expiry and access to each underlying resource.
-    const rows = await createOperationsService(client).list(userId, "notifications", { organizationId: q.divisionId, read: q.read });
-    const visible = z.array(z.object({ id: z.string(), title: z.string(), message: z.string(), createdAt: z.date(), readAt: z.date().nullable() }))
-      .parse(rows.filter(row => ids.includes(String(row.organizationId))));
-    return sortedResultPage(visible, "newest", { after: q.cursor, limit: 25 });
+    return { ctx: b.ctx, ids };
   }
-  return { search, notifications };
+
+  async function inboxRecords(userId: string, q: z.infer<typeof inboxInput>, limit: number) {
+    return readTransaction(client, async db => {
+      const { ctx, ids } = await inboxScope(db, userId, q);
+      const where: Prisma.NotificationWhereInput = { recipientUserId: userId, organizationId: { in: ids },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] };
+      const visible = async (notice: Resource) => {
+        try { await boundResource(db, ctx, notice, "notification.read"); return true; }
+        catch (error) { if (error instanceof AccessError) return false; throw error; }
+      };
+      let after: { id: string; createdAt: Date } | undefined;
+      if (q.cursor) {
+        const anchor = await db.notification.findFirst({ where: { ...where, id: q.cursor } });
+        if (!anchor || !await visible(anchor)) return [];
+        after = anchor;
+      }
+      if (q.read) where.readAt = q.read === "read" ? { not: null } : null;
+      const records: { id: string; title: string; message: string; createdAt: Date; readAt: Date | null }[] = [];
+      const batchSize = 32;
+      while (records.length < limit) {
+        const batch = await db.notification.findMany({ where: { ...where, ...(after && { AND: [{ OR: [
+          { createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } },
+        ] }] }) }, take: batchSize, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+          select: { id: true, title: true, message: true, createdAt: true, readAt: true, organizationId: true, projectId: true, resourceType: true, resourceId: true } });
+        for (const notice of batch) {
+          if (!await visible(notice)) continue;
+          const { id, title, message, createdAt, readAt } = notice;
+          records.push({ id, title, message, createdAt, readAt });
+          if (records.length === limit) break;
+        }
+        if (batch.length < batchSize) break;
+        after = batch[batch.length - 1];
+      }
+      return records;
+    });
+  }
+
+  async function notifications(userId: string, raw: unknown) {
+    const rows = await inboxRecords(userId, inboxInput.parse(raw), 26);
+    return { records: rows.slice(0, 25), nextCursor: rows.length > 25 ? rows[24].id : null };
+  }
+  async function hasUnreadNotifications(userId: string, raw: unknown) {
+    const first = await inboxRecords(userId, { ...scope.strict().parse(raw), read: "unread" }, 1);
+    return first.length > 0;
+  }
+  async function markNotificationRead(userId: string, raw: unknown, id: string, read: boolean) {
+    const q = scope.strict().parse(raw);
+    await client.$transaction(async db => {
+      const { ctx, ids } = await inboxScope(db, userId, q);
+      await setNotificationRead(db, ctx, id, read, ids);
+    });
+  }
+  return { search, notifications, hasUnreadNotifications, markNotificationRead };
 }
 
 export const adminWorkspaceTools = createAdminWorkspaceTools();

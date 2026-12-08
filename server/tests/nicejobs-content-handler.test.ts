@@ -3,7 +3,7 @@ import { byteRangeResponse } from "@server/http/byte-range";
 const mocks = vi.hoisted(()=>({session:vi.fn(),portalSession:vi.fn(),portal:vi.fn(),headers:vi.fn(),budget:vi.fn(),preflight:vi.fn(),upload:vi.fn(),authorizeDownload:vi.fn(),storage:{configured:true,serve:vi.fn()}}));
 vi.mock("next/headers",()=>({headers:mocks.headers}));
 vi.mock("@server/services/auth/session",()=>({getSession:mocks.session}));
-vi.mock("@server/services/portals/session",()=>({getPortalSession:mocks.portalSession}));
+vi.mock("@server/services/portals/session",()=>({getWorkspacePortalSession:mocks.portalSession}));
 vi.mock("@server/services/portals/request",()=>({requestPortal:mocks.portal}));
 vi.mock("@server/services/security/rate-limit",()=>({consumeSecurityBudget:mocks.budget,securityKey:(type:string,id:string)=>type+":"+id,RateLimitError:class extends Error{}}));
 vi.mock("@server/services/nicejobs/content-files",()=>({contentFiles:{preflight:mocks.preflight,upload:mocks.upload,authorizeDownload:mocks.authorizeDownload,storage:mocks.storage}}));

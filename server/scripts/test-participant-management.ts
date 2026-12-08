@@ -13,6 +13,9 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
     { ...registration, entityId: directorId, organizationId: otherDivisionId },
     { ...registration, entityId: directorId, organizationId: divisionId, result: "FAILURE" },
   ] });
+  const draftPerson = await db.person.create({ data: { displayName: "Unsubmitted registration fixture" } });
+  const draft = await db.user.create({ data: { email: "unsubmitted@example.invalid", personId: draftPerson.id } });
+  await db.auditEvent.create({ data: { ...registration, entityId: draft.id, organizationId: divisionId } });
   const records = (await service.list(directorId, scope)).records;
   assert.ok(records.length >= 2);
   assert.equal(records.filter(row => row.id === local.id).length, 1);

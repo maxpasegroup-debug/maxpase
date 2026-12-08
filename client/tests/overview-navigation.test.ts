@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { isParticipantDashboardView } from "@client/lib/nicejobs-dashboard";
+import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
 import { overviewLinks, overviewSection } from "@client/lib/overview-navigation";
 import { isNiceJobsControlView } from "@client/lib/nicejobs-control-navigation";
 
@@ -18,4 +19,15 @@ it("keeps the matching sidebar section active inside existing participant workfl
   expect(overviewSection("lead-detail")).toBe("admission-tracker");
   expect(overviewSection("worker-statement")).toBe("earnings-overview");
   expect(isParticipantDashboardView("lead-detail", { control: "boss" })).toBe(false);
+});
+
+it("keeps one training home per role and preserves enrollment and review drill-downs", () => {
+  for (const alias of ["my-onboarding", "worker-training"]) {
+    expect(trainingDestination(alias, {})).toBe("training-resources");
+    expect(trainingDestination(alias, { reference: "existing-enrollment" })).toBe("my-onboarding");
+    expect(trainingDestination(alias, { section: "records" })).toBe("my-onboarding");
+  }
+  expect(trainingDestination("training-management", { divisionId: "area", lessonAfter: "cursor" })).toBe("training-management");
+  expect(trainingDestination("training-management", { queue: "OVERDUE", divisionId: "area" })).toBe("onboarding");
+  expect(trainingDestination("my-reviews", { reference: "assigned-review" })).toBe("my-reviews");
 });

@@ -1,8 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
 import { TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { ChoiceField } from "@client/components/ui/choice-field";
-import { Checkbox } from "@client/components/ui/primitives";
+import { Form } from "@client/components/ui/form";
+import { Feedback } from "@client/components/ui/feedback";
+import { SubmitButton } from "@client/components/ui/submit-button";
+import { Button, Checkbox, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@client/components/ui/primitives";
+import { niceJobsAction } from "@server/view-actions/ssr-function";
 import styles from "./job-templates.module.css";
 
 export type DraftBasics = {
@@ -13,12 +18,60 @@ const engagements = {
   PART_TIME: "Part-time", FULL_TIME: "Full-time", CONTRACT: "Contract", INTERNSHIP: "Internship", INDEPENDENT_PARTNER: "Independent partner mission",
 };
 
-export function JobDraftFields({ divisions, selectedDivision, initial }: {
-  divisions: {id: string; name: string}[]; selectedDivision?: string; initial?: DraftBasics;
+type BusinessArea = { id: string; name: string };
+
+function AddBusinessArea({ onAdd, disabled }: { onAdd: (area: BusinessArea) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  return <>
+    <Button type="button" size="sm" variant="bordered" className={styles.addArea} aria-haspopup="dialog"
+      isDisabled={disabled} onPress={() => { setError(""); setOpen(true); }} startContent={<Plus size={15} aria-hidden="true"/>}>Add new</Button>
+    <Modal isOpen={open} onOpenChange={next => { if (!pending) setOpen(next); }} placement="center" hideCloseButton>
+      <ModalContent>
+        <ModalHeader>Add business area</ModalHeader>
+        <Form method="post" aria-busy={pending} onSubmit={event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (pending) return;
+          const form = new FormData(event.currentTarget);
+          form.set("realm", "jobs");
+          form.set("operation", "add-business-area");
+          setError("");
+          startTransition(async () => {
+            try {
+              const result = await niceJobsAction({}, form);
+              if (result.businessArea) {
+                onAdd(result.businessArea);
+                setOpen(false);
+              } else setError(result.error ?? "We couldn’t add this business area. Please try again.");
+            } catch {
+              setError("We couldn’t add this business area. Please try again.");
+            }
+          });
+        }}>
+          <ModalBody>
+            <TextField name="name" label="Business area name" autoFocus isRequired maxLength={160} isReadOnly={pending}/>
+            {error && <Feedback tone="danger">{error}</Feedback>}
+          </ModalBody>
+          <ModalFooter>
+            <Button type="button" variant="light" isDisabled={pending} onPress={() => setOpen(false)}>Cancel</Button>
+            <SubmitButton color="primary" pending={pending} pendingLabel="Adding…">Add area</SubmitButton>
+          </ModalFooter>
+        </Form>
+      </ModalContent>
+    </Modal>
+  </>;
+}
+
+export function JobDraftFields({ divisions, selectedDivision, initial, canAddBusinessArea = false }: {
+  divisions: BusinessArea[]; selectedDivision?: string; initial?: DraftBasics; canAddBusinessArea?: boolean;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [code, setCode] = useState("");
   const [areas, setAreas] = useState(initial?.divisionIds ?? divisions.filter(d => d.id === selectedDivision || divisions.length === 1).map(d => d.id));
+  const [addedAreas, setAddedAreas] = useState<BusinessArea[]>([]);
+  const choices = [...divisions, ...addedAreas.filter(area => !divisions.some(d => d.id === area.id))];
   const [engagement, setEngagement] = useState(initial?.engagement ?? "NOT_CONFIRMED");
   const [visibility, setVisibility] = useState("INTERNAL");
   const [context, setContext] = useState(initial?.context ?? "");
@@ -28,8 +81,14 @@ export function JobDraftFields({ divisions, selectedDivision, initial }: {
       <TextField label="Job title" name="title" value={title} onValueChange={setTitle} isRequired maxLength={200} placeholder="e.g. Academic Advisor"/>
       {!initial && <TextField label="Job code" name="code" value={code} onValueChange={value => setCode(value.toUpperCase())} isRequired minLength={2} maxLength={40} pattern={'[A-Z0-9][A-Z0-9_\\-]{1,39}'} placeholder="e.g. ADVISOR-01" description="Use a unique code with letters, numbers, hyphens or underscores."/>}
     </div>
-    <fieldset className={styles.areas}><legend>Business areas</legend><small>Select at least one.</small>
-      <div>{divisions.map((d, index) => <Checkbox key={d.id} name="divisionIds" value={d.id} isSelected={areas.includes(d.id)} isRequired={index === 0 && areas.length === 0} onValueChange={checked => setAreas(checked ? [...areas, d.id] : areas.filter(id => id !== d.id))}>{d.name}</Checkbox>)}</div>
+    <fieldset className={styles.areas}><legend>Business areas</legend>
+      <div className={styles.areaTools}><small>{areas.length >= 12 ? "You can select up to 12 areas." : "Select at least one."}</small>
+        {canAddBusinessArea && <AddBusinessArea disabled={areas.length >= 12} onAdd={area => {
+          setAddedAreas(previous => previous.some(d => d.id === area.id) ? previous : [...previous, area]);
+          setAreas(previous => previous.includes(area.id) ? previous : [...previous, area.id]);
+        }}/>}
+      </div>
+      <div>{choices.map((d, index) => <Checkbox key={d.id} name="divisionIds" value={d.id} isSelected={areas.includes(d.id)} isDisabled={areas.length >= 12 && !areas.includes(d.id)} isRequired={index === 0 && areas.length === 0} onValueChange={checked => setAreas(checked ? [...areas, d.id] : areas.filter(id => id !== d.id))}>{d.name}</Checkbox>)}</div>
     </fieldset></section>
     <section><h2>Posting details</h2><div className={styles.fieldGrid}>
       {!initial && <ChoiceField label="Audience" name="visibility" value={visibility} onValueChange={setVisibility} options={[{value:"INTERNAL", label:"Internal"}, {value:"PUBLIC", label:"Public when published"}]}/>}

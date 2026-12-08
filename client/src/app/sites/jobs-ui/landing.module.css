@@ -123,51 +123,7 @@
   filter: hue-rotate(225deg) saturate(.55);
 }
 :global(.dark) .faqIllustration { filter: invert(.9) hue-rotate(44deg) saturate(.68); }
-.answers {
-  display: grid;
-  min-width: 0;
-  padding: 0;
-  border: 1px solid var(--nj-line);
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--nj-surface);
-}
-.faqItem + .faqItem { border-top: 1px solid var(--nj-line); }
-.faqHeading { margin: 0; font: inherit; }
-.faqTrigger {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 64px;
-  padding: 17px clamp(15px, 2vw, 26px);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--nj-ink);
-  text-align: start;
-  cursor: pointer;
-}
-.faqTrigger[data-hover="true"], .faqTrigger[aria-expanded="true"] { background: var(--nj-tint); }
-.faqTrigger[data-focus-visible="true"] { outline: 2px solid var(--nj-focus); outline-offset: -3px; }
-.faqTitle { font-size: clamp(16px, 1.4vw, 20px); font-weight: 600; line-height: 1.4; }
-.faqIndicator {
-  display: grid;
-  place-items: center;
-  flex: 0 0 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: var(--nj-primary);
-}
-.faqTrigger[aria-expanded="true"] .faqIndicator { background: var(--nj-surface); }
-.faqTrigger[aria-expanded="true"] .faqIndicator svg { transform: rotate(180deg); }
-.faqContent { padding: 0; background: var(--nj-tint); }
-.answers p { max-width: 65ch; margin: 0; padding: 0 clamp(15px, 2vw, 26px) 20px; }
-@media (prefers-reduced-motion: no-preference) {
-  .faqIndicator svg { transition: transform 200ms ease; }
-}
+.answers p { max-width: 65ch; margin: 0; }
 
 @media (min-width: 761px) and (max-width: 1120px) {
   .headerInner { display: flex; justify-content: space-between; }
@@ -275,13 +231,13 @@
 .introAnimation[data-loaded="true"] canvas { opacity: 1; }
 .introLead, .videoHint, .introUnavailableMessage { margin: 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.55; }
 .languageTrigger { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); color: var(--nj-ink); font: inherit; cursor: pointer; }
-.introContinueRow { border-top: 1px solid var(--nj-line); padding-top: 16px; margin-top: 18px; }
-.introContinue { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 11px; color: white; background: var(--nj-button); text-decoration: none; font-size: 15px; font-weight: 700; cursor: pointer; }
+.introContinueRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--nj-line); padding-top: 16px; margin-top: 18px; }
+.introContinueRow > [role="status"] { flex: 1 1 150px; color: var(--muted); font-size: 14px; }
+.introContinue { display: flex; flex: 1 1 160px; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 11px; color: white; background: var(--nj-button); text-decoration: none; font-size: 15px; font-weight: 700; cursor: pointer; }
 .introContinue:disabled { background: var(--nj-canvas); color: var(--nj-muted); cursor: default; }
 .introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
 .introDialog :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 2px; }
 .introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--accent); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
-.introCompletion { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; color: var(--nj-ink); }
 .introCompletionAction { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
 .introDialog video { display: block; width: 100%; max-height: 44svh; border-radius: 14px; background: #171220; }
 .introCarousel { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 15px; background: #181322; }
@@ -334,3 +290,6 @@
 @media (max-width: 360px) {
   .brandMark { display: none; }
 }
+
+.workflowPlayer { min-width: 0; color: var(--ink); }
+.workflowPlayer video { width: 100%; height: auto; background: #17212e; }

@@ -1,3 +1,4 @@
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { Link } from "@client/components/ui/navigation";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
@@ -14,9 +15,20 @@ export async function ProgrammeManagement({ userId, base, realm, query }: { user
   const link = (id: string, anchor: string) => niceJobsControlHref(base, "templates", query) + "&versionId=" + encodeURIComponent(id) + anchor;
   return <section className={styles.page}><header className={styles.heading}><div><h1>Journey and mission management</h1>
     <p>Review participant chapters, entry requirements and training by opportunity version.</p></div></header>
-    {chapters && <section className={styles.panel}><h2>Participant chapters</h2><p>1 · {chapters.welcome.title}</p>
-      <p>4 · {chapters.chapters[0].title} · Coming soon</p><p>5 · {chapters.chapters[1].title} · Coming soon</p>
-      {chapters.canPublish && <details><summary>Edit welcome and upcoming chapters</summary><JourneyPublicationForm realm={realm} {...chapters}/></details>}</section>}
+    {chapters && <section className={styles.panel}><h2>Participant chapters</h2>
+      <ol className={styles.chapterList}>
+        <li><span>Level 1</span><strong>{chapters.welcome.title}</strong></li>
+        {page.opportunityChapters.map((chapter, index) => <li key={chapter.code}>
+          <span>Level {index + 2}</span><div><strong>{chapter.title}</strong><small>{chapter.role}</small></div>
+          {chapter.versionId ? <Link href={link(chapter.versionId, "&section=setup")} aria-label={"View version for " + chapter.title}>View version</Link> : <small>Awaiting publication in this scope</small>}
+        </li>)}
+        {chapters.chapters.map((chapter, index) => <li key={index}><span>Level {index + 4}</span><strong>{chapter.title}</strong><small>Coming soon</small></li>)}
+      </ol>
+      {chapters.canPublish && <div className={styles.chapterEditor}><NativeDisclosure title="Edit welcome and upcoming chapters">
+        <JourneyPublicationForm realm={realm} {...chapters} opportunityChapters={page.opportunityChapters.map(chapter => ({
+          title: chapter.title, href: chapter.versionId ? link(chapter.versionId, "&section=setup") : undefined,
+        }))}/>
+      </NativeDisclosure></div>}</section>}
     <section className={styles.panel}><h2>Opportunity versions</h2>
       {page.rows.length ? <div className={styles.scroll} role="region" aria-label="Opportunity versions" tabIndex={0}><table><thead><tr><th>Opportunity and version</th><th>Journey requirement</th><th>Orientation lessons</th><th>Training activities</th><th>Manage</th></tr></thead>
         <tbody>{page.rows.map(row => <tr key={row.id}><th scope="row">{row.title}<br/>{row.code} · v{row.number} · {row.status}</th>

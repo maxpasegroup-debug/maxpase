@@ -16,7 +16,7 @@ export default async function StaffActivate({ params, searchParams }: { params: 
     try { emailVerified = !!record && record.status === "CONSUMED" && !!record.user.emailVerifiedAt && JSON.parse(record.user.person?.metadata ?? "{}").staffOnboarding === "EMAIL_VERIFIED"; } catch { emailVerified = false; }
     return <main className={`portal-workspace portal-${site.theme}`}><header className="portal-header"><Link className="portal-wordmark" href={paths.home}>NICEJOBS</Link></header><section className="business-empty"><p className="eyebrow">AIRA CAREER HUB</p><h1>{emailOnly ? "Activate Nice Jobs administrator access" : "Activate NICEJOBS Director access"}</h1>
       <p>{emailOnly ? "Enter the code from your invitation email and choose a six-digit PIN." : "Verify your email and mobile number, then create your own six-digit PIN."}</p>
-      <JobsDirectorActivationForm key={challengeId + method} challengeId={challengeId} emailVerified={emailVerified} emailOnly={emailOnly} login={paths.login}/>
+      <JobsDirectorActivationForm key={challengeId + method} challengeId={challengeId} emailVerified={emailVerified} emailOnly={emailOnly} login={paths.admin}/>
     </section></main>;
   }
   throw new Error("Unknown portal");

@@ -3,12 +3,12 @@
 .libraryHeader p, .detailHeader p { margin: 6px 0 0; color: var(--nj-muted); }
 .primary, .secondary, .textLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; font-size: .875rem; }
 .primary, .secondary { min-height: 42px; padding: 8px 16px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
-a.primary { background: var(--nj-button); color: var(--nj-button-ink, white); }
+a.primary { background: var(--admin-gradient, var(--nj-button)); color: var(--nj-button-ink, white); }
 a.primary:hover { background: var(--nj-button-hover); }
 .secondary { border: 1px solid var(--control-border, var(--nj-line)); background: var(--nj-paper); color: var(--nj-ink); }
 .secondary:hover { border-color: var(--nj-brand); }
 a.textLink { color: var(--nj-brand); }
-.library, .editor, .setup { overflow: hidden; min-width: 0; border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-surface); box-shadow: var(--nj-shadow); }
+.library, .editor { overflow: hidden; min-width: 0; border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-surface); box-shadow: var(--nj-shadow); }
 .tabs { display: flex; gap: 18px; padding-inline: clamp(16px, 2vw, 26px); border-bottom: 1px solid var(--nj-line); }
 .tabs a { display: inline-flex; min-height: 52px; align-items: center; padding: 0 4px; color: var(--nj-muted); border-bottom: 3px solid transparent; font-size: .9rem; font-weight: 600; }
 .tabs a[aria-current="page"] { border-color: var(--nj-brand); color: var(--nj-brand); }
@@ -39,7 +39,6 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .empty > svg { color: var(--nj-muted); }
 .empty h2 { margin: 0; font-size: 1.125rem; }
 .pagination { display: flex; justify-content: end; border-top: 1px solid var(--nj-line); padding: 12px 24px; }
-.setup { padding-inline: 18px; }
 .detailHeader { display: grid; justify-items: start; gap: 4px; }
 .detailHeader .textLink { margin-bottom: 10px; }
 .editor { max-width: 850px; }
@@ -53,6 +52,9 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .formFields fieldset.areas { margin: 18px 0 0; padding: 0; border: 0; }
 .areas legend { padding: 0; font-size: .835rem; font-weight: 600; }
 .areas > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.areas .areaTools { align-items: center; justify-content: space-between; margin-top: 2px; }
+.addArea { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--nj-line); border-radius: 8px; color: var(--nj-ink); font-weight: 600; }
+.addArea:hover { background: var(--nj-paper); }
 .formFields .areas label { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; min-height: 40px; border: 1px solid var(--nj-line); border-radius: 8px; color: var(--nj-ink); font-size: .82rem; cursor: pointer; }
 .formFields .areas label[data-selected=true] { background: var(--nj-brand-soft); border-color: var(--nj-brand); }
 

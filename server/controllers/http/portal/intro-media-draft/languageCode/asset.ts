@@ -1,12 +1,12 @@
 import { requestPortal } from "@server/services/portals/request";
-import { getPortalSession } from "@server/services/portals/session";
+import { getWorkspacePortalSession } from "@server/services/portals/session";
 import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ site: string; languageCode: string; asset: string }> }) {
   const { site: siteId, languageCode, asset } = await params;
   if (siteId !== "jobs" || !["audio", "video", "audio-thumbnail", "video-thumbnail"].includes(asset)) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   try {
-    const { site } = await requestPortal(siteId), session = await getPortalSession(site);
+    const { site } = await requestPortal(siteId), session = await getWorkspacePortalSession(site);
     if (!session) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
     const result = await niceJobsIntroMedia.draftFile(session.userId, languageCode, asset as "audio" | "video" | "audio-thumbnail" | "video-thumbnail");
     if (!result) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });

@@ -3,6 +3,7 @@ import { Button, Card } from "@client/components/ui/primitives";
 import { MotionPanel } from "@client/components/ui/view-motion";
 import { Image } from "@client/components/ui/media";
 import { Link } from "@client/components/ui/navigation";
+import { useRegistrationWorkflow } from "./registration-workflow";
 import { useAccountDrawerDismiss } from "./account-drawer";
 import { ArrowUpLeft, X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -12,9 +13,10 @@ import styles from "./account.module.css";
 export type { JobsAuthPaths } from "./auth-shell";
 
 const accountArtwork = {
+  admin: null,
   signup: { src: "/images/nicejobs-guided-practice.webp", className: styles.signupImage },
   login: { src: "/images/nicejobs-cinematic-hero.webp", className: styles.loginImage },
-  reset: { src: "/images/nicejobs-pin-recovery.svg", className: styles.recoveryImage },
+  reset: null,
   verify: { src: "/images/nicejobs-cinematic-hero.webp", className: styles.loginImage },
 };
 
@@ -22,14 +24,16 @@ export function AccountLayout({ paths, title, description, mode, children }: {
   paths: JobsAuthPaths;
   title: string;
   description: string;
-  mode: "signup" | "login" | "reset" | "verify";
+  mode: keyof typeof accountArtwork;
   children: ReactNode;
 }) {
   const dismiss = useAccountDrawerDismiss();
+  const embedded = useRegistrationWorkflow();
+  if (embedded) return <section><h3>{title}</h3><p className={styles.description}>{description}</p>{children}</section>;
   const Container = dismiss ? "div" : "main";
   const base = paths.home.replace(/\/$/, "");
   const artwork = accountArtwork[mode];
-  return <Container className={dismiss ? `${styles.page} ${styles.drawerPage}` : styles.page}>
+  return <Container data-admin-login={mode === "admin" || undefined} className={dismiss ? `${styles.page} ${styles.drawerPage}` : styles.page}>
     <div className={styles.content}>
       <header className={styles.header}>
         <Link className={styles.brand} href={paths.home} aria-label="Nice Jobs home">
@@ -52,7 +56,7 @@ export function AccountLayout({ paths, title, description, mode, children }: {
         <nav aria-label="Account links">{dismiss && <Link href={paths.home} scroll={false} replace>Home</Link>}<Link href={base + "/terms"}>Terms</Link><Link href={base + "/privacy"}>Privacy</Link></nav>
       </footer>
     </div>
-    {!dismiss && <aside className={styles.photo} aria-hidden="true">
+    {!dismiss && artwork && <aside className={styles.photo} aria-hidden="true">
       <Image src={artwork.src} className={artwork.className}
         alt="" fill sizes="(max-width: 760px) 0px, 47vw" />
     </aside>}

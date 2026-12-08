@@ -19,9 +19,8 @@
   min-height: 42px; padding: 8px 14px; border-radius: 9px;
   text-decoration: none; font-size: .86rem; font-weight: 620;
 }
-a.secondary { color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-line); }
-a.secondary:hover { border-color: var(--nj-brand); }
-a.primary { color: var(--nj-button-ink, white); background: var(--nj-button); border: 1px solid transparent; }
+.secondary { composes: button-secondary from global; border: 1px solid var(--nj-line); }
+a.primary { color: var(--nj-button-ink, white); background: var(--admin-gradient, var(--nj-button)); border: 1px solid transparent; }
 a.primary:hover { background: var(--nj-button-hover); }
 
 .toolbar {

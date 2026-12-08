@@ -4,6 +4,9 @@ import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunit
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const list = vi.hoisted(() => vi.fn());
+const assigned = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/advisor-training", () => ({ advisorTraining: { assigned } }));
+vi.mock("@server/view-actions/ssr-function", () => ({ saveAdvisorTraining: vi.fn() }));
 vi.mock("@server/services/nicejobs/onboarding", () => ({ onboardingService: { list } }));
 vi.mock("@server/services/nicejobs/participant-dashboard", () => ({
   dashboardRead: async (read: () => unknown) => ({ status: "AVAILABLE", data: await read() }),
@@ -16,7 +19,20 @@ async function page(topic?: string, authorized = true) {
   return renderToStaticMarkup(await OverviewTraining(props));
 }
 
-beforeEach(() => { list.mockReset().mockResolvedValue({ records: [], nextCursor: null }); });
+beforeEach(() => {
+  list.mockReset().mockResolvedValue({ records: [], nextCursor: null });
+  assigned.mockReset().mockResolvedValue({ lessons: [] });
+});
+
+it("shows the advisor’s assigned lesson and current review status above the general guides", async () => {
+  assigned.mockResolvedValue({ lessons: [{ id: "lesson", title: "Explain the PBA programme", instructions: "Reply to the student.", resources: [],
+    attempts: [{ id: "practice", attempt: 1, status: "COMPLETE", response: "My reply", feedback: "Clear explanation." }] }] });
+  const library = await page();
+  expect(library).toContain("Explain the PBA programme · Complete");
+  expect(library.indexOf("Your advisor lessons")).toBeLessThan(library.indexOf("Onboarding &amp; Basics"));
+  expect(library).not.toContain("No opportunity training has been assigned");
+  expect(assigned).toHaveBeenCalledWith("learner", undefined);
+});
 
 it("offers general learning to an unassigned participant and protects a direct role training link", async () => {
   const library = await page(undefined, false);

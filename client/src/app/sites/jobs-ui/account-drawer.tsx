@@ -51,6 +51,7 @@ export function AccountDrawer({ home, signup, landing, children }: { home: strin
     });
   }
 
+  if (segment === "signup") return <>{children}</>;
   return <DrawerControls.Provider value={{ dismiss, openSignup }}>
     {landing}
     {accountRoute && !ready && <div hidden>{children}</div>}

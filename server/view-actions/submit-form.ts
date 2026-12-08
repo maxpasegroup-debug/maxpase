@@ -8,6 +8,7 @@ import { signFormRequest } from "../services/security/form-transport";
 import { validCsrf } from "../services/security/csrf";
 import { validateActionOrigin } from "../services/security/origin";
 import { parseSetCookie } from "@edge-runtime/cookies";
+import { jobsWorkspaceHeader } from "../services/portals/jobs-workspace";
 
 // Only the configured listener can receive session cookies or signed command proofs.
 async function backendRequest(path: string, method: "POST" | "PATCH", body: string, contentType: string,
@@ -15,7 +16,9 @@ async function backendRequest(path: string, method: "POST" | "PATCH", body: stri
   const incoming = await headers();
   const jar = await cookies();
   validateActionOrigin(incoming.get("origin"), incoming.get("host"));
-  if (!validCsrf(jar, csrf) || typeof csrf !== "string") throw new Error("Refresh this page and try again.");
+  const workspace = incoming.get(jobsWorkspaceHeader) === "admin" ? "admin" : "participant";
+  if (!validCsrf(jar, csrf, workspace) || typeof csrf !== "string") throw new Error("Refresh this page and try again.");
+  if (internalForm && workspace === "admin") path = path.replace("/api/jobs/forms/", "/api/jobs/admin/forms/");
 
   const forwarded: Record<string, string> = { "content-type": contentType };
   for (const key of ["host", "origin", "cookie"]) {
@@ -62,6 +65,10 @@ export async function sendForm<T>(command: string, data: FormData): Promise<{ st
   if (response.statusCode !== 200 && response.statusCode !== 303) throw new Error("The server could not process this form");
   const result = JSON.parse(payload) as { state: T; revalidate: string[] };
   for (const path of result.revalidate) revalidatePath(path);
+  if (result.revalidate.includes("/sites/jobs/gateway")) {
+    revalidatePath("/sites/jobs/admin");
+    revalidatePath("/admin");
+  }
   return { state: result.state, destination: response.statusCode === 303 ? response.headers.location : undefined };
 }
 

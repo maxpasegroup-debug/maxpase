@@ -1,4 +1,4 @@
-.practice, .opportunity, .agreement, .libraryCard, .lessonList, .terms {
+.practice, .opportunity, .agreement, .libraryCard, .lessonList {
   border: 1px solid var(--nj-line);
   border-radius: 18px;
   background: var(--nj-surface);
@@ -34,8 +34,8 @@
 .topicIcon, .agreementIcon { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--nj-primary); border-radius: 13px; background: var(--nj-tint); }
 .back, .textAction { color: var(--nj-primary); display: inline-flex; width: fit-content; align-items: center; gap: 6px; min-height: 34px; }
 .back + header > .topicIcon { margin-bottom: 12px; }
-.lessonList, .terms { padding: 8px 18px; }
-.lessonList button, .terms button, .termList button { color: var(--nj-ink); }
+.lessonList { padding: 8px 18px; }
+.lessonList button, .termList button { color: var(--nj-ink); }
 .lessonList p, .termList p { color: var(--nj-muted); margin: 0 0 10px; line-height: 1.55; white-space: pre-line; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .choices a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; color: var(--nj-primary); font-weight: 600; }

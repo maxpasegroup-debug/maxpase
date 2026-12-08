@@ -15,6 +15,7 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   assert.equal(appointment.active, false);
   await assert.rejects(prepareNiceJobsAdmin(db, { ...contact, email: "conflicting-admin@example.invalid" }));
   await assert.rejects(prepareNiceJobsAdmin(db, { ...contact, phone: "+12025550167" }));
+  await assert.rejects(prepareNiceJobsAdmin(db, { name: "Second administrator", email: "second-admin@example.invalid", phone: "+12025550167" }), /administrator already exists/);
   const received: { id: string; code: string }[] = [];
   const invite = createNiceJobsDirectorInvite(db, {
     env: { APP_ORIGIN: "https://nicejobs.online", NICEJOBS_EMAIL_AUTH_ENABLED: "true", NICEJOBS_OTP_SECRET: secret,

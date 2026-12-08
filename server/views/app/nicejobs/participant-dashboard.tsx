@@ -1,3 +1,4 @@
+import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
 import { SupportRequests } from "./support-requests";
 import { ParticipantCalendar } from "./participant-calendar";
 import { ParticipantMentor } from "./participant-mentor";
@@ -37,7 +38,7 @@ import { OverviewSupport } from "./overview-support";
 
 type Props = { homeHref: string; access: NonNullable<Parameters<typeof employeeService.navigation>[1]>; navigation?: Awaited<ReturnType<typeof employeeService.navigation>>; userId: string; realm: "corporate" | "jobs"; base: string; query: Record<string, string | string[] | undefined> };
 export async function ParticipantDashboard({ userId, realm, base, homeHref, query, navigation, access }: Props) {
-  const view = typeof query.view === "string" ? query.view : "home";
+  const view = trainingDestination(typeof query.view === "string" ? query.view : "home", query);
   const context = await participantDashboard.context(userId, navigation, access), worker = context.navigation.data?.worker === true;
   const language = "en";
   const guidance = { timezone: context.account.timezone, participantId: context.account.participantId, canLearn: context.navigation.data?.training.own };
@@ -82,7 +83,7 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
   else if (view === "apply") content = <ApplicationWorkspace {...shared} query={{ ...query, view: "opportunities" }} />;
   else if (view === "my-applications") content = <ApplicationWorkspace {...shared} />;
   else if (financeViews.includes(view)) content = <FinanceWorkspace {...shared} />;
-  else if (["my-onboarding", "worker-training"].includes(view) || view === "my-day" && !worker) content = learn({ ...query, view: view === "my-day" ? "my-day" : "my-onboarding" });
+  else if (view === "my-onboarding" || view === "my-day" && !worker) content = learn({ ...query, view: view === "my-day" ? "my-day" : "my-onboarding" });
   else if (view === "lead-detail") content = <LeadWorkspace {...shared} requireOwn />;
   else if (view === "knowledge-detail") content = <KnowledgeWorkspace {...shared} />;
   else if (!worker) content = <section><h1>Your workspace</h1><Feedback>{context.navigation.status === "UNAVAILABLE" ? "Worker access could not be verified. Try again before continuing." : "Work tools require an authorized active worker assignment. Offer acceptance and training alone do not grant work access."}</Feedback><Link href={href("home")}>My Workspace</Link><Link href={href("my-onboarding")}>My learning</Link></section>;

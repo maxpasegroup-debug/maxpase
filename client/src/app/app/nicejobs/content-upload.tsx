@@ -18,7 +18,7 @@ export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, o
     if (!file || !organizationId || busy) return;
     if (!key.current) key.current = crypto.randomUUID();
     const request = new XMLHttpRequest(); xhr.current = request;
-    const url = realm === "jobs" ? base.startsWith("/sites/jobs") ? "/sites/jobs/content/upload" : "/content/upload" : "/api/nicejobs/content/upload";
+    const url = realm === "jobs" ? base.replace(/\/gateway$/, "") + "/content/upload" : "/api/nicejobs/content/upload";
     request.open("POST", url); request.timeout = CONTENT_UPLOAD_TIMEOUT_MS + 30000;
     request.setRequestHeader("x-csrf-token", csrf);
     request.setRequestHeader("Content-Type", file.type || "application/octet-stream"); request.setRequestHeader("x-file-name", encodeURIComponent(file.name)); request.setRequestHeader("x-organization-id", organizationId); request.setRequestHeader("x-upload-key", key.current);

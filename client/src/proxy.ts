@@ -3,9 +3,10 @@ import { localHost, siteByHost } from "@server/services/portals/sites";
 import { portalViewPath } from "@server/http/view-middleware";
 import { randomBytes } from "node:crypto";
 import { csrfCookie, validSeed } from "@server/services/security/csrf";
+import { jobsWorkspaceForPath, jobsWorkspaceHeader } from "@server/services/portals/jobs-workspace";
 
 const backendPath =
-  /^\/(?:sites\/jobs\/)?(?:content|intro-media|intro-media-draft|intro-session|intro-video|offers)(?:\/|$)/;
+  /^\/(?:sites\/jobs\/)?(?:admin\/)?(?:content|intro-media|intro-media-draft|intro-session|intro-video|offers)(?:\/|$)/;
 function pageResponse(
   request: NextRequest,
   headers: Headers,
@@ -36,6 +37,7 @@ function pageResponse(
 
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
+  headers.set(jobsWorkspaceHeader, jobsWorkspaceForPath(request.nextUrl.pathname));
   const host = headers.get("host");
   if (!host && request.nextUrl.pathname.startsWith("/images/")) {
     return NextResponse.next();

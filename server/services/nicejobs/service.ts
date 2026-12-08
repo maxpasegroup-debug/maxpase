@@ -1,4 +1,4 @@
-import { launchRoleCodes } from "./in-house-opportunity";
+import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
 import { createAccessContext, AccessError } from "@server/services/authorization/engine";
@@ -44,13 +44,16 @@ const versionInclude = { template: { include: { company: { select: { id: true, n
 export function createNiceJobsService(client: PrismaClient = prisma) {
   async function boundary(db: DB, userId: string) {
     const company = await db.organization.findUniqueOrThrow({ where: { slug: "aira-skill-city" }, select: { id: true, type: true, status: true, company: { select: { status: true } } } });
-    const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: company.id, slug: "nice-jobs" } }, select: { id: true, status: true, division: { select: { slug: true, parentId: true, status: true } } } });
+    const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: company.id, slug: "nice-jobs" } }, select: { id: true, status: true, division: { select: { id: true, slug: true, parentId: true, status: true } } } });
     if (company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE" || product.status !== "ACTIVE" || product.division?.slug !== "aira-career-hub" || product.division.parentId !== company.id || product.division.status !== "ACTIVE") throw new input.NiceJobsUnavailable("Nice Jobs is unavailable");
     const ctx = await createAccessContext(userId, db, undefined, { organizationId: company.id });
     if (!ctx.active) throw new AccessError("Access denied");
     return { company, product, ctx };
   }
   type Boundary = Awaited<ReturnType<typeof boundary>>;
+  async function addBusinessArea(userId: string, rawName: unknown) {
+    return client.$transaction(async db => addCompanyDivision(db, await boundary(db, userId), rawName, "job"));
+  }
   async function audit(db: DB, b: Boundary, action: string, type: string, id: string, divisionId: string, metadata: Prisma.InputJsonObject = {}) {
     await operationalEvent(db, { actorUserId: b.ctx.user!.id, actorPersonId: b.ctx.user!.personId, organizationId: divisionId, action: "nicejobs." + action, entityType: type, entityId: id, result: "SUCCESS", metadata });
   }
@@ -151,6 +154,12 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return db.niceJobsVersion.findUniqueOrThrow({ where: { id } });
     });
   }
+  async function copyVersionToDraft(db: DB, b: Boundary, v: Awaited<ReturnType<typeof getVersion>>, number: number) {
+    const next = await db.niceJobsVersion.create({ data: { templateId: v.templateId, number, title: v.title, description: v.description,
+      engagement: v.engagement, context: v.context, configuration: v.configuration, areas: { create: v.areas.map(a => ({ divisionId: a.divisionId })) } } });
+    await audit(db, b, "version.created", "NiceJobsVersion", next.id, b.company.id, { fromVersionId: v.id, number });
+    return next;
+  }
   async function newVersion(userId: string, id: string, revision: number) {
     return client.$transaction(async db => {
       const b = await boundary(db, userId), v = await getVersion(db, b, id, "nicejobs.job.edit");
@@ -160,9 +169,27 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const lock = await db.niceJobsTemplate.updateMany({ where: { id: v.templateId, revision }, data: { revision: { increment: 1 } } });
       if (lock.count !== 1) throw new input.NiceJobsError("This job changed. Refresh before retrying");
       const last = await db.niceJobsVersion.findFirstOrThrow({ where: { templateId: v.templateId }, orderBy: { number: "desc" }, select: { number: true } });
-      const next = await db.niceJobsVersion.create({ data: { templateId: v.templateId, number: last.number + 1, title: v.title, description: v.description, engagement: v.engagement, context: v.context, configuration: v.configuration, areas: { create: v.areas.map(a => ({ divisionId: a.divisionId })) } } });
-      await audit(db, b, "version.created", "NiceJobsVersion", next.id, b.company.id, { fromVersionId: id, number: next.number });
-      return next;
+      return copyVersionToDraft(db, b, v, last.number + 1);
+    });
+  }
+  async function unarchive(userId: string, raw: unknown) {
+    const command = input.changeInput.omit({ to: true }).parse(raw);
+    return client.$transaction(async db => {
+      const b = await boundary(db, userId), v = await getVersion(db, b, command.id, "nicejobs.job.edit");
+      for (const permission of ["nicejobs.job.edit", "nicejobs.job.archive"]) await b.ctx.requireAccess(permission, { organizationId: b.company.id });
+      await areas(db, b, v.areas.map(a => a.divisionId), "nicejobs.job.archive");
+      const restored = await db.niceJobsTemplate.updateMany({
+        where: { id: v.templateId, revision: command.revision, status: "ARCHIVED", versions: { none: { number: { gt: v.number } } } },
+        data: { status: "DRAFT", publishedVersionId: null, revision: { increment: 1 } },
+      });
+      if (!restored.count) throw new input.NiceJobsError("Open the latest archived version and try again.");
+      const draft = v.publishedAt
+        ? await copyVersionToDraft(db, b, v, v.number + 1)
+        : await db.niceJobsVersion.update({ where: { id: v.id, revision: v.revision, publishedAt: null }, data: { status: "DRAFT", revision: { increment: 1 } } });
+      await audit(db, b, "job.unarchived", "NiceJobsVersion", draft.id, b.company.id, {
+        templateId: v.templateId, fromVersionId: v.id, from: "ARCHIVED", to: "DRAFT", reason: command.reason,
+      });
+      return draft;
     });
   }
   async function changeJob(userId: string, raw: unknown) {
@@ -183,7 +210,9 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
           if (configured.programmeSetup?.publicationReviewerUserId !== userId) throw new AccessError("Approval is assigned to a different authorized publication reviewer");
         }
       }
-      if (c.to === "PUBLISHED" && t.visibility === "PUBLIC" && !launchRoleCodes.includes(t.code)) throw new input.NiceJobsError("Only Academic Advisor and Defence Career Mentor can be published for launch.");
+      if (c.to === "PUBLISHED" && t.visibility === "PUBLIC" && !v.publishedAt && v.status !== "APPROVED") {
+        throw new input.NiceJobsError("Approve this version before publishing it publicly.");
+      }
       if (v.engagement === "INDEPENDENT_PARTNER" && !v.publishedAt && c.to === "PUBLISHED") {
         const latest = v.status === "APPROVED" ? await db.operationalEvent.findFirst({
           where: { entityType: "NiceJobsVersion", entityId: v.id, eventType: { startsWith: "nicejobs.job." },
@@ -249,6 +278,8 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const b = await boundary(db, userId), v = await getVersion(db, b, id, "nicejobs.job.read");
       const capabilities: Record<string, boolean> = {};
       for (const action of ["edit", "publish", "pause", "archive"]) capabilities[action] = (await b.ctx.decide("nicejobs.job." + action, { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.job." + action).includes(a.divisionId));
+      capabilities.unarchive = v.template.status === "ARCHIVED" && capabilities.archive && capabilities.edit &&
+        !await db.niceJobsVersion.count({ where: { templateId: v.templateId, number: { gt: v.number } } });
       capabilities.orientation = (await b.ctx.decide("nicejobs.orientation.manage", { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.orientation.manage").includes(a.divisionId));
       capabilities.programme = capabilities.edit && (await b.ctx.decide("nicejobs.ojt.configure", { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.ojt.configure").includes(a.divisionId));
       const configured = storedConfiguration(v.configuration);
@@ -311,9 +342,9 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const b = await boundary(db, userId), keys = ["nicejobs.job.read", "nicejobs.worker.read", "nicejobs.worker.assign", "nicejobs.job.create"];
       const ids = [...new Set(keys.flatMap(k => b.ctx.organizationIds(k)))];
       if (!ids.length) throw new AccessError("Access denied");
-      const divisions = await db.organization.findMany({ where: { id: { in: ids }, parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, select: { id: true, name: true, slug: true }, take: 12, orderBy: { name: "asc" } });
+      const divisions = await db.organization.findMany({ where: { id: { in: ids }, parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, select: { id: true, name: true, slug: true }, take: ids.length, orderBy: { name: "asc" } });
       const createIds = b.ctx.organizationIds("nicejobs.job.create"), canCreate = (await b.ctx.decide("nicejobs.job.create", { organizationId: b.company.id })).allowed && divisions.some(d => createIds.includes(d.id));
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, canCreate, canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   async function launchSetup(userId: string) {
@@ -441,6 +472,6 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return records.filter(r=>files.some(f=>f.id===r.privateReference && f.organizationId===r.organizationId)).map(r=>({id:r.id,name:r.title+" / v"+r.number,type:r.resourceType!}));
     });
   }
-  return { create, edit, newVersion, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
+  return { create, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
 }
 export const niceJobsService = createNiceJobsService();

@@ -7,7 +7,7 @@
 .workspace h3 { font-size: .96rem; font-weight: 650; }
 .workspace a { text-decoration: none; }
 .workspace a:focus-visible { outline: 2px solid var(--nj-brand); outline-offset: -2px; }
-a.primary { display: inline-flex; justify-content: center; gap: 8px; padding: 10px 16px; min-height: 42px; background: var(--nj-button); color: var(--nj-button-ink, white); border-radius: 9px; font-size: .89rem; font-weight: 650; }
+a.primary { display: inline-flex; justify-content: center; gap: 8px; padding: 10px 16px; min-height: 42px; background: var(--admin-gradient, var(--nj-button)); color: var(--nj-button-ink, white); border-radius: 9px; font-size: .89rem; font-weight: 650; }
 a.primary:hover { background: var(--nj-button-hover); }
 a.back, .next { display: inline-flex; gap: 7px; width: fit-content; align-items: center; color: var(--nj-brand); font-weight: 600; font-size: .86rem; }
 .library, .panel, .editor > fieldset, .save { border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-surface); min-width: 0; }
@@ -57,6 +57,20 @@ form.editor { display: grid; gap: 18px; max-width: 62rem; width: 100%; }
 .grid { display: grid; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .save { padding: 16px 20px; justify-content: space-between; }
 .hint { font-size: .87rem; }
+form.composer {
+  --composer-padding: clamp(16px, 2.6vw, 28px);
+  max-width: 52rem; gap: 0; border: 1px solid var(--nj-line);
+  background: var(--nj-surface); border-radius: 14px;
+}
+.messageFields { display: grid; gap: 18px; padding: var(--composer-padding); }
+.composer > fieldset.recipients {
+  display: grid; gap: 12px; min-inline-size: 0; margin: 0 var(--composer-padding);
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+.composer > .recipients > legend { float: left; width: 100%; padding: 16px 0 0; border-top: 1px solid var(--nj-line); }
+.messageOptions { min-width: 0; margin: 20px var(--composer-padding) 0; }
+.messageFooter { display: flex; justify-content: flex-end; padding: 16px var(--composer-padding) var(--composer-padding); }
+.composer > [role="alert"], .composer > [role="status"] { margin: 0 var(--composer-padding) 16px; }
 .panel :global(.nj-form) { display: grid; gap: 10px; margin: 0; }
 section.shareBox { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-paper); }
 .shareBox h3 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: .93rem; font-weight: 650; color: var(--nj-ink); }

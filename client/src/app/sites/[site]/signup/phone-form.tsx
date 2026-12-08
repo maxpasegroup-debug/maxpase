@@ -36,7 +36,7 @@ function VerifyEmail({ challengeId, deliveryError, paths }: { challengeId?: stri
     <Modal isOpen={ready && open} onOpenChange={setOpen} isDismissable={false} hideCloseButton scrollBehavior="inside" aria-label="Verify your email">
       <ModalContent className={styles.verificationDialog}>
       <div className={styles.verificationHeader}><div><p className={styles.eyebrow}>RECOVERY EMAIL</p><h2 id="verify-title">Verify your email</h2></div><Button type="button" className={styles.dialogClose} title="Continue later" aria-label="Continue later" onPress={() => setOpen(false)}><X size={20} /></Button></div>
-      <p className={styles.dialogIntro}>{activeChallenge && !undelivered ? "Enter the six-digit code sent to your recovery email." : "Your account is saved. Request a new code when email delivery is available."}</p>
+      <p className={styles.dialogIntro}>{activeChallenge && !undelivered ? "Enter the six-digit code sent to your recovery email." : "Request a new code to verify your email."}</p>
       {deliveryError && <Feedback tone="danger">{deliveryError}</Feedback>}
       {changed.deliveryPending && changed.error && <Feedback tone="danger">{changed.error}</Feedback>}
       <nav className={styles.verifyChoices} aria-label="Email verification options">

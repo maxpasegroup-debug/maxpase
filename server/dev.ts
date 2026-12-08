@@ -1,3 +1,4 @@
+import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
 import { createApp } from "./app";
 
 const port = Number(process.env.API_PORT ?? 4000);
@@ -12,5 +13,6 @@ createApp().listen(port, host, error => {
     process.exitCode = 1;
     return;
   }
+  startRegistrationMail();
   console.log(`Nice Jobs API listening at http://${host}:${port}`);
 });

@@ -1,3 +1,5 @@
+import { requireApprovedDashboard } from "../http/dashboard-authorization";
+import { updateRegistration } from "@server/controllers/forms/registration";
 import { saveParticipantAccount, saveParticipantPayoutDetails } from "@server/controllers/forms/participant-account";
 import { Router, urlencoded } from "express";
 import { runForm, verifyFormOrigin } from "../http/forms";
@@ -17,8 +19,19 @@ import { saveAboutYou } from "@server/controllers/forms/about-you";
 import { niceJobsAction } from "@server/controllers/forms/workforce";
 import { applicationAction } from "@server/controllers/forms/application";
 
+import { advisorLessonForm } from "@server/controllers/forms/advisor-training";
+
 export const forms = Router({ caseSensitive: true });
 forms.use(verifyFormOrigin, urlencoded({ extended: false, limit: "1mb", parameterLimit: 2000 }));
+forms.use(["/dashboard", "/workforce", "/application", "/training", "/candidate-vision", "/monthly-target", "/initial-earning-plan"], requireApprovedDashboard);
+// Registration and PIN setup belong to the participant portal.
+forms.use("/portal", (req, res, next) => {
+  if (req.baseUrl === "/api/jobs/admin/forms/portal" && !["/jobs-phone-login", "/jobs-email-login", "/portal-logout"].includes(req.path)) {
+    res.sendStatus(404);
+    return;
+  }
+  next();
+});
 forms.post("/portal/jobs-phone-signup", runForm(form => jobsPhoneSignupAction({}, form)));
 forms.post("/portal/jobs-change-recovery-email", runForm(form => jobsChangeRecoveryEmailAction({}, form)));
 forms.post("/portal/jobs-phone-login", runForm(form => jobsPhoneLoginAction({}, form)));
@@ -51,3 +64,7 @@ forms.post("/portal/acknowledge-introduction", runForm(acknowledgeWelcomeIntrodu
 forms.post("/about-you/save-about-you", runForm(form => saveAboutYou({}, form)));
 forms.post("/workforce/nice-jobs", runForm(form => niceJobsAction({}, form)));
 forms.post("/application/application", runForm(form => applicationAction({}, form)));
+
+forms.post("/training/advisor-lesson", runForm(advisorLessonForm));
+
+forms.post("/registration/update", runForm(updateRegistration));

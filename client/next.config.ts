@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   turbopack: { root: resolve(__dirname, "..") },
   outputFileTracingRoot: resolve(__dirname, ".."),
   outputFileTracingExcludes: { "/*": ["../server/.env*", "../server/.private/**", "../server/.local/**", ".next-dev/**", "../.aws/**", "../.codex/**"] },
-  outputFileTracingIncludes: { "/*": ["../server/assets/introductions/*.mp3"] },
+  outputFileTracingIncludes: { "/*": ["../server/assets/introductions/*.mp3", "../server/assets/introductions/*.mp4"] },
   images: { qualities: [75, 90] },
   // Keep each development server’s build and lock files on the project drive.
   distDir: process.env.NODE_ENV === "development" ? `.next-dev/${Number(process.env.PORT) || 3000}` : ".next",

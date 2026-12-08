@@ -45,9 +45,8 @@ a.inlineLink, a.versionLink { color: var(--nj-brand); font-size: .85rem; }
 .configList .configured { color: var(--nj-ink); font-weight: 570; }
 .configured svg { flex: none; align-self: center; color: var(--nj-brand); }
 .editors { display: grid; gap: 10px; }
-.editors > div { min-width: 0; border: 1px solid var(--nj-line); border-radius: 10px; padding-inline: 12px; }
+.editors > div { min-width: 0; margin-block: 0; }
 .editors > div[id] { scroll-margin-block-start: 80px; }
-.editors :global(.nj-disclosure-trigger) { color: var(--nj-ink); }
 .progress { display: grid; gap: 7px; color: var(--nj-muted); font-size: .82rem; }
 .progress progress { appearance: none; width: 100%; height: 7px; border: 0; border-radius: 9px; overflow: hidden; background: var(--nj-paper); color: var(--nj-brand); }
 .progress progress::-webkit-progress-bar { background: var(--nj-paper); }
@@ -78,4 +77,3 @@ a.inlineLink, a.versionLink { color: var(--nj-brand); font-size: .85rem; }
   .terms :global(dl.nj-detail) dt { padding-bottom: 0; }
   .terms :global(dl.nj-detail) dd { padding: 2px 0 10px; border-top: 0; }
 }
-.card .launchNotice { margin-bottom: 14px; }

@@ -1,3 +1,4 @@
+import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
 import { once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
 import { resolve } from "node:path";
@@ -28,6 +29,7 @@ async function main() {
     await renderer.prepare();
     const { createApp } = await import("./app");
     const { routeView } = await import("./http/view-middleware");
+    startRegistrationMail();
     const app = createApp();
     const render = renderer.getRequestHandler();
     app.use(routeView, (req, res) => render(req, res));

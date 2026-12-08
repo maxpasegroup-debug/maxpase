@@ -9,7 +9,7 @@ import { foundationalSiaTools } from "@server/services/sia/contracts";
 import { inspectSiaToolAccess } from "@server/services/sia/access";
 import { createExecutionService } from "./execution-service";
 import { boundResource, validRecipient, type DB, type Context, type Resource } from "./operations-scope";
-import { operationalEvent, notify } from "./operational-events";
+import { operationalEvent, notify, setNotificationRead } from "./operational-events";
 import * as input from "./operations-input";
 import { financialRequestGuard, financialDecision } from "@server/services/nicejobs/finance-access";
 import { goalApprovalGuard } from "@server/services/nicejobs/goal-approval";
@@ -404,13 +404,7 @@ export function createOperationsService(client: PrismaClient = prisma, createAcc
     });
   }
   async function markRead(userId: string, id: string, read = true) {
-    return client.$transaction(async db => {
-      const ctx = await context(db, userId); const n = await db.notification.findUniqueOrThrow({ where: { id } });
-      if (n.recipientUserId !== userId || n.expiresAt && n.expiresAt <= new Date()) throw new AccessError("Notification unavailable");
-      await boundResource(db, ctx, n, "notification.read");
-      await db.notification.update({ where: { id }, data: { readAt: read ? new Date() : null } });
-      await event(db, ctx, n, read ? "notification.read" : "notification.unread", "Notification", id);
-    });
+    return client.$transaction(async db => setNotificationRead(db, await context(db, userId), id, read));
   }
   async function generateNotification(userId: string, raw: unknown) {
     const data = input.reminderInput.omit({ remindAt: true }).parse(raw);

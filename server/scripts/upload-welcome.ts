@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { bundledAsset, bundledAudioId, bundledCoverId, bundledIntroductions, welcomeAudioFilename, welcomeCoverFilename } from "../services/nicejobs/bundled-introductions";
+import { bundledAsset, bundledVideoId, welcomeVideoFilename, bundledAudioId, bundledCoverId, bundledIntroductions, welcomeAudioFilename, welcomeCoverFilename } from "../services/nicejobs/bundled-introductions";
 import { ContentObjectExists, r2WelcomeStorage } from "../services/nicejobs/r2-storage";
 
 async function main() {
@@ -10,6 +10,7 @@ async function main() {
     id: bundledAudioId(intro.languageCode, intro.revision),
     filename: welcomeAudioFilename(intro)
   }));
+  assets.push({ language: "en", id: bundledVideoId, filename: welcomeVideoFilename });
   assets.push({ language: bundledIntroductions[0].languageCode, id: bundledCoverId, filename: welcomeCoverFilename });
 
   for (const { language, id, filename } of assets) {

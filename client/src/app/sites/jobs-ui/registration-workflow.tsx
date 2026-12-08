@@ -1,0 +1,43 @@
+"use client";
+import { createContext, useContext, type ReactNode } from "react";
+import { ArrowDown, Check } from "lucide-react";
+import { Link } from "@client/components/ui/navigation";
+import type { JobsAuthPaths } from "./auth-shell";
+import styles from "./registration-workflow.module.css";
+
+export const registrationSteps = [
+  "Watch Introduction", "Register and Complete Application", "Review Participation Terms and Incentive Policy",
+  "Explicitly Accept Terms", "Automatic Eligibility Checks or Admin Approval", "Receive Confirmation Email", "Enter NICEJOBS Dashboard"
+] as const;
+const WorkflowContext = createContext(false);
+export const useRegistrationWorkflow = () => useContext(WorkflowContext);
+
+export function RegistrationWorkflow({ current, paths, children, completedContent, signedIn = false, completedSteps = [] }: {
+  current: number; paths: JobsAuthPaths; children: ReactNode; completedContent?: Partial<Record<number, ReactNode>>; signedIn?: boolean; completedSteps?: number[];
+}) {
+  return <WorkflowContext.Provider value={true}><main className={styles.page} data-theme="light">
+    <header className={styles.header}><div>
+      <Link className={styles.brand} aria-label="NICEJOBS home" href={paths.home}><span aria-hidden="true">N</span>NICEJOBS</Link>
+      <Link className={styles.nav} href={signedIn ? paths.home : paths.login}>{signedIn ? "Home" : "Sign in"}</Link>
+    </div></header>
+    <div className={styles.content}>
+      <div className={styles.heading}><h1>Registration &amp; onboarding</h1><span>Step {String(current).padStart(2, "0")} of 07</span></div>
+      <ol aria-label="Registration workflow" className={styles.steps}>
+        {registrationSteps.map((title, index) => {
+          const step = index + 1, active = step === current, done = !active && (step < current || completedSteps.includes(step));
+          return <li key={title} className={styles.step} data-state={active ? "current" : done ? "completed" : "upcoming"} aria-current={active ? "step" : undefined}>
+            <div className={styles.card}>
+              <div className={styles.row}><span className={styles.number}>{String(step).padStart(2, "0")}</span><h2>{title}</h2>
+                {done && <span className={styles.check} role="img" aria-label="Completed"><Check size={16} strokeWidth={2.5}/></span>}
+                {active && <span className={styles.current}>Current step</span>}
+              </div>
+              {active && <div className={styles.body}>{children}</div>}
+              {done && completedContent?.[step] && <div className={styles.history}>{completedContent[step]}</div>}
+            </div>
+            {step < registrationSteps.length && <div className={styles.connector} aria-hidden="true"><ArrowDown size={18}/></div>}
+          </li>;
+        })}
+      </ol>
+    </div>
+  </main></WorkflowContext.Provider>;
+}

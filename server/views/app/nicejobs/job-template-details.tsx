@@ -1,9 +1,9 @@
+import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { candidateDisclosure } from "@server/services/nicejobs/applications";
-import { launchOpportunities, launchRoleCodes } from "@server/services/nicejobs/in-house-opportunity";
 import { configurationSections } from "@server/services/nicejobs/input";
 import type { niceJobsService } from "@server/services/nicejobs/service";
 import { TemplateStatus } from "./job-template-library";
@@ -45,6 +45,8 @@ function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail;
       {issues.length ? <ul className={styles.issues}>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul> :
         <p>{version.template.visibility === "INTERNAL" && !hasTerms
           ? "This internal job has no programme checklist." : "All required publication details are recorded."}</p>}
+      {issues.length > 0 && targets.includes("opportunity-setup") &&
+        <Anchor className={styles.inlineLink} href={sectionHref("setup", "opportunity-setup")}>Edit employer and opportunity terms <ArrowRight size={14}/></Anchor>}
     </section>;
   }
   const complete = setup.items.filter(item => !item.issues.length).length;
@@ -87,8 +89,8 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
         </div>
         {canEdit && section !== "setup" && <Anchor className={styles.edit} href={sectionHref("setup", "job-basics")}><PencilLine size={16}/> Edit draft</Anchor>}
       </div>
-      <nav aria-label="Job version sections" className={styles.nav}>{navigation.map(({key,label,Icon}) =>
-        <Anchor key={key} href={sectionHref(key)} aria-current={section === key ? "page" : undefined}><Icon size={16}/>{label}</Anchor>)}</nav>
+      <AdminTabNav aria-label="Job version sections" className={styles.nav}>{navigation.map(({key,label,Icon}) =>
+        <Anchor key={key} href={sectionHref(key)} aria-current={section === key ? "page" : undefined}><Icon size={16}/>{label}</Anchor>)}</AdminTabNav>
     </header>
     <div className={styles.layout}>
       <div className={styles.main}>
@@ -111,9 +113,6 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
       </div>
       <aside className={styles.side} aria-label="Version information">
         {section === "publication" && <section className={styles.card} id="job-publication"><h2><ClipboardCheck/>Publication actions</h2>
-          {job.template.visibility === "PUBLIC" && !launchRoleCodes.includes(job.template.code) && <p className={styles.launchNotice}>
-            Public launch postings are limited to {launchOpportunities.map(role => role.role).join(" and ")}.
-          </p>}
           {actions ? <div className={styles.editors}>{actions}</div> : <p className={styles.quiet}><LockKeyhole size={16}/>
             {job.template.status === "ARCHIVED" ? "This job is archived." : "No publication actions are available to your account for this version."}</p>}
         </section>}

@@ -1,0 +1,53 @@
+.workspace { container-type: inline-size; display: grid; gap: 22px; min-width: 0; color: var(--nj-ink); }
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.header h1 { margin: 0; }
+a.compose { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 16px; border-radius: 9px; background: var(--nj-button); color: var(--nj-button-ink); font-weight: 650; text-decoration: none; }
+a.compose:hover { background: var(--nj-button-hover); }
+.mailbox { min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 14px; box-shadow: var(--nj-shadow); }
+.folders { display: flex; flex-wrap: wrap; gap: 2px 5px; padding: 12px clamp(12px, 2vw, 22px); border-bottom: 1px solid var(--nj-line); }
+.folders a { display: inline-flex; align-items: center; min-height: 37px; padding: 6px 11px; border-radius: 7px; color: var(--nj-muted); font-size: .87rem; font-weight: 600; text-decoration: none; }
+.folders a:hover { color: var(--nj-ink); background: var(--nj-paper); }
+.folders a[aria-current] { background: var(--nj-brand-soft); color: var(--nj-primary); }
+form.filters { display: grid; gap: 10px; padding: 16px clamp(14px, 2vw, 24px); border-bottom: 1px solid var(--nj-line); }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.tools :global(.nj-field-frame) { padding-inline: 12px; }
+.tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding-inline: 12px; color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 8px; }
+.tools button:hover, .tools button[aria-expanded="true"] { background: var(--nj-paper); }
+.filterOptions { display: flex; align-items: end; flex-wrap: wrap; gap: 12px 20px; }
+.filterOptions[hidden] { display: none; }
+.filterOptions > :first-child { flex: 0 1 190px; }
+.filterOptions > label { align-self: center; }
+.reset, .pages a, .empty a { width: fit-content; gap: 6px; font-size: .88rem; font-weight: 600; color: var(--nj-primary); }
+.messages { list-style: none; padding: 0; margin: 0; }
+.messages li + li, .pages { border-top: 1px solid var(--nj-line); }
+a.message { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 16px clamp(14px, 2vw, 24px); color: var(--nj-ink); text-decoration: none; }
+.message:hover { background: var(--nj-paper); }
+.content { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.content strong { font-weight: 650; }
+.preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nj-muted); font-size: .89rem; }
+.content small, .metadata time { color: var(--nj-muted); font-size: .78rem; }
+.icon, .emptyIcon { display: grid; place-items: center; background: var(--nj-brand-soft); color: var(--nj-primary); border-radius: 10px; }
+.icon { width: 38px; height: 38px; }
+.emptyIcon { width: 54px; height: 54px; border-radius: 15px; }
+.metadata { display: grid; justify-items: end; gap: 5px; }
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 6px; background: var(--nj-paper); color: var(--nj-ink); font-size: .78rem; font-weight: 600; }
+.status::before { content: ""; width: .5em; height: .5em; background: var(--dot,var(--nj-muted)); border-radius: 50%; }
+.status[data-status="DRAFT"] { --dot: var(--nj-primary); }
+.status[data-status="PUBLISHED"] { --dot: #368860; }
+.status[data-status="IN_REVIEW"], .status[data-status="SCHEDULED"] { --dot: var(--nj-amber); }
+.empty { display: grid; justify-items: center; text-align: center; gap: 10px; padding: clamp(38px, 7vw, 78px) 20px; }
+.empty h2 { margin: 4px 0 0; font-size: 1.15rem; }
+.empty p { margin: 0; color: var(--nj-muted); font-size: .93rem; }
+.pages { padding: 13px 22px; }
+.workspace a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
+@container (max-width: 560px) {
+  .folders { gap: 2px; padding: 8px; }
+  .folders a { padding-inline: 9px; }
+  .message > svg:last-child { display: none; }
+  a.message { grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
+  .metadata { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+}
+@container (max-width: 380px) {
+  .tools { grid-template-columns: 1fr 1fr; }
+  .tools > :first-child { grid-column: 1 / -1; }
+}

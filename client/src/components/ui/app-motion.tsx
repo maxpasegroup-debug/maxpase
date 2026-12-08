@@ -28,7 +28,7 @@ function RouteMotion({ root }: { root: RefObject<HTMLDivElement | null> }) {
   useLayoutEffect(() => {
     const element = root.current?.querySelector("main") ?? root.current;
     if (
-      !element ||
+      !element || element.closest("[data-admin-theme]") ||
       (element === previousMain.current &&
         element.closest("[data-jobs-landing], .nj-dashboard-unified"))
     )
@@ -41,7 +41,7 @@ function RouteMotion({ root }: { root: RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
     const page = root.current;
     if (
-      !page ||
+      !page || page.querySelector("[data-admin-theme]") ||
       !("IntersectionObserver" in window) ||
       window.matchMedia(reducedMotionQuery).matches
     )
@@ -69,7 +69,7 @@ function RouteMotion({ root }: { root: RefObject<HTMLDivElement | null> }) {
         return;
       }
       const section = document.getElementById(id);
-      if (section) reveal(section);
+      if (section && !section.closest("[data-admin-theme]")) reveal(section);
     }
     window.addEventListener("hashchange", onHashChange);
     return () => {
@@ -86,6 +86,10 @@ export function AppMotion({ children }: { children: ReactNode }) {
   );
 
   useLayoutEffect(() => {
+    if (root.current?.querySelector("[data-admin-theme]")) {
+      setPhase("ready");
+      return;
+    }
     const reduced = window.matchMedia(reducedMotionQuery).matches;
     setPhase("loading");
     const timer = window.setTimeout(() => setPhase("ready"), reduced ? 200 : 1600);
@@ -103,7 +107,7 @@ export function AppMotion({ children }: { children: ReactNode }) {
         </Suspense>
       )}
       {phase !== "ready" && (
-        <div className={styles.splash} data-loading={phase === "loading"}>
+        <div className={styles.splash} data-launch-splash="" data-loading={phase === "loading"}>
           <MainLoader />
         </div>
       )}

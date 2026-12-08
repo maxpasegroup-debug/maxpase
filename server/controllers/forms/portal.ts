@@ -1,28 +1,31 @@
+import { registrationService } from "@server/services/nicejobs/registration";
 import { redirect } from "@server/http/context";
 import { authenticationService } from "@server/services/auth/service";
 import { config } from "@server/config";
 import { requestPortal } from "@server/services/portals/request";
-import { setPortalCookie, revokePortalSession } from "@server/services/portals/session";
+import { getRegistrationIdentity, requestJobsWorkspace, setPortalCookie, revokePortalSession } from "@server/services/portals/session";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { failureReason, safeDiagnostic } from "@server/services/security/diagnostics";
 import { applicantAccess, ApplicantContactConflict } from "@server/services/nicejobs/applicant-access";
-import { NiceJobsError, NiceJobsUnavailable } from "@server/services/nicejobs/input";
+import { NiceJobsError } from "@server/services/nicejobs/input";
+import { AccessError } from "@server/services/authorization/engine";
 import { ZodError } from "zod";
 import { developmentPinSignup } from "@server/services/auth/development-signup";
 import { jobsEmailAuth } from "@server/services/auth/jobs-email-auth";
 import { EmailAuthUnavailable } from "@server/services/auth/resend-otp";
-import { getPortalSession } from "@server/services/portals/session";
 import { prisma } from "@server/models/db";
 import { jobsPinActivation, jobsRegistrationPin } from "@server/services/auth/jobs-pin-activation";
 import { assertJobsPinReady } from "@server/services/auth/jobs-pin";
 import { jobsPhoneInput, jobsPinInput } from "@server/services/auth/jobs-phone";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { clearJobsRegistrationProof, hasJobsRegistrationProof, setJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
-import { clearJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
+import { clearJobsIntroCompletion, readJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
 
 export type PortalLoginState = { error?: string; contactConflict?: boolean; challengeId?: string; message?: string; complete?: boolean; pendingVerification?: boolean; deliveryPending?: boolean };
 export async function jobsPhoneSignupAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
+  const introduction = await readJobsIntroCompletion();
+  if (!introduction) redirect(paths.signup + "/introduction");
   const local = developmentPinSignup();
   let registeredUserId: string | undefined;
   let destination = paths.login;
@@ -36,7 +39,7 @@ export async function jobsPhoneSignupAction(_state: PortalLoginState, form: Form
     const registered = await applicantAccess.register({
       ...contact, displayName: form.get("displayName"), email: form.get("email"), acknowledge: form.get("acknowledge") === "on",
       ...(local ? { pin: form.get("pin"), confirmPin: form.get("confirmPin") } : {})
-    }, local).then(result => ({ userId: result.userId, created: true }), (error: unknown) => {
+    }, local, introduction).then(result => ({ userId: result.userId, created: true }), (error: unknown) => {
       if (local && error instanceof ApplicantContactConflict && error.matchingUserId) {
         return { userId: error.matchingUserId, created: false };
       }
@@ -49,9 +52,13 @@ export async function jobsPhoneSignupAction(_state: PortalLoginState, form: Form
         if (!registered.created) throw new ApplicantContactConflict();
         return { error: "Your account was created. Sign in with your mobile number and PIN." };
       }
+      if (session.jobsWorkspace === "admin") {
+        await authenticationService.revoke(session.token, config.AUTH_SECRET, site.id);
+        throw new ApplicantContactConflict();
+      }
       await setPortalCookie(site, session.token, session.session.expiresAt);
       await clearJobsIntroCompletion();
-      destination = registered.created ? paths.signup + "/introduction" : paths.gateway;
+      destination = registered.created ? paths.signup + "/about-you" : paths.gateway;
     } else {
       const result = await jobsEmailAuth.beginRegistration(registered.userId);
       await clearJobsIntroCompletion();
@@ -59,27 +66,22 @@ export async function jobsPhoneSignupAction(_state: PortalLoginState, form: Form
       return { ...result, pendingVerification: true, message: "Check your email for a six-digit verification code. It expires in 10 minutes." };
     }
   } catch (error) {
-    if (registeredUserId && local) return { error: "Your test account was created. Sign in with your phone and PIN." };
+    if (registeredUserId && local) return { error: "Your account was created. Sign in with your mobile number and PIN." };
     if (registeredUserId) {
       await clearJobsIntroCompletion();
       let challengeId: string | undefined;
       try { challengeId = (await prisma.emailAuthChallenge.findFirst({ where: { userId: registeredUserId, purpose: "REGISTER" }, orderBy: { createdAt: "desc" }, select: { id: true } }))?.id; }
       catch { safeDiagnostic("operation_failed"); }
       if (challengeId) await setJobsRegistrationProof(challengeId);
-      return { pendingVerification: true, challengeId, error: "Account created, but a verification code could not be sent. Request a new code after email delivery is available." };
+      return { pendingVerification: true, challengeId, error: "Your account is ready to verify. We couldn’t send your code. Please request a new one in a few minutes." };
     }
     if (error instanceof ApplicantContactConflict) return { error: error.message, contactConflict: true };
     if (error instanceof RateLimitError || error instanceof NiceJobsError) return { error: error.message };
     if (error instanceof ZodError) return { error: "Check your name, country, phone and email." };
     if (error instanceof EmailAuthUnavailable) return { error: "We can’t send email codes right now. No account was created. Please try again later." };
-    if (error instanceof NiceJobsUnavailable && local) return { error: error.message };
-    if (error instanceof NiceJobsUnavailable) return { error: "Registration is temporarily unavailable. No account was created." };
     const reason = failureReason(error, "registration");
     safeDiagnostic("operation_failed", undefined, { stage: "registration", reason });
-    if (reason === "database_temporarily_unavailable" || reason === "database_configuration_or_connection_failed" || reason === "database_transaction_unavailable") {
-      return { error: "The account database is unavailable. Keep this page open and try again when the connection is restored." };
-    }
-    return { error: "Could not finish registration. Please try again later." };
+    return { error: "We couldn’t finish setting up your account. Please try again in a few minutes." };
   }
   redirect(destination);
 }
@@ -88,7 +90,7 @@ export async function jobsChangeRecoveryEmailAction(_state: PortalLoginState, fo
   try {
     if (!await hasJobsRegistrationProof(String(form.get("challengeId") ?? ""))) return { error: "Email change is unavailable. Start a new verification request or contact support." };
     const result = await jobsEmailAuth.changeRegistrationEmail({ challengeId: form.get("challengeId"), email: form.get("email") });
-    if ("deliveryPending" in result) return { deliveryPending: true, error: "Recovery email updated, but a code could not be sent. Request a new code when delivery is available." };
+    if ("deliveryPending" in result) return { deliveryPending: true, error: "We updated your recovery email. Please request a new code in a few minutes." };
     await setJobsRegistrationProof(result.challengeId);
     return { ...result, message: "If these details match an unverified account, a code will arrive at the updated email." };
   } catch (error) {
@@ -101,6 +103,7 @@ export async function jobsPhoneLoginAction(_state: PortalLoginState, form: FormD
   const { site, paths } = await requestPortal("jobs", true);
   const contact = { country: form.get("country"), nationalNumber: form.get("nationalNumber") };
   const pin = form.get("pin");
+  let destination = paths.gateway;
   try {
     const result = await authenticationService.loginJobsPin({ ...contact, pin }, config.AUTH_SECRET);
     if (!result) {
@@ -108,20 +111,36 @@ export async function jobsPhoneLoginAction(_state: PortalLoginState, form: FormD
       if (!jobsPinInput.safeParse(pin).success) return { error: "Enter your six-digit PIN." };
       return { error: "The mobile number and PIN don’t match. Check both and try again." };
     }
-    await setPortalCookie(site, result.token, result.session.expiresAt);
+    if (await requestJobsWorkspace() === "admin" && result.jobsWorkspace !== "admin") {
+      await authenticationService.revoke(result.token, config.AUTH_SECRET, site.id);
+      return { error: "Use your administrator account to sign in here." };
+    }
+    await setPortalCookie(site, result.token, result.session.expiresAt, result.jobsWorkspace);
+    if (result.jobsWorkspace === "admin") destination = paths.admin;
+    else {
+      const proof = await readJobsIntroCompletion();
+      if (proof) {
+        try { await registrationService.begin(result.session.userId, proof); }
+        catch (error) { if (!(error && typeof error === "object" && "code" in error && error.code === "P2002")) throw error; }
+        await clearJobsIntroCompletion();
+      }
+    }
   } catch (error) {
     if (error instanceof RateLimitError) return { error: error.message };
     const reason = failureReason(error, "authentication");
     safeDiagnostic("authentication_failed", undefined, { stage: "authentication", reason });
-    if (reason.startsWith("database_")) return { error: "Sign-in can’t reach the account database right now. Please try again." };
-    return { error: "Sign-in is temporarily unavailable. Please try again." };
+    return { error: "We couldn’t sign you in. Please try again in a few minutes." };
   }
-  redirect(paths.gateway);
+  redirect(destination);
 }
 export async function jobsVerifyEmailAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
   try {
     const result = await jobsEmailAuth.completeRegistration({ challengeId: form.get("challengeId"), code: form.get("code") }, config.AUTH_SECRET);
+    if (result.jobsWorkspace === "admin") {
+      await authenticationService.revoke(result.token, config.AUTH_SECRET, site.id);
+      return { error: "Sign in to the admin console with your administrator account." };
+    }
     await setPortalCookie(site, result.token, result.session.expiresAt);
     await clearJobsRegistrationProof();
     await clearJobsIntroCompletion();
@@ -144,7 +163,7 @@ export async function jobsResendVerificationAction(_state: PortalLoginState, for
 }
 export async function jobsFinishSignupAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
-  const session = await getPortalSession(site, true);
+  const session = (await getRegistrationIdentity(site, true))?.session;
   if (!session?.needsJobsPinActivation) return { error: "Verify your email again to finish setting up your account." };
   let phone: string;
   try {
@@ -158,16 +177,17 @@ export async function jobsFinishSignupAction(_state: PortalLoginState, form: For
   let signedIn = false;
   try {
     const result = await authenticationService.loginJobsPin({ country: parsed.country, nationalNumber: parsed.nationalNumber, pin: form.get("pin") }, config.AUTH_SECRET);
-    if (result) { await setPortalCookie(site, result.token, result.session.expiresAt); signedIn = true; }
+    if (result?.jobsWorkspace === "admin") await authenticationService.revoke(result.token, config.AUTH_SECRET, site.id);
+    else if (result) { await setPortalCookie(site, result.token, result.session.expiresAt); signedIn = true; }
   } catch (error) {
     if (!(error instanceof RateLimitError)) safeDiagnostic("authentication_failed");
   }
   if (!signedIn) redirect(paths.login);
-  redirect(`${paths.signup}/introduction`);
+  redirect(paths.gateway);
 }
 export async function jobsActivatePinAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
-  const session = await getPortalSession(site, true);
+  const session = (await getRegistrationIdentity(site, true))?.session;
   if (!session) return { error: "Sign in with your existing account and email code first." };
   try {
     await jobsPinActivation(session.userId, session.sessionId, { country: form.get("country"), nationalNumber: form.get("nationalNumber"), pin: form.get("pin"), confirmPin: form.get("confirmPin") });
@@ -191,7 +211,10 @@ export async function jobsPinResetAction(_state: PortalLoginState, form: FormDat
     if (error instanceof RateLimitError) return { error: error.message };
     if (error instanceof ZodError && form.get("step") !== "VERIFY") return { error: "Enter a valid registered email address." };
     if (!(error instanceof ZodError)) safeDiagnostic("operation_failed");
-    return { challengeId: form.get("step") === "VERIFY" ? String(form.get("challengeId") ?? "") : undefined, error: "Could not complete recovery. Check the code and matching PINs, or request a new code." };
+    if (form.get("step") !== "VERIFY") return { error: "We couldn’t send your recovery code. Please try again in a few minutes." };
+    return { challengeId: String(form.get("challengeId") ?? ""), error: error instanceof AccessError || error instanceof ZodError
+      ? "Check your email code and make sure your new PINs match. If the code has expired, request a new one."
+      : "We couldn’t reset your PIN. Please try again in a few minutes." };
   }
 }
 export async function jobsEmailLoginAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
@@ -203,12 +226,17 @@ export async function jobsEmailLoginAction(_state: PortalLoginState, form: FormD
       return { ...result, message: "If the credentials and gateway access are valid, a code will arrive by email. It expires in 10 minutes." };
     }
     const result = await jobsEmailAuth.completeLogin({ challengeId: form.get("challengeId"), code: form.get("code") }, config.AUTH_SECRET);
-    await setPortalCookie(site, result.token, result.session.expiresAt);
-    const legacy = await prisma.user.findUnique({ where: { id: result.session.userId }, select: { jobsPinHash: true, person: { select: { metadata: true } } } });
-    if (!legacy?.jobsPinHash && JSON.parse(legacy?.person?.metadata ?? "{}").identitySource === "SELF_REGISTRATION") destination = paths.login.replace(/\/login$/, "/activate-pin");
+    if (await requestJobsWorkspace() === "admin" && result.jobsWorkspace !== "admin") {
+      await authenticationService.revoke(result.token, config.AUTH_SECRET, site.id);
+      return { error: "Use your administrator account to sign in here." };
+    }
+    await setPortalCookie(site, result.token, result.session.expiresAt, result.jobsWorkspace);
+    if (result.jobsWorkspace === "admin") destination = paths.admin;
     else {
-    const versionId = form.get("versionId");
-    destination = typeof versionId === "string" && /^[a-zA-Z0-9_-]{1,200}$/.test(versionId) ? `${paths.gateway}?view=opportunities&versionId=${encodeURIComponent(versionId)}` : paths.gateway;
+      const legacy = await prisma.user.findUnique({ where: { id: result.session.userId }, select: { jobsPinHash: true, person: { select: { metadata: true } } } });
+      const versionId = form.get("versionId");
+      if (!legacy?.jobsPinHash && JSON.parse(legacy?.person?.metadata ?? "{}").identitySource === "SELF_REGISTRATION") destination = paths.login.replace(/\/login$/, "/activate-pin");
+      else destination = typeof versionId === "string" && /^[a-zA-Z0-9_-]{1,200}$/.test(versionId) ? `${paths.gateway}?view=opportunities&versionId=${encodeURIComponent(versionId)}` : paths.gateway;
     }
   } catch (error) {
     if (error instanceof EmailAuthUnavailable) return { error: error.message };
@@ -236,5 +264,7 @@ export async function jobsPasswordResetAction(_state: PortalLoginState, form: Fo
 }
 export async function portalLogoutAction(form: FormData) {
   const { site, paths } = await requestPortal(String(form.get("site") ?? ""), true);
-  await revokePortalSession(site); redirect(paths.login);
+  const workspace = await requestJobsWorkspace();
+  await revokePortalSession(site, workspace);
+  redirect(workspace === "admin" ? paths.admin : paths.login);
 }

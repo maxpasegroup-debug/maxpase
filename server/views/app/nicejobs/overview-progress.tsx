@@ -27,6 +27,7 @@ import { linkUrl, referralService } from "@server/services/nicejobs/referrals";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { currentEarningsMonth, formatOverviewMoney, readAdmissionTracker, readOwnedAdmission, readMonthlyActivity, readMonthlyEarnings, readWorkerTerms, readParticipantIncentives, type TrackerTab } from "@server/services/nicejobs/overview-progress";
 import type { OverviewPageProps } from "./overview-types";
+import { PbaAdvisorIntake } from "./pba-demo";
 
 function pageLink(base: string, view: string, values: Record<string, string> = {}) {
   return base + "?" + new URLSearchParams({ view, ...values });
@@ -66,6 +67,7 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
     : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
   return <div className={ui.page}>
     <header><h1 className={ui.heading}>Admission Tracker</h1></header>
+    {realm === "jobs" && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
     <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
       <AdmissionFilters base={base} tab={tab} counts={tracker?.counts} filters={filters}/>
       {(tracker || worker) && <Form action={base} method="get" className="nj-filters"><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>

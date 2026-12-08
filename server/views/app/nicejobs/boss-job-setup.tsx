@@ -1,3 +1,4 @@
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { ArrowRight, BookOpen, Building2, ChevronDown, ClipboardList, GraduationCap, ShieldCheck } from "lucide-react";
 import { JourneyPublicationForm } from "@client/app/app/nicejobs/journey-publication-form";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
@@ -50,7 +51,7 @@ export async function BossJobSetup({ userId, realm, templatesHref, companiesHref
       {companiesHref && <Anchor href={companiesHref}><Building2 size={20}/><span>Companies &amp; brands</span><ArrowRight size={16}/></Anchor>}
       {productsHref && <Anchor href={productsHref}><BookOpen size={20}/><span>Products, programmes &amp; vacancies</span><ArrowRight size={16}/></Anchor>}
     </nav>}
-    {previews.data?.canPublish && <details className={styles.chapters}><summary><span>Edit participant journey chapters</span><ChevronDown size={18}/></summary>
-      <div><JourneyPublicationForm realm={realm} welcome={previews.data.welcome} chapters={previews.data.chapters} expected={previews.data.expected}/></div></details>}
+    {previews.data?.canPublish && <NativeDisclosure title="Edit participant journey chapters">
+      <JourneyPublicationForm realm={realm} welcome={previews.data.welcome} chapters={previews.data.chapters} expected={previews.data.expected}/></NativeDisclosure>}
   </section>;
 }

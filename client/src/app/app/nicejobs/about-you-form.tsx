@@ -22,20 +22,22 @@ const labels: Record<AboutYou, string> = {
   OTHER: "Other"
 };
 
-export function AboutYouForm({ initial, mode, options, base = "", saved, returnApplication }: { initial: AboutYou | null; mode: "ONBOARDING" | "PROFILE"; options: readonly AboutYou[]; base?: string; returnApplication?: string; saved?: ReturnType<typeof journeyProfile>["applicant"] }) {
+export function AboutYouForm({ initial, mode, options, base = "", saved, returnApplication, revision }: { initial: AboutYou | null; mode: "ONBOARDING" | "PROFILE" | "REGISTRATION"; revision?: number; options: readonly AboutYou[]; base?: string; returnApplication?: string; saved?: Partial<Record<"age" | "education" | "location" | "minutes" | "experience", string>> | ReturnType<typeof journeyProfile>["applicant"] }) {
   const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);
   const [selected, setSelected] = useState<AboutYou | "">(initial ?? "");
   const [step, setStep] = useState(0);
   const consentId = useId();
   const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", minutes: String(saved?.minutes ?? ""), experience: saved?.experience ?? "", consent: "" });
   const update = (key: keyof typeof answers, value: string) => setAnswers(previous => ({ ...previous, [key]: value }));
-  const onboarding = mode === "ONBOARDING";
+  const onboarding = mode !== "PROFILE";
   const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How much time can you set aside each day?", "Do you have relevant experience?", "Ready to submit your profile?"];
   const last = !onboarding || step === questions.length - 1;
   return <Form action={action} className={onboarding ? styles.form : `${styles.form} ${styles.profileForm}`} aria-busy={pending} onSubmit={event => {
+    if (((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "draft") return;
     if (!last) { event.preventDefault(); setStep(step + 1); }
   }}>
     {onboarding && returnApplication && <HiddenField name="returnApplication" value={returnApplication}/>}
+    {mode === "REGISTRATION" && <HiddenField name="revision" value={String(state.revision ?? revision)}/>}
     <HiddenField name="mode" value={mode}/>
     <HiddenField name="aboutYou" value={selected}/>
     {onboarding && <><Progress value={(step + 1) / questions.length * 100} aria-label="Application progress" size="sm"/><small>Question {step + 1} of {questions.length}</small>
@@ -65,7 +67,8 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
         </div>
       </>}
       {step > 0 && <Button type="button" variant="light" onPress={() => setStep(step - 1)}>Back</Button>}
-      <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{!last ? "Continue" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
+      <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{!last ? "Continue" : mode === "REGISTRATION" ? "Submit application" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
+      {mode === "REGISTRATION" && <Button type="submit" variant="light" name="intent" value="draft" formNoValidate>Save draft</Button>}
     </fieldset>
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     {state.message && <Feedback tone="success" toast>{state.message}</Feedback>}

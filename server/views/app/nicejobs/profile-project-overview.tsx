@@ -40,7 +40,7 @@ export function ProfileProjectOverview({ base }: { base: string }) {
       startContent={<BookOpen size={16} aria-hidden="true" />} endContent={<ArrowRight size={16} aria-hidden="true" />}>
       See today’s next step
     </LinkButton>
-    <Disclosure title="How the programme works" className={styles.details}>
+    <Disclosure title="How the programme works">
       <ol className={styles.journey}>{journey.map(stage => <li key={stage.view}>
         <h3>{stage.title}</h3>
         <p>{stage.description}</p>

@@ -5,6 +5,7 @@ import { prisma } from "@server/models/db";
 import { buildAuditEventData } from "@server/services/audit/audit-service";
 import { hashPassword, verifyPassword } from "./password";
 import { createSecurityLimiter, securityKey } from "@server/services/security/rate-limit";
+import type { JobsWorkspace } from "../portals/jobs-workspace";
 import { BOSS_EMAIL, validateBossConfiguration } from "@server/services/group/identity";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import { siteById, type PortalId } from "@server/services/portals/sites";
@@ -52,12 +53,13 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
           await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: user.id, actorPersonId: user.personId, organizationId: portalScope?.divisionId, action: "auth.email_verified", entityType: "EmailAuthChallenge", entityId: proof!.challengeId, result: "SUCCESS", metadata: { portal: "jobs", purpose: proof?.purpose ?? "LOGIN" } }) });
         }
       }
+      const jobsWorkspace: JobsWorkspace | undefined = portal === "jobs" ? (portalScope?.directorAppointment || user.email === BOSS_EMAIL ? "admin" : "participant") : undefined;
       const expiresAt = new Date(now().getTime() + lifetimeMs);
       const session = await db.session.create({ data: { userId, expiresAt } });
       if (portal === "startup" && accountRealm === "startup" && !user.emailVerifiedAt) throw new AccessError("Verified email required");
-      const token = await new SignJWT({ sessionId: session.id, ...(portal === "jobs" ? (proof && "kind" in proof && !user.emailVerifiedAt ? { developmentEmail: user.email } : { verifiedEmail: user.email }) : {}), ...((portal === "skillcity" || portal === "startup" && accountRealm === "startup") ? { verifiedEmail: user.email, verifiedAt: user.emailVerifiedAt?.toISOString() } : {}) }).setProtectedHeader({ alg: "HS256" }).setSubject(userId).setIssuer(issuer).setAudience(portal ? `${audience}:portal:${portal}` : audience).setIssuedAt(Math.floor(now().getTime() / 1000)).setExpirationTime(Math.floor(expiresAt.getTime() / 1000)).sign(new TextEncoder().encode(secret));
+      const token = await new SignJWT({ sessionId: session.id, jobsWorkspace, ...(portal === "jobs" ? (proof && "kind" in proof && !user.emailVerifiedAt ? { developmentEmail: user.email } : { verifiedEmail: user.email }) : {}), ...((portal === "skillcity" || portal === "startup" && accountRealm === "startup") ? { verifiedEmail: user.email, verifiedAt: user.emailVerifiedAt?.toISOString() } : {}) }).setProtectedHeader({ alg: "HS256" }).setSubject(userId).setIssuer(issuer).setAudience(portal ? `${audience}:portal:${portal}` : audience).setIssuedAt(Math.floor(now().getTime() / 1000)).setExpirationTime(Math.floor(expiresAt.getTime() / 1000)).sign(new TextEncoder().encode(secret));
       await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: user.id, actorPersonId: user.personId, organizationId: portalScope?.divisionId, action: passwordHash === undefined ? "auth.session_created" : "auth.login", entityType: "Session", entityId: session.id, result: "SUCCESS", ...(portal ? { metadata: { portal } } : {}) }) });
-      return { session, token };
+      return { session, token, jobsWorkspace };
     });
   }
   async function credentials(raw: unknown, boss = false, portal?: PortalId) {
@@ -139,11 +141,19 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     const accountRealm = accountPortalRealm(session?.user.person?.metadata);
     if (portal === "startup" && accountRealm === "startup" && (!session?.user.emailVerifiedAt || payload.verifiedEmail !== session.user.email || payload.verifiedAt !== session.user.emailVerifiedAt.toISOString())) return null;
     if (accountRealm === "brand" ? !!portal : accountRealm && portal !== accountRealm) return null;
-    return session ? { userId: session.userId, sessionId: session.id, email: session.user.email, personId: session.user.personId, needsPinChange: portal === "labs" && JSON.parse(session.user.person?.metadata ?? "{}").labsPinChangeRequired === true, needsJobsPinActivation: portal === "jobs" && !session.user.jobsPinHash } : null;
+    const jobsWorkspace: JobsWorkspace | undefined = portal === "jobs" && session
+      ? (session.user.email === BOSS_EMAIL || JSON.parse(session.user.person?.metadata ?? "{}")?.identitySource === "HR_APPOINTMENT" ? "admin" : "participant")
+      : undefined;
+    if (payload.jobsWorkspace !== undefined && payload.jobsWorkspace !== jobsWorkspace) return null;
+    return session ? { jobsWorkspace, legacyJobsWorkspace: portal === "jobs" && payload.jobsWorkspace === undefined, expiresAt: session.expiresAt, userId: session.userId, sessionId: session.id, email: session.user.email, personId: session.user.personId, needsPinChange: portal === "labs" && JSON.parse(session.user.person?.metadata ?? "{}").labsPinChangeRequired === true, needsJobsPinActivation: portal === "jobs" && !session.user.jobsPinHash } : null;
   }
-  async function revoke(token: string, secret: string, portal?: PortalId) {
+  async function revoke(token: string, secret: string, portal?: PortalId, workspace?: JobsWorkspace) {
     const payload = await payloadFor(token, secret, portal);
     if (!payload?.sub || typeof payload.sessionId !== "string") return;
+    if (workspace && portal === "jobs") {
+      const issuedFor = payload.jobsWorkspace ?? (await validate(token, secret, portal))?.jobsWorkspace;
+      if (issuedFor !== workspace) return;
+    }
     const sessionId = payload.sessionId, userId = payload.sub;
     await client.$transaction(async db => {
       const session = await db.session.findFirst({ where: { id: sessionId, userId }, include: { user: { select: { personId: true } } } });

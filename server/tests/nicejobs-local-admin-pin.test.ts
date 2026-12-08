@@ -5,7 +5,7 @@ import { createAuthenticationService } from "@server/services/auth/service";
 import { RateLimitError, securityKey } from "@server/services/security/rate-limit";
 import { isActiveNiceJobsDirectorIdentity } from "@server/services/portals/nicejobs-director-access";
 
-vi.mock("@server/services/portals/policy", () => ({ requirePortalAccess: vi.fn(async () => ({ divisionId: "division" })) }));
+vi.mock("@server/services/portals/policy", () => ({ requirePortalAccess: vi.fn(async () => ({ divisionId: "division", directorAppointment: true })) }));
 
 const metadata = JSON.stringify({ authenticationRealm: "jobs", identitySource: "HR_APPOINTMENT",
   staffOnboarding: "ACTIVE", staffVerificationMethod: "LOCAL_PIN" });
@@ -65,7 +65,7 @@ it("requires the correct PIN, rate limits the attempt, and rechecks the local po
   const result = await service.loginJobsPin(login, secret);
   expect(result).toBeTruthy();
   await expect(service.loginJobsPin(login, secret)).rejects.toBeInstanceOf(RateLimitError);
-  expect(await service.validate(result!.token, secret, "jobs")).toMatchObject({ userId: user.id });
+  expect(await service.validate(result!.token, secret, "jobs")).toMatchObject({ userId: user.id, jobsWorkspace: "admin" });
   vi.stubEnv("NICEJOBS_LOCAL_PIN_ADMIN_ID", "a-different-account");
   dailyAttempts = 15;
   await expect(service.loginJobsPin(login, secret)).rejects.toBeInstanceOf(RateLimitError);

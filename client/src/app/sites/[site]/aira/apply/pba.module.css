@@ -1,0 +1,27 @@
+.page { min-height: 100svh; display: grid; align-content: center; padding: clamp(1rem, 4vw, 4rem); background: #f3eee6; color: #272322; }
+.layout { width: 100%; max-width: 71rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); overflow: hidden; border: 1px solid #d9d1c6; border-radius: 1.3rem; background: #fffcf7; }
+.cover { position: relative; display: flex; flex-direction: column; justify-content: space-between; isolation: isolate; padding: clamp(1.5rem, 3vw, 3rem); background: #45252e; color: white; }
+.cover img { object-fit: cover; object-position: 46% center; z-index: -2; }
+.cover::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(175deg, #25171acc, transparent 48%, #281219e8); }
+.brand { font-size: 1.3rem; font-weight: 750; }
+.brand span { display: block; font-size: .94rem; font-weight: 500; }
+.programme { font-size: clamp(3.4rem, 7vw, 6rem); font-weight: 650; line-height: 1; letter-spacing: -.06em; }
+.programme span { display: block; margin-top: .55rem; font-size: 1rem; letter-spacing: normal; }
+.content { padding: clamp(1.5rem, 4vw, 3.8rem); }
+.content h1 { max-width: 18ch; margin: .8rem 0; font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.05; letter-spacing: -.045em; }
+.content p { line-height: 1.5; }
+.demo { color: #774054; font-size: .85rem; font-weight: 650; }
+.form { display: grid; gap: 1.25rem; margin-top: 2rem; }
+.contacts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.submit { justify-self: start; background: #773049; color: #fff; padding-inline: 1.4rem; }
+:global(.dark) .page { background: #181718; color: #f3ece7; }
+:global(.dark) .layout { background: #242123; border-color: #463c40; }
+:global(.dark) .demo { color: #e6b5c3; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .cover { min-height: 8rem; flex-direction: row; align-items: end; }
+  .cover img { object-position: center 40%; }
+  .programme { font-size: 2.8rem; text-align: right; }
+  .programme span { font-size: .82rem; }
+}
+@media (max-width: 520px) { .contacts { grid-template-columns: 1fr; } }

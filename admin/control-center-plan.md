@@ -35,7 +35,8 @@ The Next.js client and the Express server share the same views and actions. Post
 ### Entry points
 
 - Open `/admin` to reach the Jobs portal. An activated Jobs staff session opens its first authorized workspace.
-- **Office Admin** contains the dashboard, record search, staff directory and personal notifications. **Participants** contains the registration directory, monthly activity planner and support cases. **Reports** contains the analytics workspace, audit history and settings catalogue.
+- **Daily work** opens the overview, onboarding reviews, admission verification and reports. The overview shows available counts, pending reviews, upcoming tasks and recent activity. Expand **Detailed analytics** for reporting dates, trends and opportunity comparisons.
+- The sidebar groups the other available pages under **Operations**, **Setup & content** and **Office tools**. Select the star beside a page name to pin it for this account and scope in the current browser. Use **Ctrl K** or **⌘ K** to find a page or search operational records.
 - Navigation comes from `client/src/lib/nicejobs-control-navigation.ts`. Each service checks its own read and mutation permissions. A selected division further restricts the result.
 - PostgreSQL migrations install constraints and indexes for monthly activity templates, cycle snapshots and generated task slots. Run the existing database setup against the intended deployment before enabling the planner there.
 
@@ -79,8 +80,8 @@ The standard permission seed defines `audit.read` so administrators can assign i
 
 | Actor or permission | Expected behavior |
 | --- | --- |
-| Signed-out visitor | Jobs login. |
-| Signed-in participant | Participant gateway for their own work. A direct admin request requires management authority. |
+| Signed-out visitor | Admin sign-in at `/admin`, participant sign-in at `/login`. |
+| Signed-in participant | Participant gateway for their own work. Opening the admin console requires a separate administrator session. |
 | Active Director or authorized Boss | Only workspaces granted within the company and selected division. Revoked appointments must fail the existing portal or authority check. |
 | `nicejobs.command.read` | Executive overview. Metrics, audit activity and financial totals require their own read scopes. |
 | Workspace read grant | May open the corresponding list. Each detail read and mutation still uses the owning service's authorization. |

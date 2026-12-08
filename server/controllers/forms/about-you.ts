@@ -1,7 +1,8 @@
 import { redirect } from "@server/http/context";
 import { z, ZodError } from "zod";
 import { requestPortal } from "@server/services/portals/request";
-import { getPortalSession } from "@server/services/portals/session";
+import { getPortalSession, getRegistrationIdentity } from "@server/services/portals/session";
+import { registrationService } from "@server/services/nicejobs/registration";
 import { candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
 import {
   consumeSecurityBudget,
@@ -15,13 +16,14 @@ import {
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsError } from "@server/services/nicejobs/input";
 
-export type AboutYouActionState = { message?: string; error?: string };
+export type AboutYouActionState = { message?: string; error?: string; revision?: number };
 export async function saveAboutYou(
   _state: AboutYouActionState,
   form: FormData,
 ): Promise<AboutYouActionState> {
   const { site, paths } = await requestPortal("jobs", true);
-  const session = await getPortalSession(site);
+  const registration = form.get("mode") === "REGISTRATION";
+  const session = registration ? (await getRegistrationIdentity(site))?.session : await getPortalSession(site);
   if (!session) redirect(paths.login);
   const onboarding = form.get("mode") === "ONBOARDING";
   try {
@@ -30,7 +32,13 @@ export async function saveAboutYou(
       10,
       60,
     );
-    if (onboarding) {
+    if (registration) {
+      const revision = z.string().regex(/^\d+$/).transform(Number).parse(form.get("revision"));
+      const submit = form.get("intent") !== "draft";
+      const draft = Object.fromEntries(["aboutYou", "age", "education", "location", "minutes", "experience"].map(key => [key, form.get(key)]));
+      const next = await registrationService.save(session.userId, revision, draft, form.get("consent"), submit);
+      if (!submit) return { revision: next, message: "Draft saved. You can return to this application later." };
+    } else if (onboarding) {
       const keys = [
         "age",
         "education",
@@ -63,13 +71,9 @@ export async function saveAboutYou(
       reason: failureReason(error, "profile_save"),
       prismaCode,
     });
-    if (prismaCode === "P2028" || prismaCode === "P2024")
-      return {
-        error:
-          "The database took too long to save your profile. Please try again.",
-      };
-    return { error: "We could not save this yet. Please try again." };
+    return { error: "We couldn’t save your profile. Please try again in a few minutes." };
   }
+  if (registration) redirect(paths.signup + "/complete");
   if (onboarding) {
     const reference = z.uuid().safeParse(form.get("returnApplication")).data;
     redirect(

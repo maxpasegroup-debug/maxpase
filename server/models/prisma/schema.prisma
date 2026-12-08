@@ -967,6 +967,11 @@ model Session {
 }
 
 model User {
+  niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
+  registrationDecisions NiceJobsRegistration[] @relation("NiceJobsRegistration_reviewer")
+  authoredAdvisorLessons NiceJobsAdvisorLesson[]
+  advisorPracticeAttempts NiceJobsAdvisorPractice[] @relation("AdvisorPracticeAuthor")
+  reviewedAdvisorPractice NiceJobsAdvisorPractice[] @relation("AdvisorPracticeReviewer")
   id String @id @default(cuid())
   email String @unique
   passwordHash String?
@@ -997,6 +1002,7 @@ model User {
   emailAuthChallenges EmailAuthChallenge[] @relation("EmailAuthChallenge_user")
   sessions Session[] @relation("Session_user")
   person Person? @relation("User_person", fields: [personId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  mentorVoiceNotes NiceJobsMentorVoiceNote[]
   niceJobsContentUploads NiceJobsContentFile[] @relation("NiceJobsContentFile_uploader")
   knowledgeCollections NiceJobsKnowledge[] @relation("NiceJobsKnowledge_creator")
   knowledgeReceipts NiceJobsKnowledgeReceipt[] @relation("NiceJobsKnowledgeReceipt_actor")
@@ -1064,6 +1070,21 @@ model NiceJobsContentFile {
   @@index([companyId, organizationId, id])
 }
 
+model NiceJobsMentorVoiceNote {
+  id String @id @default(uuid())
+  userId String
+  divisionId String
+  requestId String
+  bytes Int
+  digest String
+  durationMs Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  participant User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  @@unique([userId, requestId])
+  @@index([divisionId, createdAt, id])
+}
+
 model NiceJobsIntroPlaybackSession {
   id String @id @default(uuid())
   tokenHash String @unique
@@ -1109,7 +1130,38 @@ model NiceJobsKnowledgeReceipt {
   @@index([assignmentId, readAt, acknowledgedAt, archivedAt])
 }
 
+model NiceJobsIndependentCompany {
+  id String @id @default(cuid())
+  registryOrganizationId String
+  name String
+  legalName String?
+  description String?
+  website String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  archivedAt DateTime? @db.Timestamptz(3)
+  registryOrganization Organization @relation(fields: [registryOrganizationId], references: [id], onDelete: Restrict)
+  @@index([registryOrganizationId, archivedAt])
+}
+
+model NiceJobsRecipientGroup {
+  id String @id @default(cuid())
+  companyId String
+  organizationId String
+  kind String
+  name String
+  divisionIds String[]
+  archivedAt DateTime? @db.Timestamptz(3)
+  company Organization @relation("RecipientGroup_company", fields: [companyId], references: [id], onDelete: Restrict)
+  organization Organization @relation("RecipientGroup_scope", fields: [organizationId], references: [id], onDelete: Restrict)
+  messages NiceJobsKnowledgeVersion[]
+  @@index([companyId, archivedAt])
+}
+
 model NiceJobsKnowledgeVersion {
+  recipientGroupId String?
+  recipientGroup NiceJobsRecipientGroup? @relation(fields: [recipientGroupId], references: [id], onDelete: Restrict)
+  @@index([recipientGroupId])
   id String @id @default(cuid())
   contentId String
   number Int
@@ -1995,6 +2047,11 @@ model Milestone {
 }
 
 model Organization {
+  niceJobsIndependentCompanies NiceJobsIndependentCompany[]
+  niceJobsRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_company")
+  scopedRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_scope")
+  registrations NiceJobsRegistration[] @relation("NiceJobsRegistration_division")
+  advisorLessons NiceJobsAdvisorLesson[]
   id String @id @default(cuid())
   type OrganizationType
   name String
@@ -2025,6 +2082,7 @@ model Organization {
   memberships Membership[] @relation("Membership_organization")
   roles Role[] @relation("Role_organization")
   niceJobsContentFiles NiceJobsContentFile[] @relation("NiceJobsContentFile_company")
+  mentorVoiceNotes NiceJobsMentorVoiceNote[]
   niceJobsScopedFiles NiceJobsContentFile[] @relation("NiceJobsContentFile_organization")
   knowledgeCollections NiceJobsKnowledge[] @relation("NiceJobsKnowledge_company")
   knowledgeScopes NiceJobsKnowledgeVersion[] @relation("NiceJobsKnowledgeVersion_organization")
@@ -3138,4 +3196,96 @@ model TaskEvidence {
   task Task @relation("TaskEvidence_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   actor User @relation("TaskEvidence_actor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@index([taskId, actorPersonId, createdAt])
+}
+
+model NiceJobsAdvisorLesson {
+  id String @id @default(uuid())
+  divisionId String
+  authorId String
+  title String
+  instructions String
+  resources Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  attempts NiceJobsAdvisorPractice[]
+  @@index([divisionId, createdAt, id])
+}
+
+model NiceJobsAdvisorPractice {
+  id String @id @default(uuid())
+  lessonId String
+  advisorId String
+  attempt Int
+  response String
+  status String @default("SUBMITTED")
+  feedback String?
+  reviewerId String?
+  reviewedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lesson NiceJobsAdvisorLesson @relation(fields: [lessonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  advisor User @relation("AdvisorPracticeAuthor", fields: [advisorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reviewer User? @relation("AdvisorPracticeReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([lessonId, advisorId, attempt])
+  @@index([status, createdAt, id])
+}
+
+// Platform access is reviewed once per participant, independently of applications to specific jobs.
+model NiceJobsRegistration {
+  userId String @id
+  divisionId String
+  introSessionId String? @unique
+  introLanguage String?
+  introCompletedAt DateTime? @db.Timestamptz(3)
+  revision Int @default(0)
+  status String @default("DRAFT")
+  answers String @default("{}")
+  submittedAt DateTime? @db.Timestamptz(3)
+  eligibility String?
+  reviewerUserId String?
+  decidedAt DateTime? @db.Timestamptz(3)
+  remarks String?
+  emailRecipient String?
+  emailGeneration Int @default(0)
+  emailStatus String?
+  emailFirstAttemptAt DateTime? @db.Timestamptz(3)
+  emailNextAttemptAt DateTime? @db.Timestamptz(3)
+  emailProviderId String? @unique
+  emailSentAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  applicant User @relation("NiceJobsRegistration_applicant", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer User? @relation("NiceJobsRegistration_reviewer", fields: [reviewerUserId], references: [id], onDelete: Restrict)
+  division Organization @relation("NiceJobsRegistration_division", fields: [divisionId], references: [id], onDelete: Restrict)
+  documents NiceJobsRegistrationDocument[]
+  @@index([divisionId, status, userId])
+  @@index([status, emailNextAttemptAt])
+}
+
+model NiceJobsRegistrationDocument {
+  userId String
+  key String
+  version String
+  title String
+  body String
+  presentedAt DateTime @default(now()) @db.Timestamptz(3)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  acceptedAt DateTime? @db.Timestamptz(3)
+  registration NiceJobsRegistration @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  policy NiceJobsRegistrationPolicy @relation(fields: [key, version], references: [key, version], onDelete: Restrict, onUpdate: Restrict)
+  @@id([userId, key, version])
+}
+
+// The two required NICEJOBS platform policies apply before job or workforce assignment.
+model NiceJobsRegistrationPolicy {
+  key String
+  version String
+  revision Int @default(0)
+  title String
+  body String
+  active Boolean @default(false)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  documents NiceJobsRegistrationDocument[]
+  @@id([key, version])
 }

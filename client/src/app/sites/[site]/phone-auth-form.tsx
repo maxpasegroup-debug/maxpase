@@ -14,12 +14,12 @@ import { PhoneField } from "../jobs-ui/phone-field";
 import { PinField } from "../jobs-ui/pin-field";
 import styles from "../jobs-ui/account.module.css";
 
-export function JobsPhoneAuthForm({ paths, reset = false }: { paths: JobsAuthPaths; reset?: boolean }) {
+export function JobsPhoneAuthForm({ paths, reset = false, admin = false }: { paths: JobsAuthPaths; reset?: boolean; admin?: boolean }) {
   const { state, action, pending, submit } = useAccountForm(reset ? jobsPinResetAction : signInWithPin);
   const [pin, setPin] = useState(""), [confirm, setConfirm] = useState("");
   const resetPath = paths.login.replace(/\/login$/, "/reset-password");
   const verifying = reset && Boolean(state.challengeId);
-  return <AccountLayout paths={paths} mode={reset ? "reset" : "login"} title={state.complete ? "PIN changed." : reset ? verifying ? "Check your email." : "Reset your PIN." : "Welcome back"} description={reset ? verifying ? "Enter the code from your registered email and choose a new PIN." : "Enter your registered email address. We will send a recovery code if the account is eligible." : "Enter your mobile number and PIN to sign in."}>
+  return <AccountLayout paths={paths} mode={reset ? "reset" : admin ? "admin" : "login"} title={state.complete ? "PIN changed." : reset ? verifying ? "Check your email." : "Reset your PIN." : admin ? "Admin sign in" : "Welcome back"} description={reset ? verifying ? "Enter the code from your registered email and choose a new PIN." : "Enter your registered email address. We will send a recovery code if the account is eligible." : admin ? "Enter your administrator mobile number and PIN." : "Enter your mobile number and PIN to sign in."}>
     {state.message && <Feedback>{state.message}</Feedback>}
     {!state.complete && <Form action={action} className={styles.form} aria-busy={pending} onSubmit={event => {
       if (!reset) submit(event);
@@ -32,6 +32,6 @@ export function JobsPhoneAuthForm({ paths, reset = false }: { paths: JobsAuthPat
       </fieldset>
       {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     </Form>}
-    {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : <p className={styles.switch}>New to Nice Jobs? <Link href={paths.signup} prefetch={false} scroll={false} replace>Create an account</Link></p>}
+    {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : !admin && <p className={styles.switch}>New to Nice Jobs? <Link href={paths.signup} prefetch={false} scroll={false} replace>Create an account</Link></p>}
   </AccountLayout>;
 }

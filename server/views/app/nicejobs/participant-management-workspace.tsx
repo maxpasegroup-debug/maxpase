@@ -1,3 +1,4 @@
+import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { StaffAccessForm } from "@client/app/app/nicejobs/staff-access-form";
 import { staffRoleManagement } from "@server/services/nicejobs/staff-role-management";
 import { Link } from "@client/components/ui/navigation";
@@ -100,10 +101,10 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   if (data.canReadSetup) columns.push("Profile setup");
   return <section className="nj-workspace nj-admin-directory"><h1>Registered participants</h1>
     {realm === "jobs" && <p>{setup ? "Participants who registered and still need to submit their About You profile." : "Find a participant to review their account, consent and onboarding progress."}</p>}
-    {data.canReadSetup && <nav className="nj-tabs" aria-label="Filter by profile setup">
+    {data.canReadSetup && <AdminTabNav className="nj-tabs" aria-label="Filter by profile setup">
       <Link href={href(view, { search })} aria-current={!setup ? "page" : undefined}>All registrations</Link>
       <Link href={href(view, { setup: "incomplete", search })} aria-current={setup ? "page" : undefined}>Incomplete profiles</Link>
-    </nav>}
+    </AdminTabNav>}
     {searchForm}{data.records.length ? <DirectoryTable realm={realm} label={setup ? "Incomplete profiles" : "Registered participants"} className="nj-table" columns={columns}
       rows={data.records.map(row => {
         const status = row.profileComplete === null ? [] : [row.profileComplete ? "Complete" : "Incomplete"];

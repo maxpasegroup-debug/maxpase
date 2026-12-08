@@ -30,8 +30,8 @@
 .dateFields [data-slot="label"] { display: inline-flex; align-items: baseline; gap: 2px; font-size: .78rem; color: var(--nj-muted); }
 .dateFields [data-slot="input-wrapper"] { background: var(--nj-surface); min-height: 40px; height: 40px; }
 .dateFields input { min-width: 0; width: 100%; }
-.dateFields button { min-height: 40px; padding-inline: 13px; border: none; border-radius: 8px; background: var(--nj-button); color: var(--nj-button-ink,white); font-weight: 600; }
-.error { margin: 10px 22px 0; color: var(--nj-danger,#b14324); font-size: .875rem; font-weight: 600; }
+.dateFields button { min-height: 40px; padding-inline: 13px; border: none; border-radius: 8px; background: var(--admin-gradient, var(--nj-button)); color: var(--nj-button-ink,white); font-weight: 600; }
+.error { margin: 10px 22px 0; color: var(--nj-danger-ink,#a32d47); font-size: .875rem; font-weight: 600; }
 .chartToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px clamp(17px,1.8vw,28px) 0; }
 .segments { display: flex; flex-wrap: wrap; align-items: center; max-width: 100%; padding: 3px; background: var(--nj-paper); border: 1px solid var(--nj-line); border-radius: 8px; }
 .segments button { appearance: none; border: 0; background: transparent; cursor: pointer; padding: 4px 10px; width: auto; min-width: 0; height: auto; min-height: 27px; font-family: inherit; font-size: .8125rem; font-weight: 550; line-height: 1.25; color: var(--nj-muted); border-radius: 5px; }

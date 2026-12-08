@@ -17,12 +17,12 @@ export function r2ContentStorage(env: NodeJS.ProcessEnv = process.env) {
   return r2Storage(env, id => ({ path: "/content/" + z.uuid().parse(id) + ".blob", mime: "application/octet-stream" }));
 }
 
-const welcomeFilename = z.string().regex(/^(?:[a-z]{2,3}-v[1-9]\d{0,5}\.mp3|cover-v1\.webp)$/);
+const welcomeFilename = z.string().regex(/^(?:[a-z]{2,3}-v[1-9]\d{0,5}\.mp3|en-v1\.mp4|cover-v1\.webp)$/);
 
 export function r2WelcomeStorage(env: NodeJS.ProcessEnv = process.env) {
   return r2Storage(env, id => {
     const name = welcomeFilename.parse(id);
-    return { path: "/welcome/" + name, mime: name.endsWith(".mp3") ? "audio/mpeg" : "image/webp" };
+    return { path: "/welcome/" + name, mime: name.endsWith(".mp4") ? "video/mp4" : name.endsWith(".mp3") ? "audio/mpeg" : "image/webp" };
   });
 }
 

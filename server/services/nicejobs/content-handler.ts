@@ -1,6 +1,6 @@
 import { headers } from "@server/http/context";
 import { getSession } from "@server/services/auth/session";
-import { getPortalSession } from "@server/services/portals/session";
+import { getWorkspacePortalSession, requestJobsWorkspace } from "@server/services/portals/session";
 import { requestPortal } from "@server/services/portals/request";
 import { siteByHost } from "@server/services/portals/sites";
 import { validateActionOrigin } from "@server/services/security/origin";
@@ -14,7 +14,7 @@ import { ContentStorageUnavailable } from "./r2-storage";
 let uploadsInFlight = 0;
 
 async function actor(portal: boolean, mutation = false) {
-  if (portal) { const { site } = await requestPortal("jobs", mutation); return (await getPortalSession(site))?.userId; }
+  if (portal) { const { site } = await requestPortal("jobs", mutation); return (await getWorkspacePortalSession(site))?.userId; }
   const h = await headers();
   if (siteByHost(h.get("host"))) throw new AccessError("Content unavailable");
   if (mutation) { try { validateActionOrigin(h.get("origin"), h.get("host"), process.env.APP_ORIGIN); } catch { throw new AccessError("Invalid request origin"); } }
@@ -84,7 +84,10 @@ export async function downloadContent(request: Request, versionId: string, porta
     z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/).parse(versionId);
     const url = new URL(request.url), management = url.searchParams.get("management") === "true";
     const reference = url.searchParams.get("applicationReference") ?? undefined;
-    const file = await contentFiles.authorizeDownload(userId, versionId, management, reference);
+    const lessonId = url.searchParams.get("advisorLesson");
+    const file = portal && lessonId
+      ? await (await import("./advisor-training")).advisorTraining.attachment(userId, lessonId, versionId, await requestJobsWorkspace() === "admin")
+      : await contentFiles.authorizeDownload(userId, versionId, management, reference);
     if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();
     const preview = url.searchParams.get("preview") === "true" && file.mediaType !== "PDF";
     const filename = encodeURIComponent(file.filename).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase());

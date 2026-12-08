@@ -24,8 +24,8 @@ async function main() {
     });
     if (revision === 2) {
       await prisma.niceJobsPortalIntroduction.updateMany({
-        where: { companyId: aira.id, languageCode, publishedMediaFileId: bundledAudioId(languageCode, 1) },
-        data: { publishedMediaFileId: bundledAudioId(languageCode, revision), publishedDurationSeconds: durationSeconds }
+        where: { companyId: aira.id, languageCode, publishedMediaFileId: { in: languageCode === "en" ? [bundledAudioId(languageCode, 1), bundledAudioId(languageCode, 2)] : [bundledAudioId(languageCode, 1)] } },
+        data: { publishedMediaFileId: bundledPublication(intro).publishedMediaFileId, publishedMediaType: bundledPublication(intro).publishedMediaType, publishedDurationSeconds: durationSeconds }
       });
     }
   }

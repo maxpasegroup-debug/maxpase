@@ -24,10 +24,10 @@ export async function publishNiceJobsIntroVideo(_state: IntroVideoActionState, f
 
 export async function publishFutureChapters(_state: IntroVideoActionState, form: FormData): Promise<IntroVideoActionState> {
   try {
-    const { getPortalSession } = await import("@server/services/portals/session");
+    const { getWorkspacePortalSession } = await import("@server/services/portals/session");
     const { requestPortal } = await import("@server/services/portals/request");
     const { futureChapters } = await import("@server/services/nicejobs/future-chapters");
-    const session = form.get("realm") === "jobs" ? await getPortalSession((await requestPortal("jobs",true)).site) : await getSession();
+    const session = form.get("realm") === "jobs" ? await getWorkspacePortalSession((await requestPortal("jobs",true)).site) : await getSession();
     if (!session) return {error:"Sign in with a publishing account."};
     await futureChapters.publish(session.userId, {expected:form.get("expected") || null,
       ...(form.has("title1") && {welcome:{title:form.get("title1"),description:form.get("description1")}}),

@@ -5,6 +5,11 @@
   font-display: swap;
 }
 :root {
+  --nj-white: #FFFFFF;
+  --nj-grey: #E5E5E5;
+  --nj-amber: #FCA311;
+  --nj-midnight: #14213D;
+  --nj-black: #000000;
   --nj-surface: #fff;
   --nj-button: #335f80;
   --nj-button-hover: #284d6a;
@@ -584,7 +589,6 @@ body {
   padding: 0; border: 0; background: transparent;
   box-shadow: none; outline: 0 solid transparent;
 }
-.nj-disclosure-trigger { text-align: start; color: var(--nj-ink); }
 .nj-director-help-panel { align-items: start; max-width: min(290px, 90vw); padding: 16px; gap: 6px; }
 .nj-director-help-panel p { margin: 0; color: var(--nj-muted); }
 @media (max-width: 760px) {

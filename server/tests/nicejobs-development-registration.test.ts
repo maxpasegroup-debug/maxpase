@@ -3,12 +3,13 @@ import type { PrismaClient } from "@prisma/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { applicantAccess, ApplicantContactConflict, applicantPermissionKeys, createApplicantAccess } from "@server/services/nicejobs/applicant-access";
-import { jobsPhoneLoginAction, jobsPhoneSignupAction, jobsVerifyEmailAction } from "@server/controllers/forms/portal";
+import { jobsPhoneLoginAction, jobsPhoneSignupAction, jobsPinResetAction, jobsVerifyEmailAction } from "@server/controllers/forms/portal";
 import { authenticationService } from "@server/services/auth/service";
 import { jobsEmailAuth } from "@server/services/auth/jobs-email-auth";
 import { hasJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
 import { createContext, requests } from "@server/http/context";
 import { hasJobsIntroCompletion, setJobsIntroCompletion } from "@server/services/auth/jobs-intro-proof";
+import { skipJobsIntroduction } from "@server/services/nicejobs/intro-skip";
 
 const input = {
   displayName: "Test Applicant", email: "applicant@example.invalid", country: "US",
@@ -33,6 +34,7 @@ function fixture() {
     role: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({
       id: "role", status: "ACTIVE", principalType: "HUMAN", canonical: false, permissions: permissions.map(permission => ({ permission }))
     }) },
+    niceJobsRegistration: { create: vi.fn() },
     person: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "person" }) },
     user: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "user" }) },
     membership: { create: vi.fn().mockResolvedValue({ id: "membership" }) },
@@ -66,10 +68,30 @@ it("reports input errors separately from rejected credentials and database outag
       expect((await jobsPhoneLoginAction({}, form)).error).toContain("Select your country");
       expect(login).toHaveBeenCalledTimes(3);
       login.mockRejectedValueOnce(Object.assign(new Error("Cannot reach the PostgreSQL server"), { code: "P1001" }));
-      expect((await jobsPhoneLoginAction({}, form)).error).toContain("account database");
+      expect((await jobsPhoneLoginAction({}, form)).error).toBe("We couldn’t sign you in. Please try again in a few minutes.");
     });
   } finally {
     login.mockRestore();
+  }
+});
+
+it("gives retry guidance for the current PIN recovery step during an outage", async () => {
+  const outage = Object.assign(new Error("Connection timed out"), { code: "P1002" });
+  const begin = vi.spyOn(jobsEmailAuth, "beginPinReset").mockRejectedValueOnce(outage);
+  const complete = vi.spyOn(jobsEmailAuth, "completePinReset").mockRejectedValueOnce(outage);
+  try {
+    await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      const form = new FormData();
+      form.set("email", input.email);
+      expect(await jobsPinResetAction({}, form)).toEqual({ error: "We couldn’t send your recovery code. Please try again in a few minutes." });
+      const challengeId = randomUUID();
+      form.set("step", "VERIFY");
+      form.set("challengeId", challengeId);
+      expect(await jobsPinResetAction({}, form)).toEqual({ challengeId, error: "We couldn’t reset your PIN. Please try again in a few minutes." });
+    });
+  } finally {
+    begin.mockRestore();
+    complete.mockRestore();
   }
 });
 
@@ -85,7 +107,7 @@ it("registers a development PIN applicant when the database has no signup setup"
   expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobsPinHash: expect.stringMatching(/^\$argon2/) }) });
 });
 
-it("validates a direct production signup and starts email verification without an introduction cookie", async () => {
+it.each(["watched", "skipped"])("records a %s introduction before production signup and starts email verification", async outcome => {
   const { db, register } = fixture();
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("DEV_BOOTSTRAP_PASSWORD", undefined);
@@ -103,6 +125,11 @@ it("validates a direct production signup and starts email verification without a
     await requests.run(createContext(new Headers({ host: "nicejobs.online", origin })), async () => {
       const form = new FormData();
       for (const [key, value] of Object.entries({ ...input, acknowledge: "on" })) form.set(key, value);
+      await expect(jobsPhoneSignupAction({}, form)).rejects.toMatchObject({ location: "/signup/introduction" });
+      expect(db.user.create).not.toHaveBeenCalled();
+      const sessionId = randomUUID();
+      if (outcome === "watched") await setJobsIntroCompletion(sessionId, "en");
+      else await skipJobsIntroduction(0);
       form.set("email", "invalid");
       expect((await jobsPhoneSignupAction({}, form)).error).toContain("Check your name, country, phone and email.");
       expect(delivery).not.toHaveBeenCalled();
@@ -110,6 +137,10 @@ it("validates a direct production signup and starts email verification without a
       expect(await jobsPhoneSignupAction({}, form)).toMatchObject({ pendingVerification: true, challengeId });
       expect(delivery).toHaveBeenCalledWith("user");
       expect(db.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobsPinHash: null }) });
+      expect(db.niceJobsRegistration.create).toHaveBeenCalledWith({ data: expect.objectContaining(
+        outcome === "watched" ? { introSessionId: sessionId, introLanguage: "en", introCompletedAt: expect.any(Date) }
+          : { introSessionId: null, introLanguage: null, introCompletedAt: null }
+      ) });
       expect(await hasJobsRegistrationProof(challengeId)).toBe(true);
     });
   } finally {
@@ -131,7 +162,7 @@ it("opens PIN setup only after successful registration OTP verification", async 
       verification.mockRejectedValueOnce(new Error("Expired code"));
       expect(await jobsVerifyEmailAction({}, form)).toMatchObject({ error: expect.stringContaining("Invalid or expired code") });
       const now = new Date();
-      verification.mockResolvedValueOnce({ token: "verified-session", session: {
+      verification.mockResolvedValueOnce({ jobsWorkspace: "participant", token: "verified-session", session: {
         id: "session", userId: "applicant", createdAt: now, expiresAt: new Date(now.getTime() + 3600000)
       } });
       await expect(jobsVerifyEmailAction({}, form)).rejects.toMatchObject({
@@ -144,20 +175,21 @@ it("opens PIN setup only after successful registration OTP verification", async 
   }
 });
 
-it("opens the tutorial after local PIN registration", async () => {
+it("opens the application after local PIN registration", async () => {
   const { register } = fixture();
   vi.stubEnv("DATABASE_URL", "postgresql://localhost/registration_test");
   const registration = vi.spyOn(applicantAccess, "register").mockImplementation(register);
   const now = new Date();
   const login = vi.spyOn(authenticationService, "loginJobsPin").mockResolvedValueOnce({
-    token: "test-session", session: { id: "session", userId: "user", createdAt: now, expiresAt: new Date(now.getTime() + 3600000) }
+    jobsWorkspace: "participant", token: "test-session", session: { id: "session", userId: "user", createdAt: now, expiresAt: new Date(now.getTime() + 3600000) }
   });
   try {
     const form = new FormData();
     for (const [key, value] of Object.entries({ ...input, acknowledge: "on", acceptLegal: "on" })) form.set(key, value);
     await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
+      await setJobsIntroCompletion(randomUUID(), "en");
       await expect(jobsPhoneSignupAction({}, form)).rejects.toMatchObject({
-        status: 303, location: "/sites/jobs/signup/introduction"
+        status: 303, location: "/sites/jobs/signup/about-you"
       });
     });
   } finally {
@@ -179,7 +211,7 @@ it("keeps a completed introduction valid for retry after the PostgreSQL connecti
     await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
       await setJobsIntroCompletion("test-session", "en");
       const result = await jobsPhoneSignupAction({}, form);
-      expect(result.error).toContain("account database is unavailable");
+      expect(result.error).toBe("We couldn’t finish setting up your account. Please try again in a few minutes.");
       expect(await hasJobsIntroCompletion()).toBe(true);
     });
   } finally {

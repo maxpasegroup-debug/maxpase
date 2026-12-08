@@ -9,6 +9,7 @@ import { Link } from "@client/components/ui/navigation";
 import { Button } from "@client/components/ui/primitives";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { ResourceShare } from "@client/app/app/nicejobs/resource-share";
+import { PbaDemoShare } from "./pba-demo";
 import type { DemoViewProps } from "./demo-finance";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 
@@ -50,6 +51,7 @@ export function DemoShareResources({query,base}:DemoViewProps) {
       <ChoiceField name="category" label="Category" defaultValue={category} options={[{value:"",label:"All categories"},...categories.map(value=>({value,label:value}))]}/>
       <ChoiceField name="opportunity" label="Opportunity" defaultValue={opportunity} options={[{value:"",label:"All opportunities"},...opportunities.map(o=>({value:o.id,label:o.title}))]}/>
       <Button type="submit">Search</Button><Link href={base+"?view=share-resources"}>Reset</Link></Form>
+    {(!opportunity || opportunity === "aira") && !category && !search && <PbaDemoShare/>}
     {matches.map(r=><article className={ui.card} key={r.category + ":" + r.id}><p>{r.category}</p><h2>{r.title}</h2>
       {r.category==="Training"?<Link href={base+"?view=training-resources&resource="+r.id}>Open training</Link>:
         <Disclosure title="Preview and share"><p>{r.body}</p><ResourceShare label="Share demo material" material={{title:r.title,text:r.body,url:null}}/></Disclosure>}</article>)}

@@ -41,6 +41,7 @@ export async function resolveResource(db: DB, ctx: Context, type: typeof resourc
         if (rows.length !== 1) throw new AccessError("Worker content unavailable");
         await resolveResource(db, ctx, "NICE_JOBS_ASSIGNMENT", rows[0].id, depth + 1);
         if (!await db.niceJobsKnowledgeVersion.findFirst({ where: { AND: [workerKnowledgeWhere(ctx, rows[0], v.content.companyId, v.content.kind as KnowledgeKind, new Date(), false), { id }] }, select: { id: true } })) throw new AccessError("Content unavailable");
+        if (v.recipientGroupId) scope = { organizationId: rows[0].divisionId };
         read = knowledgeCapability(v.content.kind);
       }
       break;

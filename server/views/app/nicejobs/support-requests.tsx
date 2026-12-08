@@ -1,3 +1,4 @@
+import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { randomUUID } from "node:crypto";
 import { participantAccount } from "@server/services/nicejobs/participant-account";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
@@ -60,8 +61,8 @@ export async function SupportRequests({
       )}
       <section className={styles.card}>
         <h2>{staff ? "Participant support queue" : "My support requests"}</h2>
-        {staff && <nav aria-label="Support queue status">{[["", "Active"], ["OPEN", "Open"], ["ESCALATED", "Escalated"], ["RESOLVED", "Resolved"]].map(([status, name]) =>
-          <span key={name}><Link href={href + (status ? "&caseStatus=" + status : "")} aria-current={(caseStatus ?? "") === status ? "page" : undefined}>{name}</Link>{" "}</span>)}</nav>}
+        {staff && <AdminTabNav aria-label="Support queue status">{[["", "Active"], ["OPEN", "Open"], ["ESCALATED", "Escalated"], ["RESOLVED", "Resolved"]].map(([status, name]) =>
+          <span key={name}><Link href={href + (status ? "&caseStatus=" + status : "")} aria-current={(caseStatus ?? "") === status ? "page" : undefined}>{name}</Link>{" "}</span>)}</AdminTabNav>}
         {history && (history.status === "AVAILABLE" ? <section aria-label="Case history">
           <h3>History · {history.data.subject}</h3>
           {history.data.events.length ? <ol>{history.data.events.map(e => <li key={e.id}>

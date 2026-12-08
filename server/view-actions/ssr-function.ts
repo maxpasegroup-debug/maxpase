@@ -30,5 +30,8 @@ export { niceJobsAction, type JobActionState } from "./workforce";
 export { submitPinLogin, submitPinRegistration, finishRegistration } from "./portal";
 export { acknowledgeWelcomeIntroduction, introductionCatalog, startIntroduction, updateIntroduction } from "./introduction";
 export { enterDemoAction, exitDemoAction, demoCommandAction } from "./demo";
+export { submitPbaDemo, type PbaFormState } from "./pba-demo";
 
 export { saveParticipantAccount, saveParticipantPayoutDetails } from "./participant-account";
+export { saveAdvisorTraining, type TrainingFormState } from "./advisor-training";
+export { updateRegistration } from "./registration";

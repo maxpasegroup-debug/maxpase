@@ -29,7 +29,7 @@ export function IntroVideoSettings({ items, organizationId, base, realm }: { ite
   const editor = useViewMotion<HTMLFormElement>(selected + "/" + type);
   const portalRoot = base.startsWith("/sites/jobs") ? "/sites/jobs" : "";
   const publicMedia = (asset: string) => realm === "jobs" ? `${portalRoot}/intro-media/${encodeURIComponent(selected)}/${asset}` : `/api/nicejobs/intro-media/public/${encodeURIComponent(selected)}/${asset}`;
-  const draftMedia = (asset: string) => realm === "jobs" ? `${portalRoot}/intro-media-draft/${encodeURIComponent(selected)}/${asset}` : `/api/nicejobs/intro-media/${encodeURIComponent(selected)}/${asset}`;
+  const draftMedia = (asset: string) => realm === "jobs" ? `${base.replace(/\/gateway$/, "")}/intro-media-draft/${encodeURIComponent(selected)}/${asset}` : `/api/nicejobs/intro-media/${encodeURIComponent(selected)}/${asset}`;
   const mediaUrl = mediaPreview ?? (selectedDraftMedia ? draftMedia(draftAsset) : current?.publishedMediaType === type && current.publishedMediaFileId ? publicMedia("media") : "");
   const thumbnailUrl = thumbPreview ?? (selectedDraftThumbnail ? draftMedia(draftThumbAsset) : current?.publishedMediaType === type && current.publishedThumbnailFileId ? publicMedia("thumbnail") : "");
   return <section className="nj-workspace">

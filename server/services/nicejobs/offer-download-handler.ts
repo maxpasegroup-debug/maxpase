@@ -1,7 +1,7 @@
 import { headers } from "@server/http/context";
 import { getSession } from "@server/services/auth/session";
 import { requestPortal } from "@server/services/portals/request";
-import { getPortalSession } from "@server/services/portals/session";
+import { getWorkspacePortalSession } from "@server/services/portals/session";
 import { siteByHost } from "@server/services/portals/sites";
 import { consumeSecurityBudget, securityKey, RateLimitError } from "@server/services/security/rate-limit";
 import { offerDocumentService } from "./offer-document";
@@ -13,7 +13,7 @@ export async function offerDownload(reference: string, portal: boolean, format: 
     let userId: string;
     if (portal) {
       const { site } = await requestPortal("jobs");
-      const session = await getPortalSession(site);
+      const session = await getWorkspacePortalSession(site);
       if (!session) return new Response("Sign in required", { status: 401 });
       userId = session.userId;
     } else {

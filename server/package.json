@@ -5,7 +5,7 @@
   "description": "Nice Jobs workforce portal",
   "scripts": {
     "review:demo": "tsx ../admin/review-demo.ts",
-    "dev": "cross-env NODE_ENV=development nodemon dev.ts",
+    "dev": "cross-env NODE_ENV=development node scripts/dev-with-postgres.mjs node_modules/nodemon/bin/nodemon.js dev.ts",
     "build": "next build ../client",
     "start": "cross-env NODE_ENV=production tsx --env-file-if-exists=.env index.ts",
     "lint": "cd .. && eslint --config server/eslint.config.mjs client server admin seed-data",
@@ -21,7 +21,7 @@
     "admin:invite": "tsx --env-file-if-exists=.env scripts/invite-nicejobs-admin.ts",
     "db:start": "sh scripts/start-local-postgres.sh",
     "dev:demo": "cross-env NICEJOBS_DEMO=1 next dev ../client",
-    "dev:client": "next dev ../client",
+    "dev:client": "node scripts/dev-with-postgres.mjs node_modules/next/dist/bin/next dev ../client",
     "test:postgres": "tsx --env-file-if-exists=.env scripts/test-postgres.ts",
     "storage:import": "tsx --env-file-if-exists=.env scripts/import-content.ts",
     "storage:welcome": "tsx --env-file-if-exists=.env scripts/upload-welcome.ts"

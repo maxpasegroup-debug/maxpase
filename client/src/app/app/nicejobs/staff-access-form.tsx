@@ -1,4 +1,5 @@
 "use client";
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { updateStaffAccess } from "@server/view-actions/ssr-function";
@@ -19,12 +20,12 @@ export function StaffAccessForm({ realm, appointmentId, expected, operation, lab
     if(result.message) router.refresh();
     return result;
   },{});
-  return <details><summary>{label}</summary><Form action={action} className="nj-form">
+  return <NativeDisclosure title={label}><Form action={action} className="nj-form">
     <HiddenField name="realm" value={realm}/><HiddenField name="expected" value={expected}/><HiddenField name="appointmentId" value={appointmentId}/><HiddenField name="operation" value={operation}/>
     {roles && <ChoiceField label="Role" name="roleId" placeholder="Select role" required options={roles.map(r => ({ value: r.id, label: r.name }))}/>}
     <TextField label="Reason for this change" name="reason" minLength={5} maxLength={400} isRequired/>
     <Checkbox name="confirmed" value="on" isRequired>I confirm this change to staff access.</Checkbox>
     <SubmitButton pending={pending} pendingLabel="Saving…">{label}</SubmitButton>
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}{state.message && <Feedback tone="success">{state.message}</Feedback>}
-  </Form></details>;
+  </Form></NativeDisclosure>;
 }

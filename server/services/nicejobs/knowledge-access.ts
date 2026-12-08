@@ -5,9 +5,24 @@ export type KnowledgeKind = typeof knowledgeKinds[number];
 export const knowledgeCapability = (kind: string) => kind === "SOP" ? "nicejobs.sop.read" : kind === "RESOURCE" ? "nicejobs.resource.read" : "nicejobs.message.read";
 export type KnowledgeWorker = { id:string; divisionId:string; versionId:string; managerId:string|null; version:{templateId:string} };
 export function workerKnowledgeWhere(ctx: Context, a: KnowledgeWorker, companyId:string, kind:KnowledgeKind, now:Date, current = true): Prisma.NiceJobsKnowledgeVersionWhereInput {
-  return { content:{companyId,kind},organizationId:{in:ctx.organizationIds(knowledgeCapability(kind)).filter(id=>id===companyId||id===a.divisionId)},visibility:"WORKER",publishedAt:{not:null},...(current?{status:"PUBLISHED",current:true}:{status:{in:["PUBLISHED","ARCHIVED"]}}),AND:[{OR:[{effectiveAt:null},{effectiveAt:{lte:now}}]},{OR:[{expiresAt:null},{expiresAt:{gt:now}}]}],OR:[{audience:"COMPANY",organizationId:companyId},{audience:"DIVISION",organizationId:a.divisionId},{audience:"JOB",jobId:a.version.templateId},{audience:"JOB_VERSION",jobVersionId:a.versionId},{audience:"ASSIGNMENT",assignmentId:a.id},...(a.managerId?[{audience:"MANAGER_GROUP",managerId:a.managerId}]:[])] };
+  const readable = ctx.organizationIds(knowledgeCapability(kind)).filter(id => id === companyId || id === a.divisionId);
+  const canReadGroups = kind === "COMMUNICATION" && readable.includes(a.divisionId);
+  return {
+    content: { companyId, kind },
+    organizationId: { in: canReadGroups ? [...new Set([...readable, companyId])] : readable },
+    visibility: "WORKER", publishedAt: { not: null },
+    ...(current ? { status: "PUBLISHED", current: true } : { status: { in: ["PUBLISHED", "ARCHIVED"] } }),
+    AND: [{ OR: [{ effectiveAt: null }, { effectiveAt: { lte: now } }] }, { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
+    OR: [
+      ...(readable.includes(companyId) ? [{ audience: "COMPANY", organizationId: companyId }] : []),
+      { audience: "DIVISION", organizationId: a.divisionId }, { audience: "JOB", organizationId:a.divisionId, jobId: a.version.templateId },
+      { audience: "JOB_VERSION", organizationId:a.divisionId, jobVersionId: a.versionId }, { audience: "ASSIGNMENT", organizationId:a.divisionId, assignmentId: a.id },
+      ...(a.managerId ? [{ audience: "MANAGER_GROUP", organizationId:a.divisionId, managerId: a.managerId }] : []),
+      ...(canReadGroups ? [{ audience: "RECIPIENT_GROUP", recipientGroup: { companyId, divisionIds: { has: a.divisionId } } }] : []),
+    ],
+  };
 }
-export const knowledgeSummary = {id:true,contentId:true,number:true,revision:true,title:true,summary:true,status:true,priority:true,requiredAck:true,effectiveAt:true,expiresAt:true,reviewAt:true,publishedAt:true,updatedAt:true,resourceType:true,organizationId:true,audience:true,content:{select:{kind:true}},job:{select:{code:true}},jobVersion:{select:{title:true,number:true}}} satisfies Prisma.NiceJobsKnowledgeVersionSelect;
+export const knowledgeSummary = {id:true,contentId:true,number:true,revision:true,title:true,summary:true,status:true,priority:true,requiredAck:true,effectiveAt:true,expiresAt:true,reviewAt:true,publishedAt:true,updatedAt:true,resourceType:true,organizationId:true,audience:true,recipientGroup:{select:{name:true}},content:{select:{kind:true}},job:{select:{code:true}},jobVersion:{select:{title:true,number:true}}} satisfies Prisma.NiceJobsKnowledgeVersionSelect;
 export async function workerKnowledgeSnapshot(db:Prisma.TransactionClient,ctx:Context,a:KnowledgeWorker,companyId:string,now:Date) {
   const result = [];
   for (const kind of ["SOP","RESOURCE","COMMUNICATION"] as const) {

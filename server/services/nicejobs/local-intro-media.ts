@@ -10,8 +10,9 @@ const shared = globalThis as typeof globalThis & {
 };
 let localMedia: ReturnType<typeof createNiceJobsIntroMedia> | undefined;
 
-export function publicIntroMedia(request: Request) {
-  if (process.env.NODE_ENV !== "development" || !localHost(new URL(request.url).host)) return niceJobsIntroMedia;
+export function publicIntroMedia(request: Request | string) {
+  const host = typeof request === "string" ? request : new URL(request.url).host;
+  if (process.env.NODE_ENV !== "development" || !localHost(host)) return niceJobsIntroMedia;
   if (!localMedia) {
     const connection = process.env.NICEJOBS_POSTGRES_URL ?? process.env.DATABASE_URL;
     if (!connection) return niceJobsIntroMedia;

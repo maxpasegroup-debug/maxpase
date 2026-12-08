@@ -4,7 +4,7 @@ Nice Jobs is a workforce portal for participants and staff. The Next.js frontend
 
 ## Run locally
 
-Use Node.js 24 and npm. On a fresh checkout, copy [the environment template](server/.env.example) to `server/.env`, configure the authentication secrets, and point `DATABASE_URL` at a new local PostgreSQL database. To start PostgreSQL on your machine with the project's launcher, follow the [local setup guide](client/README.md#run-locally).
+Use Node.js 24 and npm. On a fresh checkout, copy [the environment template](server/.env.example) to `server/.env` and configure the authentication secrets. For the project-managed PostgreSQL database, follow the [local setup guide](client/README.md#run-locally) to initialize it and configure its connection. You can also set `DATABASE_URL` to an existing database.
 
 Run these commands from the repository root to initialize the new database and start the web app.
 
@@ -15,7 +15,9 @@ npm --prefix server run seed
 npm --prefix client run dev
 ```
 
-Participants can [sign in locally](http://localhost:3000/sites/jobs/login). Staff can [open the local admin gateway](http://localhost:3000/sites/jobs/admin) with an authorized account. Configure the [private R2 bucket](client/README.md#database-and-private-file-storage) to enable uploads and media playback.
+On subsequent runs, `npm --prefix client run dev` starts the project-managed database and applies its pending migrations automatically. The standalone API development command does the same.
+
+Participants can [sign in locally](http://localhost:3000/sites/jobs/login). The administrator uses the [local admin dashboard](http://localhost:3000/sites/jobs/admin). Both accounts can stay signed in using separate tabs. Signing out of either dashboard ends only that session. Configure the [private R2 bucket](client/README.md#database-and-private-file-storage) to enable uploads and media playback.
 
 ## Railway build and runtime
 
@@ -32,3 +34,41 @@ Select the intended repository and release branch when connecting the Railway se
 [railway.json](railway.json) configures the pre-deploy command to apply pending migrations and seed the foundation records against the service's PostgreSQL database. The seed creates the product record required by readiness on a fresh installation.
 
 The production server listens on `PORT`, which defaults to `3001`. Railway checks `/api/ready` before routing traffic to a new release. It checks PostgreSQL, authentication settings, and the configured private bucket. For a launch with private files temporarily unavailable, see the [R2 setup options](client/README.md#database-and-private-file-storage). The image includes Chromium and Noto fonts for offer PDFs and runs the web server as the `node` user.
+
+## Participant registration
+
+Participants start at `/signup`. After the introduction and account setup they can save an application draft, submit it, review both platform documents, and accept each version. Returning participants resume at their current step. Role-specific applications, offers and training remain available through the approved dashboard.
+
+Administrators manage the recordings under **Introduction media** and review applicants under **Daily work → Onboarding Management**. Select a status count to open its applicant list. The section includes application counts, searchable records, acceptance evidence, a dated review history and confirmation status. The latest review remarks are visible to the applicant. Existing participants without a platform approval resume onboarding with their saved profile information.
+
+The default decision path is manual review. The optional `NICEJOBS_REGISTRATION_ELIGIBILITY` setting accepts the existing eligibility rule format, using submitted fields such as `minutes`, `education` and `experience`. Matching rules without review flags approve the application automatically. All other outcomes enter the review queue.
+
+Configure `RESEND_API_KEY`, `NICEJOBS_AUTH_FROM` and the public HTTPS `APP_ORIGIN` for confirmation emails. Approval queues one initial message for the participant. The server retries transient failures, stores the provider receipt and checks delivery when the API key permits. A delivery marked `NEEDS_RECONCILIATION` requires checking Resend's records before any further dispatch. Apply the Prisma migration with `npm --prefix server run db:setup` before starting the updated application. With private R2 welcome media, upload the bundled assets with `npm --prefix server run storage:welcome` and run the existing `npm --prefix server run seed` to update the introduction catalog.
+
+The policy tab lets authorized staff draft and publish either mandatory document. Publication atomically switches the active version. Deactivating the only active version pauses new submissions until a version is activated. Submitted applications keep both versions they originally received. Total applications counts submissions, and incomplete registrations counts accounts still completing the introduction, application or policy steps.
+
+### Onboarding API
+
+All routes below use the portal JWT cookie. Mutations also require the existing browser CSRF token in `X-CSRF-Token` and the matching origin. Participant identity comes from the session. The admin routes use the separate admin session and require Career Hub application-read and management-review permissions.
+
+| Method and route | Purpose |
+| --- | --- |
+| `GET /api/jobs/onboarding` | Current step, status, revision, answers, eligibility result, reviewer remarks and email status |
+| `POST /api/jobs/onboarding/introduction` | Save the signed-in participant’s verified playback or explicit skip |
+| `PATCH /api/jobs/onboarding/application` | Save draft answers and the expected revision |
+| `POST /api/jobs/onboarding/application` | Validate and submit answers, consent and the expected revision |
+| `GET /api/jobs/onboarding/policies` | Retrieve the full versioned documents presented for this application |
+| `POST /api/jobs/onboarding/policies/review` | Acknowledge one document key and version at the expected revision |
+| `POST /api/jobs/onboarding/policies/accept` | Accept both versions explicitly and evaluate eligibility in one transaction |
+| `GET /api/jobs/admin/registrations` | Overview and cursor-paginated table with optional `status`, `search` and `after` |
+| `GET /api/jobs/admin/registrations/:userId` | Applicant, submission, introduction, both acceptance records, eligibility and paginated audit history |
+| `POST /api/jobs/admin/registrations/:userId/eligibility` | Re-evaluate a pending or under-review application using its current revision |
+| `GET /api/jobs/admin/registrations/policies` | Active, draft and historical policy versions |
+| `POST /api/jobs/admin/registrations/policies` | Create, edit, publish, activate or deactivate a version |
+| `POST /api/jobs/admin/registrations/:userId/decision` | Record a decision, revision and applicant-facing remarks |
+| `POST /api/jobs/onboarding/confirmation/retry` | Retry an approved participant's outstanding confirmation |
+| `POST /api/jobs/admin/registrations/:userId/confirmation/retry` | Retry an outstanding email, or send another confirmation with an explicit `resendRevision` |
+
+Review and acceptance bind to the versions returned by the policies endpoint. For acceptance, send an `acceptedVersions` object containing the selected `participation` and `incentive` version strings alongside `revision`. A stale revision returns HTTP 409. An ordinary retry with a stored provider receipt is a successful no-op. An explicit administrator resend preserves the previous receipt in the audit history and uses a fresh deduplication key. Dashboard access stays active during a resend.
+
+Approval and rejection require their corresponding NICEJOBS management grants. Re-running eligibility requires application-evaluate access. Policy authoring and publication use the Career Hub knowledge-manage and knowledge-publish grants, respectively. Every change is checked on the server.

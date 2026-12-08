@@ -1,0 +1,26 @@
+.container { container-type: inline-size; min-width: 0; margin-block: 18px; }
+.container .track {
+  display: inline-grid; grid-auto-flow: column; align-items: stretch;
+  width: fit-content; max-width: 100%; gap: 2px; padding: 4px; margin: 0;
+  border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-paper);
+}
+.container .track a {
+  position: relative; isolation: isolate; display: grid; place-items: center; min-width: 0; min-height: 42px;
+  padding: 7px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--nj-muted);
+  font: 600 .87rem/1.3 var(--nj-font, system-ui, sans-serif); text-align: center; text-decoration: none;
+}
+.container .track a:hover { color: var(--nj-ink); }
+.container .track a[data-selected] { color: var(--nj-primary); }
+.track .pill { position: absolute; inset: 0; z-index: -1; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); box-shadow: 0 1px 3px rgb(32 33 36 / 10%); pointer-events: none; }
+.label { position: relative; }
+.container .track a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  .container .track a { transition: color 150ms ease; }
+}
+@container (max-width: 29rem) {
+  .container .track { width: 100%; grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .container .track a { min-height: 44px; padding-inline: 7px; }
+}
+@media (forced-colors: active) {
+  .track .pill { border: 2px solid Highlight; }
+}

@@ -11,6 +11,7 @@
 }
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
 .content { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; padding-inline: clamp(24px, 5vw, 88px); }
+.content:only-child { grid-column: 1 / -1; }
 .header, .footer, .footer nav, .brand, .home { display: flex; align-items: center; }
 .header, .footer { justify-content: space-between; gap: 16px; }
 .header { padding-block: 28px; }
@@ -27,8 +28,6 @@
 .photo img { object-fit: cover; }
 .loginImage { object-position: 72% center; }
 .signupImage { object-position: 67% center; }
-.photo:has(.recoveryImage) { background: transparent; }
-.photo img.recoveryImage { object-fit: contain; }
 .footer { color: var(--muted); padding-block: 15px; border-top: 1px solid #e7e3ec; font-size: 12px; }
 .footer nav { gap: 20px; }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
@@ -170,7 +169,6 @@
 }
 
 .photo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #24183219; background: linear-gradient(0deg,#26172d44,transparent 45%); pointer-events: none; }
-.photo:has(.recoveryImage)::after { content: none; }
 
 .drawerBackdrop { background: #160e2466; backdrop-filter: blur(7px); }
 .drawerFrame { inset: 0 0 0 auto; width: min(100%, 480px); }
@@ -194,4 +192,16 @@
   display: inline-flex; align-items: center; min-height: 44px;
   padding: 0; border: 0; background: transparent; color: inherit;
   font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+
+.page[data-admin-login] { background: var(--nj-surface); }
+.page[data-admin-login] .brandMark { background: var(--nj-button); color: var(--nj-button-ink); }
+.page[data-admin-login] .formContent { border: 0; border-radius: 0; box-shadow: none; }
+.page[data-admin-login] .formContent h1 { font-size: clamp(2.1rem, 3.2vw, 3rem); }
+.page[data-admin-login] .footer { border-color: var(--nj-line); }
+.page[data-admin-login] button[type="submit"] { color: var(--nj-button-ink); background: var(--nj-button); }
+.page[data-admin-login] button[type="submit"]:enabled:hover { background: var(--nj-button-hover); }
+@media (max-width: 760px) {
+  .page[data-admin-login] .formContent { padding-inline: 0; }
+  .page[data-admin-login] .content { grid-column: 1; }
 }

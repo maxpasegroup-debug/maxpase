@@ -1,4 +1,5 @@
-import type { PrismaClient } from "@prisma/client";
+import { launchOpportunities, launchRoleCodes } from "./in-house-opportunity";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { AccessError } from "@server/services/authorization/engine";
@@ -23,7 +24,7 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
   }
   async function navigation(userId: string, raw: unknown = {}) {
     const { scope, b, divisionIds } = await managementScope(userId, raw);
-    const careerViews = new Set(["registered-participants", "staff-access", "mentor-control", "participant-support-queue"]);
+    const careerViews = new Set(["registration-review", "registered-participants", "staff-access", "mentor-control", "participant-support-queue"]);
     const groups = niceJobsControlGroups.map(g => ({ key: g.key, label: g.label, entries: g.entries.filter(([view, , ...permissions]) => {
       const ids = divisionIds(...permissions);
       return careerViews.has(view) ? !!b.product.divisionId && ids.includes(b.product.divisionId) : ids.length > 0;
@@ -67,12 +68,37 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
     const ids = divisionIds("nicejobs.job.read", "nicejobs.onboarding.read");
     if (!ids.length) throw new AccessError("Programme management unavailable.");
     const cursor = z.string().min(1).max(200).optional().parse(after);
-    const records = await client.niceJobsVersion.findMany({ where: {
+    const scopeFilter = {
       template: { companyId: b.company.id, productId: b.product.id },
       areas: { some: { divisionId: scope.divisionId }, every: { divisionId: { in: ids }, division: { status: "ACTIVE" } } },
-      ...(cursor && { id: { gt: cursor } }),
-    }, select: { id: true, number: true, status: true, publishedAt: true, title: true, configuration: true, template: { select: { code: true, status: true } } },
-      orderBy: { id: "asc" }, take: 26 });
+    } satisfies Prisma.NiceJobsVersionWhereInput;
+    const careerVisible = !!b.product.divisionId && ids.includes(b.product.divisionId);
+    const [records, published] = await Promise.all([
+      client.niceJobsVersion.findMany({
+        where: { ...scopeFilter, ...(cursor && { id: { gt: cursor } }) },
+        select: { id: true, number: true, status: true, publishedAt: true, title: true, configuration: true, template: { select: { code: true, status: true } } },
+        orderBy: { id: "asc" }, take: 26,
+      }),
+      careerVisible ? client.niceJobsVersion.findMany({
+        where: {
+          ...scopeFilter,
+          status: "PUBLISHED",
+          publishedFor: { is: { ...scopeFilter.template, code: { in: launchRoleCodes }, status: "PUBLISHED", visibility: "PUBLIC" } },
+        },
+        select: { id: true, configuration: true, title: true, template: { select: { code: true } } },
+      }) : [],
+    ]);
+    const opportunityChapters = launchOpportunities.map(template => {
+      const version = published.find(row => row.template.code === template.code);
+      const definition = version ? opportunityProfile(version.configuration)?.journey : null;
+      return {
+        code: template.code,
+        title: definition?.title ?? template.name,
+        role: version?.title ?? template.role,
+        order: definition?.order ?? template.order,
+        versionId: version?.id,
+      };
+    }).sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
     const rows = records.slice(0, 25).map(record => {
       const plan = configuredTrainingPlan(record.configuration);
       return { id: record.id, title: record.title, number: record.number, code: record.template.code,
@@ -80,7 +106,7 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
         journey: opportunityProfile(record.configuration)?.journey, lessons: plan.orientation?.modules.reduce((sum, m) => sum + m.lessons.length, 0) ?? 0,
         activities: plan.ojt?.stages.reduce((sum, stage) => sum + stage.activities.length, 0) ?? 0 };
     });
-    return { rows, next: records.length > 25 ? rows[24].id : null, careerVisible: !!b.product.divisionId && ids.includes(b.product.divisionId) };
+    return { rows, next: records.length > 25 ? rows[24].id : null, careerVisible, opportunityChapters };
   }
   async function assistance(userId: string, raw: unknown = {}, training=false) {
     const nav = await navigation(userId, raw), organizationId = nav.divisionId ?? nav.companyId;

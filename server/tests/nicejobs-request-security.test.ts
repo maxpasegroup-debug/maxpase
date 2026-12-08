@@ -51,6 +51,24 @@ it("binds form tokens to the browser seed and current sign-in session", () => {
   expect(validCsrf(jar, guest)).toBe(false);
 });
 
+it("keeps admin and participant form tokens independent across sign-ins and sign-outs", () => {
+  configure();
+  const jar = new RequestCookies(new Headers());
+  jar.set(csrfCookie, "b".repeat(64));
+  jar.set("nice_jobs_session", "participant");
+  const participant = csrfToken(jar);
+  jar.set("nice_jobs_admin_session", "administrator");
+  const admin = csrfToken(jar, "admin");
+  expect(validCsrf(jar, participant)).toBe(true);
+  expect(validCsrf(jar, participant, "admin")).toBe(false);
+  expect(validCsrf(jar, admin)).toBe(false);
+  jar.delete("nice_jobs_session");
+  expect(validCsrf(jar, admin, "admin")).toBe(true);
+  expect(validCsrf(jar, participant)).toBe(false);
+  jar.delete("nice_jobs_admin_session");
+  expect(validCsrf(jar, admin, "admin")).toBe(false);
+});
+
 it("limits internal form proofs to one route and 30 seconds", async () => {
   configure();
   vi.useFakeTimers();

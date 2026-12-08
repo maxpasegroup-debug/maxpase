@@ -5,7 +5,7 @@ import { LessonMedia, type LearningRecord } from "./lesson-checkpoint";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { useEffect, useState } from "react";
 export function ContentPreview({ realm, base, versionId, management, filename, mime, captions, transcript, applicationReference, learningRecord }: { realm: string; base: string; versionId: string; management: boolean; filename: string; mime: string; captions: string; transcript: string; applicationReference?: string; learningRecord?: LearningRecord }) {
-  const root = realm === "jobs" ? base.startsWith("/sites/jobs") ? "/sites/jobs/content" : "/content" : "/api/nicejobs/content";
+  const root = realm === "jobs" ? base.replace(/\/gateway$/, "") + "/content" : "/api/nicejobs/content";
   const url = `${root}/${encodeURIComponent(versionId)}?management=${management}${applicationReference ? "&applicationReference=" + encodeURIComponent(applicationReference) : ""}`, preview = url + "&preview=true";
   const [captionUrl,setCaptionUrl] = useState<string>();
   useEffect(() => { if (!captions.startsWith("WEBVTT")) return; const object = URL.createObjectURL(new Blob([captions],{type:"text/vtt"})); setCaptionUrl(object); return () => URL.revokeObjectURL(object); },[captions]);

@@ -1,3 +1,5 @@
+import { registrationDirectory } from "@server/services/nicejobs/registration-directory";
+import { RegistrationReview } from "./registration-review";
 import workspaceStyles from "@client/app/app/nicejobs/admin-management.module.css";
 import { Suspense } from "react";
 import { AdminWorkspaceBoundary, AdminWorkspaceLoading, AdminWorkspaceNotice } from "@client/app/app/nicejobs/admin-workspace-state";
@@ -26,6 +28,8 @@ import { CompanyRegistry } from "./registry-workspace";
 import { ProductRegistry } from "@client/app/app/nicejobs/product-registry";
 import { BossJobSetup } from "./boss-job-setup";
 import { MonthlyActivityPlansWorkspace } from "./monthly-activity-plans-workspace";
+import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
+import { AdvisorTrainingManagement } from "./advisor-training";
 import { ProgrammeManagement } from "./programme-management";
 import { AdminNotifications } from "./admin-notifications";
 import { AdminRecordSearch } from "./admin-record-search";
@@ -43,7 +47,7 @@ import { DirectorDashboard, DirectorWorkspaceShell } from "@client/app/app/nicej
 
 const icons = { office: LayoutDashboard, companies: Building2, programmes: BookOpen, resources: LibraryBig, opportunities: BriefcaseBusiness, incentives: Wallet, participants: Users, admissions: ClipboardList, reports: ChartNoAxesCombined };
 export async function BossWorkspace({ userId, realm, base, homeHref, accountName, accountEmail, accountRole, query }: { accountName?: string; accountEmail?: string; accountRole?: string; homeHref: string; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
-  const requested = typeof query.view === "string" ? query.view : undefined;
+  const requested = typeof query.view === "string" ? trainingDestination(query.view, query) : undefined;
   const scope = Object.fromEntries(["companyId", "divisionId"].flatMap(key => typeof query[key] === "string" && query[key] ? [[key, query[key]]] : []));
   try {
     const nav = await niceJobsControlPanel.navigation(userId, scope);
@@ -58,14 +62,14 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const introMedia = view === "intro-video" ? await niceJobsIntroMedia.listForBoss(userId) : null;
     const allowedHref = (destination: string) => nav.groups.some(g => g.entries.some(e => e.view === destination)) ? href(destination) : undefined;
     const isDirectorOverview = view === "office-admin" && realm === "jobs";
-    const [directorData, incompleteProfileCount, hasUnreadNotifications] = await Promise.all([
+    const [directorData, incompleteProfileCount, registrationReviews, hasUnreadNotifications] = await Promise.all([
       isDirectorOverview ? workforceCommandCenter.executiveOverview(
         userId, scope.divisionId ? { divisionId: scope.divisionId } : {}, { from: query.registrationFrom, to: query.registrationTo, opportunity: query.opportunity },
       ) : null,
       isDirectorOverview && allowedHref("registered-participants") ? participantManagement.incompleteProfileCount(userId, scope) : null,
+      isDirectorOverview && allowedHref("registration-review") ? registrationDirectory.reviewCounts(userId, scope.divisionId) : null,
       realm === "jobs" && allowedHref("admin-notifications")
-        ? adminWorkspaceTools.notifications(userId, { ...scope, companyId: nav.companyId, read: "unread" })
-          .then(inbox => inbox.records.length > 0)
+        ? adminWorkspaceTools.hasUnreadNotifications(userId, { ...scope, companyId: nav.companyId })
           .catch((error: unknown) => {
             if (!(error instanceof AccessError)) console.warn("Nice Jobs admin unread indicator unavailable");
             return false;
@@ -75,10 +79,11 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const companiesHref = allowedHref("founder-companies");
     const productsHref = allowedHref("founder-programmes");
     const setupHref = allowedHref("job-setup");
-    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard accountName={accountName} groups={nav.groups} base={base} query={scopedQuery} data={directorData} incompleteProfileCount={incompleteProfileCount} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
-      : view === "founder-companies" ? <CompanyRegistry realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} setupHref={setupHref} />
+    const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData && assistance ? <DirectorDashboard groups={nav.groups} base={base} query={scopedQuery} data={directorData} registrationReviews={registrationReviews} incompleteProfileCount={incompleteProfileCount} assistance={assistance} realm={realm} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
+      : view === "founder-companies" ? <CompanyRegistry base={base} selected={typeof query.registrySection === "string" ? query.registrySection : undefined} realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} setupHref={setupHref} />
       : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} setupHref={setupHref} />
       : view === "job-setup" ? <BossJobSetup userId={userId} realm={realm} templatesHref={href("templates")} companiesHref={companiesHref} productsHref={productsHref} /> : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
+       : view === "registration-review" ? <RegistrationReview {...props}/>
        : ["registered-participants", "staff-access"].includes(view) ? <ParticipantManagementWorkspace {...props} view={view}/>
       : view === "admin-search" ? <AdminRecordSearch {...props}/>
       : view === "admin-notifications" ? <AdminNotifications {...props}/>
@@ -97,13 +102,14 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       ].map(([destination, label]) => { const url = allowedHref(destination); return url ? <li key={destination}><Link href={url}>{label}</Link></li> : null; })}</ul></nav>
       <h2>Human decision boundaries</h2><ul><li>Offers require management approval; acceptance records the candidate and immutable policy versions.</li><li>Activation requires readiness evidence and an authorized human.</li><li>Compensation rules, incentive decisions and settlements retain their independent approvals.</li><li>External messages require a verified provider, current consent, an approved policy and independent human approval followed by explicit dispatch confirmation.</li></ul>
       {realm === "corporate" && <p><Link href="/app/communications">Open separately authorized communication controls</Link></p>}
-    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(view) ? <FinanceWorkspace {...props} /> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
-    const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>{content}
+    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(view) ? <FinanceWorkspace {...props} /> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
+    const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>
+      {content}
       {assistance && !(realm === "jobs" && view === "office-admin") && (assistance.state === "AVAILABLE" ? <BossSia realm={realm} base={base} companyId={nav.companyId} divisionId={nav.divisionId} requestKey={randomUUID()} training={view==="training-management"} /> : <p>TARA preparation: {assistance.state.replaceAll("_", " ").toLowerCase()}. Existing human workflows remain available.</p>)}
     </div>;
     if (realm === "jobs") {
       const title = current.entries.find(entry => entry.view === view)?.label ?? current.label;
-      return <DirectorWorkspaceShell hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
+      return <DirectorWorkspaceShell preferenceScope={JSON.stringify([userId, nav.companyId, nav.divisionId])} hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
         accountRole={accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
         <AdminWorkspaceBoundary key={view} title={title}>
           <Suspense fallback={<AdminWorkspaceLoading/>}>{controlContent}</Suspense>

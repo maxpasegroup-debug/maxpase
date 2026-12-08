@@ -13,11 +13,11 @@ export const niceJobsControlGroups = [
   },
   {
     key: "companies",
-    label: "Companies and brands",
+    label: "Organization directory",
     entries: [
       [
         "founder-companies",
-        "Company and brand registry",
+        "Organization directory",
         "nicejobs.command.read",
       ],
     ],
@@ -74,6 +74,7 @@ export const niceJobsControlGroups = [
     key: "participants",
     label: "Participants",
     entries: [
+      ["registration-review", "Onboarding Management", "nicejobs.application.read", "nicejobs.management.review"],
       ["registered-participants", "Registered participants", "nicejobs.command.read", "audit.read", "person.read"],
       ["participant-support-queue", "Participant support", "operations.process"],
       ["active-workforce", "People and goals", ...workforceReadPermissions],

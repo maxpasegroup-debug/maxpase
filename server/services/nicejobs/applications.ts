@@ -13,7 +13,7 @@ import { programmeChecklist } from "./programme-checklist";
 import { opportunityCapacity } from "./capacity";
 import { partnerProgrammeIssues } from "./partner-programme";
 import { journeyProfile } from "./journey-profile";
-import { launchRoleCodes, isPublicInHouseOpportunity } from "./in-house-opportunity";
+import { isPublicInHouseOpportunity } from "./in-house-opportunity";
 
 const include = { candidate: { select: { displayName: true } }, company: { select: { name: true } }, area: { include: { division: { select: { name: true, parentId: true, status: true } }, version: { include: { template: true, areas: { take: 13, select: { divisionId: true } } } } } } } satisfies Prisma.NiceJobsApplicationInclude;
 
@@ -42,7 +42,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const rows = await client.niceJobsVersion.findMany({ where: {
       status: "PUBLISHED", publishedAt: { not: null },
       engagement: q.kind === "internships" ? "INTERNSHIP" : { not: "INTERNSHIP" },
-      publishedFor: { is: { companyId: company.id, productId: product.id, status: "PUBLISHED", visibility: "PUBLIC", code: { in: launchRoleCodes } } },
+      publishedFor: { is: { companyId: company.id, productId: product.id, status: "PUBLISHED", visibility: "PUBLIC" } },
       ...(q.code ? { template: { code: q.code } } : {}),
       areas: { some: { division: { parentId: company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: company.id, type: "DIVISION", status: "ACTIVE" } } },
       ...(q.after ? { id: { gt: q.after } } : {})
@@ -96,7 +96,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
       if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Access denied");
-      const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INTERNSHIP", "INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", code: { in: launchRoleCodes } } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
+      const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INTERNSHIP", "INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC" } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
       const ready = [];
       for (const v of records.slice(0, q.limit)) {
         const profile = opportunityProfile(v.configuration);
@@ -119,7 +119,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
       const version = await db.niceJobsVersion.findFirst({ where: { id: versionId, status: "PUBLISHED", publishedAt: { not: null },
-        publishedFor: { is: { companyId: b.company.id, productId: b.product.id, visibility: "PUBLIC", status: "PUBLISHED", code: { in: launchRoleCodes } } } },
+        publishedFor: { is: { companyId: b.company.id, productId: b.product.id, visibility: "PUBLIC", status: "PUBLISHED" } } },
         select: { configuration: true } });
       const rule = version && opportunityProfile(version.configuration)?.journey?.prerequisite;
       return rule ? readLevelEligibility(db, { personId: b.personId, companyId: b.company.id, productId: b.product.id }, rule) : null;
@@ -129,7 +129,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const data = createInput.parse(raw);
     try { return await client.$transaction(async db => {
       const b = await boundary(db, userId, true);
-      const area = await db.niceJobsVersionArea.findFirst({ where: { versionId: data.versionId, divisionId: data.divisionId, division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, version: { status: "PUBLISHED", publishedAt: { not: null }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", code: { in: launchRoleCodes } } } } }, include: { version: { include: { template: true, areas: { take: 13, select: { divisionId: true } } } } } });
+      const area = await db.niceJobsVersionArea.findFirst({ where: { versionId: data.versionId, divisionId: data.divisionId, division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, version: { status: "PUBLISHED", publishedAt: { not: null }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC" } } } }, include: { version: { include: { template: true, areas: { take: 13, select: { divisionId: true } } } } } });
       if (!area) throw new NiceJobsError("This job is not receiving applications");
       await requireJourneyEligibility(db, b, area.version);
       if (!isPublicInHouseOpportunity(area.version.engagement)) throw new NiceJobsError("This in-house opportunity is not available for applications");
@@ -163,7 +163,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       if (own && data.action !== "APPEAL" && (data.reason || data.category || data.candidateMessage)) throw new NiceJobsError("Unexpected candidate decision fields");
       const guided = guidedLaunchApplication(row.area.version.template.code, config);
       if (["SAVE", "START", "COMPLETE_DETAILS", "SUBMIT"].includes(data.action)) {
-        if (!launchRoleCodes.includes(row.area.version.template.code) || !(row.status === "DRAFT" || guided && row.status === "ORIENTATION_INVITED" && ["SAVE", "COMPLETE_DETAILS"].includes(data.action)) || row.area.version.status !== "PUBLISHED" || row.area.version.template.status !== "PUBLISHED" || row.area.version.template.publishedVersionId !== row.versionId || row.area.version.template.visibility !== "PUBLIC") throw new NiceJobsError("This application cannot be submitted or edited");
+        if (!isPublicInHouseOpportunity(row.area.version.engagement) || !(row.status === "DRAFT" || guided && row.status === "ORIENTATION_INVITED" && ["SAVE", "COMPLETE_DETAILS"].includes(data.action)) || row.area.version.status !== "PUBLISHED" || row.area.version.template.status !== "PUBLISHED" || row.area.version.template.publishedVersionId !== row.versionId || row.area.version.template.visibility !== "PUBLIC") throw new NiceJobsError("This application cannot be submitted or edited");
         await requireJourneyEligibility(db, b, row.area.version);
         if (publicationIssues(opportunityProfile(row.area.version.configuration), row.area.version.description, row.area.version.engagement).length) throw new NiceJobsError("This job's publication details are incomplete. Applications are unavailable.");
         if (!(await programmeChecklist(db, b.company.id, row.area.version)).ready) throw new NiceJobsError("This job's programme setup is incomplete. Applications are unavailable.");
@@ -270,9 +270,11 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const b = await boundary(db, userId, own), ids = b.ctx.organizationIds("nicejobs.application.read");
       if (!own && !ids.length) throw new AccessError("Access denied");
       const divisions = await db.organization.findMany({ where: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE", ...(!own ? { id: { in: ids } } : {}) }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 12 });
-      const versions = await db.niceJobsVersion.findMany({ where: { publishedAt: { not: null }, template: { companyId: b.company.id, productId: b.product.id, ...(own ? { code: { in: launchRoleCodes }, visibility: "PUBLIC", status: "PUBLISHED" } : {}) }, areas: { some: { divisionId: { in: divisions.map(d => d.id) } } } }, select: { id: true, title: true, number: true }, orderBy: { id: "desc" }, take: 50 });
+      const versionFilter = { template: { companyId: b.company.id, productId: b.product.id, ...(own ? { visibility: "PUBLIC", status: "PUBLISHED" } : {}) },
+        areas: { some: { divisionId: { in: divisions.map(d => d.id) } } } };
+      const versions = await db.niceJobsVersion.findMany({ where: { ...versionFilter, publishedAt: { not: null } }, select: { id: true, title: true, number: true }, orderBy: { id: "desc" }, take: 50 });
       if (selectedVersionId && !versions.some(v => v.id === selectedVersionId)) {
-        const selected = await db.niceJobsVersion.findFirst({ where: { id: selectedVersionId, template: { companyId: b.company.id, productId: b.product.id, ...(own ? { code: { in: launchRoleCodes }, visibility: "PUBLIC", status: "PUBLISHED" } : {}) }, areas: { some: { divisionId: { in: divisions.map(d => d.id) } } } }, select: { id: true, title: true, number: true } });
+        const selected = await db.niceJobsVersion.findFirst({ where: { ...versionFilter, id: selectedVersionId, ...(own && { publishedAt: { not: null } }) }, select: { id: true, title: true, number: true } });
         if (!selected) throw new AccessError("Access denied"); versions.push(selected);
       }
       return { company: { id: b.company.id, name: b.company.name }, divisions, versions };
@@ -295,7 +297,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const appeals = await db.niceJobsApplicationHistory.findMany({ where: { applicationId: row.id, action: { in: ["APPEAL", "ANSWER_APPEAL"] } }, orderBy: { revision: "desc" }, take: 10, select: { revision: true, action: true, internalReason: true, createdAt: true } });
       const canAnswerAppeal = !own && row.candidateId !== b.personId && (await b.ctx.decide("nicejobs.management.review", { organizationId: row.divisionId })).allowed;
       const person = await db.person.findUnique({ where: { id: row.candidateId }, select: { metadata: true } });
-      const common = { applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: launchRoleCodes.includes(row.area.version.template.code) && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && (await programmeChecklist(db, b.company.id, row.area.version)).ready && decisionAvailable && row.area.version.template.publishedVersionId === row.versionId && row.area.version.template.visibility === "PUBLIC" && !publicationIssues(opportunityProfile(row.area.version.configuration), row.area.version.description, row.area.version.engagement).length, canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
+      const common = { applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: isPublicInHouseOpportunity(row.area.version.engagement) && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && (await programmeChecklist(db, b.company.id, row.area.version)).ready && decisionAvailable && row.area.version.template.publishedVersionId === row.versionId && row.area.version.template.visibility === "PUBLIC" && !publicationIssues(opportunityProfile(row.area.version.configuration), row.area.version.description, row.area.version.engagement).length, canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
       if (own) return { ...common, management: null };
       const history = await db.niceJobsApplicationHistory.findMany({ where: { applicationId: row.id, ...(afterRevision !== undefined ? { revision: { lt: afterRevision } } : {}) }, orderBy: { revision: "desc" }, take: 26 });
       const events = await db.operationalEvent.findMany({ where: { id: { in: history.map(h => h.eventId) }, entityType: "NiceJobsApplication", entityId: row.id, organizationId: row.divisionId }, select: { id: true, actor: { select: { person: { select: { displayName: true } } } } }, take: 26 });

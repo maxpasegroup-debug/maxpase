@@ -4,7 +4,7 @@ import { revalidatePath } from "@server/http/context";
 import { redirect } from "@server/http/context";
 import { ZodError } from "zod";
 import { requireSession } from "@server/services/auth/guards";
-import { getPortalSession } from "@server/services/portals/session";
+import { getWorkspacePortalSession, requestJobsWorkspace } from "@server/services/portals/session";
 import { requestPortal } from "@server/services/portals/request";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import { siteByHost } from "@server/services/portals/sites";
@@ -35,8 +35,8 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
   let userId: string;
   if (form.get("realm") === "jobs") {
     const { site, paths } = await requestPortal("jobs", true);
-    const session = await getPortalSession(site);
-    if (!session) redirect(paths.login);
+    const session = await getWorkspacePortalSession(site);
+    if (!session) redirect(await requestJobsWorkspace() === "admin" ? paths.admin : paths.login);
     userId = session.userId;
   } else {
     const h = await headers();

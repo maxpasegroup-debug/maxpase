@@ -1,4 +1,5 @@
 import { plainText } from "@server/services/security/plain-text";
+import type { RegistrationIntroduction } from "../auth/jobs-intro-proof";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
@@ -84,7 +85,7 @@ async function checkSignupContacts(db: Prisma.TransactionClient, email: string, 
 
 export function createApplicantAccess(client: PrismaClient = prisma) {
   const consume = createSecurityLimiter(client);
-  async function register(raw: unknown, localPinSignup = false) {
+  async function register(raw: unknown, localPinSignup = false, introduction?: RegistrationIntroduction) {
     const testing = localPinSignup && developmentPinSignup();
     if (!testing) await consume("nicejobs:registration:global", 20, 60);
     const data = applicantRegistrationInput.parse(raw);
@@ -109,6 +110,7 @@ export function createApplicantAccess(client: PrismaClient = prisma) {
       if (role.status !== "ACTIVE" || role.principalType !== "HUMAN" || role.canonical || role.permissions.length !== applicantPermissionKeys.length || role.permissions.some(grant => !applicantPermissionKeys.some(key => key === grant.permission.key))) throw new NiceJobsUnavailable("The Career Hub applicant role needs review.");
       const person = await db.person.create({ data: { displayName: data.displayName, email: data.email, phone, niceJobsId: newNiceJobsId(), metadata: JSON.stringify({ authenticationRealm: "jobs", identitySource: "SELF_REGISTRATION", contactStatus: "UNVERIFIED", registrationNoticeVersion: 1, ...(localPinSignup ? { developmentPinSignup: true, legalAcceptance: { termsVersion: NICEJOBS_TERMS_VERSION, privacyVersion: NICEJOBS_PRIVACY_VERSION, acceptedAt: new Date().toISOString() } } : {}) }) } });
       const user = await db.user.create({ data: { email: data.email, personId: person.id, jobsPhone: phone, jobsPinHash } });
+      if (introduction) await db.niceJobsRegistration.create({ data: { userId: user.id, divisionId: career.id, ...introduction } });
       const membership = await db.membership.create({ data: { personId: person.id, organizationId: career.id, title: "Applicant", scope: "ORGANIZATION", metadata: JSON.stringify({ source: "NICE_JOBS_SELF_REGISTRATION" }), roles: { create: { roleId: role.id } } } });
       await operationalEvent(db, { actorUserId: user.id, actorPersonId: person.id, organizationId: career.id, action: "nicejobs.applicant.registered", entityType: "User", entityId: user.id, result: "SUCCESS", metadata: { membershipId: membership.id, noticeVersion: 1, contactStatus: "UNVERIFIED" } });
       return { userId: user.id };

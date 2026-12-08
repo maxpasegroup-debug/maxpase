@@ -13,6 +13,7 @@ import { FormPendingLabel } from "@client/components/ui/pending-label";
 import { Feedback } from "@client/components/ui/feedback";
 import { demoCommandAction } from "@server/view-actions/ssr-function";
 import type { DemoViewProps } from "./demo-finance";
+import { PbaAdvisorIntake } from "./pba-demo";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 
 function trackerHref(base: string, extra: Record<string, string> = {}) {
@@ -69,6 +70,7 @@ export function DemoAdmissions({ state, base, query, revision }: DemoViewProps) 
   const visible=rows.filter(r=>(!stage||r.status===stage)&&(!opportunity||r.enquiry.opportunityId===opportunity)&&
     (filter!=="active"||!r.closed)&&(filter!=="completed"||r.closed)&&(!q||[r.enquiry.learner,r.enquiry.id,r.enquiry.question,r.application?.id,r.proof?.id].some(t=>t?.toLowerCase().includes(q))));
   return <section className={ui.page}><header><h1 className={ui.heading}>Admission Tracker</h1></header>
+    {cases.some(o => o.id === "aira") && (!opportunity || opportunity === "aira") && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
     <section className={ui.card}><Form action={base} method="get" role="search" className="nj-filters"><HiddenField name="view" value="admission-tracker"/>
       <TextField type="search" name="search" maxLength={100} label="Search name, question or reference" defaultValue={search}/>
       <ChoiceField name="opportunity" label="Opportunity" defaultValue={opportunity} options={[{value:"",label:"All opportunities"},...opportunities.map(o=>({value:o.id,label:o.title}))]}/>

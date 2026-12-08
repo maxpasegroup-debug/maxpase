@@ -3,18 +3,19 @@ import { expect, it, vi } from "vitest";
 import { createAdminHistory } from "@server/services/nicejobs/admin-history";
 import { createAdminWorkspaceTools } from "@server/services/nicejobs/admin-workspace-tools";
 
-const { boundary, operationsList } = vi.hoisted(() => ({ boundary: vi.fn(), operationsList: vi.fn() }));
+const { boundary } = vi.hoisted(() => ({ boundary: vi.fn() }));
 vi.mock("@server/services/nicejobs/employee", () => ({ createEmployeeService: () => ({ internal: { boundary } }) }));
-vi.mock("@server/services/domain/operations-service", () => ({ createOperationsService: () => ({ list: operationsList }) }));
 
 function fixture(permissions: Record<string, string[]>) {
   boundary.mockResolvedValue({ company: { id: "co" }, product: { id: "product" }, personId: "me", ctx: {
     nodes: ["east", "west"].map(id => ({ id, type: "DIVISION", parentId: "co" })),
     organizationIds: (key: string) => permissions[key] ?? [],
+    requireAccess: vi.fn().mockResolvedValue(undefined),
   } });
   const models = {
-    organization: { findMany: vi.fn().mockResolvedValue([]) }, auditEvent: { findMany: vi.fn().mockResolvedValue([]) },
-    niceJobsAdmission: { findMany: vi.fn().mockResolvedValue([]) }, niceJobsAssignment: { findMany: vi.fn().mockResolvedValue([]) },
+    organization: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue({ id: "east" }) }, auditEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    notification: { findMany: vi.fn().mockResolvedValue([]) },
+    niceJobsAdmission: { groupBy: vi.fn().mockResolvedValue([]), findMany: vi.fn().mockResolvedValue([]) }, niceJobsAssignment: { findMany: vi.fn().mockResolvedValue([]) },
     niceJobsLead: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const db = { ...models, $transaction: vi.fn(async fn => fn(models)) } as unknown as PrismaClient;
@@ -41,6 +42,16 @@ it("restricts linked enquiry filters and hides enquiry identifiers without CRM a
   expect(f.niceJobsAdmission.findMany.mock.calls[0][0].where.sourceEvents.some.status).toBe("VERIFIED");
   expect(page.records[0]).toMatchObject({ enquiryId: null, canVerify: false });
 });
+it("counts every matching admission across pages without counting outside the selected scope", async () => {
+  const f = fixture({ "nicejobs.finance.reconcile": ["east", "west"] });
+  f.niceJobsAdmission.groupBy.mockResolvedValue([{ status: "VERIFIED", _count: 8 }, { status: "REJECTED", _count: 1 }]);
+  const page = await f.history.admissions("viewer", { divisionId: "east", status: "VERIFIED", search: "ADM", evidence: "MISSING", cursor: "2026-11-01T00:00:00.000Z|last" });
+  const scope = f.niceJobsAdmission.groupBy.mock.calls[0][0].where;
+  expect(scope).toMatchObject({ referral: { assignment: { divisionId: { in: ["east"] } } }, sourceEvents: { none: expect.anything() }, OR: expect.any(Array) });
+  expect(scope).not.toHaveProperty("status");
+  expect(scope).not.toHaveProperty("AND");
+  expect(page.statusCounts).toEqual({ VERIFIED: 8, REJECTED: 1 });
+});
 it("queries only search sources authorized in the selected division", async () => {
   const f = fixture({ "nicejobs.command.read": ["east", "west"], "nicejobs.finance.reconcile": ["east"],
     "person.read": ["west"], "nicejobs.workspace.read": ["west"] });
@@ -55,6 +66,7 @@ it("uses the dashboard permission intersection and both partner identities for t
   await f.history.admissions("viewer", { admissionQueue: "pending", opportunity: "JOB-DCM" });
   const where = f.niceJobsAdmission.findMany.mock.calls[0][0].where;
   expect(where.status).toBe("PENDING_VERIFICATION");
+  expect(f.niceJobsAdmission.groupBy.mock.calls[0][0].where).toMatchObject({ status: "PENDING_VERIFICATION", referral: { assignment: { divisionId: { in: ["east"] } } } });
   expect(where.referral.version.template.code).toBe("JOB-DCM");
   expect(where.referral.assignment.version.template.code).toBe("JOB-DCM");
   expect(where.referral.assignment.divisionId.in).toEqual(["east"]);
@@ -62,10 +74,10 @@ it("uses the dashboard permission intersection and both partner identities for t
 });
 it("intersects recipient-visible notification records with command scope", async () => {
   const f = fixture({ "nicejobs.command.read": ["east"], "notification.read": ["east", "west"] });
-  operationsList.mockResolvedValue(["east", "west"].map(organizationId => ({ id: organizationId, organizationId, title: "Update", message: "Recorded",
-    createdAt: new Date(), readAt: null })));
+  f.notification.findMany.mockResolvedValue([{ id: "notice", organizationId: "east", resourceType: "ORGANIZATION", resourceId: "east", projectId: null,
+    title: "Update", message: "Recorded", createdAt: new Date(), readAt: null }]);
   const inbox = await f.tools.notifications("viewer", { read: "unread" });
-  expect(operationsList).toHaveBeenCalledWith("viewer", "notifications", { organizationId: undefined, read: "unread" });
-  expect(inbox.records.map(row => row.id)).toEqual(["east"]);
+  expect(f.notification.findMany.mock.calls[0][0].where).toMatchObject({ recipientUserId: "viewer", organizationId: { in: ["east"] }, readAt: null });
+  expect(inbox.records.map(row => row.id)).toEqual(["notice"]);
   await expect(f.tools.notifications("viewer", { divisionId: "west" })).rejects.toThrow();
 });

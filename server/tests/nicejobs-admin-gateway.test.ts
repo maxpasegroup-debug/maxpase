@@ -1,55 +1,59 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
-import { AccessError } from "@server/services/authorization/engine";
+import { beforeEach, expect, it, vi } from "vitest";
 import Gateway from "@server/views/sites/[site]/gateway/page";
+import AdminEntry from "@client/app/sites/[site]/admin/page";
 
-const { authority, session } = vi.hoisted(() => ({
-  authority: vi.fn(),
-  session: vi.fn(async () => ({
-    access: { directorAppointment: false },
-    session: { userId: "participant", email: "participant@example.invalid" },
-  }) as { access: { directorAppointment: boolean }; session: { userId: string; email: string } } | null),
-}));
-vi.mock("@server/views/app/nicejobs/participant-dashboard", () => ({ ParticipantDashboard: vi.fn() }));
-vi.mock("@server/views/app/nicejobs/boss-workspace", () => ({ BossWorkspace: () => "Director workspace" }));
-vi.mock("@server/services/group/boss-service", () => ({ bossService: { authority } }));
+const { session, legacy, registration } = vi.hoisted(() => ({ session: vi.fn(), legacy: vi.fn(), registration: vi.fn() }));
+vi.mock("@server/services/portals/session", () => ({ getRegistrationIdentity: session, getAuthorizedPortalSession: session, getLegacyJobsAdmin: legacy }));
+vi.mock("@server/models/db", () => ({ prisma: { niceJobsRegistration: { findUnique: registration } } }));
+vi.mock("@server/views/app/nicejobs/participant-dashboard", () => ({ ParticipantDashboard: ({userId}: {userId: string}) => "Participant " + userId }));
+vi.mock("@server/views/app/nicejobs/boss-workspace", () => ({ BossWorkspace: ({userId, base}: {userId: string; base: string}) => "Admin " + userId + " " + base }));
+vi.mock("@client/app/sites/[site]/phone-auth-form", () => ({ JobsPhoneAuthForm: ({ admin }: {admin: boolean}) => admin ? "Admin sign in" : "Participant sign in" }));
 vi.mock("@server/services/portals/request", () => ({
-  requestPortal: async () => ({ site: { id: "jobs" }, paths: { gateway: "/sites/jobs/gateway", login: "/sites/jobs/login" } }),
+  requestPortal: async () => ({ site: { id: "jobs" }, paths: { signup: "/sites/jobs/signup", admin: "/sites/jobs/admin", gateway: "/sites/jobs/gateway", login: "/sites/jobs/login" } }),
 }));
-vi.mock("@server/services/portals/session", () => ({
-  getAuthorizedPortalSession: session,
-}));
-vi.mock(import("@server/services/security/rate-limit"), async importOriginal => ({
-  ...await importOriginal(), consumeSecurityBudget: vi.fn(),
-}));
+vi.mock(import("@server/services/security/rate-limit"), async importOriginal => ({ ...await importOriginal(), consumeSecurityBudget: vi.fn() }));
 vi.mock("@server/view-actions/ssr-function", () => ({ portalLogoutAction: vi.fn() }));
 
-function openAdmin() {
-  return Gateway({ params: Promise.resolve({ site: "jobs" }), searchParams: Promise.resolve({ control: "boss" }) });
-}
+const props = (query: Record<string, string> = {}) => ({ params: Promise.resolve({ site: "jobs" }), searchParams: Promise.resolve(query) });
+const admin = { access: { directorAppointment: true }, session: { userId: "director" } };
+const participant = { access: { directorAppointment: false }, session: { userId: "advisor" } };
+beforeEach(() => { session.mockReset(); legacy.mockReset(); registration.mockResolvedValue({ status: "APPROVED", emailProviderId: "sent" }); });
 
-it("gives a signed-in participant a path back to their workspace and an account switch", async () => {
-  authority.mockRejectedValueOnce(new AccessError("Access denied"));
-  const html = renderToStaticMarkup(await openAdmin());
-  expect(html).toContain("Admin access required");
-  expect(html).toContain("participant@example.invalid");
-  expect(html).toContain('href="/sites/jobs/gateway?view=home"');
-  expect(html).toContain("Switch account");
-  expect(html).not.toContain("Executive dashboard");
+it("keeps legacy admin links and their filters in one console", async () => {
+  await expect(Gateway(props({ view: "drafts", companyId: "company", compose: "new" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=drafts&companyId=company&compose=new")
+  });
+  expect(session).not.toHaveBeenCalled();
 });
 
-it("propagates an unexpected authority failure", async () => {
-  const failure = new Error("Database unavailable");
-  authority.mockRejectedValueOnce(failure);
-  await expect(openAdmin()).rejects.toBe(failure);
+it("shows the admin sign-in screen to a visitor with only a participant session", async () => {
+  session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? null : participant);
+  expect(renderToStaticMarkup(await AdminEntry(props()))).toContain("Admin sign in");
+  expect(session).toHaveBeenCalledWith({ id: "jobs" }, false, "admin");
 });
 
-it("sends a signed-out visitor to the Jobs login", async () => {
-  session.mockResolvedValueOnce(null);
-  await expect(openAdmin()).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/login") });
+it("renders the identity belonging to each dashboard with both sessions present", async () => {
+  session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? admin : participant);
+  expect(renderToStaticMarkup(await AdminEntry(props()))).toContain("Admin director /sites/jobs/admin");
+  expect(renderToStaticMarkup(await Gateway(props({ view: "home" })))).toContain("Participant advisor");
 });
 
-it("opens the admin workspace for an appointed Director", async () => {
-  session.mockResolvedValueOnce({ access: { directorAppointment: true }, session: { userId: "director", email: "director@example.invalid" } });
-  expect(renderToStaticMarkup(await openAdmin())).toContain("Director workspace");
+it("opens training management for an admin following the old personal onboarding link", async () => {
+  session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? admin : null);
+  for (const page of [Gateway, AdminEntry]) {
+    await expect(page(props({ view: "my-onboarding" }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=onboarding") });
+  }
+});
+
+it("sends a signed-out participant to participant login and migrates a verified legacy admin", async () => {
+  await expect(Gateway(props())).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/login") });
+  legacy.mockResolvedValue({ token: "legacy" });
+  await expect(AdminEntry(props({ view: "drafts" }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin/session?view=drafts") });
+});
+
+it.each(["PENDING", "UNDER_REVIEW", "REJECTED", "DOCUMENT_ACCEPTANCE"])("routes a %s participant away from restricted dashboard views", async status => {
+  session.mockResolvedValue(participant);
+  registration.mockResolvedValue({ status, emailProviderId: null });
+  await expect(Gateway(props({ view: "worker-wallet" }))).rejects.toMatchObject({ digest: expect.stringContaining("/signup/complete") });
 });

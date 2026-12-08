@@ -60,7 +60,7 @@ form.editorForm, form.actionForm { display: block; width: 100%; margin: 0; paddi
 }
 button.primary { background: var(--nj-button); color: var(--nj-button-ink, white); }
 button.primary:enabled:hover { background: var(--nj-button-hover); }
-button.secondary { color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-line); }
+.secondary { composes: button-secondary from global; border: 1px solid var(--nj-line); }
 .publication { padding: var(--inset); }
 .publication h2, .review h3, .availability { display: flex; align-items: center; gap: 7px; }
 .publication h2 { font-size: 1.04rem; font-weight: 650; }

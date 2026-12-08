@@ -14,13 +14,14 @@ export function JobsAuthBrand({ href }: { href: string }) {
   </Link>;
 }
 
-export function JobsAuthShell({ paths, title, eyebrow, description, mode, sidebar = "photo", children }: {
+export function JobsAuthShell({ paths, title, eyebrow, description, mode, sidebar = "photo", showNavigation = true, children }: {
   paths: JobsAuthPaths;
   title: string;
   eyebrow: string;
   description: string;
   mode: "signup" | "login" | "reset" | "verify";
   sidebar?: "photo" | "illustration" | "badge" | "none";
+  showNavigation?: boolean;
   children: ReactNode;
 }) {
   const illustration = sidebar === "badge" ? "/images/nicejobs-welcome-pass-navy.svg"
@@ -37,10 +38,10 @@ export function JobsAuthShell({ paths, title, eyebrow, description, mode, sideba
       </div>
     </aside>}
     <div className={styles.content}>
-      <header className={styles.header}>
+      {showNavigation && <header className={styles.header}>
         <JobsAuthBrand href={paths.home} />
         <nav aria-label="Account navigation"><Link aria-current={mode === "login" ? "page" : undefined} href={paths.login}>Sign in</Link><Link aria-current={mode === "signup" ? "page" : undefined} href={paths.signup}>Create account</Link></nav>
-      </header>
+      </header>}
       <div className={styles.formWrap}>
         <Card as="div" shadow="none" className={styles.formContent} key={mode}>
           {mode === "login" && <Link className={styles.loginClose} href={paths.home} aria-label="Close sign in"><X size={19}/></Link>}

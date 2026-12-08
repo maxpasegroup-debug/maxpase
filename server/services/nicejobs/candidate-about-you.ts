@@ -12,7 +12,7 @@ function submittedText(field: z.ZodString) {
   return field.transform(sanitizePlainText).pipe(field);
 }
 
-const submittedProfile = applicantProfile.extend({
+export const submittedProfile = applicantProfile.extend({
   education: submittedText(applicantProfile.shape.education),
   location: submittedText(applicantProfile.shape.location),
   experience: submittedText(applicantProfile.shape.experience)
@@ -41,11 +41,6 @@ function onboardingObject(metadata: Record<string, unknown>) {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function needsWelcomeIntroduction(metadata: Record<string, unknown>, aboutYou: AboutYou | null) {
-  return metadata.identitySource === "SELF_REGISTRATION" && !aboutYou &&
-    !onboardingObject(metadata).welcomeIntroductionAcknowledgedAt;
-}
-
 function hasCompletedEcosystem(metadata: Record<string, unknown>) {
   const value = onboardingObject(metadata).opportunityEcosystemCompletedAt;
   return typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -70,6 +65,17 @@ function writeProfileAudit(db: Prisma.TransactionClient, actorUserId: string, pe
   } });
 }
 
+export async function writeApplicantProfile(db: Prisma.TransactionClient, userId: string, personId: string, divisionId: string,
+  rawMetadata: string | null, aboutYou: AboutYou, profile: z.infer<typeof submittedProfile> | null, at: Date) {
+  const metadata = metadataObject(rawMetadata);
+  if (!metadata) throw new NiceJobsError("Your profile could not be updated. Please try again later.");
+  if (metadata.niceJobsAboutYou === aboutYou && (!profile || JSON.stringify(profile) === JSON.stringify(metadata.niceJobsApplicant))) return aboutYou;
+  const updated = await db.person.updateMany({ where: { id: personId, metadata: rawMetadata }, data: { metadata: JSON.stringify({ ...metadata, niceJobsAboutYou: aboutYou, ...(profile ? { niceJobsApplicant: profile, niceJobsApplicationConsentAt: at.toISOString() } : {}) }) } });
+  if (updated.count !== 1) throw new NiceJobsError("Your profile changed. Reload and try again.");
+  await writeProfileAudit(db, userId, personId, divisionId, "nicejobs.profile.about_you.updated", ["niceJobsAboutYou", ...(profile ? ["niceJobsApplicant", "niceJobsApplicationConsentAt"] : [])]);
+  return aboutYou;
+}
+
 export function createCandidateAboutYou(client: PrismaClient = prisma, now = () => new Date()) {
   async function read(userId: string) {
     return client.$transaction(async db => {
@@ -86,13 +92,7 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
       const scope = await requirePortalAccess(db, userId, "jobs");
       const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, personId: true, person: { select: { status: true, metadata: true } } } });
       if (user?.status !== "ACTIVE" || !user.personId || user.person?.status !== "ACTIVE") throw new AccessError("Account unavailable");
-      const metadata = metadataObject(user.person.metadata);
-      if (!metadata) throw new NiceJobsError("Your profile could not be updated. Please try again later.");
-      if (metadata.niceJobsAboutYou === aboutYou && (!profile || JSON.stringify(profile) === JSON.stringify(metadata.niceJobsApplicant))) return aboutYou;
-      const updated = await db.person.updateMany({ where: { id: user.personId, metadata: user.person.metadata }, data: { metadata: JSON.stringify({ ...metadata, niceJobsAboutYou: aboutYou, ...(profile ? { niceJobsApplicant: profile, niceJobsApplicationConsentAt: now().toISOString() } : {}) }) } });
-      if (updated.count !== 1) throw new NiceJobsError("Your profile changed. Reload and try again.");
-      await writeProfileAudit(db, userId, user.personId, scope.divisionId, "nicejobs.profile.about_you.updated", ["niceJobsAboutYou", ...(profile ? ["niceJobsApplicant", "niceJobsApplicationConsentAt"] : [])]);
-      return aboutYou;
+      return writeApplicantProfile(db, userId, user.personId, scope.divisionId, user.person.metadata, aboutYou, profile, now());
     }, profileTransactionOptions);
     try {
       return await persist();
@@ -108,7 +108,6 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
       const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, person: { select: { status: true, metadata: true } } } });
       if (user?.status !== "ACTIVE" || user.person?.status !== "ACTIVE") throw new AccessError("Account unavailable");
       const aboutYou = readAboutYouMetadata(user.person.metadata);
-      const introductionPending = needsWelcomeIntroduction(metadataObject(user.person.metadata) ?? {}, aboutYou);
       let ecosystemCompletedAt: string | null = null;
       let monthlyTargetCompletedAt: string | null = null;
       let initialEarningPlanCompletedAt: string | null = null;
@@ -121,23 +120,7 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
         const planCompleted = metadata?.niceJobsOnboarding?.initialEarningPlanCompletedAt;
         if (typeof planCompleted === "string" && Number.isFinite(Date.parse(planCompleted))) initialEarningPlanCompletedAt = planCompleted;
       } catch { /* Invalid profile metadata is treated as incomplete. */ }
-      return { aboutYou, introductionPending, ecosystemCompletedAt, monthlyTargetCompletedAt, initialEarningPlanCompletedAt };
-    }, profileTransactionOptions);
-  }
-  async function acknowledgeWelcomeIntroduction(userId: string) {
-    return client.$transaction(async db => {
-      const scope = await requirePortalAccess(db, userId, "jobs");
-      const user = await db.user.findUnique({ where: { id: userId }, select: { person: { select: { id: true, status: true, metadata: true } } } });
-      if (user?.person?.status !== "ACTIVE") throw new AccessError("Account unavailable");
-      const person = user.person;
-      const metadata = metadataObject(person.metadata);
-      if (!metadata) throw new NiceJobsError("Could not read your onboarding progress.");
-      if (!needsWelcomeIntroduction(metadata, readAboutYouMetadata(person.metadata))) return;
-      const onboarding = { ...onboardingObject(metadata), welcomeIntroductionAcknowledgedAt: now().toISOString() };
-      const updated = await db.person.updateMany({ where: { id: person.id, metadata: person.metadata },
-        data: { metadata: JSON.stringify({ ...metadata, niceJobsOnboarding: onboarding }) } });
-      if (!updated.count) throw new NiceJobsError("Your profile changed. Please try again.");
-      await writeProfileAudit(db, userId, person.id, scope.divisionId, "nicejobs.onboarding.introduction.acknowledged", ["niceJobsOnboarding.welcomeIntroductionAcknowledgedAt"]);
+      return { aboutYou, ecosystemCompletedAt, monthlyTargetCompletedAt, initialEarningPlanCompletedAt };
     }, profileTransactionOptions);
   }
   async function completeOpportunityEcosystem(userId: string) {
@@ -233,6 +216,6 @@ export function createCandidateAboutYou(client: PrismaClient = prisma, now = () 
       return completedAt;
     }, profileTransactionOptions);
   }
-  return { read, save, readOnboardingProgress, acknowledgeWelcomeIntroduction, completeOpportunityEcosystem, readMonthlyEarningTarget, saveMonthlyEarningTarget, completeInitialEarningPlan };
+  return { read, save, readOnboardingProgress, completeOpportunityEcosystem, readMonthlyEarningTarget, saveMonthlyEarningTarget, completeInitialEarningPlan };
 }
 export const candidateAboutYou = createCandidateAboutYou();

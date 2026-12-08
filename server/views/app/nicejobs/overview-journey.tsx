@@ -2,7 +2,6 @@ import { READ_BUDGET } from "@server/services/domain/query-bounds";
 import { randomUUID } from "node:crypto";
 import type { CSSProperties } from "react";
 import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Headphones, Target, UsersRound } from "lucide-react";
-import { Image } from "@client/components/ui/media";
 import { Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Progress } from "@client/components/ui/primitives";
@@ -69,9 +68,10 @@ export function TodayDashboard({ base, name, greeting, intro, target, earned, re
     { name: "Ask AI Mentor", view: "mentor", Icon: Headphones }, { name: "Resources", view: "share-resources", Icon: FolderOpen }
   ];
   return <div className={s.page}>
-    <header className={s.welcome}><div><h1>{greeting}, {name.trim().split(/\s+/)[0]}<span aria-hidden="true">{'\u00a0'}👋</span></h1>
-      <p>{intro}</p></div>
-      <Image src="/images/sia-mascot.png" alt="" width={128} height={124} sizes="124px" className={s.mascot}/></header>
+    <header className={s.welcome}>
+      <h1>{greeting}, {name.trim().split(/\s+/)[0]}<span aria-hidden="true">{'\u00a0'}👋</span></h1>
+      <p>Welcome to your NICEJOBS dashboard. {intro}</p>
+    </header>
     <section aria-label="Monthly earnings goal" className={s.stats}>
       <div className={s.goal}><div><p>Monthly Goal</p>{target ? <strong>{wholeRupees.format(target)}</strong> : <Link href={href(base, "worker-profile") + "#nicejobs-monthly-target"}>Set your goal <ArrowUpRight size={16}/></Link>}</div>
         <div className={s.dial} style={{ "--pct": Math.min(100, Math.max(0, percentage ?? 0)) + "%" } as CSSProperties}>{percentage === null ? "—" : percentage + "%"}</div></div>

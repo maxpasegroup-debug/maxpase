@@ -26,4 +26,3 @@
 @media (max-width: 960px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .page { gap: 16px; } .grid,.split { gap: 12px; } }
 .scenarios { padding: 0; }
-.scenarios :global(.nj-disclosure-trigger) { display: flex; width: 100%; gap: .75rem; align-items: center; min-height: 44px; padding: .55rem .95rem; border: 1px solid var(--nj-line); border-radius: 12px; background: var(--nj-surface); color: var(--nj-muted); font: inherit; font-size: .8rem; font-weight: 600; }

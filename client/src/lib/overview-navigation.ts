@@ -7,7 +7,7 @@ export const overviewGroups = [
     { key: "worker-profile", label: "Profile & Support" },
   ] },
   { title: "Learning and planning", links: [
-    { key: "training-resources", label: "Learn" },
+    { key: "training-resources", label: "My Training" },
     { key: "mentor", label: "AI Mentor" },
     { key: "vision", label: "My Earning Plan" },
     { key: "progress-30", label: "30-Day Progress" },

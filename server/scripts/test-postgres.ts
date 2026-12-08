@@ -22,6 +22,7 @@ async function main() {
   try {
     execFileSync(process.execPath, ["scripts/postgres-tool.mjs", "deploy"], { stdio: "pipe" });
     execFileSync("node_modules/.bin/tsx", ["models/prisma/seed.ts"], { stdio: "pipe" });
+    delete process.env.RESEND_API_KEY; // All provider calls in this fixture use an injected transport.
     const foundation = await prisma.product.findFirstOrThrow({ where: { slug: "nice-jobs" }, include: { division: true } });
     assert.equal(foundation.division?.slug, "aira-career-hub");
     await assert.rejects(prisma.$executeRaw`INSERT INTO "User" (id, email, "personId", "updatedAt") VALUES ('orphan', 'orphan@example.invalid', 'missing-person', now())`);
@@ -34,11 +35,36 @@ async function main() {
     const director = await prisma.user.create({ data: { email: "director@example.invalid", personId: person.id, emailVerifiedAt: new Date(), jobsPhoneVerifiedAt: new Date() } });
     const employment = await prisma.employment.create({ data: { personId: person.id, companyId: career.parentId!, status: "ACTIVE" } });
     const assignment = await prisma.hrAssignment.create({ data: { employmentId: employment.id, brandId: brand.id, designation: "Director", status: "ACTIVE", startDate: new Date() } });
-    const keys = ["organization.read", "nicejobs.command.read", "nicejobs.job.read", "nicejobs.knowledge.read", "nicejobs.knowledge.manage", "nicejobs.workspace.read", "nicejobs.application.read", "nicejobs.management.review"];
+    const keys = ["organization.read", "nicejobs.command.read", "nicejobs.job.read", "nicejobs.knowledge.read", "nicejobs.knowledge.manage", "nicejobs.workspace.read", "nicejobs.application.read", "nicejobs.management.review", "nicejobs.management.approve", "nicejobs.management.reject", "nicejobs.application.evaluate", "nicejobs.knowledge.publish"];
     const grants = await prisma.permission.findMany({ where: { key: { in: keys } } });
     const role = await prisma.role.create({ data: { name: "Director", key: "nicejobs-director", organizationId: career.id, permissions: { create: grants.map(g => ({ permissionId: g.id })) } } });
     await prisma.membership.create({ data: { personId: person.id, organizationId: career.id, scopeKey: "hr-nicejobs-director", roles: { create: { roleId: role.id } } } });
+    if (process.argv.includes("--recipient-groups")) {
+      const { checkRecipientGroups } = await import("./test-recipient-groups");
+      await checkRecipientGroups(prisma, director.id, career.parentId!, career.id);
+      return;
+    }
+    if (process.argv.includes("--directory-divisions")) {
+      const { checkDirectoryDivisions } = await import("./test-directory-divisions");
+      await checkDirectoryDivisions(prisma, director.id, role.id, career.parentId!, career.id, brand.id);
+      return;
+    }
+    if (process.argv.includes("--admin-notifications")) {
+      const { checkAdminNotifications } = await import("./test-admin-notifications");
+      await checkAdminNotifications(prisma, director.id, role.id, career.parentId!, career.id);
+      return;
+    }
+    if (process.argv.includes("--public-job-template")) {
+      const { checkPublicJobTemplate } = await import("./test-public-job-template");
+      await checkPublicJobTemplate(prisma, director.id, person.id, role.id, career.parentId!, career.id);
+      return;
+    }
     const { checkResourceStorage } = await import("./test-resource-storage");
+    if (process.argv.includes("--advisor-training")) {
+      const { checkEnrolledAdvisor } = await import("./test-advisor-training");
+      await checkEnrolledAdvisor(prisma, director.id, role.id, career.parentId!, career.id, foundation.id);
+      return;
+    }
     await checkResourceStorage(prisma, director.id, career.id);
     const access = await requirePortalAccess(prisma, director.id, "jobs");
     assert.equal(access.directorAppointment, true);
@@ -121,7 +147,7 @@ async function main() {
     const { authenticationService } = await import("@server/services/auth/service");
     const { applicationService } = await import("@server/services/nicejobs/applications");
     const { participantDashboard } = await import("@server/services/nicejobs/participant-dashboard");
-    const { createSecurityLimiter } = await import("@server/services/security/rate-limit");
+    const { createSecurityLimiter, securityKey } = await import("@server/services/security/rate-limit");
     const { verifyDatabaseReadiness } = await import("@server/services/security/readiness");
     await verifyDatabaseReadiness(prisma);
     const secret = randomBytes(48).toString("hex");
@@ -275,7 +301,7 @@ async function main() {
       for (const { languageCode } of introductions.items) {
         const media = await fetch(origin + "/intro-media/" + languageCode + "/media", { headers: { Range: "bytes=0-127" } });
         assert.equal(media.status, 206);
-        assert.equal(media.headers.get("content-type"), "audio/mpeg");
+        assert.equal(media.headers.get("content-type"), languageCode === "en" ? "video/mp4" : "audio/mpeg");
         assert.equal((await media.arrayBuffer()).byteLength, 128);
       }
       const introEndpoint = origin + "/intro-session";
@@ -283,6 +309,7 @@ async function main() {
       const tokenHeaders = { "Content-Type": "application/json", origin, cookie: csrfPair, "x-csrf-token": csrfToken(new RequestCookies(new Headers({ cookie: csrfPair }))) };
       assert.equal((await fetch(introEndpoint, { method: "POST", headers: { origin }, body: "{}" })).status, 403);
       assert.equal((await fetch(forms + "jobs-phone-login", { method: "POST", headers: { origin }, body: loginBody })).status, 404);
+      let introductionCookie = "";
       for (const status of ["SKIPPED", "ENDED"]) {
         const start = await fetch(introEndpoint, { method: "POST", headers: tokenHeaders, body: JSON.stringify({ languageCode: "kn" }) });
         assert.equal(start.status, 200);
@@ -294,10 +321,11 @@ async function main() {
         }
         const position = status === "SKIPPED" ? 0 : session.durationSeconds;
         const finish = await fetch(introEndpoint, { method: "PATCH", headers: { ...tokenHeaders, cookie: csrfPair + "; " + cookie }, body: JSON.stringify({ status, position }) });
-        if (status === "SKIPPED" && !session.canSkip) { assert.equal(finish.status, 409); continue; }
+        assert.equal(session.canSkip, true);
         assert.equal(finish.status, 200);
         assert.deepEqual(await finish.json(), { complete: true });
-        assert.ok(finish.headers.getSetCookie().some(value => value.startsWith("nicejobs_intro_complete=")));
+        introductionCookie = finish.headers.getSetCookie().find(value => value.startsWith("nicejobs_intro_complete="))!.split(";")[0];
+        assert.ok(introductionCookie);
         const saved = await prisma.niceJobsIntroPlaybackSession.findFirstOrThrow({ where: { languageCode: "kn" }, orderBy: { createdAt: "desc" } });
         assert.equal(saved.status, status === "SKIPPED" ? "SKIPPED" : "COMPLETED");
       }
@@ -306,11 +334,11 @@ async function main() {
       execFileSync("node_modules/.bin/tsx", ["models/prisma/seed.ts"], { stdio: "pipe" });
       const migrated = await prisma.niceJobsPortalIntroduction.findUniqueOrThrow({ where: { id: introduction.id } });
       assert.equal(migrated.publishedDurationSeconds, 127);
-      assert.equal(migrated.publishedMediaFileId, "nicejobs:introduction:en:v2");
+      assert.equal(migrated.publishedMediaFileId, "nicejobs:introduction:en:video:v1");
       assert.equal((await fetch(origin + "/intro-media/en/media")).status, 404);
       const oldLogin = await fetch(origin + "/boss/login", { redirect: "manual" });
       assert.equal(oldLogin.status, 302);
-      assert.equal(oldLogin.headers.get("location"), "/login");
+      assert.equal(oldLogin.headers.get("location"), "/admin");
       for (const prefix of ["/api/jobs/forms", "/api/management/forms"]) {
         const removed = await fetch(origin + prefix + "/management-auth/boss-login", {
           method: "POST", headers: { origin }, body: new URLSearchParams()
@@ -328,17 +356,63 @@ async function main() {
       const token = sessionCookie.slice("nice_jobs_session=".length);
       const { config } = await import("../config");
       assert.equal((await authenticationService.validate(token, config.AUTH_SECRET, "jobs"))?.userId, applicant.userId);
-      // A new visitor can submit the signup form without an introduction cookie.
+      const { hashJobsPin } = await import("../services/auth/jobs-pin");
+      const { createContext, requests } = await import("../http/context");
+      const { getPortalSession, getWorkspacePortalSession } = await import("../services/portals/session");
+      const { siteById } = await import("../services/portals/sites");
+      const { jobsAdminCookie, jobsWorkspaceHeader } = await import("../services/portals/jobs-workspace");
+      const { checkRegistrationWorkflow } = await import("./test-registration-workflow");
+      await checkRegistrationWorkflow(prisma, applicant.userId, director.id, () =>
+        requests.run(createContext(new Headers({ cookie: sessionCookie })), async () => !!await getWorkspacePortalSession(siteById("jobs")!)));
+      const adminForms = origin + "/api/jobs/admin/forms/portal/";
+      await prisma.user.update({ where: { id: director.id }, data: { jobsPhone: "+12025550169", jobsPinHash: await hashJobsPin(pin) } });
+      const adminLogin = () => internalForm(adminForms + "jobs-phone-login", { method: "POST", redirect: "manual",
+        headers: { origin, cookie: sessionCookie }, body: new URLSearchParams({ country: "US", nationalNumber: "2025550169", pin }) });
+      const signedAdmin = await adminLogin();
+      assert.equal(signedAdmin.headers.get("location"), "/sites/jobs/admin");
+      const adminCookie = signedAdmin.headers.getSetCookie().find(value => value.startsWith(jobsAdminCookie + "="))?.split(";")[0];
+      assert.ok(adminCookie);
+      assert.equal(signedAdmin.headers.getSetCookie().length, 1);
+      const adminToken = adminCookie.slice(jobsAdminCookie.length + 1);
+      await authenticationService.revoke(adminToken, config.AUTH_SECRET, "jobs", "participant");
+      assert.equal((await authenticationService.validate(adminToken, config.AUTH_SECRET, "jobs"))?.userId, director.id);
+      assert.equal((await internalForm(adminForms + "jobs-phone-signup", { method: "POST", headers: { origin }, body: new URLSearchParams() })).status, 404);
+      const bothCookies = sessionCookie + "; " + adminCookie;
+      for (const [path, operation] of [["/api/jobs/forms/", "publish"], ["/api/jobs/forms/", "review"], ["/api/jobs/admin/forms/", "submit"]]) {
+        const crossWorkspace = await internalForm(origin + path + "training/advisor-lesson", {
+          method: "POST", headers: { origin, cookie: bothCookies }, body: new URLSearchParams({ operation }),
+        });
+        assert.equal(crossWorkspace.status, 200);
+        assert.equal((await crossWorkspace.json()).state.error, "Open this action from your training dashboard.");
+      }
+      for (const workspace of ["admin", "participant"]) {
+        await requests.run(createContext(new Headers({ cookie: bothCookies, [jobsWorkspaceHeader]: workspace })), async () => {
+          const portal = siteById("jobs")!;
+          assert.equal((await getWorkspacePortalSession(portal))?.userId, workspace === "admin" ? director.id : applicant.userId);
+          assert.equal((await getPortalSession(portal))?.userId, workspace === "admin" ? undefined : applicant.userId);
+        });
+      }
+      const wrongLogin = await internalForm(adminForms + "jobs-phone-login", { method: "POST", redirect: "manual", headers: { origin, cookie: bothCookies }, body: loginBody });
+      assert.match((await wrongLogin.json()).state.error, /administrator account/);
+      assert.equal(wrongLogin.headers.getSetCookie().length, 0);
+      const adminLogout = await internalForm(adminForms + "portal-logout", { method: "POST", redirect: "manual",
+        headers: { origin, cookie: bothCookies }, body: new URLSearchParams({ site: "jobs" }) });
+      assert.equal(adminLogout.headers.get("location"), "/sites/jobs/admin");
+      assert.ok(adminLogout.headers.getSetCookie().every(value => value.startsWith(jobsAdminCookie + "=;")));
+      assert.equal(await authenticationService.validate(adminCookie.slice(jobsAdminCookie.length + 1), config.AUTH_SECRET, "jobs"), null);
+      assert.equal((await authenticationService.validate(token, config.AUTH_SECRET, "jobs"))?.userId, applicant.userId);
+      const secondAdmin = (await adminLogin()).headers.getSetCookie()[0].split(";")[0];
+      // Only verified introduction playback unlocks local signup.
       Object.assign(process.env, { NODE_ENV: "development", NICEJOBS_DEV_SKIP_EMAIL_OTP: "true", NICEJOBS_EMAIL_AUTH_ENABLED: "false" });
       const localContact = { country: "US", nationalNumber: "2025550178" };
       const localEmail = "local-signup@example.invalid";
       const signup = (overrides: Record<string, string> = {}, accept = "*/*") => internalForm(forms + "jobs-phone-signup", {
-        method: "POST", redirect: "manual", headers: { origin, accept },
+        method: "POST", redirect: "manual", headers: { origin, accept, cookie: introductionCookie },
         body: new URLSearchParams({ ...localContact, displayName: "Local applicant", email: localEmail, pin, confirmPin: pin, acknowledge: "on", acceptLegal: "on", ...overrides })
       });
       const created = await signup({}, "application/json");
       assert.equal(created.status, 200);
-      assert.equal((await created.json()).destination, "/sites/jobs/signup/introduction");
+      assert.equal((await created.json()).destination, "/sites/jobs/signup/about-you");
       const welcomeCookie = created.headers.getSetCookie().find(value => value.startsWith("nice_jobs_session="));
       assert.ok(welcomeCookie && /HttpOnly/i.test(welcomeCookie));
       const localUser = await prisma.user.findUniqueOrThrow({ where: { email: localEmail } });
@@ -352,6 +426,8 @@ async function main() {
           method: "POST", headers: { origin, accept: "application/json", ...(signedIn && { cookie: sessionCookie }) },
           body: new URLSearchParams(fields),
         }));
+      // Earlier workspace sign-ins share this fixture. Give its duplicate-signup check a fresh PIN window.
+      await prisma.securityRateBucket.deleteMany({ where: { key: securityKey("nicejobs:pin:account:minute", account.jobsPhone!) } });
       for (const details of [
         { nationalNumber: "2025550182", email: localEmail, pin },
         { nationalNumber: localContact.nationalNumber, email: "another-applicant@example.invalid", pin },
@@ -359,7 +435,8 @@ async function main() {
       ]) {
         const duplicate = await signup({ ...details, confirmPin: details.pin });
         assert.equal(duplicate.status, 200);
-        assert.equal((await duplicate.json()).state.contactConflict, true);
+        const duplicateState = (await duplicate.json()).state;
+        assert.equal(duplicateState.contactConflict, true, duplicateState.error);
         assert.ok(!duplicate.headers.getSetCookie().some(value => value.startsWith("nice_jobs_session=")));
       }
       // More attempts than the ordinary phone and PIN quotas must still reach validation in test mode.
@@ -387,32 +464,49 @@ async function main() {
         method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
         body: new URLSearchParams()
       });
-      assert.equal(introResult.headers.get("location"), "/sites/jobs/signup/complete");
+      assert.match((await introResult.json()).state.error, /choose Skip/);
       const profileResult = await internalForm(origin + "/api/jobs/forms/about-you/save-about-you", {
         method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
         body: new URLSearchParams({
-          mode: "ONBOARDING", aboutYou: "STUDENT", age: "22", education: "College",
+          mode: "REGISTRATION", revision: "0", aboutYou: "STUDENT", age: "22", education: "College",
           location: "Test city", minutes: "30", experience: "", consent: "accepted"
         })
       });
       assert.equal(profileResult.status, 303);
-      assert.equal(profileResult.headers.get("location"), "/sites/jobs/signup/next");
+      assert.equal(profileResult.headers.get("location"), "/sites/jobs/signup/complete");
       const { candidateAboutYou } = await import("@server/services/nicejobs/candidate-about-you");
       assert.equal(await candidateAboutYou.read(localUser.id), "STUDENT");
       assert.deepEqual((await participantManagement.list(director.id, incompleteSearch)).records, []);
       assert.equal(await participantManagement.incompleteProfileCount(director.id, { divisionId: career.id }), countBeforeProfile - 1);
       assert.equal((await participantManagement.detail(director.id, localUser.id)).profileComplete, true);
+      const ownRow = await prisma.niceJobsRegistration.findUniqueOrThrow({ where: { userId: localUser.id }, include: { documents: true } });
+      const command = async (fields: Record<string, string>, admin = false) => {
+        const endpoint = admin ? "/api/jobs/admin/forms/registration/update" : "/api/jobs/forms/registration/update";
+        return (await internalForm(origin + endpoint, { method: "POST", headers: { origin, accept: "application/json", cookie: admin ? secondAdmin : welcomeCookie.split(";")[0] }, body: new URLSearchParams(fields) })).json();
+      };
+      let revision = ownRow.revision;
+      for (const doc of ownRow.documents) {
+        assert.equal((await command({ action: "review", revision: String(revision++), key: doc.key, version: doc.version })).destination, "/sites/jobs/signup/complete");
+      }
+      const accept = { action: "accept", revision: String(revision), ...Object.fromEntries(ownRow.documents.map(d => [d.key, d.version])) };
+      assert.equal((await command(accept)).destination, "/sites/jobs/signup/complete");
+      assert.equal((await command({ action: "decide", candidate: localUser.id, decision: "REJECTED", remarks: "Test decision", revision: String(++revision) }, true)).state.message, "Decision recorded.");
+      assert.equal(await prisma.niceJobsRegistration.count({ where: { userId: localUser.id, status: "REJECTED", emailNextAttemptAt: null } }), 1);
+      const { checkRegistrationApi } = await import("./test-registration-workflow");
+      await checkRegistrationApi(prisma, origin, secondAdmin);
       process.env.NICEJOBS_DEV_SKIP_EMAIL_OTP = "false";
       assert.equal(await authenticationService.validate(retryToken, config.AUTH_SECRET, "jobs"), null);
       assert.equal(await authenticationService.loginJobsPin({ ...localContact, pin }, secret), null);
       const signedOut = await internalForm(forms + "portal-logout", {
-        method: "POST", headers: { origin, cookie: sessionCookie },
+        method: "POST", headers: { origin, cookie: sessionCookie + "; " + secondAdmin },
         body: new URLSearchParams({ site: "jobs" }), redirect: "manual"
       });
       assert.equal(signedOut.status, 303);
       assert.equal(signedOut.headers.get("location"), "/sites/jobs/login");
       assert.ok(signedOut.headers.getSetCookie().some(value => value.startsWith("nice_jobs_session=;")));
       assert.equal(await authenticationService.validate(token, config.AUTH_SECRET, "jobs"), null);
+      assert.equal((await authenticationService.validate(secondAdmin.slice(jobsAdminCookie.length + 1), config.AUTH_SECRET, "jobs"))?.userId, director.id);
+      console.log("Verified independent admin and participant sign-in, dashboard identities and sign-out in one cookie jar.");
     } finally {
       await new Promise<void>((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
     }
@@ -552,6 +646,11 @@ async function main() {
     const activatedApplicant = await financeFixture.activateVersion(otherJob.versions[0].id, { personId: account.personId!, userId: account.id });
     const { checkActivatedWorkspaceAccess } = await import("./test-activated-workspace-access");
     await checkActivatedWorkspaceAccess(prisma, account.id, { userId: director.id, personId: person.id }, activatedApplicant.id);
+    const { checkAdvisorTraining } = await import("./test-advisor-training");
+    const workerRole = await prisma.role.findFirstOrThrow({ where: { organizationId: career.id, key: "qa-finance-self" } });
+    const ownWorkspace = await prisma.permission.findUniqueOrThrow({ where: { key: "nicejobs.workspace.self" } });
+    await prisma.rolePermission.createMany({ data: [{ roleId: workerRole.id, permissionId: ownWorkspace.id }], skipDuplicates: true });
+    await checkAdvisorTraining(prisma, director.id, role.id, career.id, otherDivision.id, financeFixture.earnerPersonId, account.id);
     const withOtherJob = await readOutcomes(dates);
     assert.equal(withOtherJob.onboardingCompletions, 4);
     assert.equal(withOtherJob.activeParticipants, 2);
@@ -610,6 +709,26 @@ async function main() {
       throw new Error("Test rollback");
     }), /Test rollback/);
     assert.equal(await prisma.person.count({ where: { id: "rollback" } }), 0);
+    const { niceJobsService: jobs } = await import("@server/services/nicejobs/service");
+    const author = await prisma.user.create({ data: { email: "area-editor@example.invalid", person: { create: { displayName: "Area editor" } } } });
+    async function assignAreaRole(organizationId: string, keys: string[]) {
+      const areaRole = await prisma.role.create({ data: { organizationId, key: "test-area-editor", name: "Test area editor",
+        permissions: { create: keys.map(key => ({ permission: { connect: { key } } })) } } });
+      await prisma.membership.create({ data: { personId: author.personId!, organizationId, roles: { create: { roleId: areaRole.id } } } });
+    }
+    await assignAreaRole(career.parentId!, ["nicejobs.job.create", "nicejobs.job.read"]);
+    await assert.rejects(jobs.addBusinessArea(author.id, "Design"), /unavailable/i);
+    await assignAreaRole(career.id, ["nicejobs.job.create", "nicejobs.job.read", "company.manage", "nicejobs.staff.access.manage"]);
+    assert.equal((await jobs.options(author.id)).canAddBusinessArea, true);
+    await assert.rejects(jobs.addBusinessArea(author.id, otherDivision.name), /denied/i);
+    const [firstArea, repeatArea] = await Promise.all([
+      jobs.addBusinessArea(author.id, "Design Studio"), jobs.addBusinessArea(author.id, " design  studio "),
+    ]);
+    assert.equal(firstArea.id, repeatArea.id);
+    assert.ok((await jobs.options(author.id)).createIds.includes(firstArea.id));
+    assert.equal(await prisma.operationalEvent.count({ where: { entityId: firstArea.id, eventType: "nicejobs.business_area.created" } }), 1);
+    const areaDraft = await jobs.create(author.id, { code: "AREA-TEST", title: "Project designer", divisionIds: [firstArea.id] });
+    assert.equal(await prisma.niceJobsVersionArea.count({ where: { versionId: areaDraft.id, divisionId: firstArea.id } }), 1);
     console.log("PostgreSQL registration, email verification, PIN, Express sign-in and logout, session, dashboard, catalogue, concurrent rate limiting, optional fields and rollback passed.");
   } finally {
     // Only the fresh random database created above is eligible for cleanup.

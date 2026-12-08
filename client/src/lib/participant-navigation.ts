@@ -1,6 +1,6 @@
 export const participantSections = [
   ["my-day", "Today"],
-  ["my-onboarding", "Training"],
+  ["training-resources", "My Training"],
   ["my-work", "Work"],
   ["worker-reports", "Reports"],
   ["worker-wallet", "Wallet"],
@@ -28,7 +28,7 @@ export function participantEntry(
 
 export function participantSection(view: string) {
   if (["my-onboarding", "worker-training"].includes(view))
-    return "my-onboarding";
+    return "training-resources";
   if (
     [
       "my-work",
@@ -69,6 +69,7 @@ export function participantSection(view: string) {
 
 export const participantViews = [
   ...participantSections.map(([view]) => view),
+  "my-onboarding",
   "worker-training",
   "worker-sia",
   "worker-profile",

@@ -1,6 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import { AccessError } from "@server/services/authorization/engine";
 export const airaCareerHub = { name: "AIRA Career Hub", slug: "aira-career-hub" } as const;
+export async function brandHasLinkedWork(db: Prisma.TransactionClient, id: string) {
+  return Boolean(await db.brand.findFirst({ where: { id, OR: [
+    { products: { some: {} } }, { projects: { some: {} } }, { programs: { some: {} } },
+    { childBrands: { some: {} } }, { hrAssignments: { some: { status: { in: ["ACTIVE", "DRAFT"] } } } },
+  ] }, select: { id: true } }));
+}
 export const airaDivisions = [
   { name: "AIRA Startup Skool", slug: "aira-startup-school" },
   { name: "AIRA Labs", slug: "aira-labs" },

@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { PrismaClient } from "@prisma/client";
-import { createFutureChapters, defaultChapters } from "@server/services/nicejobs/future-chapters";
+import { createFutureChapters, defaultChapters, defaultWelcome, futureChapters } from "@server/services/nicejobs/future-chapters";
+import { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
+import { ProgrammeManagement } from "@server/views/app/nicejobs/programme-management";
 
 const { scope } = vi.hoisted(() => ({ scope: vi.fn() }));
 vi.mock("@server/services/nicejobs/employee", () => ({createEmployeeService: () => ({internal:{boundary:scope}})}));
+vi.mock("@server/services/nicejobs/control-panel", () => ({ niceJobsControlPanel: { programmes: vi.fn() } }));
+vi.mock("@server/view-actions/ssr-function", () => ({ publishFutureChapters: vi.fn() }));
 
 function fixture(allowed:boolean) {
   const requireAccess = vi.fn(async (key:string) => { if (key === "nicejobs.job.publish" && !allowed) throw new Error("Denied"); });
@@ -14,6 +19,25 @@ function fixture(allowed:boolean) {
   return {service:createFutureChapters(db),settings,audit,requireAccess};
 }
 describe("future chapter publication",() => {
+  it("shows all five levels and links published chapters even on an empty version history page", async () => {
+    vi.mocked(niceJobsControlPanel.programmes).mockResolvedValueOnce({
+      careerVisible: true, next: null, rows: [],
+      opportunityChapters: [
+        { code: "JOB-001", title: "Advisor field practice", role: "Academic Advisor", order: 20, versionId: "advisor" },
+        { code: "JOB-DCM", title: "Mentor field practice", role: "Defence Career Mentor", order: 30, versionId: "mentor" },
+      ],
+    });
+    vi.spyOn(futureChapters, "read").mockResolvedValueOnce({
+      welcome: defaultWelcome, chapters: defaultChapters, canPublish: false, expected: null,
+    });
+    const html = renderToStaticMarkup(await ProgrammeManagement({
+      userId: "director", realm: "jobs", base: "/sites/jobs/admin", query: { companyId: "co", after: "last" },
+    }));
+    expect(html.match(/Level [1-5]/g)).toEqual(["Level 1", "Level 2", "Level 3", "Level 4", "Level 5"]);
+    for (const version of ["advisor", "mentor"]) {
+      expect(html).toContain('href="/sites/jobs/admin?view=templates&amp;companyId=co&amp;versionId=' + version + '&amp;section=setup"');
+    }
+  });
   it("reads two coming-soon teasers without granting publication rights",async () => {
     const f=fixture(false);
     expect(await f.service.read("candidate")).toMatchObject({chapters:defaultChapters,canPublish:false});

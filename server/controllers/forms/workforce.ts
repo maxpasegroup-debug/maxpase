@@ -1,5 +1,7 @@
 import { requireWorkforceFormActor } from "./workforce-actor";
-import { revalidatePath } from "@server/http/context";
+import { requestJobsWorkspace } from "@server/services/portals/session";
+import { headers, revalidatePath } from "@server/http/context";
+import { localPbaDemo } from "@server/services/demo/pba-template";
 import { ZodError } from "zod";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
 import { AccessError } from "@server/services/authorization/engine";
@@ -8,7 +10,7 @@ import { niceJobsService as service } from "@server/services/nicejobs/service";
 import { referralService } from "@server/services/nicejobs/referrals";
 import { niceJobsSourceService } from "@server/services/nicejobs/source-events";
 import { participantManagement } from "@server/services/nicejobs/participant-management";
-export type JobActionState = { success?: string; error?: string; createdVersionId?: string };
+export type JobActionState = { success?: string; error?: string; createdVersionId?: string; businessArea?: { id: string; name: string } };
 export async function niceJobsAction(_state: JobActionState, form: FormData): Promise<JobActionState> {
   const userId = await requireWorkforceFormActor(form);
   try {
@@ -16,6 +18,11 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
     const version = { title: form.get("title"), description: String(form.get("description") ?? "") || null, context: String(form.get("context") ?? "") || null, engagement: form.get("engagement"), divisionIds: form.getAll("divisionIds") };
     let createdVersionId: string | undefined;
     switch (action) {
+      case "add-business-area": {
+        const businessArea = await service.addBusinessArea(userId, form.get("name"));
+        revalidatePath("/sites/jobs/gateway");
+        return { businessArea };
+      }
       case "invite-appointed-director": await participantManagement.invite(userId, id); return { success: "Activation email sent to the appointed Director." };
       case "create": {
         const draft = await service.create(userId, { ...version, code: form.get("code"), visibility: form.get("visibility") });
@@ -27,6 +34,12 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         await service.edit(userId, id, revision, { ...version, configuration: prior.configuration ? JSON.parse(prior.configuration) : null }); break;
       }
       case "version": await service.newVersion(userId, id, revision); break;
+      case "unarchive": {
+        if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open this action from the admin panel.");
+        const draft = await service.unarchive(userId, { id, revision, reason: form.get("reason") });
+        createdVersionId = draft.id;
+        break;
+      }
       case "job-state": await service.changeJob(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "job-visibility": await service.visibility(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "seed": await service.seedKnown(userId); break;
@@ -35,6 +48,22 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
       case "assign": await service.assign(userId, { personId: form.get("personId"), versionId: form.get("versionId"), divisionId: form.get("divisionId"), managerId: String(form.get("managerId") ?? "") || null }); break;
       case "lifecycle": await service.transition(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "referral-link": await referralService.create(userId, id || undefined); break;
+      case "pba-demo-verify":
+      case "pba-demo-refund": {
+        const host = (await headers()).get("host");
+        if (form.get("realm") !== "jobs" || !localPbaDemo(host)) throw new AccessError("Unavailable");
+        const { pbaDemoAdmin, PbaReviewError, withPbaDemo } = await import("@server/services/demo/pba-admissions");
+        if (await pbaDemoAdmin() !== userId) throw new AccessError("Unavailable");
+        const applicationId = Number(id);
+        if (!Number.isSafeInteger(applicationId) || applicationId < 1) return { error: "Choose a demo application." };
+        try {
+          withPbaDemo(host, store => store.review(applicationId, action === "pba-demo-verify" ? "verify" : "refund", userId, String(form.get("enrollment") ?? "")));
+        } catch (error) {
+          if (error instanceof PbaReviewError) return { error: error.message };
+          throw error;
+        }
+        break;
+      }
       case "admission-record": await referralService.record(userId, {
         token: form.get("token"), enquiryId: String(form.get("enquiryId") ?? "").trim() || undefined,
         externalApplicationId: String(form.get("externalApplicationId") ?? "") || undefined,

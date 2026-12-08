@@ -9,10 +9,8 @@
 .page h2 { font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.25; font-weight: 680; letter-spacing: -.025em; }
 .page h3 { font-size: 1.04rem; line-height: 1.35; font-weight: 650; }
 .page p { line-height: 1.5; color: var(--nj-muted); }
-.heading, .welcome > div { display: grid; min-width: 0; gap: 7px; overflow-wrap: anywhere; }
-.welcome { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.heading, .welcome { display: grid; min-width: 0; gap: 7px; overflow-wrap: anywhere; }
 .welcome h1 span { font-size: .73em; }
-.welcome .mascot { object-fit: contain; width: clamp(74px, 10vw, 124px); height: auto; max-height: 116px; flex: none; }
 .stats { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 12px; }
 .goal, .stat, .panel, .task { min-width: 0; border: 1px solid var(--nj-line); border-radius: 16px; background: var(--nj-surface); }
 .goal, .stat { display: flex; flex-direction: column; gap: 5px; justify-content: center; padding: clamp(16px, 2.5vw, 28px); }
@@ -71,7 +69,6 @@
   .split { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 520px) {
-  .welcome .mascot { width: 62px; }
   .stats, .shortcuts { gap: 8px; }
   .shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .missionLead { grid-template-columns: auto minmax(0,1fr); gap: 10px; }

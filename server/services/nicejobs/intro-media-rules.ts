@@ -18,15 +18,14 @@ export type PlaybackState = {
   lastPositionSeconds: number; lastHeartbeatAt: Date; expiresAt: Date; completedAt: Date | null;
 };
 type PlaybackUpdate = Pick<PlaybackState, "status" | "creditedSeconds" | "lastPositionSeconds" | "lastHeartbeatAt"> & { completedAt?: Date };
-type Heartbeat = { complete: boolean; sessionId?: string; languageCode?: string; update?: PlaybackUpdate };
+type Heartbeat = { complete: boolean; skipped?: boolean; sessionId?: string; languageCode?: string; update?: PlaybackUpdate };
 
 export function advancePlayback(row: PlaybackState | null | undefined,
-  status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED" | "SKIPPED", position: number, allowSkip: boolean, now = new Date()): Heartbeat {
+  status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED" | "SKIPPED", position: number, now = new Date()): Heartbeat {
   if (!row || row.expiresAt <= now || row.status === "ABANDONED") return { complete: false };
-  if ((status === "SKIPPED" || row.status === "SKIPPED") && !allowSkip) return { complete: false };
   const terminal = status === "ENDED" || status === "SKIPPED";
   const complete = { complete: terminal, sessionId: row.id, languageCode: row.languageCode };
-  if (row.completedAt) return complete;
+  if (row.completedAt) return { ...complete, skipped: row.status === "SKIPPED" };
   const elapsed = Math.max(0, (now.getTime() - row.lastHeartbeatAt.getTime()) / 1000);
   let credited = row.creditedSeconds;
   if (row.status === "PLAYING" && status !== "ABANDONED") {
@@ -37,5 +36,5 @@ export function advancePlayback(row: PlaybackState | null | undefined,
   }
   const update = { status: status === "ENDED" ? "COMPLETED" : status, creditedSeconds: credited, lastPositionSeconds: position,
     lastHeartbeatAt: now, ...(terminal && { completedAt: now }) };
-  return terminal ? { ...complete, update } : { complete: false, update };
+  return terminal ? { ...complete, skipped: status === "SKIPPED", update } : { complete: false, update };
 }

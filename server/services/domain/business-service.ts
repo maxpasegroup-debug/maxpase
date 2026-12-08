@@ -8,7 +8,7 @@ import * as input from "./business-input";
 import { createAccessContext as defaultAccessContext } from "@server/services/authorization/engine";
 import { setHumanMembershipRole, validateMembershipAuthority } from "@server/services/authorization/assignments";
 import { createExecutionService } from "./execution-service";
-import { validateProductDivision, protectCanonicalDivision } from "./company-structure";
+import { brandHasLinkedWork, validateProductDivision, protectCanonicalDivision } from "./company-structure";
 import { airaProductDrafts, assertControlledProductDraft, isControlledAiraProduct } from "@server/services/group/product-drafts";
 import { groupIdentity } from "@server/services/group/identity";
 import { ensureBrandWorkspace } from "@server/services/group/brand-workspaces";
@@ -266,8 +266,7 @@ export function createBusinessService(client: PrismaClient = prisma, createAcces
             if (recordId && d.status === "ARCHIVED") {
               const old = await db.brand.findUniqueOrThrow({ where: { id: recordId } });
               if (old.status !== "ARCHIVED") {
-                const linked = await Promise.all([db.product.count({ where: { brandId: recordId } }), db.project.count({ where: { brandId: recordId } }), db.program.count({ where: { brandId: recordId } }), db.brand.count({ where: { parentBrandId: recordId } }), db.hrAssignment.count({ where: { brandId: recordId, status: { in: ["ACTIVE", "DRAFT"] } } })]);
-                if (linked.some(Boolean)) throw new BusinessError("Brand has linked work or current employee assignments; close or transfer them before archiving");
+                if (await brandHasLinkedWork(db, recordId)) throw new BusinessError("Brand has linked work or current employee assignments; close or transfer them before archiving");
               }
             }
             resource = recordId ? await db.brand.update({ where: { id: recordId }, data: d }) : await db.brand.create({ data: d });

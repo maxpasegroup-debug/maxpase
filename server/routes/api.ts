@@ -1,3 +1,4 @@
+import { registrationApi } from "./registration";
 import { Router } from "express";
 import { requireBrowserCsrf } from "../http/csrf";
 import { webController } from "../http/web-controller";
@@ -15,16 +16,17 @@ import * as PortalIntroVideo from "@server/controllers/http/portal/intro-video";
 import * as PortalOffersReference from "@server/controllers/http/portal/offers/reference";
 
 export const api = Router({ caseSensitive: true });
+api.use(registrationApi);
 api.get("/api/health", webController(ApiHealth.GET));
 api.post("/api/nicejobs/events/:connectionId", webController(ApiNicejobsEventsConnectionid.POST));
 api.get("/api/nicejobs/intro-media/public/:languageCode/:asset", webController(ApiNicejobsIntroMediaPublicLanguagecodeAsset.GET));
 api.get("/api/ready", webController(ApiReady.GET));
-api.get(["/sites/jobs/content/:versionId", "/content/:versionId", "/api/nicejobs/content/:versionId"], webController(PortalContentVersionid.GET, { site: "jobs" }));
-api.post(["/sites/jobs/content/upload", "/content/upload", "/api/nicejobs/content/upload"], requireBrowserCsrf, webController(PortalContentUpload.POST, { site: "jobs" }));
+api.get(["/sites/jobs/admin/content/:versionId", "/admin/content/:versionId", "/sites/jobs/content/:versionId", "/content/:versionId", "/api/nicejobs/content/:versionId"], webController(PortalContentVersionid.GET, { site: "jobs" }));
+api.post(["/sites/jobs/admin/content/upload", "/admin/content/upload", "/sites/jobs/content/upload", "/content/upload", "/api/nicejobs/content/upload"], requireBrowserCsrf, webController(PortalContentUpload.POST, { site: "jobs" }));
 api.get(["/sites/jobs/intro-media", "/intro-media"], webController(PortalIntroMedia.GET, { site: "jobs" }));
-api.get(["/sites/jobs/intro-media-draft/:languageCode/:asset", "/intro-media-draft/:languageCode/:asset", "/api/nicejobs/intro-media/:languageCode/:asset"], webController(PortalIntroMediaDraftLanguagecodeAsset.GET, { site: "jobs" }));
+api.get(["/sites/jobs/admin/intro-media-draft/:languageCode/:asset", "/admin/intro-media-draft/:languageCode/:asset", "/sites/jobs/intro-media-draft/:languageCode/:asset", "/intro-media-draft/:languageCode/:asset", "/api/nicejobs/intro-media/:languageCode/:asset"], webController(PortalIntroMediaDraftLanguagecodeAsset.GET, { site: "jobs" }));
 api.get(["/sites/jobs/intro-media/:languageCode/:asset", "/intro-media/:languageCode/:asset"], webController(PortalIntroMediaLanguagecodeAsset.GET, { site: "jobs" }));
 api.post(["/sites/jobs/intro-session", "/intro-session"], requireBrowserCsrf, webController(PortalIntroSession.POST, { site: "jobs" }));
 api.patch(["/sites/jobs/intro-session", "/intro-session"], requireBrowserCsrf, webController(PortalIntroSession.PATCH, { site: "jobs" }));
 api.get(["/sites/jobs/intro-video", "/intro-video"], webController(PortalIntroVideo.GET, { site: "jobs" }));
-api.get(["/sites/jobs/offers/:reference", "/offers/:reference", "/app/nicejobs/offers/:reference"], webController(PortalOffersReference.GET, { site: "jobs" }));
+api.get(["/sites/jobs/admin/offers/:reference", "/admin/offers/:reference", "/sites/jobs/offers/:reference", "/offers/:reference", "/app/nicejobs/offers/:reference"], webController(PortalOffersReference.GET, { site: "jobs" }));
