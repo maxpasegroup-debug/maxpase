@@ -8,7 +8,7 @@ import styles from "./registration-workflow.module.css";
 
 export const registrationSteps = [
   "Watch Introduction", "Register and Complete Application", "Review Participation Terms and Incentive Policy",
-  "Explicitly Accept Terms", "Automatic Eligibility Checks or Admin Approval", "Receive Confirmation Email", "Enter NICEJOBS Dashboard"
+  "Explicitly Accept Terms", "Eligibility Check", "Receive Confirmation Email", "Enter NICEJOBS Dashboard"
 ] as const;
 const WorkflowContext = createContext(false);
 export const useRegistrationWorkflow = () => useContext(WorkflowContext);
