@@ -237,7 +237,7 @@
 .introContinue:disabled { background: var(--nj-canvas); color: var(--nj-muted); cursor: default; }
 .introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
 .introDialog :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 2px; }
-.introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--accent); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
+.introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--nj-primary); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
 .introCompletionAction { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
 .introDialog video { display: block; width: 100%; max-height: 44svh; border-radius: 14px; background: #171220; }
 .introCarousel { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 15px; background: #181322; }

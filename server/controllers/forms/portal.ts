@@ -63,7 +63,7 @@ export async function jobsPhoneSignupAction(_state: PortalLoginState, form: Form
       const result = await jobsEmailAuth.beginRegistration(registered.userId);
       await clearJobsIntroCompletion();
       await setJobsRegistrationProof(result.challengeId);
-      return { ...result, pendingVerification: true, message: "Check your email for a six-digit verification code. It expires in 10 minutes." };
+      return { ...result, pendingVerification: true, message: "Check your email for a verification link and six-digit code. Both expire in 10 minutes." };
     }
   } catch (error) {
     if (registeredUserId && local) return { error: "Your account was created. Sign in with your mobile number and PIN." };
@@ -136,7 +136,10 @@ export async function jobsPhoneLoginAction(_state: PortalLoginState, form: FormD
 export async function jobsVerifyEmailAction(_state: PortalLoginState, form: FormData): Promise<PortalLoginState> {
   const { site, paths } = await requestPortal("jobs", true);
   try {
-    const result = await jobsEmailAuth.completeRegistration({ challengeId: form.get("challengeId"), code: form.get("code") }, config.AUTH_SECRET);
+    const proof = form.has("token") ? { token: form.get("token") } : form.get("challengeId")
+      ? { challengeId: form.get("challengeId"), code: form.get("code") }
+      : { email: form.get("email"), code: form.get("code") };
+    const result = await jobsEmailAuth.completeRegistration(proof, config.AUTH_SECRET);
     if (result.jobsWorkspace === "admin") {
       await authenticationService.revoke(result.token, config.AUTH_SECRET, site.id);
       return { error: "Sign in to the admin console with your administrator account." };
@@ -146,7 +149,9 @@ export async function jobsVerifyEmailAction(_state: PortalLoginState, form: Form
     await clearJobsIntroCompletion();
   } catch (error) {
     if (!(error instanceof RateLimitError || error instanceof ZodError)) safeDiagnostic("authentication_failed");
-    return { challengeId: String(form.get("challengeId") ?? ""), error: error instanceof RateLimitError ? error.message : "Invalid or expired code. Request a new code if needed." };
+    return { error: error instanceof RateLimitError ? error.message : form.has("token")
+      ? "This verification link is invalid, expired, or already used. Sign in if you finished setup, or request a new email."
+      : "Invalid or expired code. Request a new code if needed." };
   }
   redirect(`${paths.signup}/setup-pin`);
 }

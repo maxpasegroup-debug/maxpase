@@ -11,6 +11,7 @@ import { hashJobsPin } from "./jobs-pin";
 import { verifyJobsPin } from "./jobs-pin";
 import { jobsPhoneInput, jobsPinInput } from "./jobs-phone";
 import { claimJobsOtp, jobsOtpHash } from "./jobs-otp-proof";
+import { readRegistrationLinkToken } from "./registration-email-link";
 import { createResendOtpSender, createResendPinNoticeSender, emailAuthSettings, EmailAuthUnavailable, type OtpDelivery } from "./resend-otp";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import { AccessError } from "@server/services/authorization/engine";
@@ -175,11 +176,19 @@ export function createJobsEmailAuth(client: PrismaClient = prisma, options: { no
     }
   }
   async function completeRegistration(raw: unknown, secret: string) {
-    const settings = ready(), proof = proofInput.parse(raw);
+    const settings = ready();
     await consume("nicejobs:otp:verify:global", 120, 60);
-    const challenge = await client.emailAuthChallenge.findUnique({ where: { id: proof.challengeId } });
+    const input = z.union([proofInput, z.object({ token: z.string().max(2048) }).strict(),
+      z.object({ email: emailInput, code: proofInput.shape.code }).strict()]).parse(raw);
+    const proof = "token" in input ? await readRegistrationLinkToken(input.token, settings.NICEJOBS_OTP_SECRET) : input;
+    const challenge = "challengeId" in proof
+      ? await client.emailAuthChallenge.findUnique({ where: { id: proof.challengeId } })
+      : await client.emailAuthChallenge.findFirst({ where: { email: proof.email, purpose: "REGISTER", status: "SENT",
+          expiresAt: { gt: now() }, attempts: { lt: 5 } }, orderBy: { createdAt: "desc" } });
     if (!challenge || challenge.purpose !== "REGISTER") throw new AccessError("Invalid or expired code");
-    return auth.create(challenge.userId, secret, undefined, 8 * 3600000, "jobs", { ...proof, pepper: settings.NICEJOBS_OTP_SECRET, purpose: "REGISTER" });
+    return auth.create(challenge.userId, secret, undefined, 8 * 3600000, "jobs", {
+      challengeId: challenge.id, code: proof.code, pepper: settings.NICEJOBS_OTP_SECRET, purpose: "REGISTER"
+    });
   }
   async function beginPinReset(raw: unknown) {
     ready();

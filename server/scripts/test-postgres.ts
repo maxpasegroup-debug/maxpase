@@ -1,6 +1,7 @@
 import { RequestCookies } from "@edge-runtime/cookies";
 import { csrfCookie, csrfToken } from "../services/security/csrf";
 import { signFormRequest } from "../services/security/form-transport";
+import { niceJobsOtpEmail } from "../services/auth/resend-otp";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import pg from "pg";
@@ -152,10 +153,17 @@ async function main() {
     await verifyDatabaseReadiness(prisma);
     const secret = randomBytes(48).toString("hex");
     process.env.NICEJOBS_PIN_PEPPER = randomBytes(48).toString("hex");
-    let code = "";
+    let code = "", verificationLink = "";
     const email = createJobsEmailAuth(prisma, {
       env: { NICEJOBS_EMAIL_AUTH_ENABLED: "true", NICEJOBS_OTP_SECRET: secret, NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "local-mock-provider" },
-      send: async message => { code = message.code; return "local-test-receipt"; }
+      send: async message => {
+        code = message.code;
+        if (message.purpose === "REGISTER") {
+          const mail = await niceJobsOtpEmail(message, "https://nicejobs.online", secret);
+          verificationLink = mail.text.match(/https:\/\/\S+/)![0];
+        }
+        return "local-test-receipt";
+      }
     });
     const contact = { country: "US", nationalNumber: "2025550147" };
     const applicant = await applicantAccess.register({ ...contact, displayName: "Database Test", email: "fixture@example.invalid", acknowledge: true });
@@ -221,6 +229,8 @@ async function main() {
     const { challengeId } = await email.beginRegistration(applicant.userId);
     const verified = await email.completeRegistration({ challengeId, code }, secret);
     assert.equal(verified.session.userId, applicant.userId);
+    const consumedLink = new URLSearchParams(new URL(verificationLink).hash.slice(1)).get("verify");
+    await assert.rejects(email.completeRegistration({ token: consumedLink }, secret));
     const pin = "390572";
     await jobsRegistrationPin(applicant.userId, verified.session.id, { pin, confirmPin: pin, acceptLegal: true });
     const login = await authenticationService.loginJobsPin({ ...contact, pin }, secret);
@@ -729,7 +739,14 @@ async function main() {
     assert.equal(await prisma.operationalEvent.count({ where: { entityId: firstArea.id, eventType: "nicejobs.business_area.created" } }), 1);
     const areaDraft = await jobs.create(author.id, { code: "AREA-TEST", title: "Project designer", divisionIds: [firstArea.id] });
     assert.equal(await prisma.niceJobsVersionArea.count({ where: { versionId: areaDraft.id, divisionId: firstArea.id } }), 1);
-    console.log("PostgreSQL registration, email verification, PIN, Express sign-in and logout, session, dashboard, catalogue, concurrent rate limiting, optional fields and rollback passed.");
+    const linkEmail = "link-verification@example.invalid";
+    const linkApplicant = await applicantAccess.register({ country: "US", nationalNumber: "2025550198", displayName: "Link Applicant", email: linkEmail, acknowledge: true });
+    await email.beginRegistration(linkApplicant.userId);
+    const token = new URLSearchParams(new URL(verificationLink).hash.slice(1)).get("verify");
+    assert.equal((await email.completeRegistration({ token }, secret)).session.userId, linkApplicant.userId);
+    await assert.rejects(email.completeRegistration({ token }, secret));
+    await assert.rejects(email.completeRegistration({ email: linkEmail, code }, secret));
+    console.log("PostgreSQL registration, single-use email links and codes, PIN, Express sign-in and logout, session, dashboard, catalogue, concurrent rate limiting, optional fields and rollback passed.");
   } finally {
     // Only the fresh random database created above is eligible for cleanup.
     await prisma.$disconnect();

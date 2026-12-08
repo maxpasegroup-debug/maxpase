@@ -16,7 +16,7 @@ export {
   jobsPhoneSignupAction,
   jobsChangeRecoveryEmailAction,
   jobsPhoneLoginAction,
-  jobsVerifyEmailAction,
+  submitEmailVerification,
   jobsResendVerificationAction,
   jobsFinishSignupAction,
   jobsActivatePinAction,

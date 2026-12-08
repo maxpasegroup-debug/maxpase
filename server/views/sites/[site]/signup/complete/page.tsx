@@ -1,5 +1,5 @@
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
-import { Check } from "lucide-react";
+import { Check, RefreshCw } from "lucide-react";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { notFound, redirect } from "next/navigation";
 import { Feedback } from "@client/components/ui/feedback";
@@ -50,9 +50,11 @@ export default async function RegistrationComplete({ params }: { params: Promise
       {step === 5 && <><Feedback tone={row.status === "REJECTED" ? "danger" : undefined}>
         {row.status === "PENDING" ? "Pending · Your application is in the review queue." : row.status === "UNDER_REVIEW" ? "Under review · An administrator is reviewing your application." : "Rejected · Your application was declined."}
       </Feedback>{row.remarks && <p>{row.remarks}</p>}</>}
-      {step === 6 && <Feedback>{row.emailStatus === "NEEDS_RECONCILIATION" ? "Your confirmation delivery needs review. Please contact NICEJOBS support." : `Preparing confirmation for ${row.emailRecipient}.`}</Feedback>}
-      {step === 6 && row.emailStatus !== "NEEDS_RECONCILIATION" && <RegistrationAction action="retry-email" revision={row.revision} label="Retry confirmation email"/>}
-      {(step === 5 || step === 6) && <Anchor href={paths.signup + "/complete"}>Refresh status</Anchor>}
+      {step === 6 && <Feedback>{row.emailStatus === "NEEDS_RECONCILIATION" ? "Your confirmation delivery needs review. Please contact NICEJOBS support." : `We’ll automatically send your confirmation to ${row.emailRecipient}.`}</Feedback>}
+      {step === 6 && <Anchor href={paths.signup + "/complete"} className={styles.refreshAction}>
+        <RefreshCw size={16} aria-hidden="true"/>Refresh status
+      </Anchor>}
+      {step === 5 && <Anchor href={paths.signup + "/complete"}>Refresh status</Anchor>}
       {step === 7 && <Link className="portal-button" href={paths.gateway}>Enter NICEJOBS dashboard</Link>}
     </section>
   </RegistrationWorkflow>;

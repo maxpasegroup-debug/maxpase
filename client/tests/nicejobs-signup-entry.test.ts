@@ -15,10 +15,10 @@ const { progress, session, candidate, proof } = vi.hoisted(() => ({ progress: vi
 const paths = { home: "/sites/jobs", login: "/sites/jobs/login", signup: "/sites/jobs/signup", gateway: "/sites/jobs/gateway" };
 vi.mock("@server/services/portals/request", () => ({ requestPortal: async () => ({ site: { id: "jobs" }, paths }) }));
 vi.mock("@server/services/portals/session", () => ({ getRegistrationIdentity: async () => ({ session: await session() }) }));
-vi.mock("@server/models/db", () => ({ prisma: { user: { findUnique: candidate } } }));
+vi.mock("@server/models/db", () => ({ prisma: { user: { findUnique: candidate }, niceJobsRegistration: { findUnique: progress } } }));
 vi.mock("@server/services/auth/jobs-intro-proof", () => ({ hasJobsIntroCompletion: proof }));
 vi.mock(import("@server/services/nicejobs/registration"), async original => ({ ...await original(), registrationService: { ...((await original()).registrationService), read: progress } }));
-vi.mock("@server/view-actions/ssr-function", () => ({ submitPinLogin: vi.fn(), submitPinRegistration: vi.fn(), finishRegistration: vi.fn(), acknowledgeWelcomeIntroduction: vi.fn(), introductionCatalog: vi.fn(), jobsPhoneSignupAction: vi.fn(), startIntroduction: vi.fn(), updateIntroduction: vi.fn(), updateRegistration: vi.fn() }));
+vi.mock("@server/view-actions/ssr-function", () => ({ submitEmailVerification: vi.fn(), submitPinLogin: vi.fn(), submitPinRegistration: vi.fn(), finishRegistration: vi.fn(), acknowledgeWelcomeIntroduction: vi.fn(), introductionCatalog: vi.fn(), jobsPhoneSignupAction: vi.fn(), startIntroduction: vi.fn(), updateIntroduction: vi.fn(), updateRegistration: vi.fn() }));
 const params = Promise.resolve({ site: "jobs" });
 const route = (intro?: string) => ({ params, searchParams: Promise.resolve({ intro }) });
 const redirectedTo = (path: string) => ({ digest: expect.stringContaining(";" + path + ";") });
@@ -45,6 +45,15 @@ describe("registration and welcome introduction", () => {
   it("sends Start Now and bookmarked landing introductions to registration", async () => {
     expect(renderToString(createElement(StartNow, { signup: paths.signup }))).toContain('href="/sites/jobs/signup"');
     await expect(Landing(route("1"))).rejects.toMatchObject(redirectedTo(paths.signup));
+  });
+
+  it("opens the saved step directly when a participant revisits signup", async () => {
+    session.mockResolvedValue({ userId: "applicant", needsJobsPinActivation: true });
+    await expect(Signup(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/setup-pin"));
+    session.mockResolvedValue({ userId: "applicant" });
+    progress.mockResolvedValue({ status: "APPROVED", emailSentAt: null, emailProviderId: null });
+    await expect(Signup(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/complete"));
+    expect(proof).not.toHaveBeenCalled();
   });
 
   it("offers the public tutorial and resumes pending PIN setup", async () => {

@@ -15,8 +15,8 @@ export async function jobsPhoneLoginAction(...args: Parameters<typeof Controller
   return submitForm("portal/jobs-phone-login", args[1]);
 }
 
-export async function jobsVerifyEmailAction(...args: Parameters<typeof Controller.jobsVerifyEmailAction>): ReturnType<typeof Controller.jobsVerifyEmailAction> {
-  return submitForm("portal/jobs-verify-email", args[1]);
+export async function submitEmailVerification(form: FormData) {
+  return sendForm<Controller.PortalLoginState>("portal/jobs-verify-email", form);
 }
 
 export async function jobsResendVerificationAction(...args: Parameters<typeof Controller.jobsResendVerificationAction>): ReturnType<typeof Controller.jobsResendVerificationAction> {

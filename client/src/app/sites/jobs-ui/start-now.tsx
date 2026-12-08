@@ -70,7 +70,7 @@ export function Introduction({ base }: { base: string }) {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [catalogState, setCatalogState] = useState<"loading" | "ready" | "failed">("loading");
   const [items, setItems] = useState<Recording[]>([]), [active, setActive] = useState<Introduction | null>(null), [duration, setDuration] = useState(0), [position, setPosition] = useState(0), [playing, setPlaying] = useState(false), [error, setError] = useState("");
-  const [ending, setEnding] = useState<"none" | "verifying" | "verified" | "unverified">("none");
+  const [ending, setEnding] = useState<"none" | "verifying" | "verified" | "partial" | "unverified">("none");
   const ended = ending !== "none";
   const [loadingPlayer, setLoadingPlayer] = useState(false);
   const panel = loadingPlayer ? "starting" : active ? (ended ? "ended" : "playing") : "languages";
@@ -187,8 +187,7 @@ export function Introduction({ base }: { base: string }) {
     try {
       const result = await report("ENDED", position);
       if (generation.current !== visit) return;
-      if (!result.complete) throw new Error("Please replay the introduction to verify completion.");
-      setEnding("verified");
+      setEnding(result.complete ? "verified" : "partial");
       setError("");
     } catch {
       if (generation.current !== visit) return;
@@ -287,8 +286,11 @@ export function Introduction({ base }: { base: string }) {
             <Button type="button" isDisabled={leaving || ending === "verifying"} variant="bordered" className={styles.introCompletionAction}
               onPress={() => void continueToIntroduction()} startContent={<RotateCcw size={16} aria-hidden="true"/>}>Replay</Button>
           </>}
-          <Button type="submit" name="intent" value="skip" isDisabled={leaving}
-            variant="bordered" className={styles.introCompletionAction} endContent={<SkipForward size={16} aria-hidden="true"/>}>Skip</Button>
+          {ending === "verified" || ending === "partial" ? <Button type="submit" name="intent"
+            value={ending === "verified" ? "continue" : "skip"} isDisabled={leaving} className={styles.introContinue}
+            endContent={<ArrowRight size={16} aria-hidden="true"/>}>Continue to registration</Button>
+            : <Button type="submit" name="intent" value="skip" isDisabled={leaving}
+              variant="bordered" className={styles.introCompletionAction} endContent={<SkipForward size={16} aria-hidden="true"/>}>Skip</Button>}
         </div>
       </Form>
     </section>;

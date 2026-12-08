@@ -12,13 +12,17 @@ export async function setJobsRegistrationProof(challengeId: string) {
   (await cookies()).set(cookieName, value, { httpOnly: true, secure: config.AUTH_COOKIE_SECURE, sameSite: "strict", path: "/", expires });
 }
 
-export async function hasJobsRegistrationProof(challengeId: string) {
+export async function pendingRegistrationChallenge() {
   const value = (await cookies()).get(cookieName)?.value;
-  if (!value) return false;
+  if (!value) return undefined;
   try {
     const { payload } = await jwtVerify(value, new TextEncoder().encode(config.AUTH_SECRET), { issuer, audience, algorithms: ["HS256"] });
-    return payload.challengeId === challengeId;
-  } catch { return false; }
+    return typeof payload.challengeId === "string" ? payload.challengeId : undefined;
+  } catch { return undefined; }
+}
+
+export async function hasJobsRegistrationProof(challengeId: string) {
+  return await pendingRegistrationChallenge() === challengeId;
 }
 
 export async function clearJobsRegistrationProof() { (await cookies()).delete(cookieName); }

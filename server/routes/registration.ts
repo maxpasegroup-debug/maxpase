@@ -106,16 +106,13 @@ registrationApi.post(queue + "/:userId/decision", async (req, res) => {
   if (await registrationService.decide(res.locals.actor, candidate, data.revision, data.decision, data.remarks)) await registrationMail.processOne(candidate);
   res.sendStatus(204);
 });
-for (const admin of [false, true]) {
-  registrationApi.post((admin ? queue + "/:userId" : self) + "/confirmation/retry", async (req, res) => {
-    const candidate = admin ? id.parse(req.params.userId) : res.locals.actor;
-    const payload = (admin ? z.object({ resendRevision: revision.optional() }).strict() : z.object({}).strict()).parse(req.body ?? {});
-    const resendRevision = "resendRevision" in payload ? revision.parse(payload.resendRevision) : undefined;
-    await consumeSecurityBudget(securityKey("registration:email-retry", candidate), 3, 3600);
-    if (await registrationService.retryConfirmation(res.locals.actor, candidate, admin, resendRevision)) await registrationMail.processOne(candidate);
-    res.sendStatus(204);
-  });
-}
+registrationApi.post(queue + "/:userId/confirmation/retry", async (req, res) => {
+  const candidate = id.parse(req.params.userId);
+  const { resendRevision } = z.object({ resendRevision: revision.optional() }).strict().parse(req.body ?? {});
+  await consumeSecurityBudget(securityKey("registration:email-retry", candidate), 3, 3600);
+  if (await registrationService.retryConfirmation(res.locals.actor, candidate, resendRevision)) await registrationMail.processOne(candidate);
+  res.sendStatus(204);
+});
 const errors: ErrorRequestHandler = (err, _req, res, next) => {
   if (err instanceof z.ZodError) { res.status(400).json({ error: "Check the application fields.", fields: err.issues.map(i => i.path.join(".")) }); return; }
   if (err instanceof AccessError) { res.status(403).json({ error: "This action is unavailable for your account." }); return; }

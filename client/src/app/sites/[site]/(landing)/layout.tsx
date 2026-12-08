@@ -16,7 +16,7 @@ export default async function LandingLayout({ children, params }: {
     throw error;
   });
   const name = authorized?.access.displayName ?? null;
-  return <AccountDrawer home={paths.home} signup={paths.signup} landing={<JobsLanding paths={paths} name={name} vacancies={site.id === "jobs" && <ProgrammeVacancies heading="h3"/>} />}>
+  return <AccountDrawer home={paths.home} landing={<JobsLanding paths={paths} name={name} vacancies={site.id === "jobs" && <ProgrammeVacancies heading="h3"/>} />}>
     {children}
   </AccountDrawer>;
 }

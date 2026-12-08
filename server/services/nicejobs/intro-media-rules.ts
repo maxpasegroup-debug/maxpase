@@ -18,7 +18,7 @@ export type PlaybackState = {
   lastPositionSeconds: number; lastHeartbeatAt: Date; expiresAt: Date; completedAt: Date | null;
 };
 type PlaybackUpdate = Pick<PlaybackState, "status" | "creditedSeconds" | "lastPositionSeconds" | "lastHeartbeatAt"> & { completedAt?: Date };
-type Heartbeat = { complete: boolean; skipped?: boolean; sessionId?: string; languageCode?: string; update?: PlaybackUpdate };
+type Heartbeat = { complete: boolean; partialPlayback?: boolean; skipped?: boolean; sessionId?: string; languageCode?: string; update?: PlaybackUpdate };
 
 export function advancePlayback(row: PlaybackState | null | undefined,
   status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED" | "SKIPPED", position: number, now = new Date()): Heartbeat {
@@ -32,7 +32,7 @@ export function advancePlayback(row: PlaybackState | null | undefined,
     credited += creditedPlaybackSeconds(elapsed, position - row.lastPositionSeconds, row.lastPositionSeconds);
   }
   if (status === "ENDED" && (!playbackCompletionAllowed(row.durationSeconds, position) || credited < Math.max(1, Math.floor(row.durationSeconds * 0.9)))) {
-    return { complete: false };
+    return { complete: false, partialPlayback: true };
   }
   const update = { status: status === "ENDED" ? "COMPLETED" : status, creditedSeconds: credited, lastPositionSeconds: position,
     lastHeartbeatAt: now, ...(terminal && { completedAt: now }) };

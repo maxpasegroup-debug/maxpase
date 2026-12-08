@@ -88,8 +88,8 @@ export async function checkRegistrationWorkflow(db: PrismaClient, userId: string
   const records = await db.auditEvent.findMany({ where: { entityId: userId, entityType: "NiceJobsRegistration" } });
   assert.ok(records.some(r => r.action.endsWith("documents_accepted") && r.actorUserId === userId));
   assert.ok(records.some(r => r.action.endsWith("decision") && r.actorUserId === director && r.metadata?.includes("Information verified")));
-  await assert.rejects(service.retryConfirmation(userId, userId, false, approved.revision));
-  const requests = await Promise.allSettled([1, 2].map(() => service.retryConfirmation(director, userId, true, approved.revision)));
+  await assert.rejects(service.retryConfirmation(userId, userId, approved.revision));
+  const requests = await Promise.allSettled([1, 2].map(() => service.retryConfirmation(director, userId, approved.revision)));
   assert.equal(requests.filter(r => r.status === "fulfilled").length, 1);
   assert.equal(await authorized(), true, "An intentional resend preserves dashboard access");
   let resends = 0;
@@ -173,7 +173,7 @@ export async function checkRegistrationApi(db: PrismaClient, origin: string, adm
   assert.ok(detail.applicant.niceJobsRegistration.documents.some((d: { version: string; acceptedAt: string }) => d.version === version && d.acceptedAt));
   assert.ok(detail.history.some((e: { action: string }) => e.action.endsWith("documents_accepted")));
   assert.equal((await request("admin/registrations/" + applicant.userId + "/eligibility", { admin: true, body: { revision: progress.revision } })).status, 409);
-  assert.equal((await request("onboarding/confirmation/retry", { body: {} })).status, 204);
+  assert.equal((await request("onboarding/confirmation/retry", { body: {} })).status, 404);
   let sends = 0;
   const mail = createRegistrationMail(db, { NODE_ENV: "test", RESEND_API_KEY: "fixture", NICEJOBS_AUTH_FROM: "mock@example.invalid" }, async () => { sends++; return Response.json({ id: randomUUID() }); });
   await mail.processOne(applicant.userId);
@@ -182,7 +182,7 @@ export async function checkRegistrationApi(db: PrismaClient, origin: string, adm
   assert.equal(sends, 1);
   assert.equal((await (await request("onboarding")).json()).step, 7);
   const resend = { resendRevision: progress.revision };
-  assert.equal((await request("onboarding/confirmation/retry", { body: resend })).status, 400);
+  assert.equal((await request("onboarding/confirmation/retry", { body: resend })).status, 404);
   assert.equal((await request("admin/registrations/" + applicant.userId + "/confirmation/retry", { admin: true, body: resend })).status, 204);
   assert.equal((await (await request("onboarding")).json()).step, 7);
   await mail.processOne(applicant.userId);

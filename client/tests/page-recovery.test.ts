@@ -10,7 +10,7 @@ import { PageRecovery } from "@client/components/ui/page-recovery";
 it.each([
   ["This page couldn’t load", "Refresh page", createElement(PageError)],
   ["Your workspace couldn’t load", "Try again", createElement(GatewayError, { retry() {} })],
-  ["Registration couldn’t load", "Try again", createElement(RegistrationError, { retry() {} })],
+  ["Registration couldn’t load", "Try again", createElement(RegistrationError)],
   ["NICEJOBS couldn’t load", "Try again", createElement(WorkspaceError, { retry() {} })],
 ] as const)("renders the recovery message and keyboard action for %s", (title, action, view) => {
   const html = renderToStaticMarkup(view);

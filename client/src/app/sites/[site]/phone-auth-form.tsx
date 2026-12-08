@@ -4,9 +4,9 @@ import { SixDigitField, TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
-import { Link } from "@client/components/ui/navigation";
+import { Anchor, Link } from "@client/components/ui/navigation";
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MailCheck } from "lucide-react";
 import { jobsPinResetAction } from "@server/view-actions/ssr-function";
 import { signInWithPin, useAccountForm } from "../jobs-ui/account-submission";
 import { AccountLayout, type JobsAuthPaths } from "../jobs-ui/account-layout";
@@ -32,6 +32,7 @@ export function JobsPhoneAuthForm({ paths, reset = false, admin = false }: { pat
       </fieldset>
       {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     </Form>}
-    {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : !admin && <p className={styles.switch}>New to Nice Jobs? <Link href={paths.signup} prefetch={false} scroll={false} replace>Create an account</Link></p>}
+    {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : !admin && <p className={styles.switch}>New to Nice Jobs? <Anchor href={paths.signup}>Create an account</Anchor></p>}
+    {!admin && !reset && <Anchor className={styles.verifyEmailButton} href={paths.login.replace(/\/login$/, "/verify-email")}><MailCheck size={16} aria-hidden="true"/>Verify email</Anchor>}
   </AccountLayout>;
 }

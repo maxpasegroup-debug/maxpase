@@ -69,7 +69,7 @@ it("plays a bundled introduction locally during a PostgreSQL outage and returns 
     expect(await service.playbackHeartbeat(skipped.token, "ENDED", 19)).toMatchObject({ complete: true, skipped: true });
     expect(db.organization.findUnique).toHaveBeenCalledTimes(1);
     expect(db.niceJobsIntroPlaybackSession.create).not.toHaveBeenCalled();
-    expect((await service.playbackHeartbeat(session.token, "ENDED", 19)).complete).toBe(false);
+    expect(await service.playbackHeartbeat(session.token, "ENDED", 19)).toMatchObject({ complete: false, partialPlayback: true });
     for (const position of [4, 8, 12, 16]) {
       vi.setSystemTime(Date.now() + 4000);
       await service.playbackHeartbeat(session.token, "PLAYING", position);

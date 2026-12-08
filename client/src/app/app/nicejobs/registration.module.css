@@ -3,6 +3,14 @@
 .fields { padding: 0; margin: 0; border: 0; }
 .fields:empty { display: none; }
 .form button { justify-self: start; }
+.refreshAction {
+  display: inline-flex; justify-self: start; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 9px 16px; border: 1px solid var(--nj-line); border-radius: 10px;
+  background: var(--nj-surface); color: var(--nj-primary); font-size: .9rem; line-height: 1.4; font-weight: 650; text-decoration: none;
+}
+.refreshAction:hover { background: var(--nj-tint); border-color: var(--nj-focus); }
+.refreshAction:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
+@media (max-width: 520px) { .refreshAction { justify-self: stretch; } }
 .document p { margin: .75rem 0; line-height: 1.65; }
 .document small { display: block; margin-block: .5rem; }
 .documentTitle { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

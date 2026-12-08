@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, type FormEvent } from "react";
-import { submitPinLogin, submitPinRegistration, finishRegistration, type PortalLoginState } from "@server/view-actions/ssr-function";
+import { submitPinLogin, submitPinRegistration, finishRegistration, submitEmailVerification, type PortalLoginState } from "@server/view-actions/ssr-function";
 
 type State = PortalLoginState & { navigating?: boolean };
 type AccountAction = (state: State, form: FormData) => Promise<State>;
@@ -24,6 +24,7 @@ async function postAccountForm(send: AccountSubmission, _state: State, form: For
 
 export const signInWithPin = postAccountForm.bind(null, submitPinLogin);
 export const registerWithPin = postAccountForm.bind(null, submitPinRegistration);
+export const verifyRegistrationEmail = postAccountForm.bind(null, submitEmailVerification);
 export const finishPinSetup = postAccountForm.bind(null, finishRegistration);
 
 export function useAccountForm(command: AccountAction) {

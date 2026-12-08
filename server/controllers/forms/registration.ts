@@ -20,10 +20,10 @@ export async function updateRegistration(form: FormData): Promise<RegistrationRe
   let approvedId: string | undefined;
   try {
     const action = form.get("action");
-    if (action === "retry-email" || (admin && action === "resend-email")) {
-      const candidate = admin ? z.string().min(1).max(200).parse(form.get("candidate")) : session.userId;
+    if (admin && (action === "retry-email" || action === "resend-email")) {
+      const candidate = z.string().min(1).max(200).parse(form.get("candidate"));
       await consumeSecurityBudget(securityKey("registration:email-retry", candidate), 3, 3600);
-      if (await registrationService.retryConfirmation(session.userId, candidate, admin, action === "resend-email" ? revision.data : undefined)) approvedId = candidate;
+      if (await registrationService.retryConfirmation(session.userId, candidate, action === "resend-email" ? revision.data : undefined)) approvedId = candidate;
     } else if (admin && action === "policy") {
       const operation = form.get("operation");
       const command = { key: form.get("key"), version: form.get("version"), operation,

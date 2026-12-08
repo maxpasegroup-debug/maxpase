@@ -45,14 +45,12 @@ export function createRegistrationService(client: PrismaClient = prisma, rules =
     });
   }
   const read = (userId: string) => client.niceJobsRegistration.findUnique({ where: { userId }, include: { documents: { orderBy: { key: "desc" } } } });
-  async function retryConfirmation(actor: string, userId: string, admin: boolean, resendRevision?: number) {
+  async function retryConfirmation(actor: string, userId: string, resendRevision?: number) {
     return client.$transaction(async db => {
-      if (!admin && actor !== userId) throw new AccessError("Application unavailable.");
-      const divisionId = admin ? (await registrationAdminAccess(db, actor)).divisionId : undefined;
+      const { divisionId } = await registrationAdminAccess(db, actor);
       const row = await db.niceJobsRegistration.findFirstOrThrow({ where: { userId, divisionId } });
       if (row.status !== "APPROVED") throw new NiceJobsError("Your application must be approved first.");
       if (resendRevision !== undefined) {
-        if (!admin) throw new AccessError("An administrator must authorize another confirmation.");
         requireRevision(row, resendRevision);
         if (!row.emailProviderId || !row.emailSentAt) throw new NiceJobsError("A confirmation is already outstanding.");
         if (["SUPPRESSED", "COMPLAINED"].includes(row.emailStatus ?? "")) throw new NiceJobsError("Delivery to this address is suppressed.");
