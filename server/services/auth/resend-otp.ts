@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { localHost, niceJobsOrigin } from "../portals/sites";
+import { localHost, niceJobsLoginUrl, niceJobsOrigin } from "../portals/sites";
 import { createRegistrationLinkToken } from "./registration-email-link";
 
 export class EmailAuthUnavailable extends Error {
@@ -34,7 +34,7 @@ export async function niceJobsOtpEmail(message: OtpDelivery, origin = process.en
   const subject = message.purpose === "STAFF_INVITE" ? "Activate your " + staffAccess : message.purpose === "RESET_PIN" ? "Reset your Nice Jobs PIN" : message.purpose === "RESET" ? "Reset your Nice Jobs password" : "Your Nice Jobs verification code";
   const text = `NICE JOBS\n\nUse ${message.code} to ${action}. This code expires in 10 minutes. Do not share it.\n\nIf you did not request this, ignore this email.`;
   const activationUrl = message.purpose === "REGISTER"
-    ? emailLinkOrigin(origin) + "/verify-email#verify=" + await createRegistrationLinkToken(message.id, message.code, secret)
+    ? niceJobsLoginUrl + "#verify=" + await createRegistrationLinkToken(message.id, message.code, secret)
     : message.purpose === "STAFF_INVITE" ? directorActivationUrl(message.id, origin, message.verificationMethod) : "";
   const linkLabel = message.purpose === "REGISTER" ? "Verify email and sign in" : "Continue activation";
   const activationLink = activationUrl ? `<p style="margin:24px 0"><a href="${activationUrl.replaceAll("&", "&amp;")}" style="display:inline-block;background:#335f80;color:white;padding:13px 20px;border-radius:10px;text-decoration:none;font-weight:700">${linkLabel}</a></p>` : "";

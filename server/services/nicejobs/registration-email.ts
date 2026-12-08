@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
-import { niceJobsOrigin } from "../portals/sites";
+import { niceJobsLoginUrl } from "../portals/sites";
 import { sendNiceJobsEmail } from "./resend-mail";
 
 const minute = 60_000;
@@ -43,7 +43,7 @@ export function createRegistrationMail(client: PrismaClient = prisma, env = proc
     try {
       const key = "nicejobs-registration/" + userId + (row.emailGeneration ? "/" + row.emailGeneration : "");
       const id = await sendNiceJobsEmail({ to: [row.emailRecipient], subject: "Your NICEJOBS application is approved",
-        text: `Your application status is Approved. Welcome to NICEJOBS! Sign in to your participant dashboard to review your profile and explore available opportunities.\n\n${niceJobsOrigin(env.APP_ORIGIN)}/gateway`
+        text: `Your application status is Approved. Welcome to NICEJOBS! Sign in to your participant dashboard to review your profile and explore available opportunities.\n\n${niceJobsLoginUrl}`
       }, key, env, transport);
       await client.niceJobsRegistration.updateMany({ where: delivery, data: { emailProviderId: id, emailStatus: "SENT", emailSentAt: now, emailNextAttemptAt: new Date(now.getTime() + minute) } });
     } catch {

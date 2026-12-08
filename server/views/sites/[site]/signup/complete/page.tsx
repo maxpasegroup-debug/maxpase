@@ -3,7 +3,7 @@ import { Check, RefreshCw } from "lucide-react";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { notFound, redirect } from "next/navigation";
 import { Feedback } from "@client/components/ui/feedback";
-import { Link, Anchor } from "@client/components/ui/navigation";
+import { Anchor } from "@client/components/ui/navigation";
 import { NativeCheckbox } from "@client/components/ui/form-fields";
 import { RegistrationWorkflow } from "@client/app/sites/jobs-ui/registration-workflow";
 import { RegistrationAction } from "@client/app/app/nicejobs/registration-action";
@@ -15,7 +15,7 @@ import { registrationPath, registrationStep, registrationService } from "@server
 export const metadata = { title: "Registration progress | NICEJOBS", robots: { index: false, follow: false } };
 const descriptions = ["", "", "", "Read each document and select Accept if you agree to that version.",
   "Select each remaining checkbox to record your acceptance.", "Check your application decision and reviewer remarks.",
-  "Your application is approved. Your confirmation email contains the link to your dashboard.", "Your application is approved and your confirmation email has been sent."];
+  "Your application is approved. You can open your dashboard below.", "Your application is approved and your confirmation email has been sent."];
 
 export default async function RegistrationComplete({ params }: { params: Promise<{ site: string }> }) {
   const { site, paths } = await requestPortal((await params).site);
@@ -33,14 +33,14 @@ export default async function RegistrationComplete({ params }: { params: Promise
     {doc.acceptedAt ? accepted : step === 3 && <RegistrationAction action="accept-document" revision={row.revision}
       fields={{ key: doc.key, version: doc.version }} label="Accept"/>}
   </NativeDisclosure>);
-  return <RegistrationWorkflow current={step} paths={paths} signedIn completedContent={{
+  return <RegistrationWorkflow current={step} paths={paths} signedIn dashboardHref={row.status === "APPROVED" ? paths.gateway : undefined} completedContent={{
     2: row.submittedAt && `Submitted on ${row.submittedAt.toLocaleDateString("en-GB", { timeZone: "UTC" })}`,
     3: step > 4 && <NativeDisclosure title="Read the reviewed documents">{documents}</NativeDisclosure>,
     4: allAccepted && "Both document versions accepted.",
     6: row.emailSentAt && `Confirmation sent to ${row.emailRecipient}.`
   }}>
     <p>{step === 4 && allAccepted ? "You have accepted both documents. Continue to the eligibility check." : descriptions[step]}</p>
-    <section className={styles.panel}>
+    {step < 7 && <section className={styles.panel}>
       {(step === 3 || step === 4) && documents}
       {step === 4 && <RegistrationAction action="accept" revision={row.revision} label={allAccepted ? "Continue" : "Accept and continue"}>
         {row.documents.map(doc => doc.acceptedAt ? <HiddenField key={doc.key} name={doc.key} value={doc.version}/> : <label className={styles.choice} key={doc.key}>
@@ -55,7 +55,6 @@ export default async function RegistrationComplete({ params }: { params: Promise
         <RefreshCw size={16} aria-hidden="true"/>Refresh status
       </Anchor>}
       {step === 5 && <Anchor href={paths.signup + "/complete"}>Refresh status</Anchor>}
-      {step === 7 && <Link className="portal-button" href={paths.gateway}>Enter NICEJOBS dashboard</Link>}
-    </section>
+    </section>}
   </RegistrationWorkflow>;
 }

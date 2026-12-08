@@ -1,4 +1,4 @@
-import { currentRegistrationStep } from "../nicejobs/registration-access";
+import { currentRegistrationStep, registrationApproved } from "../nicejobs/registration-access";
 import { cookies, headers } from "@server/http/context";
 import { config } from "@server/config";
 import { authenticationService } from "@server/services/auth/service";
@@ -32,7 +32,7 @@ async function authorizeToken(site: PortalSite, token: string | undefined, works
 export async function getAuthorizedPortalSession(site: PortalSite, allowLegacyJobsActivation = false, workspace: JobsWorkspace = "participant") {
   const authorized = await readPortalIdentity(site, allowLegacyJobsActivation, workspace);
   if (authorized && site.id === "jobs" && workspace === "participant") {
-    if (await currentRegistrationStep(authorized.session.userId) !== 7) return null;
+    if (!registrationApproved(await currentRegistrationStep(authorized.session.userId))) return null;
   }
   return authorized;
 }

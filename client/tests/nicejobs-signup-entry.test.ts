@@ -88,6 +88,17 @@ describe("registration and welcome introduction", () => {
     await expect(RegistrationComplete(route())).rejects.toMatchObject(redirectedTo(paths.signup + "/about-you"));
   });
 
+  it.each([
+    ["APPROVED", null, true], ["APPROVED", "sent", true],
+    ["PENDING", null, false], ["REJECTED", null, false],
+  ] as const)("links step 07 according to approval (%s, receipt %s)", async (status, emailProviderId, canEnter) => {
+    session.mockResolvedValue({ userId: "applicant" });
+    progress.mockResolvedValue({ status, emailProviderId, documents: [] });
+    const html = renderToString(await RegistrationComplete(route()));
+    const dashboardCard = /<a\b(?=[^>]*href="\/sites\/jobs\/gateway")(?=[^>]*aria-label="Enter NICEJOBS Dashboard")[^>]*>/;
+    expect(dashboardCard.test(html)).toBe(canEnter);
+  });
+
   it("shows a tick for the accepted version and requests consent for the remaining policy", async () => {
     session.mockResolvedValue({ userId: "applicant" });
     const terms = { key: "participation", title: "Participation terms", version: "v1", body: "Terms", reviewedAt: new Date(), acceptedAt: new Date() };

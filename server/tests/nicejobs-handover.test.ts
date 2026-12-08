@@ -42,7 +42,7 @@ describe("launch journey", () => {
     expect(request.headers).toMatchObject({ "Idempotency-Key": "nicejobs-offer/version-id" });
     const message = JSON.parse(String(request.body));
     expect(message.to).toEqual(["verified@example.invalid"]);
-    expect(message.text).toContain(env.APP_ORIGIN + "/login");
+    expect(message.text).toContain("https://nicejobs.online/login");
     expect(Buffer.from(message.attachments[0].content, "base64").toString()).toBe("<p>Approved terms</p>");
   });
 });

@@ -5,7 +5,7 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { Anchor, Link } from "@client/components/ui/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, MailCheck } from "lucide-react";
 import { jobsPinResetAction } from "@server/view-actions/ssr-function";
 import { signInWithPin, useAccountForm } from "../jobs-ui/account-submission";
@@ -18,6 +18,19 @@ export function JobsPhoneAuthForm({ paths, reset = false, admin = false }: { pat
   const { state, action, pending, submit } = useAccountForm(reset ? jobsPinResetAction : signInWithPin);
   const [pin, setPin] = useState(""), [confirm, setConfirm] = useState("");
   const resetPath = paths.login.replace(/\/login$/, "/reset-password");
+  const verifyPath = paths.login.replace(/\/login$/, "/verify-email");
+  useEffect(() => {
+    if (admin || reset) return;
+    function openVerificationLink() {
+      const fragment = window.location.hash;
+      if (new URLSearchParams(fragment.slice(1)).get("verify")) {
+        window.location.replace(verifyPath + fragment);
+      }
+    }
+    openVerificationLink();
+    window.addEventListener("hashchange", openVerificationLink);
+    return () => window.removeEventListener("hashchange", openVerificationLink);
+  }, [admin, reset, verifyPath]);
   const verifying = reset && Boolean(state.challengeId);
   return <AccountLayout paths={paths} mode={reset ? "reset" : admin ? "admin" : "login"} title={state.complete ? "PIN changed." : reset ? verifying ? "Check your email." : "Reset your PIN." : admin ? "Admin sign in" : "Welcome back"} description={reset ? verifying ? "Enter the code from your registered email and choose a new PIN." : "Enter your registered email address. We will send a recovery code if the account is eligible." : admin ? "Enter your administrator mobile number and PIN." : "Enter your mobile number and PIN to sign in."}>
     {state.message && <Feedback>{state.message}</Feedback>}
@@ -33,6 +46,6 @@ export function JobsPhoneAuthForm({ paths, reset = false, admin = false }: { pat
       {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     </Form>}
     {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Link href={resetPath}>Request a new code</Link>}</p> : !admin && <p className={styles.switch}>New to Nice Jobs? <Anchor href={paths.signup}>Create an account</Anchor></p>}
-    {!admin && !reset && <Anchor className={styles.verifyEmailButton} href={paths.login.replace(/\/login$/, "/verify-email")}><MailCheck size={16} aria-hidden="true"/>Verify email</Anchor>}
+    {!admin && !reset && <Anchor className={styles.verifyEmailButton} href={verifyPath}><MailCheck size={16} aria-hidden="true"/>Verify email</Anchor>}
   </AccountLayout>;
 }

@@ -23,6 +23,9 @@
 .progress progress::-moz-progress-bar { background: var(--nj-primary); border-radius: 999px; }
 .steps { margin: 0; padding: 0; list-style: none; }
 .card { padding: 17px 21px; border: 1px solid var(--nj-line); border-radius: 16px; background: var(--nj-canvas); }
+.card.dashboardCard { display: block; width: 100%; color: var(--nj-primary); background: var(--nj-surface); }
+.card.dashboardCard:hover { border-color: var(--nj-primary); }
+.card.dashboardCard:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
 .row { display: flex; align-items: center; gap: 14px; }
 .row h2 { flex: 1; margin: 0; font-weight: 600; font-size: 17px; letter-spacing: -.015em; line-height: 1.35; }
 .number { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border: 1px solid var(--nj-line); background: var(--nj-surface); border-radius: 10px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }

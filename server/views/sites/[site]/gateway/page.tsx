@@ -1,4 +1,4 @@
-import { currentRegistrationStep, registrationPath } from "@server/services/nicejobs/registration-access";
+import { currentRegistrationStep, registrationApproved, registrationPath } from "@server/services/nicejobs/registration-access";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { FormPendingLabel } from "@client/components/ui/pending-label";
@@ -65,7 +65,7 @@ export default async function Gateway({ params, searchParams }: { params: Promis
   }
   if (site.id === "jobs") {
     const step = await currentRegistrationStep(session.userId);
-    if (step !== 7) redirect(registrationPath(step, paths));
+    if (!registrationApproved(step)) redirect(registrationPath(step, paths));
   }
   await consumeSecurityBudget(securityKey("authenticated", session.userId), 300, 60);
   const navigation = site.id === "jobs" && !query.view ? await employeeService.navigation(session.userId, access) : undefined;

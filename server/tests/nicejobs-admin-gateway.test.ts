@@ -57,3 +57,9 @@ it.each(["PENDING", "UNDER_REVIEW", "REJECTED", "DOCUMENT_ACCEPTANCE"])("routes 
   registration.mockResolvedValue({ status, emailProviderId: null });
   await expect(Gateway(props({ view: "worker-wallet" }))).rejects.toMatchObject({ digest: expect.stringContaining("/signup/complete") });
 });
+
+it("opens the dashboard while an approved participant's confirmation is queued", async () => {
+  session.mockResolvedValue(participant);
+  registration.mockResolvedValue({ status: "APPROVED", emailSentAt: null, emailProviderId: null });
+  expect(renderToStaticMarkup(await Gateway(props({ view: "home" })))).toContain("Participant advisor");
+});

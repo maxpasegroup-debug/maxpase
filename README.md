@@ -29,7 +29,7 @@ npm --prefix server run build
 npm --prefix server start
 ```
 
-Select the intended repository and release branch when connecting the Railway service. Set `APP_ORIGIN` to its exact public HTTPS origin so the generated Railway hostname accepts sign-ins and email links open on the same deployment.
+Select the intended repository and release branch when connecting the Railway service. Set `APP_ORIGIN` to its exact public HTTPS origin so the generated Railway hostname accepts sign-ins. Participant emails link to the public NiceJobs login page at https://nicejobs.online/login.
 
 [railway.json](railway.json) configures the pre-deploy command to apply pending migrations and seed the foundation records against the service's PostgreSQL database. The seed creates the product record required by readiness on a fresh installation.
 
@@ -43,7 +43,7 @@ Administrators manage the recordings under **Introduction media** and review app
 
 The default decision path is manual review. The optional `NICEJOBS_REGISTRATION_ELIGIBILITY` setting accepts the existing eligibility rule format, using submitted fields such as `minutes`, `education` and `experience`. Matching rules without review flags approve the application automatically. All other outcomes enter the review queue.
 
-Configure `RESEND_API_KEY`, `NICEJOBS_AUTH_FROM` and the public HTTPS `APP_ORIGIN` for confirmation emails. Approval queues one initial message for the participant. The server retries transient failures, stores the provider receipt and checks delivery when the API key permits. A delivery marked `NEEDS_RECONCILIATION` requires checking Resend's records before any further dispatch. Apply the Prisma migration with `npm --prefix server run db:setup` before starting the updated application. With private R2 welcome media, upload the bundled assets with `npm --prefix server run storage:welcome` and run the existing `npm --prefix server run seed` to update the introduction catalog.
+Configure `RESEND_API_KEY` and `NICEJOBS_AUTH_FROM` for confirmation emails. Approval queues one initial message for the participant. The server retries transient failures, stores the provider receipt and checks delivery when the API key permits. A delivery marked `NEEDS_RECONCILIATION` requires checking Resend's records before any further dispatch. Apply the Prisma migration with `npm --prefix server run db:setup` before starting the updated application. With private R2 welcome media, upload the bundled assets with `npm --prefix server run storage:welcome` and run the existing `npm --prefix server run seed` to update the introduction catalog.
 
 The policy tab lets authorized staff draft and publish either mandatory document. Publication atomically switches the active version. Deactivating the only active version pauses new submissions until a version is activated. Submitted applications keep both versions they originally received. Total applications counts submissions, and incomplete registrations counts accounts still completing the introduction, application or policy steps.
 

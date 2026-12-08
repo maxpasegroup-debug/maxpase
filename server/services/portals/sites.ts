@@ -12,12 +12,14 @@ export function hostName(raw: string | null): string | null {
   if (!raw || !/^[a-zA-Z0-9.:[\]-]+$/.test(raw)) return null;
   try { return new URL("http://" + raw).hostname.toLowerCase(); } catch { return null; }
 }
+const niceJobsPublicOrigin = "https://nicejobs.online";
+export const niceJobsLoginUrl = niceJobsPublicOrigin + "/login";
 export function niceJobsOrigin(configured: string | undefined) {
   if (configured === "https://www.nicejobs.online" ||
       configured && /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.up\.railway\.app$/.test(configured)) {
     return configured;
   }
-  return "https://nicejobs.online";
+  return niceJobsPublicOrigin;
 }
 export function siteByHost(host: string | null) {
   if (host && "https://" + host.toLowerCase() === niceJobsOrigin(process.env.APP_ORIGIN)) return siteById("jobs");

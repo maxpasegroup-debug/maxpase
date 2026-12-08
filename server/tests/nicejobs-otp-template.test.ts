@@ -13,7 +13,7 @@ describe("Nice Jobs OTP email", () => {
     expect(content.html).toContain(message.code);
     expect(content.html).toContain("10 minutes");
     const url = new URL(content.text.match(/https:\/\/[^\s]+/)![0]);
-    expect(url.origin + url.pathname).toBe("https://nicejobs.online/verify-email");
+    expect(url.origin + url.pathname).toBe("https://nicejobs.online/login");
     expect(url.search).toBe("");
     expect(content.html).toContain(url.href);
     const token = new URLSearchParams(url.hash.slice(1)).get("verify")!;
@@ -32,6 +32,16 @@ describe("Nice Jobs OTP email", () => {
     expect(content.text).toContain("10 minutes");
     expect(content.html).toContain("Do not share");
     expect((await niceJobsOtpEmail({ ...message, purpose: "RESET_PIN" })).html).toContain("reset your PIN");
+  });
+
+  it.each(["http://localhost:3000", "https://nicejobs-production.up.railway.app"])("sends participant verification links to public login when hosted at %s", async origin => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      const content = await niceJobsOtpEmail(message, origin, env.NICEJOBS_OTP_SECRET);
+      const link = content.text.match(/https?:\/\/\S+/)![0];
+      expect(link).toMatch(/^https:\/\/nicejobs\.online\/login#verify=.+$/);
+      expect(content.html).toContain(`href="${link}"`);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("rejects malformed codes and never sends them", async () => {

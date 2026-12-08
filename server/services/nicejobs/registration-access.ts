@@ -11,6 +11,9 @@ export function registrationStep(row: Pick<NiceJobsRegistration, "status" | "ema
     default: return 5;
   }
 }
+export function registrationApproved(step: ReturnType<typeof registrationStep>) {
+  return step === 6 || step === 7;
+}
 export function registrationPath(step: number, paths: { signup: string; gateway: string }) {
   if (step === 1) return paths.signup + "/introduction";
   if (step === 2) return paths.signup + "/about-you";

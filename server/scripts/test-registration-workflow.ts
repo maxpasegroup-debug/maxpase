@@ -56,6 +56,7 @@ export async function checkRegistrationWorkflow(db: PrismaClient, userId: string
   assert.equal(await authorized(), false);
   await service.decide(director, userId, 9, "APPROVED", "Information verified");
   assert.equal(registrationStep(await read()), 6);
+  assert.equal(await authorized(), true, "Approval opens the dashboard while the confirmation is queued");
   const detail = await directory.detail(director, userId);
   assert.ok(detail.history.some(e => e.metadata?.includes("Clarify your experience")));
   await assert.rejects(service.rerun(director, userId, 10));
@@ -65,7 +66,7 @@ export async function checkRegistrationWorkflow(db: PrismaClient, userId: string
   const mail = createRegistrationMail(db, { NODE_ENV: "test", RESEND_API_KEY: "fixture", NICEJOBS_AUTH_FROM: "test@example.invalid" }, async (_url, init) => {
     if (!init?.method) return Response.json({ last_event: "delivered" });
     assert.equal(new Headers(init.headers).get("Idempotency-Key"), "nicejobs-registration/" + userId);
-    assert.match(JSON.parse(String(init.body)).text, /https:\/\/nicejobs.online\/gateway/);
+    assert.ok(JSON.parse(String(init.body)).text.endsWith("https://nicejobs.online/login"));
     sends++;
     return sends === 1 ? new Response(null, { status: 503 }) : Response.json({ id: "mock-" + userId });
   }, () => new Date(time));
