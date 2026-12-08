@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import Gateway from "@server/views/sites/[site]/gateway/page";
+import PortalLogin from "@server/views/sites/[site]/login/page";
 import AdminEntry from "@client/app/sites/[site]/admin/page";
 
 const { session, legacy, registration } = vi.hoisted(() => ({ session: vi.fn(), legacy: vi.fn(), registration: vi.fn() }));
@@ -31,6 +32,16 @@ it("shows the admin sign-in screen to a visitor with only a participant session"
   session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? null : participant);
   expect(renderToStaticMarkup(await AdminEntry(props()))).toContain("Admin sign in");
   expect(session).toHaveBeenCalledWith({ id: "jobs" }, false, "admin");
+});
+
+it("opens the matching activation flow from an invitation and keeps plain login available", async () => {
+  const invite = "686da474-5781-4ec3-a123-c3cfb3d45258";
+  for (const query of [{ invite }, { invite, method: "email" }]) {
+    await expect(PortalLogin({ params: props().params, searchParams: Promise.resolve(query) })).rejects.toMatchObject({
+      digest: expect.stringContaining(`/sites/jobs/activate?challenge=${invite}${query.method ? "&method=email" : ""};`)
+    });
+  }
+  expect(renderToStaticMarkup(await PortalLogin(props()))).toContain("Participant sign in");
 });
 
 it("renders the identity belonging to each dashboard with both sessions present", async () => {

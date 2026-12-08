@@ -95,7 +95,7 @@ describe("registration and welcome introduction", () => {
     session.mockResolvedValue({ userId: "applicant" });
     progress.mockResolvedValue({ status, emailProviderId, documents: [] });
     const html = renderToString(await RegistrationComplete(route()));
-    const dashboardCard = /<a\b(?=[^>]*href="\/sites\/jobs\/gateway")(?=[^>]*aria-label="Enter NICEJOBS Dashboard")[^>]*>/;
+    const dashboardCard = /<a\b(?=[^>]*href="\/sites\/jobs\/gateway")(?=[^>]*aria-label="Open your dashboard")[^>]*>/;
     expect(dashboardCard.test(html)).toBe(canEnter);
   });
 

@@ -1,13 +1,14 @@
 import { readRegistrationLinkToken } from "@server/services/auth/registration-email-link";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createResendOtpSender, niceJobsOtpEmail, type OtpDelivery } from "@server/services/auth/resend-otp";
 
 const message: OtpDelivery = { id: "686da474-5781-4ec3-a123-c3cfb3d45258", email: "candidate@example.test", code: "482917", purpose: "REGISTER" };
 const env = { NICEJOBS_EMAIL_AUTH_ENABLED: "true", RESEND_API_KEY: "isolated-test-key", NICEJOBS_AUTH_FROM: "noreply@example.test", NICEJOBS_OTP_SECRET: "isolated-secret-value-at-least-32-characters" };
 
 describe("Nice Jobs OTP email", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it("provides matching branded HTML and plain text with the real expiry", async () => {
-    const content = await niceJobsOtpEmail(message, "https://nicejobs.online", env.NICEJOBS_OTP_SECRET);
+    const content = await niceJobsOtpEmail(message, env.NICEJOBS_OTP_SECRET);
     expect(content.subject).toBe("Your Nice Jobs verification code");
     expect(content.text).toContain(message.code);
     expect(content.html).toContain(message.code);
@@ -34,14 +35,24 @@ describe("Nice Jobs OTP email", () => {
     expect((await niceJobsOtpEmail({ ...message, purpose: "RESET_PIN" })).html).toContain("reset your PIN");
   });
 
-  it.each(["http://localhost:3000", "https://nicejobs-production.up.railway.app"])("sends participant verification links to public login when hosted at %s", async origin => {
+  it.each(["http://localhost:3000", "https://nicejobs-production.up.railway.app"])("sends all code emails with public login links when hosted at %s", async origin => {
     vi.stubEnv("NODE_ENV", "development");
-    try {
-      const content = await niceJobsOtpEmail(message, origin, env.NICEJOBS_OTP_SECRET);
-      const link = content.text.match(/https?:\/\/\S+/)![0];
-      expect(link).toMatch(/^https:\/\/nicejobs\.online\/login#verify=.+$/);
-      expect(content.html).toContain(`href="${link}"`);
-    } finally { vi.unstubAllEnvs(); }
+    vi.stubEnv("APP_ORIGIN", origin);
+    const transport = vi.fn<typeof fetch>(async () => Response.json({ id: "receipt" }));
+    const send = createResendOtpSender({ ...env, APP_ORIGIN: origin }, transport);
+    for (const purpose of ["REGISTER", "STAFF_INVITE", "LOGIN", "RESET", "RESET_PIN"] as const) {
+      await send({ ...message, purpose });
+      const { text, html }: { text: string; html: string } = JSON.parse(String(transport.mock.lastCall![1]!.body));
+      expect(text.split("\n")).toContain("https://nicejobs.online/login");
+      expect(html).toContain('href="https://nicejobs.online/login"');
+      const htmlLinks = Array.from(html.matchAll(/href="([^"]+)"/g), match => match[1].replaceAll("&amp;", "&"));
+      const textLinks = text.match(/https?:\/\/\S+/g);
+      expect(textLinks).toEqual(htmlLinks);
+      for (const href of htmlLinks) {
+        const url = new URL(href);
+        expect(url.origin + url.pathname).toBe("https://nicejobs.online/login");
+      }
+    }
   });
 
   it("rejects malformed codes and never sends them", async () => {
@@ -50,34 +61,19 @@ describe("Nice Jobs OTP email", () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it.each(["https://nicejobs.online", "https://nicejobs-production.up.railway.app"])("links the Director activation code to %s", async (origin) => {
-    const invite = await niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE" }, origin);
+  it("links the Director code to its invitation through the public login page", async () => {
+    const invite = await niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE" });
     expect(invite.subject).toContain("Director");
-    expect(invite.text).toContain(origin + "/activate?challenge=" + message.id);
-    expect(invite.html).toContain(origin + "/activate?challenge=" + message.id);
+    expect(invite.text).toContain("https://nicejobs.online/login?invite=" + message.id);
+    expect(invite.html).toContain(`href="https://nicejobs.online/login?invite=${message.id}"`);
     expect(invite.text).not.toContain("method=email");
     expect(invite.text).toContain(message.code);
   });
 
   it("opens email-code activation for an email-only Director invitation", async () => {
-    const origin = "https://nicejobs-production.up.railway.app";
-    const invite = await niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE", verificationMethod: "EMAIL" }, origin);
-    expect(invite.text).toContain(origin + "/activate?challenge=" + message.id + "&method=email");
-    expect(invite.html).toContain(`href="${origin}/activate?challenge=${message.id}&amp;method=email"`);
-  });
-
-  it.each([
-    ["development", "http://localhost:3000", "http://localhost:3000"],
-    ["production", "http://localhost:3000", "https://nicejobs.online"],
-    ["development", "http://localhost.example.test:3000", "https://nicejobs.online"]
-  ])("uses the expected admin activation host in %s for %s", async (mode, origin, expected) => {
-    vi.stubEnv("NODE_ENV", mode);
-    try {
-      const invite = await niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE", verificationMethod: "EMAIL" }, origin);
-      expect(invite.text).toContain(expected + "/activate?challenge=" + message.id + "&method=email");
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const invite = await niceJobsOtpEmail({ ...message, purpose: "STAFF_INVITE", verificationMethod: "EMAIL" });
+    expect(invite.text).toContain("https://nicejobs.online/login?invite=" + message.id + "&method=email");
+    expect(invite.html).toContain(`href="https://nicejobs.online/login?invite=${message.id}&amp;method=email"`);
   });
 
   it("sends HTML and text through the existing bounded Resend transport", async () => {

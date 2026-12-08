@@ -159,7 +159,7 @@ async function main() {
       send: async message => {
         code = message.code;
         if (message.purpose === "REGISTER") {
-          const mail = await niceJobsOtpEmail(message, "https://nicejobs.online", secret);
+          const mail = await niceJobsOtpEmail(message, secret);
           verificationLink = mail.text.match(/https:\/\/\S+/)![0];
         }
         return "local-test-receipt";

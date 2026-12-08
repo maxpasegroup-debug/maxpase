@@ -93,13 +93,13 @@ export function createNiceJobsDirectorInvite(client: PrismaClient = prisma, opti
       await operationalEvent(db, { actorUserId: ctx?.user?.id, actorPersonId: ctx?.user?.personId, organizationId: scopeId, action: "nicejobs.director_invitation_sent", entityType: "User", entityId: userId, result: "SUCCESS", metadata: { challengeId: id, roleId: result.membership.roles[0].roleId, source: actor === "operator" ? "operator" : "boss" } });
       return { email: result.user.email, emailAppointment: result.emailAppointment };
     });
-    if (target.sentId) return { sent: true, activationUrl: directorActivationUrl(target.sentId, env.APP_ORIGIN, "EMAIL") };
+    if (target.sentId) return { sent: true, activationUrl: directorActivationUrl(target.sentId, "EMAIL") };
     try {
       const verificationMethod = target.emailAppointment ? "EMAIL" : undefined;
       const providerRef = await sendEmail({ id, email: target.email, code, purpose: "STAFF_INVITE", verificationMethod });
       const updated = await client.emailAuthChallenge.updateMany({ where: { id, status: "PENDING", expiresAt: { gt: now() } }, data: { status: "SENT", providerRef } });
       if (updated.count !== 1) throw new EmailAuthUnavailable();
-      return { sent: true, activationUrl: directorActivationUrl(id, env.APP_ORIGIN, verificationMethod) };
+      return { sent: true, activationUrl: directorActivationUrl(id, verificationMethod) };
     } catch {
       await client.emailAuthChallenge.updateMany({ where: { id, status: "PENDING" }, data: { status: "FAILED" } });
       throw new EmailAuthUnavailable();

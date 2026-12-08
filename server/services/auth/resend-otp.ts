@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { localHost, niceJobsLoginUrl, niceJobsOrigin } from "../portals/sites";
+import { niceJobsLoginUrl } from "../portals/sites";
 import { createRegistrationLinkToken } from "./registration-email-link";
 
 export class EmailAuthUnavailable extends Error {
@@ -17,17 +17,12 @@ export function emailAuthSettings(env: Record<string, string | undefined> = proc
   return result.data;
 }
 export type OtpDelivery = { id: string; email: string; code: string; purpose: "LOGIN" | "RESET" | "REGISTER" | "RESET_PIN" | "STAFF_INVITE"; verificationMethod?: "EMAIL" };
-function emailLinkOrigin(origin: string | undefined) {
-  const local = process.env.NODE_ENV !== "production" && origin ? URL.parse(origin) : null;
-  return local && local.origin === origin && local.protocol === "http:" && localHost(local.host)
-    ? local.origin : niceJobsOrigin(origin);
-}
-export function directorActivationUrl(id: string, origin: string | undefined, verificationMethod?: "EMAIL") {
-  const query = new URLSearchParams({ challenge: id });
+export function directorActivationUrl(id: string, verificationMethod?: "EMAIL") {
+  const query = new URLSearchParams({ invite: id });
   if (verificationMethod === "EMAIL") query.set("method", "email");
-  return emailLinkOrigin(origin) + "/activate?" + query;
+  return niceJobsLoginUrl + "?" + query;
 }
-export async function niceJobsOtpEmail(message: OtpDelivery, origin = process.env.APP_ORIGIN, secret = process.env.NICEJOBS_OTP_SECRET ?? "") {
+export async function niceJobsOtpEmail(message: OtpDelivery, secret = process.env.NICEJOBS_OTP_SECRET ?? "") {
   if (!/^\d{6}$/.test(message.code)) throw new EmailAuthUnavailable();
   const staffAccess = message.verificationMethod === "EMAIL" ? "Nice Jobs administrator access" : "NICEJOBS Director access";
   const action = message.purpose === "STAFF_INVITE" ? "activate your " + staffAccess : message.purpose === "RESET_PIN" ? "reset your PIN" : message.purpose === "RESET" ? "reset your password" : message.purpose === "REGISTER" ? "verify your email" : "sign in";
@@ -35,7 +30,7 @@ export async function niceJobsOtpEmail(message: OtpDelivery, origin = process.en
   const text = `NICE JOBS\n\nUse ${message.code} to ${action}. This code expires in 10 minutes. Do not share it.\n\nIf you did not request this, ignore this email.`;
   const activationUrl = message.purpose === "REGISTER"
     ? niceJobsLoginUrl + "#verify=" + await createRegistrationLinkToken(message.id, message.code, secret)
-    : message.purpose === "STAFF_INVITE" ? directorActivationUrl(message.id, origin, message.verificationMethod) : "";
+    : message.purpose === "STAFF_INVITE" ? directorActivationUrl(message.id, message.verificationMethod) : "";
   const linkLabel = message.purpose === "REGISTER" ? "Verify email and sign in" : "Continue activation";
   const activationLink = activationUrl ? `<p style="margin:24px 0"><a href="${activationUrl.replaceAll("&", "&amp;")}" style="display:inline-block;background:#335f80;color:white;padding:13px 20px;border-radius:10px;text-decoration:none;font-weight:700">${linkLabel}</a></p>` : "";
   const html = `<!doctype html>
@@ -54,6 +49,7 @@ export async function niceJobsOtpEmail(message: OtpDelivery, origin = process.en
         <p style="margin:0 0 26px;color:#47363d;font-size:16px;line-height:1.6">Use this six-digit code to ${action}.</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;background:#f4e5c3;border:1px solid #d4af62;border-radius:12px"><tr><td align="center" style="padding:20px 8px;color:#570713;font-size:36px;font-weight:700;letter-spacing:7px;line-height:1.2;font-variant-numeric:tabular-nums">${message.code}</td></tr></table>
         ${activationLink}
+        <p style="margin:16px 0;font-size:14px">Nice Jobs sign-in &middot; <a href="${niceJobsLoginUrl}">${niceJobsLoginUrl}</a></p>
         <p style="margin:22px 0 0;color:#47363d;font-size:14px;line-height:1.6"><strong style="color:#570713">Expires in 10 minutes.</strong> Do not share this code with anyone.</p>
       </td></tr>
       <tr><td style="padding:18px 30px 22px;background:#faf7f2;border-top:1px solid #eadfce">
@@ -63,12 +59,13 @@ export async function niceJobsOtpEmail(message: OtpDelivery, origin = process.en
     <p style="margin:18px 0 0;color:#5b4149;font-size:12px;line-height:1.5">Nice Jobs &middot; AIRA Career Hub</p>
   </td></tr></table>
 </body></html>`;
-  return { subject, text: activationUrl ? text + `\n\n${linkLabel}\n${activationUrl}` : text, html };
+  const actionText = activationUrl ? `\n\n${linkLabel}\n${activationUrl}` : "";
+  return { subject, text: text + actionText + `\n\nNice Jobs sign-in\n${niceJobsLoginUrl}`, html };
 }
 export function createResendOtpSender(env: Record<string, string | undefined> = process.env, transport: typeof fetch = fetch) {
   return async (message: OtpDelivery) => {
     const config = emailAuthSettings(env);
-    const content = await niceJobsOtpEmail(message, env.APP_ORIGIN, config.NICEJOBS_OTP_SECRET);
+    const content = await niceJobsOtpEmail(message, config.NICEJOBS_OTP_SECRET);
     try {
       const response = await transport("https://api.resend.com/emails", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
