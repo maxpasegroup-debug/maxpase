@@ -8,3 +8,16 @@
 .form button, .stack > button { justify-self: start; }
 .resource { padding: .9rem; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: .65rem; }
 .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.management { min-width: 0; color: var(--nj-ink); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.header h1, .management h2 { margin: 0; }
+.header p, .empty p { margin: 6px 0 0; color: var(--nj-muted); }
+a.create { display: inline-flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border-radius: 9px; font-weight: 650; font-size: .875rem; text-decoration: none; }
+a.create { color: var(--nj-button-ink); background: var(--nj-button); }
+a.create:hover { background: var(--nj-button-hover); }
+.panel { display: grid; gap: 16px; padding: clamp(16px, 2.3vw, 28px); border-radius: 14px; min-width: 0; border: 1px solid var(--admin-glass-edge, var(--nj-line)); background: var(--admin-glass-fill, var(--nj-surface)); box-shadow: var(--admin-glass-shadow, var(--nj-shadow)); }
+.panel h2 { font-size: 1.18rem; line-height: 1.35; }
+.empty { display: grid; justify-items: center; gap: 5px; padding: 32px 8px; text-align: center; }
+.empty svg { margin-bottom: 5px; color: var(--nj-brand); }
+.empty p { margin: 0; }

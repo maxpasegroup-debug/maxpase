@@ -1,5 +1,7 @@
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
-import { ChartNoAxesCombined, ClipboardCheck, FilePlus2 } from "lucide-react";
+import { BadgePercent, Banknote, ChartNoAxesCombined, ClipboardCheck, FilePlus2, FileText, Handshake, OctagonAlert, ReceiptText, SlidersHorizontal, UsersRound, Wallet } from "lucide-react";
+import { niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
+import { AdminSectionNavigation } from "./admin-section-navigation";
 import { StatementDownload } from "./statement-download";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
@@ -23,6 +25,18 @@ import { LeadCommand, type LeadField } from "@client/app/app/nicejobs/lead-form"
 import { FinancePolicyEditor } from "@client/app/app/nicejobs/finance-policy-form";
 import { FinanceAdjustmentForm } from "@client/app/app/nicejobs/finance-adjustment-form";
 export const financeViews = ["worker-wallet", "worker-incentives", "worker-statements", "worker-payouts", "worker-incentive-detail", "finance-incentive-detail", "worker-statement", "finance-statement", "finance-wallets", ...financeKinds.map(k => "finance-" + k)];
+const walletSections = [["worker-wallet", "Wallet"], ["worker-incentives", "Incentives"], ["worker-statements", "Statements"], ["worker-payouts", "Payout status"]] as const;
+const financeSections = [
+  { key: "active-workforce", label: "Workforce", Icon: UsersRound },
+  { key: "finance-wallets", label: "Wallets", Icon: Wallet },
+  { key: "finance-policies", label: "Policies", Icon: FileText },
+  { key: "finance-incentives", label: "Incentives", Icon: BadgePercent },
+  { key: "finance-adjustments", label: "Adjustments", Icon: SlidersHorizontal },
+  { key: "finance-settlements", label: "Settlements", Icon: Handshake },
+  { key: "finance-statements", label: "Statements", Icon: ReceiptText },
+  { key: "finance-payouts", label: "Payouts", Icon: Banknote },
+  { key: "finance-exceptions", label: "Exceptions", Icon: OctagonAlert },
+];
 const attentionQueues: Record<string, { description: string; statuses: string[] }> = {
   "finance-incentives": { description: "Incentives awaiting approval or wallet posting", statuses: pendingEarningFilter.status.in },
   "finance-adjustments": { description: "Wallet adjustments awaiting approval or posting", statuses: pendingAdjustmentFilter.status.in },
@@ -30,7 +44,7 @@ const attentionQueues: Record<string, { description: string; statuses: string[] 
   "finance-payouts": { description: "Approved payout requests awaiting transfer evidence", statuses: ["PROVIDER_NOT_CONFIGURED"] },
   "finance-exceptions": { description: "Wallets whose latest reconciliation failed", statuses: [] },
 };
-export async function FinanceWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
+export async function FinanceWorkspace({ userId, realm, base, query, adminViews }: { adminViews?: string[]; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => {
     const item = query[key];
     return typeof item === "string" && item.trim() ? item : undefined;
@@ -65,12 +79,16 @@ export async function FinanceWorkspace({ userId, realm, base, query }: { userId:
     const policies = options?.policies.map(p => ({ id: p.id, name: p.name })) ?? [];
     const workerChoices = options?.assignments.map(a => ({ id: a.id, name: a.name })) ?? [];
     const walletChoices = options?.wallets.map(w => ({ id: w.id, name: (options.assignments.find(a => a.id === w.assignmentId)?.name ?? "Authorized worker") + " / " + w.currency })) ?? [];
-    const nav = management ? [["active-workforce", "Workforce"], ["finance-wallets", "Wallets"], ...financeKinds.map(k => ["finance-" + k, k])] : [["my-day", "My Day"], ["worker-wallet", "Wallet"], ["worker-incentives", "Incentives"], ["worker-statements", "Statements"], ["worker-payouts", "Payout status"]];
-    return <section className="nj-workspace nj-finance"><header><p>Nice Jobs / {management ? "Financial control" : "Your financial records"}</p><h1>{title}</h1>{!liabilities && <p>Paid earnings appear after an independent reviewer confirms the transfer evidence.</p>}</header>{management ? <AdminTabNav aria-label="Financial workspace">{nav.map(([key, label]) => <Link key={key} href={href({ view: key, walletId: undefined, cursor: undefined, status: undefined })} aria-current={key === view ? "page" : undefined}>{label[0].toUpperCase() + label.slice(1)}</Link>)}</AdminTabNav> : <ParticipantNav base={base} view={view} />}
+    const sectionHref = (view: string) => href({ view, walletId: undefined, cursor: undefined, status: undefined });
+    const activeSection = niceJobsSidebarView(view);
+    const adminFinance = management && realm === "jobs" && value("control") === "boss";
+    return <section className="nj-workspace nj-finance"><header><p>Nice Jobs / {management ? "Financial control" : "Your financial records"}</p><h1>{title}</h1>{!liabilities && <p>Paid earnings appear after an independent reviewer confirms the transfer evidence.</p>}</header>
+      {adminFinance && adminViews ? <AdminSectionNavigation base={base} query={query} adminViews={adminViews} sections={financeSections} label="Financial workspace"/> : management ? <AdminTabNav aria-label="Financial workspace">{financeSections.map(({ key, label }) =>
+        <Link key={key} href={sectionHref(key)} aria-current={key === activeSection ? "page" : undefined}>{label}</Link>)}</AdminTabNav> : <ParticipantNav base={base} view={view} />}
       {approvedPayoutsAt && <p>Approved payout requests · {launchOpportunities.find(item => item.code === value("opportunity"))?.name ?? "All opportunities"} · Through {new Date(approvedPayoutsAt).toISOString().slice(0, 16).replace("T", " ")} UTC. <Link href={href({ approvedPayoutsAt: undefined, opportunity: undefined, status: undefined, cursor: undefined })}>View all payouts</Link></p>}
       {queue && <p>Live finance queue · {queue.description} · {launchOpportunities.find(item => item.code === value("opportunity"))?.name ?? "All opportunities"}. <Link href={href({ financeAttention: undefined, opportunity: undefined, status: undefined, cursor: undefined })}>Clear queue filter</Link></p>}
       {liabilities && <p>{launchOpportunities.find(item => item.code === value("opportunity"))?.name ?? "All opportunities"} · Current outstanding incentives after wallet corrections and verified payments. <Link href={href({ incentiveLiabilities: undefined, opportunity: undefined, cursor: undefined })}>View all wallets</Link></p>}
-      {!management && <nav aria-label="Wallet records">{nav.filter(([key]) => key !== "my-day").map(([key, label]) => <Link key={key} href={href({ view: key, walletId: undefined, cursor: undefined, status: undefined })} aria-current={key === view ? "page" : undefined}>{label}</Link>)}</nav>}
+      {!management && <nav aria-label="Wallet records">{walletSections.map(([key, label]) => <Link key={key} href={sectionHref(key)} aria-current={key === view ? "page" : undefined}>{label}</Link>)}</nav>}
       {records && view.endsWith("incentives") && <section aria-label="Incentive states"><h2>Incentive status</h2><p>Estimates are not earned. Calculated amounts await verification; approved amounts await posting. A posted wallet credit is earned, but it is not proof of payment.</p><div className="nj-table-scroll"><RecordsTable className="data-table" label="Incentive states" columns={["State", "Records", "Amount"]}
       rows={records.incentiveTotals.map(row => ({ key: row.status + row.currency, cells: [row.status === "CALCULATED" ? "Estimated, pending verification" : row.status === "UNDER_REVIEW" ? "Pending human approval" : row.status === "APPROVED" ? "Approved, awaiting wallet posting" : row.status === "POSTED" ? "Posted in wallet, payment unconfirmed" : row.status === "VOIDED" || row.status === "REJECTED" ? "Not payable" : row.status.replaceAll("_", " "), row.count, row.amountMinor == null ? "Not available" : money(row.amountMinor, row.currency)] }))} /></div><p>Paid: not verified by a payout provider. Reversals: review wallet transaction history. Neither is inferred from approval alone.</p></section>}
       {!detailView && <Form method="get" className="nj-filters"><HiddenField name="view" value={view} />{["companyId", "walletId", "policyVersionId", "assignmentId", ...queueFilterKeys].map(k => value(k) && <HiddenField key={k} name={k} value={value(k)} />)}{management && options && <ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"

@@ -1,3 +1,5 @@
+import { BadgeCheck, BookOpen, ChartNoAxesCombined, ClipboardCheck, Coins, ContactRound, ListChecks, UsersRound, Wallet } from "lucide-react";
+import { AdminSectionNavigation } from "./admin-section-navigation";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { ChoiceField } from "@client/components/ui/choice-field";
@@ -21,7 +23,18 @@ import { siaService } from "@server/services/sia/service";
 import { TaraTranscript } from "@client/app/app/nicejobs/tara-transcript";
 
 const reason: EmployeeField = { name: "reason", label: "Reason", type: "textarea", required: true };
-export async function EmployeeWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
+const workforceSections = [
+  { key: "active-workforce", label: "Workforce", Icon: UsersRound },
+  { key: "performance", label: "Performance", Icon: ChartNoAxesCombined },
+  { key: "finance-wallets", label: "Wallets", Icon: Wallet },
+  { key: "content-management", label: "Content", Icon: BookOpen, kind: "SOP" },
+  { key: "lead-pool", label: "Lead pool", Icon: ContactRound },
+  { key: "workforce-command", label: "Needs attention", Icon: ClipboardCheck },
+  { key: "finance-incentives", label: "Incentives", Icon: Coins },
+  { key: "activation", label: "Activation", Icon: BadgeCheck },
+  { key: "onboarding", label: "Onboarding", Icon: ListChecks },
+];
+export async function EmployeeWorkspace({ userId, realm, base, query, adminViews }: { adminViews?: string[]; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const view = value("view") ?? "my-day";
   const href = (changes: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const k of ["view", "companyId", "divisionId", "jobId", "managerId", "status", "attention", "search", "assignmentId", "applicationReference", "workView", "cursor", "managerSearch", "managerCursor", "blockerCursor", "workspaceId"]) if (value(k)) p.set(k, value(k)!); for (const [k, v] of Object.entries(changes)) { if (v) p.set(k, v); else p.delete(k); } return `${base}?${p}`; };
@@ -40,7 +53,7 @@ export async function EmployeeWorkspace({ userId, realm, base, query }: { userId
       const listOptions = list ? await service.options(userId) : null;
       return <section className="nj-workspace nj-employee-management"><header><p>AIRA Career Hub / Nice Jobs</p><h1>{view === "activation" ? "Ready for Activation" : detail ? detail.assignment.name : "People and goals"}</h1></header>
         {detail && <GoalsPanel userId={userId} realm={realm} base={base} assignmentId={detail.assignment.id} />}
-        <nav aria-label="Workforce management"><Link href={base + "?view=performance"}>Performance</Link><Link href={base+"?view=worker-wallet"}>Wallet</Link><Link href={base + "?view=content-management&kind=SOP"}>Content</Link>{nav.leads && <Link href={href({ view: "lead-pool", cursor: undefined, status: undefined, search: undefined, attention: undefined, jobId: undefined, managerId: undefined, assignmentId: undefined })}>Lead Pool</Link>}<Link href={href({ view: "active-workforce", assignmentId: undefined, applicationReference: undefined, cursor: undefined })}>Workforce</Link>{nav.command && <Link href={base + "?view=workforce-command"}>Command Center</Link>}<Link href={base+"?view=finance-wallets"}>Financial control</Link>{nav.activate && <Link href={href({ view: "activation", assignmentId: undefined, cursor: undefined })}>Ready for Activation</Link>}<Link href={href({ view: "onboarding", assignmentId: undefined, applicationReference: undefined, cursor: undefined, status: undefined })}>Onboarding</Link></nav>
+        {adminViews ? <AdminSectionNavigation base={base} query={query} adminViews={adminViews} sections={workforceSections} label="Workforce management"/> : <nav aria-label="Workforce management"><Link href={base + "?view=performance"}>Performance</Link><Link href={base+"?view=worker-wallet"}>Wallet</Link><Link href={base + "?view=content-management&kind=SOP"}>Content</Link>{nav.leads && <Link href={href({ view: "lead-pool", cursor: undefined, status: undefined, search: undefined, attention: undefined, jobId: undefined, managerId: undefined, assignmentId: undefined })}>Lead Pool</Link>}<Link href={href({ view: "active-workforce", assignmentId: undefined, applicationReference: undefined, cursor: undefined })}>Workforce</Link>{nav.command && <Link href={base + "?view=workforce-command"}>Command Center</Link>}<Link href={base+"?view=finance-wallets"}>Financial control</Link>{nav.activate && <Link href={href({ view: "activation", assignmentId: undefined, cursor: undefined })}>Ready for Activation</Link>}<Link href={href({ view: "onboarding", assignmentId: undefined, applicationReference: undefined, cursor: undefined, status: undefined })}>Onboarding</Link></nav>}
         {list && <><Form method="get" className="nj-filters"><HiddenField name="view" value="active-workforce" />{listOptions && [["companyId", "Company", [listOptions.company]], ["divisionId", "Division", listOptions.divisions], ["jobId", "Job", listOptions.jobs], ["managerId", "Manager", listOptions.managers]].map(([key, label, choices]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={value(String(key)) ?? ""} label={String(label)}
       options={[{ value: "", label: "All authorized" }, ...(choices as { id: string; name: string }[]).map(c => ({ value: c.id, label: c.name }))]} /></div>)}<TextField name="search" defaultValue={value("search")} maxLength={120} label="Search" /><ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
       options={[{ value: "", label: "All" }, ...["ACTIVE", "SUSPENDED", "PREPARED", "ENDED"].map(s => ({ label: s }))]} /><ChoiceField name="attention" defaultValue={value("attention") ?? ""} label="Attention"

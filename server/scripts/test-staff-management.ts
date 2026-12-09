@@ -89,6 +89,26 @@ export async function checkStaffManagement(db: PrismaClient, directorId: string,
   assert.equal(audits.length, 5);
   assert(audits.every(e => e.actorUserId === directorId && JSON.parse(e.metadata!).reason === "Operational access review"));
   const supplemental = await db.membership.findFirstOrThrow({ where: { ...org, personId: person.id, scopeKey: staffRoleMembership } });
+  const accountChange = (operation: string, expected: string, targetId = appointment.id) =>
+    service.changeAccount(directorId, { targetId, operation, expected, confirmed: true, reason: "Staff account review" });
+  const activeAccount = (await view()).account;
+  await assert.rejects(accountChange("DELETE", activeAccount.updatedAt.toISOString(), own.id));
+  await db.session.create({ data: { userId: account.id, expiresAt: new Date(Date.now() + 3600000) } });
+  await accountChange("DEACTIVATE", activeAccount.updatedAt.toISOString());
+  const inactive = await view();
+  assert.equal(inactive.account.status, "SUSPENDED");
+  assert.equal(inactive.sessions.length, 0);
+  await assert.rejects(outcome);
+  await assert.rejects(change(inactive.expected, "GRANT", operations.id));
+  await accountChange("REACTIVATE", inactive.account.updatedAt.toISOString());
+  assert((await outcome()).directorAppointment);
+  await accountChange("DELETE", (await view()).account.updatedAt.toISOString());
+  const closed = await view();
+  assert.equal(closed.account.status, "ARCHIVED");
+  assert.deepEqual(closed.history.events.map(event => event.action), ["Deleted", "Reactivated", "Deactivated"]);
+  assert.equal(closed.status, "ACTIVE", "The appointment membership keeps its history");
+  await assert.rejects(accountChange("REACTIVATE", closed.account.updatedAt.toISOString()));
+  await assert.rejects(outcome);
   await db.membershipRole.create({ data: { membershipId: supplemental.id, roleId: manager.id } });
   assert(!(await (await createAccessContext(account.id, db, undefined, org)).decide(staffAccessPermission, org)).allowed);
   assert.equal((await service.manageable(directorId, [appointment.id])).size, 0);

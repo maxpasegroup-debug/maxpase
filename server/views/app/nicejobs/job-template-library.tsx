@@ -1,5 +1,8 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
+import { randomUUID } from "node:crypto";
+import { Feedback } from "@client/components/ui/feedback";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, ChevronRight, FilePenLine, FolderOpen, Globe2, LockKeyhole, Plus, Search } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, ChevronRight, FilePenLine, FolderOpen, Globe2, LockKeyhole, Plus, Search } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
 import { Form } from "@client/components/ui/form";
 import { TextField } from "@client/components/ui/form-fields";
@@ -9,7 +12,7 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { WorkspaceReturnFields } from "@client/components/ui/workspace-return-fields";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
-import { JobDraftFields } from "@client/app/app/nicejobs/job-draft-fields";
+import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
 import styles from "@client/app/app/nicejobs/job-templates.module.css";
 import type { niceJobsService } from "@server/services/nicejobs/service";
 
@@ -41,28 +44,27 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
   const filtered = Boolean(search || selectedDivision || status || query.jobId);
   const clearHref = href({ search: undefined, divisionId: undefined, status: undefined, jobId: undefined, cursor: undefined });
   const newHref = href({ compose: "new" });
-  if (compose && options.canCreate) {
+  const divisions = options.divisions.filter(d => options.createIds.includes(d.id));
+  const canPost = divisions.length > 0;
+  if (compose && canPost) {
     return <div className={styles.workspace}>
       <header className={styles.detailHeader}>
-        <Anchor className={styles.textLink} href={href({})}><ArrowLeft size={16}/> Back to job templates</Anchor>
-        <h1>Create a job draft</h1><p>Save the basics first. You can then configure applications and prepare the job for publication.</p>
+        <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
+        <h1>Post a job</h1>
       </header>
-      <div className={styles.editor}>
-        <JobForm realm="jobs" operation="create" label="Save draft">
-          {options.readJobs && <HiddenField name="openDraft" value="1" />}
-          <JobDraftFields divisions={options.divisions.filter(d => options.createIds.includes(d.id)).map(({id, name}) => ({id, name}))} selectedDivision={selectedDivision} canAddBusinessArea={options.canAddBusinessArea}/>
-        </JobForm>
-      </div>
+      <AdminJobPosting postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>
     <header className={styles.libraryHeader}>
-      <div><h1>Job templates</h1><p>{options.canCreate ? "Create drafts and manage job postings." : "Find job postings and review their versions."}</p></div>
-      {options.canCreate ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Create job draft</Anchor> : <div className={styles.restricted}>
+      <div><h1>Job postings</h1></div>
+      {canPost ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Post a job</Anchor> : <div className={styles.restricted}>
         <span><LockKeyhole size={14}/> Draft creation restricted</span>
-        <small>Requires posting access for the company and a business area.</small>
+        <small>Requires posting access in a business area.</small>
       </div>}
     </header>
+    {typeof query.savedJob === "string" && jobs?.records.some(job => job.id === query.savedJob) &&
+      <Feedback tone="success">{mode === "published" ? "Job published." : "Draft saved."}</Feedback>}
     <section className={styles.library} aria-label="Job library">
       <AdminTabNav className={styles.tabs} aria-label="Job template views">
         {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
@@ -90,8 +92,8 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
             <ChevronRight size={17} className={styles.chevron}/>
           </Anchor>
         </li>)}
-      </ul> : <div className={styles.empty}><FolderOpen size={28}/><h2>{!options.readJobs ? "Job list unavailable" : filtered ? "No matching jobs" : mode === "published" ? "No published jobs yet" : mode === "drafts" ? "No drafts yet" : "No job templates yet"}</h2>
-        {filtered ? <Anchor href={clearHref}>Clear filters</Anchor> : options.canCreate && <Anchor href={newHref}>Create a job draft</Anchor>}
+      </ul> : <div className={styles.empty}><FolderOpen size={28}/><h2>{!options.readJobs ? "Job list unavailable" : filtered ? "No matching jobs" : mode === "published" ? "No published jobs yet" : mode === "drafts" ? "No drafts yet" : "No job postings yet"}</h2>
+        {filtered ? <Anchor href={clearHref}>Clear filters</Anchor> : canPost && <Anchor href={newHref}>Post a job</Anchor>}
       </div>}
       {jobs?.nextCursor && <div className={styles.pagination}><Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15}/></Anchor></div>}
     </section>

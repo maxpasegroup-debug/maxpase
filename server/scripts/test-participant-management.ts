@@ -13,7 +13,8 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
     { ...registration, entityId: directorId, organizationId: otherDivisionId },
     { ...registration, entityId: directorId, organizationId: divisionId, result: "FAILURE" },
   ] });
-  const draftPerson = await db.person.create({ data: { displayName: "Unsubmitted registration fixture" } });
+  const draftPerson = await db.person.create({ data: { displayName: "Unsubmitted registration fixture",
+    metadata: JSON.stringify({ authenticationRealm: "jobs", identitySource: "SELF_REGISTRATION" }) } });
   const draft = await db.user.create({ data: { email: "unsubmitted@example.invalid", personId: draftPerson.id } });
   await db.auditEvent.create({ data: { ...registration, entityId: draft.id, organizationId: divisionId } });
   const records = (await service.list(directorId, scope)).records;
@@ -73,8 +74,31 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   await grant("user.read");
   const full = await service.detail(directorId, local.id, scope);
   assert.ok(full.account);
-  assert.deepEqual(Object.keys(full.account).sort(), ["email", "emailVerifiedAt", "jobsPhone", "jobsPhoneVerifiedAt", "status"]);
+  assert.deepEqual(Object.keys(full.account).sort(), ["email", "emailVerifiedAt", "jobsPhone", "jobsPhoneVerifiedAt", "status", "updatedAt"]);
   assert.equal(full.account.emailVerifiedAt, null);
+  const change = async (operation: string, expected: string, targetId = draft.id) => service.changeAccount(directorId,
+    { targetId, expected, operation, confirmed: true, reason: "Participant account review" });
+  await assert.rejects(change("DEACTIVATE", draft.updatedAt.toISOString()));
+  const updatePermission = await db.permission.findUniqueOrThrow({ where: { key: "user.update" } });
+  const grantRow = { roleId, permissionId: updatePermission.id };
+  await db.rolePermission.create({ data: grantRow });
+  await assert.rejects(change("DELETE", draft.updatedAt.toISOString(), directorId));
+  await db.session.create({ data: { userId: draft.id, expiresAt: new Date(Date.now() + 3600000) } });
+  const attempts = await Promise.allSettled([change("DEACTIVATE", draft.updatedAt.toISOString()), change("DEACTIVATE", draft.updatedAt.toISOString())]);
+  assert.equal(attempts.filter(attempt => attempt.status === "fulfilled").length, 1);
+  const readAccount = () => db.user.findUniqueOrThrow({ where: { id: draft.id } });
+  const deactivated = await readAccount();
+  assert.equal(deactivated.status, "SUSPENDED");
+  assert.equal(await db.session.count({ where: { userId: draft.id } }), 0);
+  await change("REACTIVATE", deactivated.updatedAt.toISOString());
+  await change("DELETE", (await readAccount()).updatedAt.toISOString());
+  const deleted = await readAccount();
+  assert.equal(deleted.status, "ARCHIVED");
+  await assert.rejects(change("REACTIVATE", deleted.updatedAt.toISOString()));
+  const history = (await service.detail(directorId, draft.id, scope)).history;
+  assert.deepEqual(history?.events.map(event => event.action), ["Deleted", "Reactivated", "Deactivated"]);
+  assert.ok(history?.events.every(event => event.reason === "Participant account review" && event.actor));
+  await db.rolePermission.delete({ where: { roleId_permissionId: grantRow } });
   await grant("membership.read");
   const staff = await service.staff(directorId, { ...scope, search: "Director fixture" });
   assert.equal(staff.records.length, 1);

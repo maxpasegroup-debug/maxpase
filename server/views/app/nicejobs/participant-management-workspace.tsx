@@ -1,3 +1,4 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { StaffAccessForm } from "@client/app/app/nicejobs/staff-access-form";
 import { staffRoleManagement } from "@server/services/nicejobs/staff-role-management";
@@ -10,6 +11,8 @@ import { DirectoryEmpty, DirectoryTable } from "./admin-directory-results";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { participantManagement as service } from "@server/services/nicejobs/participant-management";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
+import { AccountLifecyclePanel } from "./account-lifecycle-panel";
+import { accountStatusLabels } from "@client/lib/nicejobs-account-status";
 
 type Query = Record<string, string | string[] | undefined>;
 const day = (value: string | Date) => new Date(value).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
@@ -26,15 +29,17 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
     return path.pathname + path.search;
   };
   if (view === "registered-participants" && participantId) {
-    const data = await service.detail(userId, participantId, scope);
+    const data = await service.detail(userId, participantId, scope, field("historyAfter"));
     const { participant, account, consent } = data;
-    return <section className="nj-workspace"><Link href={href(view, { setup, search, cursor: after })}>{setup ? "Back to incomplete profiles" : "Back to registered participants"}</Link>
+    return <section className="nj-workspace"><AdminNavLink back href={href(view, { setup, search, cursor: after })}>{setup ? "Back to incomplete profiles" : "Back to registered participants"}</AdminNavLink>
       <h1>{participant.name}</h1><p>{participant.niceJobsId ?? "Participant ID pending"} · Registered {day(participant.registeredAt)} UTC</p>
       {account && <><h2>Account</h2><dl className="nj-data-list">
-        <div><dt>Status</dt><dd>{label(account.status)}</dd></div>
+        {realm !== "jobs" && <div><dt>Status</dt><dd>{label(account.status)}</dd></div>}
         <div><dt>Email</dt><dd>{account.email} · {account.emailVerifiedAt ? "Verified " + day(account.emailVerifiedAt) : "Unverified"}</dd></div>
         <div><dt>Mobile</dt><dd>{account.jobsPhone ?? "Not recorded"} · {account.jobsPhoneVerifiedAt ? "Verified " + day(account.jobsPhoneVerifiedAt) : "Unverified"}</dd></div>
-      </dl><Link href="/sites/jobs/reset-password">Participant PIN recovery</Link></>}
+      </dl>{account.status === "ACTIVE" && <AdminNavLink href="/sites/jobs/reset-password">Participant PIN recovery</AdminNavLink>}</>}
+      {realm === "jobs" && account && data.history && <AccountLifecyclePanel directory="participant" targetId={participantId} account={account}
+        canManage={data.canManageAccount} history={data.history} historyHref={historyAfter => href(view, { participantId, historyAfter, setup, search, cursor: after })}/>}
       <h2>Registration consent</h2><dl className="nj-data-list">
         <div><dt>Registration notice</dt><dd>{consent.noticeVersion ? "Version " + consent.noticeVersion : "No acknowledgement recorded"}</dd></div>
         <div><dt>Terms and privacy</dt><dd>{consent.acceptance ? <>Accepted {day(consent.acceptance.acceptedAt)} UTC<br/>{consent.acceptance.termsVersion}<br/>{consent.acceptance.privacyVersion}</> : "No acceptance recorded"}</dd></div>
@@ -61,14 +66,17 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   if (isStaff) {
     const appointmentId = field("appointmentId");
     if (appointmentId) {
-      const detail = await staffRoleManagement.detail(userId, appointmentId);
+      const detail = await staffRoleManagement.detail(userId, appointmentId, field("historyAfter"));
       const fields = { realm, appointmentId, expected: detail.expected };
       const removable = detail.assigned.filter(r => r.key.startsWith("nicejobs-") && r.key !== "nicejobs-director");
-      return <section className="nj-workspace"><Link href={href(view,{})}>Staff appointments</Link><h1>{detail.displayName}</h1><p>Career Hub access · {detail.status}</p>
+      return <section className="nj-workspace"><AdminNavLink back href={href(view,{})}>Back to staff appointments</AdminNavLink><h1>{detail.displayName}</h1><p>Career Hub access · {detail.status}</p>
+        {realm === "jobs" && <AccountLifecyclePanel directory="staff" targetId={appointmentId} account={detail.account}
+          canManage history={detail.history} historyHref={historyAfter => href(view, { appointmentId, historyAfter })}/>}
         <h2>Assigned roles</h2><ul>{detail.assigned.map(r => <li key={r.id}>{r.name}</li>)}</ul>
+        {detail.account.status === "ACTIVE" && <>
         {detail.status === "ACTIVE" && detail.choices.length > 0 && <StaffAccessForm {...fields} operation="GRANT" label="Assign role" roles={detail.choices}/>}
         {detail.status === "ACTIVE" && removable.length > 0 && <StaffAccessForm {...fields} operation="REMOVE" label="Remove role" roles={removable}/>}
-        <StaffAccessForm {...fields} operation={detail.status === "ACTIVE" ? "SUSPEND" : "REACTIVATE"} label={detail.status === "ACTIVE" ? "Suspend access and revoke sessions" : "Reactivate access"}/>
+        <StaffAccessForm {...fields} operation={detail.status === "ACTIVE" ? "SUSPEND" : "REACTIVATE"} label={detail.status === "ACTIVE" ? "Suspend access and revoke sessions" : "Reactivate access"}/></>}
         <h2>Active sessions</h2>{detail.sessions.length ? <><ul>{detail.sessions.map((s,i) => <li key={i}>Signed in {s.createdAt.toISOString()} · Expires {s.expiresAt.toISOString()}</li>)}</ul><StaffAccessForm {...fields} operation="REVOKE" label="Revoke active sessions"/></> : <p>No active sessions.</p>}</section>;
     }
     const data = await service.staff(userId, { ...scope, search, after });
@@ -98,6 +106,8 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   }
   const data = await service.list(userId, { ...scope, search, after, setup });
   const columns = ["Name", "Participant ID", "Registration date (UTC)"];
+  const showAccountStatus = realm === "jobs" && data.canReadAccount;
+  if (showAccountStatus) columns.push("Account status");
   if (data.canReadSetup) columns.push("Profile setup");
   return <section className="nj-workspace nj-admin-directory"><h1>Registered participants</h1>
     {realm === "jobs" && <p>{setup ? "Participants who registered and still need to submit their About You profile." : "Find a participant to review their account, consent and onboarding progress."}</p>}
@@ -107,7 +117,10 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
     </AdminTabNav>}
     {searchForm}{data.records.length ? <DirectoryTable realm={realm} label={setup ? "Incomplete profiles" : "Registered participants"} className="nj-table" columns={columns}
       rows={data.records.map(row => {
-        const status = row.profileComplete === null ? [] : [row.profileComplete ? "Complete" : "Incomplete"];
+        const status = [
+          ...(showAccountStatus && row.status ? [accountStatusLabels[row.status]] : []),
+          ...(row.profileComplete === null ? [] : [row.profileComplete ? "Complete" : "Incomplete"]),
+        ];
         return { key: row.id, sortValues: [row.name, row.niceJobsId ?? "Pending", row.registeredAt, ...status], cells: [
           <Link key={row.id} href={href(view, { participantId: row.id, setup, search, cursor: after })}>{row.name}</Link>,
           row.niceJobsId ?? "Pending", day(row.registeredAt), ...status,

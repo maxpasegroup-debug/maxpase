@@ -1,7 +1,7 @@
 .panel {
   --report-blue: var(--nj-brand, var(--nj-primary,#465fff));
   position: relative; display: flex; flex-direction: column; align-self: start; min-width: 0;
-  border: 1px solid var(--nj-line); border-radius: var(--radius,14px); background: var(--nj-surface); color: var(--nj-ink);
+  border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: var(--radius,14px); background: var(--admin-glass-fill, var(--nj-surface)); color: var(--nj-ink);
   box-shadow: var(--panel-shadow); scroll-margin-top: 88px; container-type: inline-size;
 }
 .heading { padding: 22px clamp(17px,1.8vw,28px) 0; padding-inline-end: min(54%,25rem); min-height: 72px; }

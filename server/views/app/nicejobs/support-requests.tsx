@@ -34,6 +34,7 @@ export async function SupportRequests({
   const eventLabels: Record<string, string> = { request: "Request opened", reassign: "Reviewer changed", escalate: "Request escalated", resolve: "Request resolved" };
   return (
     <div className={styles.page}>
+      {staff && <header><h1>Participant support</h1></header>}
       {routing?.status === "AVAILABLE" && (
         <section className={styles.card}>
           <h2>Route new requests</h2>

@@ -1,3 +1,4 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { Link } from "@client/components/ui/navigation";
@@ -62,7 +63,7 @@ export async function PbaDemoAdmissions({ userId, listHref, before, manualEntry,
   return <section id="pba-demo" className={ui.card}>
     <h2>PBA demo applications</h2>
     <p>Use fictional details. A referred enrollment with verified payment earns a sample ₹1,000, due by the 10th of the next month. Duplicate enrollments and full refunds are excluded.</p>
-    <Link href={pbaDemoLink}>Open the student referral form</Link>
+    <AdminNavLink href={pbaDemoLink}>Open the student referral form</AdminNavLink>
     <Disclosure title="Enter student details manually" defaultOpen={manualEntry}>
       <ManualPbaForm key={savedName && typeof receipt === "string" ? receipt : "new"} method="admin" savedName={savedName}/>
     </Disclosure>

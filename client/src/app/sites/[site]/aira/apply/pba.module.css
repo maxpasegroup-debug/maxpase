@@ -25,3 +25,8 @@
   .programme span { font-size: .82rem; }
 }
 @media (max-width: 520px) { .contacts { grid-template-columns: 1fr; } }
+
+.form .adminSubmit { justify-self: start; min-height: 42px; padding-inline: 16px; border: 1px solid transparent; border-radius: 9px; background: var(--nj-button); color: var(--nj-button-ink); font-weight: 650; }
+.form .adminSubmit:is(:hover, [data-hover="true"]):enabled { background: var(--nj-button-hover); }
+.form .adminSubmit:is(:focus-visible, [data-focus-visible="true"]) { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
+.form .adminSubmit:disabled { opacity: .55; cursor: default; }

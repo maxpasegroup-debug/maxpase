@@ -1,9 +1,11 @@
+import { CalendarDays, ChevronDown, Clock3, Layers3, SlidersHorizontal } from "lucide-react";
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { Form } from "@client/components/ui/form";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { TextField } from "@client/components/ui/form-fields";
 import { Button, Checkbox } from "@client/components/ui/primitives";
-import { Link } from "@client/components/ui/navigation";
+import { Anchor } from "@client/components/ui/navigation";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities } from "@server/services/nicejobs/in-house-opportunity";
 import { adminReportCsv, comparableRows, dashboardReportRows, type AdminReportRow } from "@server/services/nicejobs/admin-report";
@@ -53,9 +55,21 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
     ...currentValues.map(r => ({ ...r, group: "Current comparison · " + r.group })),
     ...priorValues.map(r => ({ ...r, group: "Previous comparison · " + r.group })),
   ] : [])], period, data.opportunity);
-  return <section className={styles.page}>
+  const periodLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    .formatRange(new Date(period.from + "T00:00:00Z"), new Date(period.to + "T00:00:00Z"));
+  const opportunityLabel = launchOpportunities.find(o => o.code === data.opportunity)?.name ?? "All opportunities";
+  const registration = data.outcomes.registration;
+  const peak = Math.max(1, ...(registration?.buckets.map(bucket => bucket.count) ?? []));
+  return <section className={`${styles.page} ${styles.reports}`}>
     <header className={styles.heading}><div><h1>Analytics and reports</h1><p>{data.company} · {data.divisions.find(d => d.id === divisionId)?.name ?? "Authorized business areas"}</p></div>
       <div className={styles.actions}><StatementDownload filename={filename} rows={download} label="Export CSV"/><ReportPrint /></div></header>
+    <div className={styles.reportContext}>
+      <span><CalendarDays aria-hidden="true"/>{periodLabel} UTC</span>
+      <span><Layers3 aria-hidden="true"/>{opportunityLabel}</span>
+      <span><Clock3 aria-hidden="true"/>Updated <time dateTime={data.asOf.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(data.asOf)} UTC</time></span>
+    </div>
+    <details key={JSON.stringify([companyId, divisionId, selected, groupBy, data.opportunity, period.from, period.to, !!previous, period.error])} className={styles.filterPanel} open={period.error ? true : undefined}>
+      <summary><SlidersHorizontal size={17} aria-hidden="true"/><strong>Report filters</strong><span>{selected || "All reports"}{previous ? " · Comparing periods" : ""}</span><ChevronDown size={16} aria-hidden="true"/></summary>
     <Form method="get" action={base} className={styles.filters} aria-label="Report filters">
       <HiddenField name="view" value="admin-reports"/><HiddenField name="companyId" value={companyId}/>
       {divisionId && <HiddenField name="divisionId" value={divisionId}/>}
@@ -72,20 +86,30 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
       <TextField type="date" name="registrationFrom" label="Start date (UTC)" defaultValue={period.from} max={data.asOf.toISOString().slice(0, 10)} isRequired/>
       <TextField type="date" name="registrationTo" label="End date (UTC)" defaultValue={period.to} max={data.asOf.toISOString().slice(0, 10)} isRequired/>
       <div className={styles.filterFooter}><Checkbox className={styles.check} name="compare" value="1" defaultSelected={!!previous}>Compare previous period</Checkbox>
-      <div className={styles.actions}><Link href={niceJobsControlHref(base, "admin-reports", query)}>Reset</Link><Button color="primary" type="submit">Apply filters</Button></div></div>
-    </Form>
+      <div className={styles.actions}><Anchor href={niceJobsControlHref(base, "admin-reports", query)}>Reset</Anchor><Button color="primary" type="submit">Apply filters</Button></div></div>
+    </Form></details>
     {period.error && <p role="alert">{period.error} Showing the current month.</p>}
-    <p className={styles.context}>{period.from} – {period.to} UTC · {launchOpportunities.find(o => o.code === data.opportunity)?.name ?? "All opportunities"} · Updated {data.asOf.toISOString().replace("T", " ").slice(0, 19)} UTC</p>
+    {sections.size > 1 && groupBy === "group" && <nav className={styles.reportNav} data-admin-tabs="" aria-label="Jump to report">
+      {Array.from(sections.keys(), (name, index) => <Anchor key={name} href={"#report-section-" + index}>{name}</Anchor>)}
+    </nav>}
     {previous && <section className={styles.panel}><h2>Period comparison</h2>
       {comparisonKeys.length ? <div className={styles.scroll} role="region" aria-label="Comparison table" tabIndex={0}><table><thead><tr><th>Measure</th><th>Scope</th><th>{previous.from} – {previous.to}</th><th>{period.from} – {period.to}</th></tr></thead>
         <tbody>{comparisonKeys.map(key => { const row = currentByKey.get(key) ?? priorByKey.get(key)!;
           return <tr key={key}><th scope="row">{row.measure}</th><td>{row.opportunity}</td><td>{display(priorByKey.get(key))}</td><td>{display(currentByKey.get(key))}</td></tr>;
         })}</tbody></table></div> : <p>This report contains point-in-time measures.</p>}</section>}
     {!sections.size && <p role="status">No report data is available for this access scope.</p>}
-    {Array.from(sections, ([group, records]) => {
+    {Array.from(sections, ([group, records], index) => {
       const link = groupBy === "group" ? drilldowns[group] : undefined;
-      return <section key={group} className={styles.panel}><header><h2>{group}</h2>
-        {link && views.includes(link[0]) && <Link prefetch={false} href={niceJobsControlHref(base, link[0], query)}>{link[1]}</Link>}</header>
+      return <section key={group} id={"report-section-" + index} className={styles.panel}><header><h2>{group}</h2>
+        {link && views.includes(link[0]) && <AdminNavLink href={niceJobsControlHref(base, link[0], query)} prefetch={false}>{link[1]}</AdminNavLink>}</header>
+        {groupBy === "group" && group === "Registrations" && registration && <div className={styles.registrationSummary}>
+          <div><span>New registrations in period</span><strong>{registration.selectedCount.toLocaleString("en-GB")}</strong></div>
+          <div><span>Total registered participants</span><strong>{registration.total.toLocaleString("en-GB")}</strong></div>
+          {!!registration.buckets.length && <figure><figcaption>Registrations over time</figcaption>
+            <div className={styles.bars} aria-hidden="true">{registration.buckets.map(bucket => <i key={bucket.from}
+              title={bucket.from + " – " + bucket.to + " · " + bucket.count} style={{ height: (bucket.count / peak * 100) + "%" }}/>)}</div>
+          </figure>}
+        </div>}
         <div className={styles.scroll} role="region" aria-label={group + " table"} tabIndex={0}><table><thead><tr><th>Measure</th><th>Scope</th><th>Period (UTC)</th><th>Value</th></tr></thead><tbody>
           {records.map(r => <tr key={rowKey(r) + r.from + r.to}><th scope="row">{groupBy === "group" ? r.measure : r.group + " · " + r.measure}</th><td>{r.opportunity}</td><td>{displayPeriod(r)}</td><td>{display(r)}</td></tr>)}
         </tbody></table></div></section>;

@@ -44,7 +44,7 @@ export const niceJobsControlGroups = [
     entries: [
       ["job-setup", "Set up launch jobs", "nicejobs.job.read"],
       ["programme-management", "Journey and missions", "nicejobs.job.read", "nicejobs.onboarding.read"],
-      ["templates", "Job templates", "nicejobs.job.read"],
+      ["templates", "Job postings", "nicejobs.job.read"],
       ["drafts", "Draft opportunities", "nicejobs.job.read"],
       ["published", "Published opportunities", "nicejobs.job.read"],
     ],

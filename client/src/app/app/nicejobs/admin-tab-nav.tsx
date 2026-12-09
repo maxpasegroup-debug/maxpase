@@ -42,7 +42,7 @@ export function AdminTabNav({ children, className, ...props }: ComponentPropsWit
       line.getBoundingClientRect();
     }
     show(active);
-    const resize = new ResizeObserver(() => { if (previous.current) place(previous.current); });
+    const resize = new ResizeObserver(() => show(active));
     resize.observe(track);
     for (const link of track.querySelectorAll("a")) resize.observe(link);
     const choose = (event: MouseEvent) => {
@@ -58,7 +58,7 @@ export function AdminTabNav({ children, className, ...props }: ComponentPropsWit
     window.addEventListener("pageshow", restore);
     return () => { resize.disconnect(); track.removeEventListener("click", choose, true); window.removeEventListener("pageshow", restore); };
   }, [children]);
-  return <nav {...props} ref={nav} className={[styles.track, className].filter(Boolean).join(" ")}>
+  return <nav {...props} data-admin-tabs="" ref={nav} className={[styles.track, className].filter(Boolean).join(" ")}>
     {children}<span ref={marker} className={styles.marker} aria-hidden="true" hidden/>
   </nav>;
 }

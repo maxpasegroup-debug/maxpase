@@ -84,3 +84,7 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .restricted { max-width: 27ch; color: var(--nj-muted); }
 .restricted span { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--nj-ink); }
 .restricted small { display: block; font-size: .76rem; line-height: 1.4; }
+
+.postingActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.postingSelect { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--nj-ink); font-size: .875rem; font-weight: 500; }
+.postingSelect select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border, var(--nj-line)); border-radius: 9px; color: var(--nj-ink); background: var(--nj-surface); font: inherit; }

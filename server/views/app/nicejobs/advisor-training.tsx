@@ -1,3 +1,7 @@
+import { BookOpen, ClipboardCheck, Plus } from "lucide-react";
+import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
+import { AdminTrainingNavigation } from "./admin-section-navigation";
 import { randomUUID } from "node:crypto";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -24,25 +28,48 @@ function older(base: string, query: Query, view: string, cursor: string) {
   return base + "?" + params + "#advisor-lessons";
 }
 
-export async function AdvisorTrainingManagement({ userId, base, query }: Props) {
+export async function AdvisorTrainingManagement({ userId, base, query, adminViews = [] }: Props & { adminViews?: string[] }) {
   const page = await advisorTraining.management(userId, typeof query.divisionId === "string" ? query.divisionId : undefined,
     typeof query.lessonAfter === "string" ? query.lessonAfter : undefined);
-  return <section id="advisor-lessons" className={styles.section} aria-label="Academic Advisor training">
-    <header><h1>Training management</h1><p>Assign lessons and resources to Academic Advisors and review their practice responses.</p></header>
-    {!!page.areas.length && <Disclosure title="Create a lesson"><AdvisorLessonEditor base={base} areas={page.areas} initialId={randomUUID()}/></Disclosure>}
-    {page.canReview && <section className={styles.stack}><h3>Practice awaiting review</h3>
-      {!page.pending.length && <p>No practice responses are waiting for review.</p>}
-      {page.pending.map(row => <Disclosure key={row.id} title={row.lesson.title + " · " + (row.advisor.person?.displayName ?? "Advisor")}>
-        <div className={styles.stack}><strong>Practice task</strong><p className={styles.prose}>{row.lesson.instructions}</p>
-          <strong>Advisor response · Attempt {row.attempt}</strong><p className={styles.prose}>{row.response}</p><AdvisorReviewForm id={row.id}/></div>
-      </Disclosure>)}</section>}
-    <h3>Assigned lessons</h3>
-    {!page.lessons.length && <p>{query.lessonAfter ? "You’ve reached the end of the lesson list." : "Published lessons will appear here."}</p>}
-    {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + lesson.division.name}>
-      <div className={styles.stack}><LessonResources items={lesson.resources} id={lesson.id} base={base}/>
-        <h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></div>
-    </Disclosure>)}
-    {page.next && <Link href={older(base, query, "training-management", page.next)}>Older lessons</Link>}
+  const current = query.trainingTab === "create" && page.areas.length ? "create" :
+    query.trainingTab === "reviews" && page.canReview ? "reviews" : "lessons";
+  const href = (tab: string) => {
+    const params = new URLSearchParams({ view: "training-management", trainingTab: tab });
+    for (const key of ["companyId", "divisionId"]) if (typeof query[key] === "string") params.set(key, query[key]);
+    return base + "?" + params;
+  };
+  return <section id="advisor-lessons" className={styles.management} aria-label="Academic Advisor training">
+    <header className={styles.header}><div><h1>Training management</h1><p>Assign lessons to Academic Advisors and review their practice responses.</p></div>
+      {page.areas.length > 0 && current !== "create" && <Link href={href("create")} className={styles.create}><Plus size={17} aria-hidden="true"/>Create lesson</Link>}
+    </header>
+    <AdminTrainingNavigation base={base} query={query} adminViews={adminViews}/>
+    <section className={styles.panel}>
+      {current === "create" ? <>
+        <AdminNavLink back href={href("lessons")}>Back to assigned lessons</AdminNavLink><h2>Create a lesson</h2>
+        <AdvisorLessonEditor base={base} areas={page.areas} initialId={randomUUID()}/>
+      </> : <>
+        <AdminTabNav aria-label="Advisor lessons and reviews">
+          <Link href={href("lessons")} aria-current={current === "lessons" ? "page" : undefined}><BookOpen size={17} aria-hidden="true"/>Assigned lessons</Link>
+          {page.canReview && <Link href={href("reviews")} aria-current={current === "reviews" ? "page" : undefined}><ClipboardCheck size={17} aria-hidden="true"/>Practice reviews</Link>}
+        </AdminTabNav>
+        {current === "reviews" ? <>
+          {!page.pending.length && <div className={styles.empty}><ClipboardCheck aria-hidden="true"/><h2>No practice responses to review</h2><p>Submitted responses appear here for feedback.</p></div>}
+          {page.pending.map(row => <Disclosure key={row.id} title={row.lesson.title + " · " + (row.advisor.person?.displayName ?? "Advisor")}>
+            <div className={styles.stack}><strong>Practice task</strong><p className={styles.prose}>{row.lesson.instructions}</p>
+              <strong>Advisor response · Attempt {row.attempt}</strong><p className={styles.prose}>{row.response}</p><AdvisorReviewForm id={row.id}/></div>
+          </Disclosure>)}
+        </> : <>
+          {!page.lessons.length && <div className={styles.empty}><BookOpen aria-hidden="true"/><h2>{query.lessonAfter ? "End of assigned lessons" : "No assigned lessons yet"}</h2>
+            <p>{query.lessonAfter ? "Return to the latest lessons." : "Published lessons appear here with their resources and practice tasks."}</p></div>}
+          {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + lesson.division.name}>
+            <div className={styles.stack}><LessonResources items={lesson.resources} id={lesson.id} base={base}/>
+              <h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></div>
+          </Disclosure>)}
+          {query.lessonAfter && <AdminNavLink back href={href("lessons")}>Latest lessons</AdminNavLink>}
+          {page.next && <AdminNavLink href={older(base, query, "training-management", page.next)}>Older lessons</AdminNavLink>}
+        </>}
+      </>}
+    </section>
   </section>;
 }
 

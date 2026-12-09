@@ -1,6 +1,7 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { candidateDisclosure } from "@server/services/nicejobs/applications";
@@ -78,7 +79,7 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
     {label: "Last updated", date: job.updatedAt},
   ];
   return <div className={styles.page}>
-    <Anchor className={styles.back} href={backHref}><ArrowLeft size={15}/> Back to job templates</Anchor>
+    <AdminNavLink back href={backHref}>Back to job postings</AdminNavLink>
     <header className={styles.hero}>
       <div className={styles.identity}>
         <span className={styles.jobIcon}><BriefcaseBusiness size={28} strokeWidth={1.65} aria-hidden="true"/></span>

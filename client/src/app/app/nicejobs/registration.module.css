@@ -36,7 +36,7 @@
 .tabs a { min-height: 44px; padding: 6px 2px; color: var(--nj-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: .9rem; font-weight: 600; }
 .tabs a[aria-current], .tabs a:hover { color: var(--nj-primary); }
 .tabs a[aria-current] { border-color: var(--nj-primary); }
-.management > section { min-width: 0; padding: var(--panel-inset); background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: 12px; }
+.management > section { min-width: 0; padding: var(--panel-inset); background: var(--admin-glass-fill, var(--nj-surface)); border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: 12px; box-shadow: var(--admin-glass-shadow, none); }
 .management h2 { margin: 0 0 12px; font-size: 1.13rem; line-height: 1.4; font-weight: 660; }
 .management .queue { padding: 0; }
 .management .queue h2 { margin: 0; }
@@ -70,7 +70,7 @@
 .metricLinks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8.8rem),1fr)); gap: 9px; }
 .metricLinks a {
   display: grid; align-content: start; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0;
-  padding: 14px; border-radius: 10px; border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); text-decoration: none;
+  padding: 14px; border-radius: 10px; border: 1px solid var(--admin-glass-edge, var(--nj-line)); background: var(--admin-glass-fill, var(--nj-surface)); color: var(--nj-ink); text-decoration: none;
 }
 .metricLinks a > svg { color: var(--nj-primary); }
 .metricLinks a > span { color: var(--nj-muted); font-size: .82rem; font-weight: 550; line-height: 1.4; }

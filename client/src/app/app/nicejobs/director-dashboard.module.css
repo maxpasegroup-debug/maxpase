@@ -1,7 +1,7 @@
 .dashboard {
   --accent-soft: var(--nj-brand-soft);
   --radius: var(--admin-radius);
-  --panel-shadow: var(--nj-shadow);
+  --panel-shadow: var(--admin-glass-shadow, var(--nj-shadow));
   container-type: inline-size;
   --gutter: clamp(16px, 1.45vw, 24px);
   display: grid; gap: var(--gutter); min-width: 0;
@@ -25,9 +25,12 @@
 .actionsMenu nav { display: grid; width: 100%; }
 .actionsMenu a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 7px; color: var(--nj-ink); font-size: .875rem; text-decoration: none; }
 .actionsMenu a:is(:hover,:focus-visible) { background: var(--nj-tint); color: var(--nj-primary); }
+.panel,.calendar,.barPanel,.gaugePanel,.assistance,.calendarDisclosure,.featuredMetrics .metric {
+  border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: var(--radius);
+  background: var(--admin-glass-fill, var(--nj-surface)); box-shadow: var(--panel-shadow);
+}
 .panel,.calendar,.barPanel,.gaugePanel {
-  box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--nj-line); border-radius: var(--radius);
-  background: var(--nj-surface); color: var(--nj-ink); scroll-margin-top: 88px; box-shadow: var(--panel-shadow);
+  box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; color: var(--nj-ink); scroll-margin-top: 88px;
 }
 .overviewGrid,.snapshotRow { display: grid; min-width: 0; gap: var(--gutter); }
 .overviewGrid[data-paired="true"],.snapshotRow[data-paired="true"] { grid-template-columns: minmax(0,1.55fr) minmax(260px,1fr); }
@@ -193,7 +196,7 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .taskEmpty > span { width: 42px; height: 42px; border-radius: 50%; margin-bottom: 5px; }
 .taskEmpty strong,.assistance strong { color: var(--nj-ink); }
 .taskEmpty p,.empty { margin: 0; }
-.assistance { gap: 12px; padding: 15px 18px; color: var(--nj-muted); background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--radius); flex-wrap: wrap; }
+.assistance { gap: 12px; padding: 15px 18px; color: var(--nj-muted); flex-wrap: wrap; }
 .assistance > svg { color: var(--nj-primary); }
 .assistance strong { font-size: .9rem; }
 .assistance p { margin: 3px 0 0; font-size: .82rem; }
@@ -250,10 +253,11 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 }
 .featuredMetrics .metric {
   position: relative; display: grid; align-content: start; gap: 10px; padding: clamp(14px,1.5vw,22px);
-  border: 1px solid var(--nj-line); border-radius: var(--radius); background: var(--nj-surface); box-shadow: var(--panel-shadow);
+  -webkit-backdrop-filter: var(--admin-frost, none);
+  backdrop-filter: var(--admin-frost, none);
 }
 .featuredMetrics .metric:first-child {
-  background: var(--primary); border-color: var(--primary); color: var(--nj-button-ink);
+  background: var(--admin-featured-fill, var(--primary)); border-color: var(--primary); color: var(--nj-button-ink);
   --nj-muted: var(--nj-button-ink);
 }
 .featuredMetrics .metric:first-child .metricIcon { background: rgb(255 255 255 / 16%); color: var(--nj-button-ink); }
@@ -303,7 +307,7 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .analyticsDisclosure > summary svg:first-child { color: var(--nj-primary); }
 .analyticsDisclosure > summary svg:last-child, .calendarDisclosure > summary svg:last-child { margin-inline-start: auto; }
 .analyticsBody { display: grid; gap: var(--gutter); padding: 4px 0 18px; }
-.calendarDisclosure { padding: 4px 16px; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--radius); }
+.calendarDisclosure { padding: 4px 16px; }
 .calendarDisclosure .calendar { max-width: 32rem; margin: 8px auto 16px; }
 @container (max-width: 760px) {
   .workboard[data-paired="true"] { grid-template-columns: minmax(0,1fr); }

@@ -15,6 +15,10 @@ export function NativeCheckbox(props: Omit<ComponentProps<"input">, "type">) {
   return <input {...props} type="checkbox" />;
 }
 
+export function NativeSelect(props: ComponentProps<"select">) {
+  return <select {...props} />;
+}
+
 export function TextField({ value, defaultValue, ...props }: FieldProps) {
   return <Input errorMessage={fieldError} variant="bordered" labelPlacement="outside-top" classNames={slots} {...props}
     value={value == null ? undefined : String(value)} defaultValue={defaultValue == null ? undefined : String(defaultValue)} />;

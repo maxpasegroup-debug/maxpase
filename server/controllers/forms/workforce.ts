@@ -10,7 +10,7 @@ import { niceJobsService as service } from "@server/services/nicejobs/service";
 import { referralService } from "@server/services/nicejobs/referrals";
 import { niceJobsSourceService } from "@server/services/nicejobs/source-events";
 import { participantManagement } from "@server/services/nicejobs/participant-management";
-export type JobActionState = { success?: string; error?: string; createdVersionId?: string; businessArea?: { id: string; name: string } };
+export type JobActionState = { success?: string; error?: string; createdVersionId?: string; postingStatus?: "drafts" | "published"; businessArea?: { id: string; name: string } };
 export async function niceJobsAction(_state: JobActionState, form: FormData): Promise<JobActionState> {
   const userId = await requireWorkforceFormActor(form);
   try {
@@ -24,6 +24,14 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         return { businessArea };
       }
       case "invite-appointed-director": await participantManagement.invite(userId, id); return { success: "Activation email sent to the appointed Director." };
+      case "admin-posting": {
+        if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
+        const terms = Object.fromEntries(["location", "workArrangement", "eligibility", "compensation", "incentives"].map(key => [key, form.get(key)]));
+        const result = await service.savePosting(userId, { intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
+          revision, title: version.title, description: version.description ?? "", engagement: version.engagement, divisionId: form.get("divisionId"), terms });
+        for (const path of ["/sites/jobs/admin", "/admin", "/sites/jobs/opportunities", "/opportunities", "/sites/jobs/gateway"]) revalidatePath(path);
+        return { createdVersionId: result.id, postingStatus: result.published ? "published" : "drafts", success: result.published ? "Job published" : "Draft saved" };
+      }
       case "create": {
         const draft = await service.create(userId, { ...version, code: form.get("code"), visibility: form.get("visibility") });
         createdVersionId = draft.id;
@@ -40,7 +48,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         createdVersionId = draft.id;
         break;
       }
-      case "job-state": await service.changeJob(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
+      case "job-state": await service.changeJob(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }, form.get("realm") === "jobs" && await requestJobsWorkspace() === "admin"); break;
       case "job-visibility": await service.visibility(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "seed": await service.seedKnown(userId); break;
       case "seed-opportunities": await service.seedInitialOpportunities(userId); break;

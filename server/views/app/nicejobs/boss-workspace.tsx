@@ -58,7 +58,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const scopedQuery = { ...query, companyId: nav.companyId };
     const href = (destination: string) => niceJobsControlHref(base, destination, scopedQuery);
     const assistance = ["office-admin", "workforce-command", "boss-system","training-management"].includes(view) ? await niceJobsControlPanel.assistance(userId, scope,view==="training-management") : null;
-    const props = { userId, realm, base, query: { ...scopedQuery, view, control: "boss", ...(view === "content-management" && nav.divisionId ? { organizationId: nav.divisionId } : {}) } };
+    const props = { userId, realm, base, adminViews: realm === "jobs" ? nav.groups.flatMap(group => group.entries.map(entry => entry.view)) : undefined, query: { ...scopedQuery, view, control: "boss", ...(view === "content-management" && nav.divisionId ? { organizationId: nav.divisionId } : {}) } };
     const introMedia = view === "intro-video" ? await niceJobsIntroMedia.listForBoss(userId) : null;
     const allowedHref = (destination: string) => nav.groups.some(g => g.entries.some(e => e.view === destination)) ? href(destination) : undefined;
     const isDirectorOverview = view === "office-admin" && realm === "jobs";
@@ -105,7 +105,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(view) ? <FinanceWorkspace {...props} /> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
     const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>
       {content}
-      {assistance && !(realm === "jobs" && view === "office-admin") && (assistance.state === "AVAILABLE" ? <BossSia realm={realm} base={base} companyId={nav.companyId} divisionId={nav.divisionId} requestKey={randomUUID()} training={view==="training-management"} /> : <p>TARA preparation: {assistance.state.replaceAll("_", " ").toLowerCase()}. Existing human workflows remain available.</p>)}
+      {assistance && !(realm === "jobs" && (view === "office-admin" || view === "training-management" && assistance.state !== "AVAILABLE")) && (assistance.state === "AVAILABLE" ? <BossSia realm={realm} base={base} companyId={nav.companyId} divisionId={nav.divisionId} requestKey={randomUUID()} training={view==="training-management"} /> : <p>TARA preparation: {assistance.state.replaceAll("_", " ").toLowerCase()}. Existing human workflows remain available.</p>)}
     </div>;
     if (realm === "jobs") {
       const title = current.entries.find(entry => entry.view === view)?.label ?? current.label;

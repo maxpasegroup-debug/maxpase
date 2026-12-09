@@ -1,3 +1,4 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { Button, Checkbox } from "@client/components/ui/primitives";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { Link } from "@client/components/ui/navigation";
@@ -42,7 +43,7 @@ export async function MonthlyActivityPlansWorkspace({ userId, base, realm, query
     <ChoiceField label="Frequency" name="frequency" defaultValue={row?.frequency ?? "DAILY"} options={[{value:"DAILY",label:"Daily"},{value:"WEEKLY",label:"Weekly"}]}/>
     <ChoiceField label="Weekly activity day" name="weekday" defaultValue={String(row?.weekday ?? 1)} options={["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].map((name,index) => ({value:String(index),label:name}))}/>
     <Checkbox name="evidenceRequired" value="on" defaultSelected={row?.evidenceRequired}>Require completion evidence</Checkbox></>;
-  return <section className="nj-workspace"><Link href={href({ month })}>All participants</Link><h1>{data.assignment.name} · Monthly activity plan</h1><p>{data.assignment.title}</p>
+  return <section className="nj-workspace"><AdminNavLink back href={href({ month })}>Back to monthly activity plans</AdminNavLink><h1>{data.assignment.name} · Monthly activity plan</h1><p>{data.assignment.title}</p>
     <Form method="get" action={base} className="nj-filters">{formScope}<HiddenField name="assignmentId" value={assignmentId}/><TextField label={"Calendar month (" + data.timezone + ")"} type="month" name="month" isRequired defaultValue={month}/><Button type="submit" color="primary">Open month</Button></Form>
     <h2>{month} · {data.status ? data.status.toLowerCase() : "Preview"}</h2>
     {!data.status && <Form method="get" action={base}>{formScope}<HiddenField name="assignmentId" value={assignmentId}/><HiddenField name="month" value={month}/>

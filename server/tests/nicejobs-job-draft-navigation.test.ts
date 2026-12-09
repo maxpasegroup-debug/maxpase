@@ -33,3 +33,13 @@ it("keeps the form open on a validation error or when the caller stays in its wo
   await niceJobsAction({}, form);
   expect(fakes.redirect).not.toHaveBeenCalled();
 });
+
+it.each(["drafts", "published"])("opens the admin %s list after saving the one-page form", async status => {
+  const form = new FormData();
+  form.set("operation", "admin-posting");
+  form.set("realm", "jobs");
+  fakes.portal.mockResolvedValue({ paths: { admin: "/sites/jobs/admin" } });
+  fakes.submit.mockResolvedValue({ postingStatus: status, createdVersionId: "version-1" });
+  await niceJobsAction({}, form);
+  expect(fakes.redirect).toHaveBeenCalledWith("/sites/jobs/admin?view=" + status + "&savedJob=version-1");
+});

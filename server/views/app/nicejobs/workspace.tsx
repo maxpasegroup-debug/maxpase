@@ -1,3 +1,8 @@
+import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
+import { randomUUID } from "node:crypto";
+import { canUsePostingEditor } from "@server/services/nicejobs/admin-posting";
+import { storedConfiguration } from "@server/services/nicejobs/programme-checklist";
+import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
 import { Archive, CirclePause, Send } from "lucide-react";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
@@ -49,11 +54,22 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     if (!value("view") && !value("versionId") && !options.readJobs && trainingNavigation.reviews) return <OnboardingWorkspace userId={userId} realm={realm} base={base} query={{ ...query, view: "my-reviews" }} />;
     const filters = { ...(value("companyId") ? { companyId: value("companyId") } : {}), ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), ...(value("jobId") ? { jobId: value("jobId") } : {}), search: value("search") ?? "", ...(value("cursor") ? { after: value("cursor") } : {}), ...(mode === "workforce" ? { ...(value("assignmentStatus") ? { assignmentStatus: value("assignmentStatus") } : {}), ...(value("lifecycle") ? { lifecycle: value("lifecycle") } : {}) } : { ...(mode === "published" ? { status: "PUBLISHED" } : mode === "drafts" ? { status: "DRAFT" } : value("status") ? { status: value("status") } : {}) }) };
     const href = (changes: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const key of ["view", "companyId", "divisionId", "jobId", "search", "status", "assignmentStatus", "lifecycle", ...workspaceReturnKeys]) if (value(key)) p.set(key, value(key)!); for (const [k, v] of Object.entries(changes)) { if (v) p.set(k, v); else p.delete(k); } return `${base}?${p}`; };
-    const composing = adminJobs && value("compose") === "new" && options.canCreate && !value("versionId");
+    const composing = adminJobs && value("compose") === "new" && options.divisions.some(d => options.createIds.includes(d.id)) && !value("versionId");
     const jobs = options.readJobs && !(adminJobs && (value("versionId") || composing)) ? await service.jobs(userId, mode === "workforce" ? { ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), status: "PUBLISHED" } : filters, adminJobs ? "desc" : "asc") : null;
     const workers = mode === "workforce" ? await service.workforce(userId, filters) : null;
     const detail = value("versionId") ? await service.detail(userId, value("versionId")!) : null;
     const v = detail?.version;
+    if (adminJobs && v && v.status === "DRAFT" && !v.publishedAt && v.template.status !== "ARCHIVED" && canUsePostingEditor(v) &&
+        options.postingEditIds.includes(v.areas[0].divisionId) && (v.configuration || detail?.capabilities.edit)) {
+      const terms = storedConfiguration(v.configuration)?.posting;
+      return <div className={templateStyles.workspace}>
+        <header className={templateStyles.detailHeader}><AdminNavLink back href={href({})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
+        <AdminJobPosting key={v.id} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
+          divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
+          publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
+          initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
+      </div>;
+    }
     const requestedSection = value("section") ?? (value("managerSearch") ? "setup" : "overview");
     const section = requestedSection === "publication" || requestedSection === "setup" ? requestedSection : "overview";
     const canEditDraft = Boolean(v && detail?.capabilities.edit && !v.publishedAt && v.status === "DRAFT" && (!adminJobs || v.template.status !== "ARCHIVED"));
@@ -63,11 +79,12 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const selectedDivision = value("divisionId");
     const people = mode === "workforce" && selectedDivision && options.assignIds.includes(selectedDivision) ? await service.people(userId, selectedDivision, value("personSearch") ?? "", value("peopleCursor")) : null;
     if (adminJobs && !detail) return <JobTemplateLibrary mode={mode} jobs={jobs} options={options} query={query} href={href} base={base} compose={composing}/>;
+    const directPublish = adminJobs && detail?.capabilities.publish && v?.engagement !== "INDEPENDENT_PARTNER";
     const publicationActions = !v || !detail || v.template.status === "ARCHIVED" ? [] : [
-      ...(!v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit && (!detail.setup.required || detail.setup.ready) ? [["PENDING_VERIFICATION", "Ready for review", v.revision]] : []),
+      ...(!directPublish && !v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit && (!detail.setup.required || detail.setup.ready) ? [["PENDING_VERIFICATION", "Ready for review", v.revision]] : []),
       ...(!v.publishedAt && ["REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(v.status) && detail.capabilities.edit ? [["DRAFT", "Return to draft", v.revision]] : []),
-      ...(!v.publishedAt && ["DRAFT", "REVIEW", "PENDING_VERIFICATION"].includes(v.status) && detail.capabilities.publish && (!detail.setup.required || detail.capabilities.programmeApproval && ["REVIEW", "PENDING_VERIFICATION"].includes(v.status)) && (v.template.visibility !== "PUBLIC" && !candidateDisclosure(v.configuration) || !detail.publicationIssues.length) ? [["APPROVED", "Approve for publication", v.revision]] : []),
-      ...((!v.publishedAt && v.status === "APPROVED" || v.template.status === "PAUSED" && (!detail.setup.required || v.template.publishedVersionId === v.id)) && detail.capabilities.publish && (!detail.setup.required || detail.setup.ready) && (v.template.visibility !== "PUBLIC" || !detail.publicationIssues.length) ? [["PUBLISHED", "Publish", v.publishedAt ? v.template.revision : v.revision]] : []),
+      ...(!directPublish && !v.publishedAt && ["DRAFT", "REVIEW", "PENDING_VERIFICATION"].includes(v.status) && detail.capabilities.publish && (!detail.setup.required || detail.capabilities.programmeApproval && ["REVIEW", "PENDING_VERIFICATION"].includes(v.status)) && (v.template.visibility !== "PUBLIC" && !candidateDisclosure(v.configuration) || !detail.publicationIssues.length) ? [["APPROVED", "Approve for publication", v.revision]] : []),
+      ...((!v.publishedAt && (v.status === "APPROVED" || directPublish && ["DRAFT", "REVIEW", "PENDING_VERIFICATION"].includes(v.status)) || v.template.status === "PAUSED" && (!detail.setup.required || v.template.publishedVersionId === v.id)) && detail.capabilities.publish && (!detail.setup.required || detail.setup.ready) && (v.template.visibility !== "PUBLIC" || !detail.publicationIssues.length) ? [["PUBLISHED", "Publish", v.publishedAt ? v.template.revision : v.revision]] : []),
       ...(v.publishedAt && v.template.status === "PUBLISHED" && detail.capabilities.pause ? [["PAUSED", "Pause", v.template.revision]] : []),
       ...(detail.capabilities.archive ? [["ARCHIVED", "Archive", v.template.revision]] : [])
     ];
@@ -103,7 +120,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
           {canCreateVersion && <JobForm realm={realm} operation="version" id={v.id} revision={v.template.revision} label="Create new version" />}
           {publicationActions.map(([to, label, revision]) => {
             const actionLabel = adminJobs && to === "ARCHIVED" ? "Archive job" : adminJobs && to === "PAUSED" ? "Pause published job" :
-              adminJobs && to === "PUBLISHED" && v.publishedAt ? "Resume publication" : String(label);
+              adminJobs && to === "PUBLISHED" ? (v.publishedAt ? "Resume publication" : "Publish job") : String(label);
             const form = <JobForm key={String(to)} realm={realm} operation="job-state" id={v.id} revision={Number(revision)} label={actionLabel} confirm><HiddenField name="to" value={String(to)} /><TextField name="reason" isRequired maxLength={1000} label="Reason" /></JobForm>;
             const Icon = to === "ARCHIVED" ? Archive : to === "PAUSED" ? CirclePause : Send;
             return adminJobs ? <Disclosure key={String(to)} title={actionLabel} icon={<Icon size={17} aria-hidden="true"/>}>{to === "ARCHIVED" && <p>Archiving closes the job across all versions.</p>}{form}</Disclosure> : form;

@@ -50,7 +50,7 @@ it("requires the correct PIN, rate limits the attempt, and rechecks the local po
     jobsPhone: "+12025550147", jobsPinHash: await hashJobsPin(login.pin), personId: "person",
     person: { status: "ACTIVE", metadata } };
   const session = { id: "local-session", userId: user.id, user };
-  const rows = { user: { findUnique: vi.fn().mockResolvedValue(user) }, auditEvent: { create: vi.fn() },
+  const rows = { $queryRaw: vi.fn(), user: { findUnique: vi.fn().mockResolvedValue(user) }, auditEvent: { create: vi.fn() },
     session: { create: vi.fn().mockResolvedValue(session), findFirst: vi.fn().mockResolvedValue(session) } };
   const dailyKey = securityKey("nicejobs:pin:account:day", user.jobsPhone);
   let dailyAttempts = 0;

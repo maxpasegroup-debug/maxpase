@@ -1,3 +1,4 @@
+import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./admin-posting";
 import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
@@ -62,8 +63,8 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
     if (rows.length !== ids.length) throw new AccessError("Invalid business area");
     for (const id of ids) await b.ctx.requireAccess(key, { organizationId: id });
   }
-  async function person(db: DB, b: Boundary, personId: string, divisionId: string) {
-    await b.ctx.requireAccess("person.read", { organizationId: divisionId });
+  async function person(db: DB, b: Boundary, personId: string, divisionId: string, allowSelf = false) {
+    if (!allowSelf || personId !== b.ctx.user?.personId) await b.ctx.requireAccess("person.read", { organizationId: divisionId });
     const path = ancestry(b.ctx.nodes, divisionId).map(n => n.id);
     const row = await db.person.findFirst({ where: { id: personId, status: "ACTIVE", memberships: { some: { ...activeMembershipWhere(), projectId: null, OR: [{ organizationId: divisionId }, { organizationId: { in: path }, scope: "DESCENDANTS" }] } } }, select: { id: true } });
     if (!row) throw new AccessError("Person must have active membership in the business area");
@@ -99,7 +100,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       }
     }
   }
-  async function opportunityReferences(db: DB, b: Boundary, profile: OpportunityConfiguration | null, divisionIds: string[]) {
+  async function opportunityReferences(db: DB, b: Boundary, profile: OpportunityConfiguration | null, divisionIds: string[], allowSelfManager = false) {
     if (!profile) return;
     if (profile.legalEmployer.organizationId && profile.legalEmployer.organizationId !== b.company.id) throw new input.NiceJobsError("External employer recruitment authority is not configured. Keep the supplied employer label pending verification.");
     if (profile.legalEmployer.organizationId) {
@@ -114,7 +115,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const program = await db.program.findFirst({ where: { id: profile.programme.id, companyOrganizationId: b.company.id }, select: { id: true } });
       if (!program) throw new input.NiceJobsError("Programme must belong to this company");
     }
-    if (profile.reportingManager.personId) for (const divisionId of divisionIds) await person(db, b, profile.reportingManager.personId, divisionId);
+    if (profile.reportingManager.personId) for (const divisionId of divisionIds) await person(db, b, profile.reportingManager.personId, divisionId, allowSelfManager);
   }
   async function create(userId: string, raw: unknown) {
     const data = input.createInput.parse(raw);
@@ -152,6 +153,67 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       await db.niceJobsVersionArea.createMany({ data: data.divisionIds.map(divisionId => ({ versionId: id, divisionId })) });
       await audit(db, b, "job.modified", "NiceJobsVersion", id, b.company.id, { fromRevision: revision, toRevision: revision + 1 });
       return db.niceJobsVersion.findUniqueOrThrow({ where: { id } });
+    });
+  }
+  async function savePosting(userId: string, raw: unknown) {
+    const data = adminPostingInput.parse(raw);
+    return client.$transaction(async db => {
+      const b = await boundary(db, userId);
+      const key = data.id ? "nicejobs.job.edit" : "nicejobs.job.create";
+      await areas(db, b, [data.divisionId], key);
+      const prior = data.id ? await getVersion(db, b, data.id, key) : null;
+      if (prior && (!canUsePostingEditor(prior) || prior.status !== "DRAFT" || prior.publishedAt || prior.template.status === "ARCHIVED"))
+        throw new input.NiceJobsError("This job is no longer an editable posting draft.");
+      if (prior && !prior.configuration) {
+        await b.ctx.requireAccess(key, { organizationId: b.company.id });
+        if (data.intent === "publish") await b.ctx.requireAccess("nicejobs.job.publish", { organizationId: b.company.id });
+      }
+      const listing = submittedJobListing({ title: data.title, description: data.description || null }, prior ?? undefined);
+      const previous = storedConfiguration(prior?.configuration ?? null)?.posting;
+      for (const field of ["compensation", "incentives", "location", "eligibility"] as const) {
+        if (previous?.[field] !== data.terms[field]) data.terms[field] = sanitizePlainText(data.terms[field]);
+      }
+      let opportunity: OpportunityConfiguration | undefined;
+      if (data.intent === "publish") {
+        await areas(db, b, [data.divisionId, ...(prior && prior.areas[0].divisionId !== data.divisionId ? [prior.areas[0].divisionId] : [])], "nicejobs.job.publish");
+        const required = [
+          ["job description", listing.description], ["job type", data.engagement !== "NOT_CONFIRMED"],
+          ["work arrangement", data.terms.workArrangement !== "PENDING"], ["location", data.terms.location],
+          ["pay", data.terms.compensation], ["qualifications", data.terms.eligibility],
+        ] as const;
+        const missing = required.filter(([, value]) => !value).map(([label]) => label);
+        if (missing.length) throw new input.NiceJobsError("To publish, enter " + new Intl.ListFormat("en").format(missing) + ".");
+        const employer = await db.companyProfile.findUniqueOrThrow({ where: { organizationId: b.company.id }, select: { legalName: true } });
+        const division = await db.organization.findUniqueOrThrow({ where: { id: data.divisionId }, select: { name: true } });
+        if (!employer.legalName) throw new input.NiceJobsError("Add the legal employer name in the company profile before publishing.");
+        const manager = await db.person.findUniqueOrThrow({ where: { id: b.ctx.user!.personId! }, select: { id: true, displayName: true } });
+        opportunity = postingDisclosure(data, { id: b.company.id, legalName: employer.legalName }, division.name, manager);
+      }
+      const changes = { ...listing, engagement: data.engagement, configuration: JSON.stringify({ schemaVersion: 1, posting: data.terms, opportunity }) };
+      let version;
+      if (prior) {
+        const locked = await db.niceJobsTemplate.updateMany({ where: { id: prior.templateId, revision: prior.template.revision, status: { not: "ARCHIVED" } },
+          data: { revision: { increment: 1 }, ...(opportunity && { visibility: "PUBLIC" }) } });
+        if (!locked.count) throw new input.NiceJobsError("This draft changed. Reopen it before saving.");
+        const changed = await db.niceJobsVersion.updateMany({ where: { id: prior.id, revision: data.revision, status: "DRAFT", publishedAt: null },
+          data: { ...changes, revision: { increment: 1 } } });
+        if (!changed.count) throw new input.NiceJobsError("This draft changed. Reopen it before saving.");
+        if (prior.areas[0].divisionId !== data.divisionId) {
+          await db.niceJobsVersionArea.deleteMany({ where: { versionId: prior.id } });
+          await db.niceJobsVersionArea.create({ data: { versionId: prior.id, divisionId: data.divisionId } });
+        }
+        version = { id: prior.id, revision: data.revision + 1 };
+        await audit(db, b, "job.modified", "NiceJobsVersion", version.id, data.divisionId, { fromRevision: data.revision, toRevision: version.revision });
+      } else {
+        const code = "POST-" + data.postingKey.replaceAll("-", "").slice(0, 16).toUpperCase();
+        const template = await db.niceJobsTemplate.createMany({ data: { id: data.postingKey, companyId: b.company.id, productId: b.product.id, code, visibility: "PUBLIC" }, skipDuplicates: true });
+        if (!template.count) throw new input.NiceJobsError("This posting form was already saved. Open the job in Job postings.");
+        version = await db.niceJobsVersion.create({ data: { templateId: data.postingKey, number: 1, ...changes, areas: { create: { divisionId: data.divisionId } } } });
+        await audit(db, b, "job.created", "NiceJobsTemplate", data.postingKey, data.divisionId, { versionId: version.id, number: 1, status: "DRAFT" });
+        await audit(db, b, "version.created", "NiceJobsVersion", version.id, data.divisionId, { number: 1 });
+      }
+      if (opportunity) await applyJobChange(db, b, { ...version, to: "PUBLISHED", reason: "Published from the admin posting form" }, true);
+      return { id: version.id, published: !!opportunity };
     });
   }
   async function copyVersionToDraft(db: DB, b: Boundary, v: Awaited<ReturnType<typeof getVersion>>, number: number) {
@@ -192,60 +254,67 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return draft;
     });
   }
-  async function changeJob(userId: string, raw: unknown) {
-    const c = input.changeInput.parse(raw);
-    return client.$transaction(async db => {
-      const b = await boundary(db, userId);
-      const key = "nicejobs.job." + ({ REVIEW: "edit", PENDING_VERIFICATION: "edit", APPROVED: "publish", DRAFT: "edit", PUBLISHED: "publish", PAUSED: "pause", ARCHIVED: "archive" }[c.to] ?? "invalid");
-      const v = await getVersion(db, b, c.id, key), t = v.template;
-      await b.ctx.requireAccess(key, { organizationId: b.company.id });
-      if (t.status === "ARCHIVED") throw new input.NiceJobsError("Archived jobs are read-only");
-      const setup = await programmeChecklist(db, b.company.id, v);
-      if (setup.required) {
-        if (["REVIEW", "PENDING_VERIFICATION", "APPROVED", "PUBLISHED"].includes(c.to) && !setup.ready) throw new input.NiceJobsError(setup.issues.join(" "));
-        if (!v.publishedAt && (c.to === "APPROVED" && !["REVIEW", "PENDING_VERIFICATION"].includes(v.status) || c.to === "PUBLISHED" && v.status !== "APPROVED")) throw new input.NiceJobsError("Submit the complete draft for review, then approve it before publication");
-        if (c.to === "PUBLISHED" && v.publishedAt && t.publishedVersionId !== v.id) throw new input.NiceJobsError("Only the current published version can be resumed");
-        if (c.to === "APPROVED") {
-          const configured = input.configuration.parse(JSON.parse(v.configuration!));
-          if (configured.programmeSetup?.publicationReviewerUserId !== userId) throw new AccessError("Approval is assigned to a different authorized publication reviewer");
-        }
+  async function changeJob(userId: string, raw: unknown, adminWorkspace = false) {
+    const command = input.changeInput.parse(raw);
+    return client.$transaction(async db => applyJobChange(db, await boundary(db, userId), command, adminWorkspace));
+  }
+  async function applyJobChange(db: DB, b: Boundary, c: ReturnType<typeof input.changeInput.parse>, adminWorkspace: boolean) {
+    const userId = b.ctx.user!.id;
+    const key = "nicejobs.job." + ({ REVIEW: "edit", PENDING_VERIFICATION: "edit", APPROVED: "publish", DRAFT: "edit", PUBLISHED: "publish", PAUSED: "pause", ARCHIVED: "archive" }[c.to] ?? "invalid");
+    const v = await getVersion(db, b, c.id, key), t = v.template;
+    const scopedPosting = adminWorkspace && canUsePostingEditor(v) && !!storedConfiguration(v.configuration)?.posting;
+    if (scopedPosting && ["PAUSED", "ARCHIVED"].includes(c.to) && await db.niceJobsVersionArea.count({
+      where: { version: { templateId: t.id }, divisionId: { notIn: b.ctx.organizationIds(key) } },
+    })) throw new AccessError("Access denied");
+    if (!scopedPosting) await b.ctx.requireAccess(key, { organizationId: b.company.id });
+    const directPublish = adminWorkspace && v.engagement !== "INDEPENDENT_PARTNER";
+    if (t.status === "ARCHIVED") throw new input.NiceJobsError("Archived jobs are read-only");
+    const setup = await programmeChecklist(db, b.company.id, v);
+    if (setup.required) {
+      if (["REVIEW", "PENDING_VERIFICATION", "APPROVED", "PUBLISHED"].includes(c.to) && !setup.ready) throw new input.NiceJobsError(setup.issues.join(" "));
+      if (!v.publishedAt && (c.to === "APPROVED" && !["REVIEW", "PENDING_VERIFICATION"].includes(v.status) || c.to === "PUBLISHED" && !directPublish && v.status !== "APPROVED")) throw new input.NiceJobsError("Submit the complete draft for review, then approve it before publication");
+      if (c.to === "PUBLISHED" && v.publishedAt && t.publishedVersionId !== v.id) throw new input.NiceJobsError("Only the current published version can be resumed");
+      if (c.to === "APPROVED") {
+        const configured = input.configuration.parse(JSON.parse(v.configuration!));
+        if (configured.programmeSetup?.publicationReviewerUserId !== userId) throw new AccessError("Approval is assigned to a different authorized publication reviewer");
       }
-      if (c.to === "PUBLISHED" && t.visibility === "PUBLIC" && !v.publishedAt && v.status !== "APPROVED") {
-        throw new input.NiceJobsError("Approve this version before publishing it publicly.");
-      }
-      if (v.engagement === "INDEPENDENT_PARTNER" && !v.publishedAt && c.to === "PUBLISHED") {
-        const latest = v.status === "APPROVED" ? await db.operationalEvent.findFirst({
-          where: { entityType: "NiceJobsVersion", entityId: v.id, eventType: { startsWith: "nicejobs.job." },
-            status: "SUCCEEDED", organizationId: b.company.id, audit: { result: "SUCCESS" } },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          select: { eventType: true, createdAt: true, metadata: true, audit: { select: { actorPersonId: true, actorUserId: true } } },
-        }) : null;
-        if (!currentPartnerApproval(latest, v, userId, b.ctx.user?.personId ?? null)) throw new input.NiceJobsError("A separate authorized human must approve the current partner agreement revision before publication");
-      }
-      if (["APPROVED", "PUBLISHED"].includes(c.to) && (t.visibility === "PUBLIC" || opportunityProfile(v.configuration))) {
-        const configured = v.configuration ? JSON.parse(v.configuration) : null;
-        if (configured?.preOfferRequired && !configured.preOffer) throw new input.NiceJobsError("Configure role video, comprehension check and versioned policies before publication");
-        const profile = opportunityProfile(v.configuration), issues = publicationIssues(profile, v.description, v.engagement);
-        if (profile?.programme || v.engagement === "INDEPENDENT_PARTNER") issues.push(...await partnerProgrammeIssues(db, b.company.id, profile));
-        if (issues.length) throw new input.NiceJobsError(issues.join(" "));
-        await opportunityReferences(db, b, profile, v.areas.map(area => area.divisionId));
-      }
-      const draftTransition = !v.publishedAt && (v.status === "DRAFT" && ["REVIEW", "PENDING_VERIFICATION", "APPROVED", "PUBLISHED"].includes(c.to) || ["REVIEW", "PENDING_VERIFICATION"].includes(v.status) && ["DRAFT", "APPROVED", "PUBLISHED"].includes(c.to) || v.status === "APPROVED" && ["DRAFT", "PUBLISHED"].includes(c.to));
-      if (["DRAFT", "REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(c.to) || c.to === "PUBLISHED" && !v.publishedAt) {
-        if (!draftTransition) throw new input.NiceJobsError("Invalid job transition");
-        const result = await db.niceJobsVersion.updateMany({ where: { id: v.id, revision: c.revision, status: v.status, publishedAt: null }, data: { status: c.to, ...(c.to === "PUBLISHED" ? { publishedAt: new Date() } : {}), revision: { increment: 1 } } });
-        if (result.count !== 1) throw new input.NiceJobsError("This version changed. Refresh before retrying");
-        if (c.to === "PUBLISHED") await db.niceJobsTemplate.update({ where: { id: t.id }, data: { publishedVersionId: v.id, status: "PUBLISHED", revision: { increment: 1 } } });
-        else if (!t.publishedVersionId) await db.niceJobsTemplate.update({ where: { id: t.id }, data: { status: c.to, revision: { increment: 1 } } });
-      } else {
-        if (!(c.to === "PAUSED" && t.status === "PUBLISHED" || c.to === "PUBLISHED" && t.status === "PAUSED" || c.to === "ARCHIVED")) throw new input.NiceJobsError("Invalid job transition");
-        if (t.publishedVersionId) await getVersion(db, b, t.publishedVersionId, key);
-        const result = await db.niceJobsTemplate.updateMany({ where: { id: t.id, revision: c.revision, status: t.status }, data: { status: c.to, revision: { increment: 1 } } });
-        if (result.count !== 1) throw new input.NiceJobsError("This job changed. Refresh before retrying");
-      }
-      await audit(db, b, "job." + c.to.toLowerCase(), "NiceJobsVersion", v.id, b.company.id, {
-        from: v.publishedAt ? t.status : v.status, to: c.to, reason: c.reason, ...(!v.publishedAt && { toRevision: v.revision + 1 }),
-      });
+    }
+    if (!directPublish && c.to === "PUBLISHED" && t.visibility === "PUBLIC" && !v.publishedAt && v.status !== "APPROVED") {
+      throw new input.NiceJobsError("Approve this version before publishing it publicly.");
+    }
+    if (v.engagement === "INDEPENDENT_PARTNER" && !v.publishedAt && c.to === "PUBLISHED") {
+      const latest = v.status === "APPROVED" ? await db.operationalEvent.findFirst({
+        where: { entityType: "NiceJobsVersion", entityId: v.id, eventType: { startsWith: "nicejobs.job." },
+          status: "SUCCEEDED", organizationId: b.company.id, audit: { result: "SUCCESS" } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { eventType: true, createdAt: true, metadata: true, audit: { select: { actorPersonId: true, actorUserId: true } } },
+      }) : null;
+      if (!currentPartnerApproval(latest, v, userId, b.ctx.user?.personId ?? null)) throw new input.NiceJobsError("A separate authorized human must approve the current partner agreement revision before publication");
+    }
+    if (["APPROVED", "PUBLISHED"].includes(c.to) && (t.visibility === "PUBLIC" || opportunityProfile(v.configuration))) {
+      const configured = v.configuration ? JSON.parse(v.configuration) : null;
+      if (configured?.preOfferRequired && !configured.preOffer) throw new input.NiceJobsError("Configure role video, comprehension check and versioned policies before publication");
+      const profile = opportunityProfile(v.configuration), issues = publicationIssues(profile, v.description, v.engagement);
+      if (profile?.programme || v.engagement === "INDEPENDENT_PARTNER") issues.push(...await partnerProgrammeIssues(db, b.company.id, profile));
+      if (issues.length) throw new input.NiceJobsError(issues.join(" "));
+      await opportunityReferences(db, b, profile, v.areas.map(area => area.divisionId), scopedPosting);
+    }
+    if (c.to === "PUBLISHED" && t.publishedVersionId && t.publishedVersionId !== v.id) await getVersion(db, b, t.publishedVersionId, key);
+    const draftTransition = !v.publishedAt && (v.status === "DRAFT" && ["REVIEW", "PENDING_VERIFICATION", "APPROVED", "PUBLISHED"].includes(c.to) || ["REVIEW", "PENDING_VERIFICATION"].includes(v.status) && ["DRAFT", "APPROVED", "PUBLISHED"].includes(c.to) || v.status === "APPROVED" && ["DRAFT", "PUBLISHED"].includes(c.to));
+    if (["DRAFT", "REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(c.to) || c.to === "PUBLISHED" && !v.publishedAt) {
+      if (!draftTransition) throw new input.NiceJobsError("Invalid job transition");
+      const result = await db.niceJobsVersion.updateMany({ where: { id: v.id, revision: c.revision, status: v.status, publishedAt: null }, data: { status: c.to, ...(c.to === "PUBLISHED" ? { publishedAt: new Date() } : {}), revision: { increment: 1 } } });
+      if (result.count !== 1) throw new input.NiceJobsError("This version changed. Refresh before retrying");
+      if (c.to === "PUBLISHED") await db.niceJobsTemplate.update({ where: { id: t.id }, data: { publishedVersionId: v.id, status: "PUBLISHED", revision: { increment: 1 } } });
+      else if (!t.publishedVersionId) await db.niceJobsTemplate.update({ where: { id: t.id }, data: { status: c.to, revision: { increment: 1 } } });
+    } else {
+      if (!(c.to === "PAUSED" && t.status === "PUBLISHED" || c.to === "PUBLISHED" && t.status === "PAUSED" || c.to === "ARCHIVED")) throw new input.NiceJobsError("Invalid job transition");
+      if (t.publishedVersionId) await getVersion(db, b, t.publishedVersionId, key);
+      const result = await db.niceJobsTemplate.updateMany({ where: { id: t.id, revision: c.revision, status: t.status }, data: { status: c.to, revision: { increment: 1 } } });
+      if (result.count !== 1) throw new input.NiceJobsError("This job changed. Refresh before retrying");
+    }
+    await audit(db, b, "job." + c.to.toLowerCase(), "NiceJobsVersion", v.id, b.company.id, {
+      from: v.publishedAt ? t.status : v.status, to: c.to, reason: c.reason, ...(!v.publishedAt && { toRevision: v.revision + 1 }),
     });
   }
   async function jobs(userId: string, raw: unknown = {}, order: "asc" | "desc" = "asc") {
@@ -278,7 +347,11 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const b = await boundary(db, userId), v = await getVersion(db, b, id, "nicejobs.job.read");
       const capabilities: Record<string, boolean> = {};
       for (const action of ["edit", "publish", "pause", "archive"]) capabilities[action] = (await b.ctx.decide("nicejobs.job." + action, { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.job." + action).includes(a.divisionId));
-      capabilities.unarchive = v.template.status === "ARCHIVED" && capabilities.archive && capabilities.edit &&
+      const canRestoreTemplate = capabilities.archive && capabilities.edit;
+      if (storedConfiguration(v.configuration)?.posting && canUsePostingEditor(v)) {
+        for (const action of ["publish", "pause", "archive"]) capabilities[action] = v.areas.every(a => b.ctx.organizationIds("nicejobs.job." + action).includes(a.divisionId));
+      }
+      capabilities.unarchive = v.template.status === "ARCHIVED" && canRestoreTemplate &&
         !await db.niceJobsVersion.count({ where: { templateId: v.templateId, number: { gt: v.number } } });
       capabilities.orientation = (await b.ctx.decide("nicejobs.orientation.manage", { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.orientation.manage").includes(a.divisionId));
       capabilities.programme = capabilities.edit && (await b.ctx.decide("nicejobs.ojt.configure", { organizationId: b.company.id })).allowed && v.areas.every(a => b.ctx.organizationIds("nicejobs.ojt.configure").includes(a.divisionId));
@@ -344,7 +417,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       if (!ids.length) throw new AccessError("Access denied");
       const divisions = await db.organization.findMany({ where: { id: { in: ids }, parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, select: { id: true, name: true, slug: true }, take: ids.length, orderBy: { name: "asc" } });
       const createIds = b.ctx.organizationIds("nicejobs.job.create"), canCreate = (await b.ctx.decide("nicejobs.job.create", { organizationId: b.company.id })).allowed && divisions.some(d => createIds.includes(d.id));
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   async function launchSetup(userId: string) {
@@ -472,6 +545,6 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return records.filter(r=>files.some(f=>f.id===r.privateReference && f.organizationId===r.organizationId)).map(r=>({id:r.id,name:r.title+" / v"+r.number,type:r.resourceType!}));
     });
   }
-  return { create, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
+  return { create, savePosting, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
 }
 export const niceJobsService = createNiceJobsService();

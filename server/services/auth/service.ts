@@ -39,6 +39,8 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
       }
     }
     return client.$transaction(async db => {
+      // Serialize Jobs sign-in with account closure so no earlier login can leave a session behind.
+      if (portal === "jobs") await db.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
       const user = await db.user.findUnique({ where: { id: userId }, include: { person: { select: { status: true, metadata: true } } } });
       if (!user || user.status !== "ACTIVE" || user.person && user.person.status !== "ACTIVE" || passwordHash !== undefined && user.passwordHash !== passwordHash) throw new Error("Inactive account");
       const accountRealm = accountPortalRealm(user.person?.metadata);

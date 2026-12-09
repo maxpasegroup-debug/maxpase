@@ -2,15 +2,20 @@ import { hasStaffWorkspaceCapabilities } from "@server/services/skillcity/staff-
 import { niceJobsPortalAdminRole } from "@server/services/authorization/nicejobs-staff";
 import { isLocalPinAdmin } from "@server/services/auth/local-admin-pin";
 
-export function isActiveNiceJobsDirectorIdentity(input: {
+type DirectorIdentity = {
   userId?: string;
   personStatus: string | null | undefined;
   userStatus: string | null | undefined;
   emailVerifiedAt: Date | null | undefined;
   phoneVerifiedAt: Date | null | undefined;
   personMetadata: string | null | undefined;
-}) {
-  if (input.personStatus !== "ACTIVE" || input.userStatus !== "ACTIVE") return false;
+};
+
+export function isActiveNiceJobsDirectorIdentity(input: DirectorIdentity) {
+  return input.personStatus === "ACTIVE" && input.userStatus === "ACTIVE" && isVerifiedNiceJobsDirectorIdentity(input);
+}
+
+export function isVerifiedNiceJobsDirectorIdentity(input: Omit<DirectorIdentity, "personStatus" | "userStatus">) {
   try {
     const metadata = JSON.parse(input.personMetadata ?? "{}");
     if (metadata.staffVerificationMethod === "LOCAL_PIN") return isLocalPinAdmin(input.userId, input.personMetadata);

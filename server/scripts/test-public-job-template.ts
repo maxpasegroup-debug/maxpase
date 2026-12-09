@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import type { PrismaClient } from "@prisma/client";
 import { createApplicationService } from "../services/nicejobs/applications";
@@ -18,6 +19,38 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   const candidate = await db.user.create({ data: { email: "candidate-posting@example.invalid", person: { create: { displayName: "Candidate fixture",
     metadata: JSON.stringify({ niceJobsApplicant: { age: 24, education: "Graduate", location: "Test city", minutes: 60, experience: "", consent: "accepted" } }),
     memberships: { create: { organizationId: divisionId, roles: { create: { roleId: candidateRole.id } } } } } } } });
+
+  const postingKey = randomUUID();
+  const posting = { intent: "draft", postingKey, revision: 0, title: "Single-page job", divisionId, engagement: "FULL_TIME", description: "",
+    terms: { workArrangement: "REMOTE", location: "India", eligibility: "Experience supporting applicants", compensation: "INR 30,000 per month", incentives: "" } };
+  const postedCode = "POST-" + postingKey.replaceAll("-", "").slice(0, 16).toUpperCase();
+  const postedIds = async () => (await applications.publicOpportunities({ kind: "jobs", code: postedCode })).records.map(row => row.id);
+  await assert.rejects(jobs.savePosting(candidate.id, posting));
+  await assert.rejects(jobs.savePosting(editorId, { ...posting, intent: "publish" }), /To publish/);
+  assert.equal(await db.niceJobsTemplate.count({ where: { id: postingKey } }), 0);
+  const savedPosting = await jobs.savePosting(editorId, posting);
+  await assert.rejects(jobs.savePosting(editorId, posting), /already saved/);
+  assert.deepEqual(await postedIds(), []);
+  const editedPosting = { ...posting, id: savedPosting.id, description: "Support prospective applicants.", revision: (await jobs.detail(editorId, savedPosting.id)).version.revision };
+  await jobs.savePosting(editorId, editedPosting);
+  await assert.rejects(jobs.savePosting(editorId, { ...editedPosting, intent: "publish" }), /changed/);
+  assert.deepEqual(await postedIds(), []);
+  const live = await jobs.savePosting(editorId, { ...editedPosting, revision: editedPosting.revision + 1, intent: "publish" });
+  assert.deepEqual(await postedIds(), [live.id]);
+  assert.ok((await applications.create(candidate.id, { versionId: live.id, divisionId })).reference);
+  assert.equal(await db.auditEvent.count({ where: { entityId: live.id, action: { in: ["nicejobs.job.approved", "nicejobs.job.pending_verification"] } } }), 0);
+  const scopedRole = await db.role.create({ data: { organizationId: divisionId, name: "Posting author", key: "posting-author-test",
+    permissions: { create: permissions(["nicejobs.job.create", "nicejobs.job.edit", "nicejobs.job.read"]) } } });
+  const author = await db.user.create({ data: { email: "draft-author@example.invalid", person: { create: { displayName: "Draft author",
+    memberships: { create: { organizationId: divisionId, roles: { create: { roleId: scopedRole.id } } } } } } } });
+  const privatePosting = await jobs.savePosting(author.id, { ...posting, postingKey: randomUUID() });
+  const authorDraft = (await jobs.detail(author.id, privatePosting.id)).version;
+  await assert.rejects(jobs.savePosting(author.id, { ...editedPosting, id: privatePosting.id, revision: authorDraft.revision, intent: "publish" }));
+  assert.equal((await jobs.detail(author.id, privatePosting.id)).version.status, "DRAFT");
+  const direct = await jobs.savePosting(editorId, { ...posting, postingKey: randomUUID(), engagement: "INTERNSHIP", description: "A second public opening", intent: "publish" });
+  const internship = (await jobs.detail(editorId, direct.id)).version;
+  assert.equal(internship.status, "PUBLISHED");
+  assert.deepEqual((await applications.publicOpportunities({ kind: "all", code: internship.template.code })).records.map(row => row.id), [direct.id]);
 
   const code = "BG-RUNNER";
   const basics = { title: "BG Runner", description: "Support day-to-day operations.", engagement: "FULL_TIME", divisionIds: [divisionId] };

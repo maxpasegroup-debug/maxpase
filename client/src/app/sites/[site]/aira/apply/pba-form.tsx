@@ -62,7 +62,7 @@ function PbaIntakeForm({ referral, method = "student" }: { referral: string | nu
         {manual ? "The student agreed to be contacted about this PBA application." : "I agree to be contacted about my PBA application."}
       </Checkbox>
       {result.error && <Feedback tone="danger">{result.error}</Feedback>}
-      <SubmitButton pending={pending} pendingLabel="Saving…" className={styles.submit} endContent={<ArrowRight size={17} aria-hidden="true"/>}>
+      <SubmitButton pending={pending} pendingLabel="Saving…" color={method === "admin" ? "primary" : undefined} className={method === "admin" ? styles.adminSubmit : styles.submit} endContent={<ArrowRight size={17} aria-hidden="true"/>}>
         {manual ? "Save application" : "Submit application"}
       </SubmitButton>
     </Form>

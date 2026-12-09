@@ -1,7 +1,7 @@
 .operations {
   --panel-radius: var(--admin-radius, 12px);
   --panel-inset: clamp(16px, 2vw, 24px);
-  --panel-shadow: var(--nj-shadow);
+  --panel-shadow: var(--admin-glass-shadow, var(--nj-shadow));
   --control-border: color-mix(in srgb, var(--nj-muted) 45%, var(--nj-surface));
   min-width: 0;
   color: var(--nj-ink);
@@ -82,14 +82,14 @@
   gap: 12px;
   margin: 20px 0 16px;
   padding: clamp(14px, 1.8vw, 20px);
-  border: 1px solid var(--nj-line);
+  border: 1px solid var(--admin-glass-edge, var(--nj-line));
   border-radius: var(--panel-radius);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   box-shadow: var(--panel-shadow);
 }
 
 .operations :global(.nj-admin-directory) > :global(.nj-filters) {
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
 }
 
 .operations :global(.nj-filters) > :is(:global(.nj-choice-field), [data-slot="base"]) {
@@ -239,7 +239,7 @@
   margin-block: 16px;
   border: 1px solid var(--nj-line);
   border-radius: var(--panel-radius);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   box-shadow: var(--panel-shadow);
   overscroll-behavior-inline: contain;
 }
@@ -314,7 +314,7 @@
   overflow: hidden;
   border: 1px solid var(--nj-line);
   border-radius: var(--panel-radius);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   list-style: none;
 }
 .operations :global(.nj-admin-rows) li {
@@ -333,7 +333,7 @@
   padding: var(--panel-inset);
   border: 1px solid var(--nj-line);
   border-radius: var(--panel-radius);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   color: var(--nj-ink);
 }
 
@@ -357,7 +357,7 @@
   border: 1px solid var(--nj-line);
   border-radius: var(--panel-radius);
   box-shadow: var(--panel-shadow);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   color: var(--nj-ink);
 }
 .operations :global(.nj-workspace) > details { padding-block: 0; }
@@ -454,7 +454,7 @@
   margin-block: 16px;
   border: 1px solid var(--nj-line);
   border-radius: var(--panel-radius);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   box-shadow: var(--panel-shadow);
 }
 .recordsCount {

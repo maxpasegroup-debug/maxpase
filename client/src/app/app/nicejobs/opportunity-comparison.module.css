@@ -3,7 +3,7 @@
   padding: 0;
   border: 1px solid var(--nj-line);
   border-radius: var(--radius,14px);
-  background: var(--nj-surface);
+  background: var(--admin-glass-fill, var(--nj-surface));
   color: var(--nj-ink);
   box-shadow: var(--panel-shadow);
   scroll-margin-top: 5.75rem;

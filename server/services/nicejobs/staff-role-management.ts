@@ -2,13 +2,14 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { requirePortalAccess } from "@server/services/portals/policy";
-import { hasActiveNiceJobsDirectorRole, isActiveNiceJobsDirectorIdentity } from "@server/services/portals/nicejobs-director-access";
+import { hasActiveNiceJobsDirectorRole, isVerifiedNiceJobsDirectorIdentity } from "@server/services/portals/nicejobs-director-access";
 import { createBossService } from "@server/services/group/boss-service";
 import { setHumanMembershipRole } from "@server/services/authorization/assignments";
 import { operationalStaffRole, protectedStaffPermission, staffAccessPermission, staffRoleMembership } from "@server/services/authorization/nicejobs-staff";
 import { AccessError } from "@server/services/authorization/engine";
 import { buildAuditEventData } from "@server/services/audit/audit-service";
 import { NiceJobsError } from "./input";
+import { accountChange, accountHistory, applyAccountChange } from "./account-lifecycle";
 
 const id = z.string().trim().min(1).max(200);
 const command = z.object({
@@ -52,7 +53,7 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
         brand: { organizationId: actor.companyId, slug: "nice-jobs", status: "ACTIVE", parentBrandId: null },
         employment: { companyId: actor.companyId, status: "ACTIVE", person: { status: "ACTIVE", id: { not: actor.ctx.user!.personId! } } } },
       select: { id: true, employment: { select: { person: { select: { id: true, displayName: true, status: true, metadata: true,
-        users: { where: { status: "ACTIVE" }, select: { id: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true }, take: 2 },
+        users: { where: { status: { in: ["ACTIVE", "SUSPENDED", "ARCHIVED"] } }, select: { id: true, status: true, updatedAt: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true }, take: 2 },
         memberships: { where: { AND: validDates, OR: [{ status: "ACTIVE" }, { status: "SUSPENDED", organizationId: actor.divisionId, scopeKey: "hr-nicejobs-director" }] },
           select: { id: true, status: true, scope: true, scopeKey: true, organizationId: true, projectId: true, updatedAt: true, roles: { select: { role: { select: roleFields } } } } },
       } } } } },
@@ -60,8 +61,8 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
     const result = [];
     for (const appointment of appointments) {
       const person = appointment.employment.person, account = person.users[0];
-      if (person.users.length !== 1 || !isActiveNiceJobsDirectorIdentity({ userId: account.id, personStatus: person.status, personMetadata: person.metadata,
-        userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt })) continue;
+      if (person.users.length !== 1 || !isVerifiedNiceJobsDirectorIdentity({ userId: account.id, personMetadata: person.metadata,
+        emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt })) continue;
       const membership = person.memberships.find(m => m.scopeKey === "hr-nicejobs-director" && m.organizationId === actor.divisionId && !m.projectId);
       if (!membership || membership.roles.length !== 1) continue;
       const base = membership.roles[0].role;
@@ -71,7 +72,7 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
       if (supplement && (supplement.projectId || supplement.scope !== "ORGANIZATION")) continue;
       const roleChecks = person.memberships.flatMap(m => m.roles.map(r => mayDelegate(actor, r.role, m)));
       if ((await Promise.all(roleChecks)).some(allowed => !allowed)) continue;
-      result.push({ id: appointment.id, person, membership, supplement, base, accountId: account.id });
+      result.push({ id: appointment.id, person, membership, supplement, base, account });
     }
     return result;
   }
@@ -89,13 +90,14 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
     if (!item) throw new AccessError("This Jobs staff appointment is outside your management authority.");
     return { actor, ...item };
   }
-  async function detail(userId: string, appointmentId: string) {
+  async function detail(userId: string, appointmentId: string, historyAfter?: string) {
     return client.$transaction(async db => {
       const t = await target(db, userId, appointmentId);
       const org = { organizationId: t.actor.divisionId };
-      const [roles, sessions] = await Promise.all([
+      const [roles, sessions, history] = await Promise.all([
         db.role.findMany({ where: { ...org, principalType: "HUMAN", status: "ACTIVE", key: { startsWith: "nicejobs-" } }, select: roleFields, orderBy: { name: "asc" } }),
-        db.session.findMany({ where: { userId: t.accountId, expiresAt: { gt: new Date() } }, select: { createdAt: true, expiresAt: true }, orderBy: { createdAt: "desc" }, take: 25 }),
+        db.session.findMany({ where: { userId: t.account.id, expiresAt: { gt: new Date() } }, select: { createdAt: true, expiresAt: true }, orderBy: { createdAt: "desc" }, take: 25 }),
+        accountHistory(db, t.actor.divisionId, t.account.id, historyAfter),
       ]);
       const roleSummary = (role: Role) => ({ id: role.id, name: role.name, key: role.key, permissions: role.permissions.map(p => p.permission.key).sort() });
       const assigned = [t.base, ...(t.supplement?.roles.map(r => r.role) ?? [])].map(roleSummary);
@@ -104,7 +106,16 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
         if (!assigned.some(row => row.id === role.id) && operationalStaffRole(role.key, role.permissions) &&
             await mayDelegate(t.actor, role, { ...org, scope: "ORGANIZATION" })) choices.push(roleSummary(role));
       }
-      return { displayName: t.person.displayName, status: t.membership.status, expected: t.membership.updatedAt.toISOString(), assigned, choices, sessions };
+      return { displayName: t.person.displayName, status: t.membership.status, expected: t.membership.updatedAt.toISOString(), assigned, choices, sessions,
+        account: { status: t.account.status, updatedAt: t.account.updatedAt }, history };
+    });
+  }
+
+  async function changeAccount(userId: string, raw: unknown) {
+    const input = accountChange.parse(raw);
+    return client.$transaction(async db => {
+      const t = await target(db, userId, input.targetId);
+      await applyAccountChange(db, { userId, personId: t.actor.ctx.user!.personId!, divisionId: t.actor.divisionId }, t.account, input);
     });
   }
 
@@ -112,6 +123,7 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
     const input = command.parse(raw);
     return client.$transaction(async db => {
       const t = await target(db, userId, input.appointmentId);
+      if (t.account.status !== "ACTIVE") throw new NiceJobsError("Staff access can only be edited on an active account.");
       if (t.membership.updatedAt.toISOString() !== input.expected) throw new NiceJobsError("Staff access changed. Reload before saving.");
       const org = { organizationId: t.actor.divisionId };
       let status = t.membership.status;
@@ -131,12 +143,12 @@ export function createStaffRoleManagement(client: PrismaClient = prisma) {
       const changed = await db.membership.updateMany({ where: { id: t.membership.id, updatedAt: t.membership.updatedAt },
         data: { status, updatedAt: new Date(Math.max(Date.now(), t.membership.updatedAt.getTime() + 1)) } });
       if (!changed.count) throw new NiceJobsError("Staff access changed. Reload before saving.");
-      const revoked = ["SUSPEND", "REVOKE"].includes(input.operation) ? (await db.session.deleteMany({ where: { userId: t.accountId, expiresAt: { gt: new Date() } } })).count : 0;
+      const revoked = ["SUSPEND", "REVOKE"].includes(input.operation) ? (await db.session.deleteMany({ where: { userId: t.account.id, expiresAt: { gt: new Date() } } })).count : 0;
       await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: userId, actorPersonId: t.actor.ctx.user!.personId, organizationId: org.organizationId,
         action: "nicejobs.staff." + input.operation.toLowerCase(), entityType: "Membership", entityId: t.membership.id, result: "SUCCESS",
         metadata: { appointmentId: input.appointmentId, reason: input.reason, previousStatus: t.membership.status, status, roleId: input.roleId ?? null, sessionsRevoked: revoked } }) });
     });
   }
-  return { manageable, detail, change };
+  return { manageable, detail, change, changeAccount };
 }
 export const staffRoleManagement = createStaffRoleManagement();

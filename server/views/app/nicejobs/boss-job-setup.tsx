@@ -44,7 +44,7 @@ export async function BossJobSetup({ userId, realm, templatesHref, companiesHref
   const missing = roles.filter(role => !role.version).length;
   return <section className={styles.page} aria-labelledby="job-setup-heading">
     <header className={styles.heading}><div><h1 id="job-setup-heading">Launch job setup</h1><p>Prepare each role and review its publication requirements.</p></div>
-      <Anchor className={styles.library} href={templatesHref}><ClipboardList size={17} aria-hidden="true"/>Job templates</Anchor></header>
+      <Anchor className={styles.library} href={templatesHref}><ClipboardList size={17} aria-hidden="true"/>Job postings</Anchor></header>
     <div className={styles.grid}>{roles.map(role => <LaunchCard key={role.code} role={role} templatesHref={templatesHref}/>)}</div>
     {missing > 0 && options.canSeedLaunch && <div className={styles.panel}><JobForm realm={realm} operation="seed-launch" label={missing === 1 ? "Create missing launch draft" : "Create launch drafts"} confirm/></div>}
     {(companiesHref || productsHref) && <nav className={styles.related} aria-label="Launch job registries">

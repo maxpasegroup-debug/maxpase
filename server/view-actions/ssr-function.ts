@@ -10,6 +10,7 @@ export { manageNiceJobsIntroMedia, type IntroMediaState } from "./intro-media";
 export { saveMonthlyEarningTargetAction, type MonthlyTargetActionState } from "./monthly-target";
 export { saveVacancyCount, updateRegistryDetails } from "./registry-details";
 export { updateStaffAccess } from "./staff-access";
+export { updateAccountLifecycle } from "./account-lifecycle";
 export { saveMentorScenario } from "./mentor-scenario";
 export { publishFutureChapters, publishNiceJobsIntroVideo, type IntroVideoActionState } from "./portal-setting";
 export {

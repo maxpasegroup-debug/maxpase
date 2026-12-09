@@ -7,6 +7,7 @@ import { jobsPhoneSignupAction, jobsChangeRecoveryEmailAction, jobsPhoneLoginAct
 import { verifyJobsDirectorEmailAction, resendJobsDirectorMobileCodeAction, activateJobsDirectorAction } from "@server/controllers/forms/director-activation";
 import { saveProgrammeVacancy, saveRegistryDetails } from "@server/controllers/forms/registry-details";
 import { changeStaffAccess } from "@server/controllers/forms/staff-access";
+import { changeAccountLifecycle } from "@server/controllers/forms/account-lifecycle";
 import { saveMentorScenarioForm } from "@server/controllers/forms/mentor-scenario";
 import { publishFutureChapters, publishNiceJobsIntroVideo } from "@server/controllers/forms/portal-setting";
 import { completeInitialEarningPlanAction } from "@server/controllers/forms/initial-earning-plan";
@@ -49,6 +50,7 @@ forms.post("/director-activation/activate-jobs-director", runForm(form => activa
 forms.post("/registry/programme-vacancies", runForm(saveProgrammeVacancy));
 forms.post("/registry/update-details", runForm(saveRegistryDetails));
 forms.post("/staff/access", runForm(changeStaffAccess));
+forms.post("/accounts/lifecycle", runForm(changeAccountLifecycle));
 forms.post("/portal-setting/mentor-scenario", runForm(saveMentorScenarioForm));
 forms.post("/portal-setting/publish-future-chapters", runForm(form => publishFutureChapters({}, form)));
 forms.post("/portal-setting/publish-nice-jobs-intro-video", runForm(form => publishNiceJobsIntroVideo({}, form)));

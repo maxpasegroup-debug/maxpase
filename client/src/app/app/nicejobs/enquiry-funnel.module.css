@@ -4,7 +4,7 @@
   padding: 0;
   border: 1px solid var(--nj-line, #e2e7ef);
   border-radius: var(--radius,14px);
-  background: var(--nj-surface, #fff);
+  background: var(--admin-glass-fill, var(--nj-surface, #fff));
   color: var(--nj-ink, #1e2f46);
   container-type: inline-size;
   scroll-margin-top: 76px;
