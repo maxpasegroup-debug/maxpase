@@ -111,10 +111,10 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     const localCandidate = checkLocalAccount ? await findCandidate() : null;
     const accountKey = phone?.success ? phone.data : "malformed";
     if (!developmentApplicant(localCandidate?.person?.metadata)) {
-      await consume("nicejobs:pin:global", 80, 60);
-      await consume(securityKey("nicejobs:pin:account:minute", accountKey), 3, 60);
-      await consume(securityKey("nicejobs:pin:account:15m", accountKey), 5, 900);
-      const dailyLimit = isLocalPinAdmin(localCandidate?.id, localCandidate?.person?.metadata) ? 30 : 15;
+      await consume("nicejobs:pin:global", 120, 60);
+      await consume(securityKey("nicejobs:pin:account:minute", accountKey), 10, 60);
+      await consume(securityKey("nicejobs:pin:account:15m", accountKey), 20, 900);
+      const dailyLimit = isLocalPinAdmin(localCandidate?.id, localCandidate?.person?.metadata) ? 60 : 30;
       await consume(securityKey("nicejobs:pin:account:day", accountKey), dailyLimit, 86400);
     }
     const candidate = checkLocalAccount ? localCandidate : await findCandidate();

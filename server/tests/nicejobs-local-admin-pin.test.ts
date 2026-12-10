@@ -23,6 +23,27 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+it.each([
+  ["minute", 10], ["15m", 20], ["day", 30],
+] as const)("allows the final participant PIN attempt in the %s window and limits the next one", async (window, limit) => {
+  vi.stubEnv("NODE_ENV", "test");
+  const phone = "+12025550148";
+  const bucket = securityKey("nicejobs:pin:account:" + window, phone);
+  let attempts = limit - 1;
+  const db = {
+    $queryRaw: vi.fn(async (...query: unknown[]) => [{ count: query.includes(bucket) ? ++attempts : 1 }]),
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
+    auditEvent: { create: vi.fn() },
+  };
+  const service = createAuthenticationService(db as unknown as PrismaClient);
+  const input = { country: "US", nationalNumber: phone.slice(2), pin: "123456" };
+  const secret = "session-fixture-only-secret-for-pin-tests";
+  await expect(service.loginJobsPin(input, secret)).resolves.toBeNull();
+  expect(db.auditEvent.create).toHaveBeenCalledTimes(1);
+  await expect(service.loginJobsPin(input, secret)).rejects.toBeInstanceOf(RateLimitError);
+  expect(db.user.findUnique).toHaveBeenCalledTimes(1);
+});
+
 it("restricts the PIN-only appointment to the configured active administrator", () => {
   expect(isActiveNiceJobsDirectorIdentity(identity)).toBe(true);
   expect(isActiveNiceJobsDirectorIdentity({ ...identity, userId: "other-admin" })).toBe(false);
@@ -61,18 +82,18 @@ it("requires the correct PIN, rate limits the attempt, and rechecks the local po
   expect(rows.session.create).not.toHaveBeenCalled();
   expect(db.$queryRaw).toHaveBeenCalled();
   vi.stubEnv("NICEJOBS_DEV_SKIP_EMAIL_OTP", "false");
-  dailyAttempts = 29;
+  dailyAttempts = 59;
   const result = await service.loginJobsPin(login, secret);
   expect(result).toBeTruthy();
   await expect(service.loginJobsPin(login, secret)).rejects.toBeInstanceOf(RateLimitError);
   expect(await service.validate(result!.token, secret, "jobs")).toMatchObject({ userId: user.id, jobsWorkspace: "admin" });
   vi.stubEnv("NICEJOBS_LOCAL_PIN_ADMIN_ID", "a-different-account");
-  dailyAttempts = 15;
+  dailyAttempts = 30;
   await expect(service.loginJobsPin(login, secret)).rejects.toBeInstanceOf(RateLimitError);
   vi.stubEnv("NICEJOBS_LOCAL_PIN_ADMIN_ID", identity.userId);
   vi.stubEnv("NODE_ENV", "production");
   expect(await service.validate(result!.token, secret, "jobs")).toBeNull();
-  dailyAttempts = 15;
+  dailyAttempts = 30;
   await expect(service.loginJobsPin(login, secret)).rejects.toBeInstanceOf(RateLimitError);
   dailyAttempts = 0;
   expect(await service.loginJobsPin(login, secret)).toBeNull();
