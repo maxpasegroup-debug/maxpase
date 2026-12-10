@@ -17,7 +17,10 @@ export type ExperienceCommand =
 type Journey = ReturnType<typeof derive>;
 export function recommendedMission(data: Journey) {
   const open = data.missions.filter((m) => m.status === "Available" || m.status === "In Progress");
-  return open.find((m) => m.status === "In Progress") ?? open.find((m) => m.required) ?? open[0];
+  const current = data.levels.find(level => level.number === data.currentLevel);
+  const job = open.find(mission => mission.levelId === current?.id && ["Outreach", "Admissions"].includes(mission.category)
+    && mission.tasks.some(task => ["submit-activity", "record-enquiry", "track-application"].includes(task.type)));
+  return open.find(mission => mission.status === "In Progress") ?? job ?? open.find(mission => mission.required) ?? open[0];
 }
 export function demoGuidance(state: DemoState, data: Journey, question: string) {
   const topic = question.toLowerCase();

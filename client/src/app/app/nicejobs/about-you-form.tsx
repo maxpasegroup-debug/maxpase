@@ -5,8 +5,8 @@ import { NativeCheckbox, TextField, TextAreaField } from "@client/components/ui/
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
-import { Progress, Button, Radio, RadioGroup } from "@client/components/ui/primitives";
-import { useActionState, useId, useState } from "react";
+import { Button, Radio, RadioGroup } from "@client/components/ui/primitives";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import type { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import type { AboutYou } from "@server/services/nicejobs/candidate-about-you";
@@ -26,24 +26,39 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
   const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);
   const [selected, setSelected] = useState<AboutYou | "">(initial ?? "");
   const [step, setStep] = useState(0);
+  const [editingReview, setEditingReview] = useState(false);
+  const legend = useRef<HTMLLegendElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current !== step) legend.current?.focus();
+    previousStep.current = step;
+  }, [step]);
   const consentId = useId();
   const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", minutes: String(saved?.minutes ?? ""), experience: saved?.experience ?? "", consent: "" });
   const update = (key: keyof typeof answers, value: string) => setAnswers(previous => ({ ...previous, [key]: value }));
   const onboarding = mode !== "PROFILE";
-  const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How much time can you set aside each day?", "Do you have relevant experience?", "Ready to submit your profile?"];
-  const last = !onboarding || step === questions.length - 1;
+  const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How much time can you set aside each day?", "Do you have relevant experience?", "Review your answers"];
+  const reviewStep = questions.length - 1;
+  const last = !onboarding || step === reviewStep;
   return <Form action={action} className={onboarding ? styles.form : `${styles.form} ${styles.profileForm}`} aria-busy={pending} onSubmit={event => {
     if (((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "draft") return;
-    if (!last) { event.preventDefault(); setStep(step + 1); }
+    if (!last) {
+      event.preventDefault();
+      setStep(editingReview ? reviewStep : step + 1);
+      setEditingReview(false);
+    }
   }}>
     {onboarding && returnApplication && <HiddenField name="returnApplication" value={returnApplication}/>}
     {mode === "REGISTRATION" && <HiddenField name="revision" value={String(state.revision ?? revision)}/>}
     <HiddenField name="mode" value={mode}/>
     <HiddenField name="aboutYou" value={selected}/>
-    {onboarding && <><Progress value={(step + 1) / questions.length * 100} aria-label="Application progress" size="sm"/><small>Question {step + 1} of {questions.length}</small>
+    {onboarding && <><div className={styles.progress}>
+      <span>Application profile</span><span>Step {step + 1} of {questions.length}</span>
+      <progress aria-label="Application profile step" value={step + 1} max={questions.length}/>
+    </div>
       {Object.entries(answers).map(([key, value]) => <HiddenField key={key} name={key} value={value}/>)}</>}
     <fieldset disabled={pending} key={step}>
-      <legend aria-live="polite">{questions[step]}</legend>
+      <legend ref={legend} tabIndex={-1}>{questions[step]}</legend>
       {step === 0 && <RadioGroup aria-label={questions[0]} name="situation" value={selected || null} isRequired isDisabled={pending}
         classNames={{ wrapper: styles.options }} onValueChange={value => setSelected(options.find(option => option === value) ?? "")}>
         {options.map(option => <Radio key={option} value={option} className={styles.option}>{labels[option]}</Radio>)}
@@ -54,21 +69,35 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
       {step === 4 && <TextField label="Minutes each day" type="number" min={5} max={720} isRequired value={answers.minutes} onValueChange={v => update("minutes", v)}/>}
       {step === 5 && <TextAreaField label="Experience (optional)" maxLength={800} value={answers.experience} onValueChange={v => update("experience", v)}/>}
       {step === 6 && <>
-        <p>{labels[selected as AboutYou]} · {answers.education} · {answers.location} · {answers.minutes} min/day</p>
+        <dl className={styles.summary}>
+          {[
+            ["Current situation", labels[selected as AboutYou]], ["Age", answers.age],
+            ["Education", answers.education], ["Location", answers.location],
+            ["Daily availability", answers.minutes + " min/day"], ["Experience", answers.experience || "None provided"]
+          ].map(([label, value], index) => <div key={label}>
+            <dt>{label}</dt><dd>{value}</dd>
+            <dd className={styles.edit}><Button type="button" variant="light" aria-label={"Edit " + label.toLowerCase()}
+              onPress={() => { setEditingReview(true); setStep(index); }}>Edit</Button></dd>
+          </div>)}
+        </dl>
         <div className={styles.consent}>
-          <NativeCheckbox id={consentId} required aria-labelledby={consentId + "-text"}
-            checked={answers.consent === "accepted"}
-            onChange={event => update("consent", event.currentTarget.checked ? "accepted" : "")} />
-          <span id={consentId + "-text"}>
-            <label htmlFor={consentId}>I accept the</label>{" "}
-            <Anchor href={base + "/privacy"} target="_blank">privacy policy</Anchor> and{" "}
-            <Anchor href={base + "/terms"} target="_blank">application terms</Anchor>.
-          </span>
+          <label className={styles.consentLabel} htmlFor={consentId}>
+            <NativeCheckbox id={consentId} required
+              checked={answers.consent === "accepted"}
+              onChange={event => update("consent", event.currentTarget.checked ? "accepted" : "")} />
+            I accept the privacy policy and application terms.
+          </label>
+          <div className={styles.policies}>
+            <Anchor href={base + "/privacy"} target="_blank">Privacy policy</Anchor>
+            <Anchor href={base + "/terms"} target="_blank">Application terms</Anchor>
+          </div>
         </div>
       </>}
-      {step > 0 && <Button type="button" variant="light" onPress={() => setStep(step - 1)}>Back</Button>}
-      <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{!last ? "Continue" : mode === "REGISTRATION" ? "Submit application" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
-      {mode === "REGISTRATION" && <Button type="submit" variant="light" name="intent" value="draft" formNoValidate>Save draft</Button>}
+      <div className={styles.actions}>
+        {step > 0 && !editingReview && <Button type="button" variant="light" onPress={() => setStep(step - 1)}>Back</Button>}
+        <SubmitButton color="primary" className={styles.continue} pending={pending} pendingLabel="Saving…" isDisabled={!selected || (onboarding && last && !answers.consent)} endContent={onboarding ? <ArrowRight size={18} aria-hidden="true"/> : undefined}>{editingReview ? "Return to review" : !last ? "Continue" : mode === "REGISTRATION" ? "Submit application" : onboarding ? "Save application profile" : "Save changes"}</SubmitButton>
+        {mode === "REGISTRATION" && <Button type="submit" variant="light" name="intent" value="draft" formNoValidate>Save draft</Button>}
+      </div>
     </fieldset>
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     {state.message && <Feedback tone="success" toast>{state.message}</Feedback>}

@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, FileText, MessagesSquare, Mic, RotateCcw, Volume2 } from "lucide-react";
 import { Button } from "@client/components/ui/primitives";
 import { Feedback } from "@client/components/ui/feedback";
-import { Image } from "@client/components/ui/media";
 import { TextAreaField } from "@client/components/ui/form-fields";
 import styles from "./overview-opportunity.module.css";
 
@@ -50,10 +49,9 @@ export function OverviewPractice({ conversation, introduction, completion }: {
   }
 
   return <div className={styles.practice}>
-    <div className={styles.mascotPanel}><Image src="/images/sia-mascot.png" width={160} height={160} sizes="160px" alt="SIA, your practice partner" /></div>
     {!mode ? <>
       <h2>Let’s Practice!</h2>
-      <p>{introduction ?? "I will act as a learner. You introduce the program and answer my questions."}</p>
+      <p>{introduction ?? "Introduce the program and practise answering the learner’s questions."}</p>
       <div className={styles.modeActions}>
         <Button color="primary" startContent={<Mic size={17}/>} onPress={() => open("voice")}>Start Voice Practice</Button>
         <Button variant="flat" startContent={<MessagesSquare size={17}/>} onPress={() => open("text")}>Text Practice</Button>

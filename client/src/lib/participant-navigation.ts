@@ -59,7 +59,7 @@ export function participantSection(view: string) {
   if (["worker-resources", "worker-sops", "knowledge-detail"].includes(view))
     return "worker-resources";
   if (
-    ["worker-help", "worker-sia", "worker-profile", "worker-messages"].includes(
+    ["worker-help", "worker-profile", "worker-messages"].includes(
       view,
     )
   )
@@ -71,7 +71,6 @@ export const participantViews = [
   ...participantSections.map(([view]) => view),
   "my-onboarding",
   "worker-training",
-  "worker-sia",
   "worker-profile",
   "worker-sops",
   "worker-messages",

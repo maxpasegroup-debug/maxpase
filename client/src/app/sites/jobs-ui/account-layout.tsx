@@ -6,7 +6,7 @@ import { Link } from "@client/components/ui/navigation";
 import { useRegistrationWorkflow } from "./registration-workflow";
 import { useAccountDrawerDismiss } from "./account-drawer";
 import { ArrowUpLeft, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { JobsAuthPaths } from "./auth-shell";
 import styles from "./account.module.css";
 
@@ -20,20 +20,28 @@ const accountArtwork = {
   verify: { src: "/images/nicejobs-cinematic-hero.webp", className: styles.loginImage },
 };
 
-export function AccountLayout({ paths, title, description, mode, children }: {
+export function AccountLayout({ paths, title, description, mode, recovery = false, focusOnMount = false, children }: {
   paths: JobsAuthPaths;
   title: string;
   description: string;
   mode: keyof typeof accountArtwork;
+  recovery?: boolean;
+  focusOnMount?: boolean;
   children: ReactNode;
 }) {
   const dismiss = useAccountDrawerDismiss();
   const embedded = useRegistrationWorkflow();
-  if (embedded) return <section><h3>{title}</h3><p className={styles.description}>{description}</p>{children}</section>;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousTitle = useRef<string | null>(focusOnMount ? null : title);
+  useEffect(() => {
+    if ((embedded || recovery) && title !== previousTitle.current) heading.current?.focus();
+    previousTitle.current = title;
+  }, [embedded, recovery, title]);
+  if (embedded) return <section className={styles.signupPanel}><h3 ref={heading} tabIndex={-1}>{title}</h3><p className={styles.description}>{description}</p>{children}</section>;
   const Container = dismiss ? "div" : "main";
   const base = paths.home.replace(/\/$/, "");
   const artwork = accountArtwork[mode];
-  return <Container data-admin-login={mode === "admin" || undefined} className={dismiss ? `${styles.page} ${styles.drawerPage}` : styles.page}>
+  return <Container data-recovery={recovery || undefined} data-admin-login={mode === "admin" || undefined} className={dismiss ? `${styles.page} ${styles.drawerPage}` : styles.page}>
     <div className={styles.content}>
       <header className={styles.header}>
         <Link className={styles.brand} href={paths.home} aria-label="Nice Jobs home">
@@ -46,7 +54,7 @@ export function AccountLayout({ paths, title, description, mode, children }: {
       </header>
       <MotionPanel className={styles.formWrap} view={title}>
         <Card as="section" shadow="none" className={styles.formContent} aria-labelledby="account-title">
-          <h1 id="account-title">{title}</h1>
+          <h1 id="account-title" ref={heading} tabIndex={recovery ? -1 : undefined}>{title}</h1>
           <p className={styles.description}>{description}</p>
           {children}
         </Card>

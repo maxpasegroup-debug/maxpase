@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
 import { derive } from "@demo/engine";
-import { demoProfile, recommendedMission } from "@demo/participant-activity";
+import { demoProfile } from "@demo/participant-activity";
 import { bundledIntroductions } from "@server/services/nicejobs/bundled-introductions";
 import { demoCommandAction } from "@server/view-actions/ssr-function";
 import { Link } from "@client/components/ui/navigation";
@@ -11,7 +11,6 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Button } from "@client/components/ui/primitives";
 import { FormPendingLabel } from "@client/components/ui/pending-label";
-import { Disclosure } from "@client/components/ui/disclosure";
 import type { TimelineEntry } from "@client/lib/participant-calendar";
 import { ActivityCalendar } from "./participant-calendar";
 import type { DemoViewProps } from "./demo-finance";
@@ -174,84 +173,5 @@ export function DemoCalendar({ state, base, query }: DemoViewProps) {
       now={new Date(state.clock)}
       timezone={demoProfile(state).timezone}
     />
-  );
-}
-export function DemoMentor({ state, revision, base, query }: DemoViewProps) {
-  const data = derive(state),
-    selected = data.missions.find((m) => m.id === query.mission && m.status !== "Locked"),
-    next = selected ?? recommendedMission(data);
-  const chats = state.experience?.conversations ?? [];
-  const chat = typeof query.chat === "string" ? chats.find((c) => c.key === query.chat) : chats[0];
-  const key = chat?.key ?? randomUUID(),
-    root = base + "?view=mentor" + (selected ? "&mission=" + encodeURIComponent(selected.id) : ""),
-    dest = root + "&chat=" + key;
-  const options = [
-    "What should I do today?",
-    "How close am I to my monthly target?",
-    "Which roles do I have?",
-    "How do I unlock my next level?",
-    "Which enquiries need follow-up?",
-  ];
-  return (
-    <div className={styles.page}>
-      <header>
-        <h1 className={styles.heading}>AI Mentor</h1>
-        <p>Local guided rehearsal using your demo missions, assignments and verified activity.</p>
-      </header>
-      {selected && (
-        <section className={styles.card}>
-          <h2>{selected.title}</h2>
-          <p>{selected.description}</p>
-          <p>{selected.completionCriteria}</p>
-        </section>
-      )}
-      <section className={styles.card}>
-        <h2>Your conversation</h2>
-        {chat?.turns.map((t) => (
-          <article key={t.key} className="my-3">
-            <strong>{t.question}</strong>
-            <p>{t.response}</p>
-          </article>
-        ))}
-        <Command
-          revision={revision}
-          command={{ type: "ask-mentor", key: randomUUID(), conversation: key }}
-          href={dest}
-          label="Send message"
-        >
-          <TextAreaField
-            key={query.prompt?.toString() ?? key}
-            name="question"
-            label="Your question"
-            defaultValue={options.find((o) => o === query.prompt) ?? ""}
-            minLength={2}
-            maxLength={1200}
-            isRequired
-          />
-        </Command>
-        <nav className={styles.actions} aria-label="Suggested questions">
-          {options.map((q) => (
-            <Link key={q} href={root + "&chat=" + (chat?.key ?? "new") + "&prompt=" + encodeURIComponent(q)}>
-              {q}
-            </Link>
-          ))}
-        </nav>
-      </section>
-      <div className={styles.actions}>
-        <Link href={root + "&chat=new"}>New conversation</Link>
-        <Link href={base + "?view=practice-room"}>Start practice</Link>
-        {next && <Link href={base + "?view=mission-details&mission=" + next.id}>Open related mission</Link>}
-        <Link href={base + "?view=worker-help&topic=request"}>Contact support</Link>
-      </div>
-      {!!chats.length && (
-        <Disclosure title="Conversation history">
-          {chats.map((c) => (
-            <p key={c.key}>
-              <Link href={root + "&chat=" + c.key}>{c.turns[0]?.question}</Link>
-            </p>
-          ))}
-        </Disclosure>
-      )}
-    </div>
   );
 }

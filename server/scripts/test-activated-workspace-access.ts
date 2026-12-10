@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { enableParticipantWorkAccess } from "@server/services/nicejobs/participant-work-access";
+import { readParticipantAssignments } from "@server/services/nicejobs/participant-assignments";
 import type { PrismaClient } from "@prisma/client";
 import { createAccessContext } from "@server/services/authorization/engine";
 import { enableActivatedApplicantWorkspace } from "@server/services/nicejobs/applicant-workspace-access";
@@ -55,6 +58,34 @@ export async function checkActivatedWorkspaceAccess(db: PrismaClient, userId: st
     assert.equal(await tx.membershipRole.count({ where: roleAssignment }), 0);
     throw rollback;
   }), error => error === rollback);
+
+  await db.$transaction(tx => enableParticipantWorkAccess(tx, actor, { id: assignmentId, divisionId: organizationId, membershipId: membership.id }));
+  const service = createEmployeeService(db);
+  const assign = (title: string, practical: boolean) => service.mutate(actor.userId, {
+    operation: "ASSIGN_TASK", assignmentId, title, description: "Record the agreed next step.",
+    isLevelTraining: practical, evidenceRequired: practical, reason: "Participant practice", confirmed: true, idempotencyKey: randomUUID(),
+  });
+  const progress = async () => (await readParticipantAssignments(userId)).find(row => row.id === assignmentId)!;
+  const before = await progress();
+  const ordinary = await assign("Monthly follow-up", false);
+  const job = await assign("Document one assigned learner enquiry", true);
+  const jobs = await service.work(userId, { workspaceId: assignmentId, view: "level" });
+  assert.ok(jobs.records.some(task => task.id === job.id && task.evidenceRequired));
+  assert.ok(!jobs.records.some(task => task.id === ordinary.id));
+  assert.equal((await progress()).total, before.total + 1);
+  const change = async (to: "IN_PROGRESS" | "COMPLETED", evidence?: { text: string }) => {
+    const { task } = await service.ownTask(userId, job.id);
+    return service.mutate(userId, { operation: "TASK_STATE", taskId: job.id, revision: task.revision,
+      to, evidence, confirmed: true, idempotencyKey: randomUUID() });
+  };
+  await change("IN_PROGRESS");
+  await assert.rejects(change("COMPLETED"), /evidence is required/);
+  await change("COMPLETED", { text: "Recorded the learner’s agreed next contact date." });
+  assert.equal((await progress()).completed, before.completed + 1);
+  assert.equal((await service.ownTask(userId, job.id)).evidence.length, 1);
+  const workRole = await db.role.findUniqueOrThrow({ where: { organizationId_key: { organizationId, key: "nicejobs-direct-worker" } } });
+  await db.membershipRole.delete({ where: { membershipId_roleId: { membershipId: membership.id, roleId: workRole.id } } });
+  console.log("Verified practical-job assignment, ordinary work exclusion, required evidence and participant level progress.");
 
   await db.membershipRole.delete({ where: { membershipId_roleId: roleAssignment } });
   await grant();

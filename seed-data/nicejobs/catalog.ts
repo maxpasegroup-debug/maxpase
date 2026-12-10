@@ -144,8 +144,8 @@ export const missions: DemoMission[] = [
     task("read-content", "Review the advisor handoff example", ["Trace Meera’s question about evening study from the first message to a scheduled counsellor conversation.", "Check which details belong in the enquiry card and which require current information from AIRA."]),
     task("complete-quiz", "Check advisor readiness", ["Choose the best response to a fee question that the brief does not answer."], { quizId: "advisor-check" })
   ]),
-  mission("l2-m04", "Practice conversations with the AI Mentor", "Rehearse a PBA conversation with SIA using text or voice practice.", "Practice", 7, false, ["l2-m02"], ["pba-conversation", "communications"], "Complete the three-turn fictional learner rehearsal and review its guidance.", [
-    task("practice-ai", "Rehearse with Meera", ["Open the practice room and respond to Meera’s questions about her idea, time and next steps.", "Review SIA’s guidance and record one improvement for your next introduction."], { practiceId: "aira-learner" })
+  mission("l2-m04", "Practise learner conversations", "Rehearse a PBA conversation using the written or spoken prompts.", "Practice", 7, false, ["l2-m02"], ["pba-conversation", "communications"], "Complete the three-turn fictional learner rehearsal and review its guidance.", [
+    task("practice-ai", "Rehearse with Meera", ["Open the practice room and respond to Meera’s questions about her idea, time and next steps.", "Review the sample response and record one improvement for your next introduction."], { practiceId: "aira-learner" })
   ]),
   mission("l2-m05", "Understand approved communication guidelines", "Choose a respectful follow-up and recognise when a claim needs confirmation.", "Readiness", 5, true, ["l2-m03"], ["communications"], "Pass the consent and follow-up knowledge check.", [
     task("complete-quiz", "Check follow-up consent", ["Read the approved communication checklist. Choose the follow-up that honours Meera’s request for time."], { quizId: "communication-check" })
@@ -181,7 +181,7 @@ export const missions: DemoMission[] = [
     task("read-content", "Read the family case", ["Read Dev’s preparation question alongside his parent’s question about selection. Identify the distinction each person needs clarified."]),
     task("submit-activity", "Write a family follow-up", ["Draft a response that acknowledges both questions and offers an academy counselling appointment with permission."])
   ]),
-  mission("l3-m05", "Practice student and parent conversations", "Rehearse a family conversation with the AI Mentor.", "Practice", 7, false, ["l3-m03"], ["family-conversation", "communications"], "Complete the family rehearsal and review guidance on the selection question.", [
+  mission("l3-m05", "Practice student and parent conversations", "Practise answering questions from a student and their parent.", "Practice", 7, false, ["l3-m03"], ["family-conversation", "communications"], "Complete the family rehearsal and review guidance on the selection question.", [
     task("practice-ai", "Practise with Dev and his parent", ["Answer each family question in the practice room. Keep preparation guidance distinct from official selection.", "Review how you invited both people to choose a next step."], { practiceId: "nidus-family" })
   ]),
   mission("l3-m06", "Pass the readiness assessment", "Show that Rahul can handle a question about academy preparation accurately.", "Readiness", 4, true, ["l3-m04"], ["nidus-brief", "family-conversation"], "Answer the mentor readiness question correctly.", [

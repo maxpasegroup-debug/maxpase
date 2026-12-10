@@ -17,7 +17,7 @@ export function AdminDirectoryFilters({ title, active, children }: { title: stri
   return <>
     <div className={styles.filterHeading}><h2>{title}</h2>
       <Button type="button" size="sm" variant="bordered" aria-controls={id} aria-expanded={expanded}
-        onPress={() => setExpanded(!expanded)}><SlidersHorizontal size={15} aria-hidden="true"/>Filters</Button>
+        onPress={() => setExpanded(!expanded)}><SlidersHorizontal size={15} aria-hidden="true"/>{active ? "Filters applied" : "Filters"}</Button>
     </div>
     <div id={id} className={styles.filterBody} data-expanded={expanded}>{children}</div>
   </>;

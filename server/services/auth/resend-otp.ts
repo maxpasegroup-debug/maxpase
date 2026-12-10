@@ -1,3 +1,4 @@
+import { documentTheme as theme } from "../nicejobs/document-theme";
 import { z } from "zod";
 import { niceJobsLoginUrl } from "../portals/sites";
 import { createRegistrationLinkToken } from "./registration-email-link";
@@ -32,31 +33,31 @@ export async function niceJobsOtpEmail(message: OtpDelivery, secret = process.en
     ? niceJobsLoginUrl + "#verify=" + await createRegistrationLinkToken(message.id, message.code, secret)
     : message.purpose === "STAFF_INVITE" ? directorActivationUrl(message.id, message.verificationMethod) : "";
   const linkLabel = message.purpose === "REGISTER" ? "Verify email and sign in" : "Continue activation";
-  const activationLink = activationUrl ? `<p style="margin:24px 0"><a href="${activationUrl.replaceAll("&", "&amp;")}" style="display:inline-block;background:#335f80;color:white;padding:13px 20px;border-radius:10px;text-decoration:none;font-weight:700">${linkLabel}</a></p>` : "";
+  const activationLink = activationUrl ? `<p style="margin:24px 0"><a href="${activationUrl.replaceAll("&", "&amp;")}" style="display:inline-block;background:${theme.primary};color:white;padding:12px 20px;line-height:20px;border-radius:10px;text-decoration:none;font-weight:700">${linkLabel}</a></p>` : "";
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nice Jobs verification</title></head>
-<body style="margin:0;padding:0;background:#f4e5c3;color:#171014;font-family:Arial,Helvetica,sans-serif">
+<body style="margin:0;padding:0;background:${theme.canvas};color:${theme.ink};font-family:${theme.font}">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0">Your Nice Jobs verification code expires in 10 minutes.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4e5c3;border-collapse:collapse"><tr><td align="center" style="padding:28px 14px 36px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;border-collapse:separate;border-spacing:0;background:#ffffff;border:1px solid #d4af62;border-radius:18px;overflow:hidden">
-      <tr><td style="padding:24px 30px;background:#570713;border-bottom:3px solid #d4af62">
-        <p style="margin:0;color:#d4af62;font-size:13px;font-weight:700;letter-spacing:2px;line-height:1.5">NICE JOBS</p>
-        <p style="margin:3px 0 0;color:#f4e5c3;font-size:11px;letter-spacing:1px;line-height:1.5">AIRA CAREER HUB</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${theme.canvas};border-collapse:collapse"><tr><td align="center" style="padding:24px 16px 32px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;border-collapse:separate;border-spacing:0;background:${theme.surface};border:1px solid ${theme.border};border-radius:18px;overflow:hidden">
+      <tr><td style="padding:24px 32px;background:${theme.navy};border-bottom:4px solid ${theme.primary}">
+        <p style="margin:0;color:${theme.surface};font-size:13px;font-weight:700;letter-spacing:2px;line-height:1.5">NICE JOBS</p>
+        <p style="margin:3px 0 0;color:${theme.canvas};font-size:11px;letter-spacing:1px;line-height:1.5">AIRA CAREER HUB</p>
       </td></tr>
-      <tr><td style="padding:32px 30px 30px">
-        <p style="margin:0 0 10px;color:#8b1025;font-size:12px;font-weight:700;letter-spacing:1.2px;line-height:1.5">SECURE ACCOUNT ACCESS</p>
-        <h1 style="margin:0 0 12px;color:#171014;font-size:28px;font-weight:700;line-height:1.2">Your verification code</h1>
-        <p style="margin:0 0 26px;color:#47363d;font-size:16px;line-height:1.6">Use this six-digit code to ${action}.</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;background:#f4e5c3;border:1px solid #d4af62;border-radius:12px"><tr><td align="center" style="padding:20px 8px;color:#570713;font-size:36px;font-weight:700;letter-spacing:7px;line-height:1.2;font-variant-numeric:tabular-nums">${message.code}</td></tr></table>
+      <tr><td style="padding:32px">
+        <p style="margin:0 0 10px;color:${theme.primary};font-size:12px;font-weight:700;letter-spacing:1.2px;line-height:1.5">SECURE ACCOUNT ACCESS</p>
+        <h1 style="margin:0 0 12px;color:${theme.ink};font-size:28px;font-weight:700;line-height:1.2">Your verification code</h1>
+        <p style="margin:0 0 26px;color:${theme.muted};font-size:16px;line-height:1.6">Use this six-digit code to ${action}.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;border-spacing:0;background:${theme.canvas};border:1px solid ${theme.border};border-radius:12px"><tr><td align="center" style="padding:20px 8px;color:${theme.navy};font-size:36px;font-weight:700;letter-spacing:7px;line-height:1.2;font-variant-numeric:tabular-nums">${message.code}</td></tr></table>
         ${activationLink}
         <p style="margin:16px 0;font-size:14px">Nice Jobs sign-in &middot; <a href="${niceJobsLoginUrl}">${niceJobsLoginUrl}</a></p>
-        <p style="margin:22px 0 0;color:#47363d;font-size:14px;line-height:1.6"><strong style="color:#570713">Expires in 10 minutes.</strong> Do not share this code with anyone.</p>
+        <p style="margin:22px 0 0;color:${theme.muted};font-size:14px;line-height:1.6"><strong style="color:${theme.navy}">Expires in 10 minutes.</strong> Do not share this code with anyone.</p>
       </td></tr>
-      <tr><td style="padding:18px 30px 22px;background:#faf7f2;border-top:1px solid #eadfce">
-        <p style="margin:0;color:#5b5155;font-size:13px;line-height:1.6">Did not request this code? You can safely ignore this email. Your account will not change.</p>
+      <tr><td style="padding:16px 32px 24px;background:${theme.tint};border-top:1px solid ${theme.border}">
+        <p style="margin:0;color:${theme.muted};font-size:13px;line-height:1.6">Did not request this code? You can safely ignore this email. Your account will not change.</p>
       </td></tr>
     </table>
-    <p style="margin:18px 0 0;color:#5b4149;font-size:12px;line-height:1.5">Nice Jobs &middot; AIRA Career Hub</p>
+    <p style="margin:18px 0 0;color:${theme.muted};font-size:12px;line-height:1.5">Nice Jobs &middot; AIRA Career Hub</p>
   </td></tr></table>
 </body></html>`;
   const actionText = activationUrl ? `\n\n${linkLabel}\n${activationUrl}` : "";

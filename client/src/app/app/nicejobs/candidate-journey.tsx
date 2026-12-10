@@ -16,7 +16,7 @@ export function CandidateJourney({status,eligibility,screening,orientation,polic
     {name:"Training enrollment",state:enrollment?enrollment==="CANCELLED"?"Cancelled":"Enrolled":offerAccepted?"Your confirmation required":"Pending"}
   ];
   return <section className="nj-candidate-journey" aria-labelledby="journey-heading"><h2 id="journey-heading">Your application journey</h2>{closed&&<p>This application is {status.toLowerCase().replaceAll("_"," ")}. No further hiring step is implied.</p>}
-    <ol>{steps.map(s=><li key={s.name}>{["Recorded","Accepted","Enrolled"].includes(s.state)?<CircleCheck size={18} aria-hidden="true"/>:s.state==="Not configured"||s.state==="Cancelled"?<CircleAlert size={18} aria-hidden="true"/>:<Circle size={18} aria-hidden="true"/>}<strong>{s.name}</strong><span>{s.state}</span></li>)}</ol>
+    <ol>{steps.map(s=><li key={s.name}>{(s.state.startsWith("Recorded") || ["Accepted","Enrolled"].includes(s.state))?<CircleCheck size={18} aria-hidden="true"/>:s.state==="Not configured"||s.state==="Cancelled"?<CircleAlert size={18} aria-hidden="true"/>:<Circle size={18} aria-hidden="true"/>}<strong>{s.name}</strong><span>{s.state}</span></li>)}</ol>
     {programme&&<p>Offered training: {programme.durationDays} {programme.dayMode==="WORKING"?"working":"calendar"} days / {programme.timezone} / Job version {programme.jobVersion}. Enrollment is separate from accepting your offer; neither activates employment.</p>}
   </section>;
 }

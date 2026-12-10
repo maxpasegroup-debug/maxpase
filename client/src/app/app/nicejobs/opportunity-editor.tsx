@@ -1,4 +1,6 @@
 "use client";
+import { Button, Checkbox } from "@client/components/ui/primitives";
+import { defaultLevelJobs, type LevelSmallJob } from "@server/services/nicejobs/level-small-jobs";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { TextField, TextAreaField } from "@client/components/ui/form-fields";
@@ -9,7 +11,8 @@ import { ApplicationCommand } from "./application-form";
 import { opportunityConfiguration, type OpportunityConfiguration } from "@server/services/nicejobs/opportunity-configuration";
 
 type Choices = { companyId: string; legalName: string | null; brands: { id: string; name: string }[]; managers: { id: string; displayName: string }[]; programmes: { id: string; name: string; status: string }[]; terms: { id: string; name: string; programId: string; feeMinor: number; currency: string; taxBasisPoints: number; paymentConditions: string; refundRules: string }[] };
-export function OpportunityEditor({ academic, realm, versionId, revision, initial, choices }: { academic?: boolean; realm: string; versionId: string; revision: number; initial: Record<string, unknown> | null; choices: Choices }) {
+export function OpportunityEditor({ templateCode, realm, versionId, revision, initial, choices }: { templateCode: string; realm: string; versionId: string; revision: number; initial: Record<string, unknown> | null; choices: Choices }) {
+  const academic = templateCode === "JOB-001";
   const [proposal, setProposal] = useState(() => pbaProposal.safeParse(initial?.pbaProposal).data ?? pbaStartingProposal);
   const parsed = opportunityConfiguration.safeParse(initial?.opportunity);
   const [profile, setProfile] = useState<OpportunityConfiguration>(parsed.success ? parsed.data : { legalEmployer: { organizationId: null, label: "", legalName: null, status: "PENDING_VERIFICATION", evidence: null }, brandId: null, brandLabel: null, divisionLabel: "", divisionStatus: "PENDING", employmentType: "PENDING", eligibility: "", compensation: { status: "PENDING", text: null }, incentives: { status: "PENDING", text: null }, location: { status: "PENDING", text: null }, workArrangement: "PENDING", reportingManager: { personId: null, roleLabel: null } });
@@ -18,7 +21,25 @@ export function OpportunityEditor({ academic, realm, versionId, revision, initia
   const referral: NonNullable<OpportunityConfiguration["referral"]> = profile.referral ?? { status: "PENDING", destination: "", evidence: null };
   const programme: NonNullable<OpportunityConfiguration["programme"]> = profile.programme ?? { id: "", commercialRecordId: "", feeMinor: 0, currency: "", taxBasisPoints: 0, paymentConditions: "", refundRules: "" };
   const capacity: NonNullable<OpportunityConfiguration["capacity"]> = profile.capacity ?? { admissionLimit: 0, participantLimit: 0, qualifyingPaymentMinor: "", currency: "", evidence: "" };
-  return <ApplicationCommand realm={realm} operation="CONFIGURE" versionId={versionId} revision={revision} label="Save opportunity details"><HiddenField name="configuration" value={JSON.stringify({ ...initial, schemaVersion: 1, ...(academic ? { pbaProposal: proposal } : {}), opportunity: profile })} />
+  const jobs = profile.smallJobs ?? defaultLevelJobs(templateCode);
+  function editJob(index: number, patch: Partial<LevelSmallJob>) {
+    update({ smallJobs: jobs.map((job, i) => i === index ? { ...job, ...patch } : job) });
+  }
+  return <ApplicationCommand realm={realm} operation="CONFIGURE" versionId={versionId} revision={revision} label="Save opportunity details"><HiddenField name="configuration" value={JSON.stringify({ ...initial, schemaVersion: 1, ...(academic ? { pbaProposal: proposal } : {}), opportunity: { ...profile, smallJobs: jobs } })} />
+    <Disclosure title="Practical training · small jobs">
+      <p>Choose the real jobs participants complete as training when they start this level.</p>
+      {jobs.map((job, index) => <fieldset key={index}><legend>Small job {index + 1}</legend>
+        <TextField label="Job title" value={job.title} maxLength={200} isRequired onValueChange={title => editJob(index, { title })}/>
+        <TextAreaField label="Instructions" value={job.description} maxLength={4000} isRequired onValueChange={description => editJob(index, { description })}/>
+        <TextField label="Days after assignment until due" type="number" min={0} max={365} step={1} value={job.dueInDays} isRequired
+          onValueChange={value => editJob(index, { dueInDays: Number(value) })}/>
+        <Checkbox isSelected={job.evidenceRequired ?? false} onValueChange={evidenceRequired => editJob(index, { evidenceRequired })}>Require completion evidence</Checkbox>
+        <Button type="button" variant="light" aria-label={"Remove small job " + (index + 1)} onPress={() => update({ smallJobs: jobs.filter((_, i) => i !== index) })}>Remove job</Button>
+      </fieldset>)}
+      {!jobs.length && <p>No small jobs in this version.</p>}
+      <Button type="button" variant="bordered" isDisabled={jobs.length >= 25}
+        onPress={() => update({ smallJobs: [...jobs, { title: "", description: "", dueInDays: 1 }] })}>Add small job</Button>
+    </Disclosure>
     <Disclosure title="Participant journey chapter">
       <p>These settings take effect when this job version is reviewed and published. Set required lessons, assessments and their order in the training curriculum.</p>
       <ChoiceField label="Journey definition" value={profile.journey ? "configured" : "default"}
@@ -31,7 +52,7 @@ export function OpportunityEditor({ academic, realm, versionId, revision, initia
           options={[{ value: "none", label: "Published application rules only" }, { value: "aira", label: "Prior AIRA opportunity" }]}
           onValueChange={value => update({ journey: { ...profile.journey!, prerequisite: value === "aira" ? { sourceCode: "JOB-001", requireReadiness: true, verifiedAdmissions: 0 } : null } })}/>}
         {profile.journey.prerequisite && <>
-          <ChoiceField label="Approved AIRA readiness" value={profile.journey.prerequisite.requireReadiness ? "required" : "optional"}
+          <ChoiceField label="AIRA practical jobs or approved readiness" value={profile.journey.prerequisite.requireReadiness ? "required" : "optional"}
             options={[{ value: "required", label: "Required" }, { value: "optional", label: "Optional" }]}
             onValueChange={value => update({ journey: { ...profile.journey!, prerequisite: { ...profile.journey!.prerequisite!, requireReadiness: value === "required" } } })}/>
           <TextField label="Lifetime verified eligible AIRA admissions required" type="number" min={0} max={100000} isRequired value={profile.journey.prerequisite.verifiedAdmissions}

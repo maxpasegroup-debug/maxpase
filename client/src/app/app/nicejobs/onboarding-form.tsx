@@ -1,12 +1,12 @@
 "use client";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { HiddenField } from "@client/components/ui/hidden-field";
-import { Form } from "@client/components/ui/form";
+import { ConfirmationForm } from "@client/components/ui/confirmation-form";
 import { Feedback } from "@client/components/ui/feedback";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { Checkbox } from "@client/components/ui/primitives";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { FormConfiguration, Answers } from "@server/services/nicejobs/application-configuration";
 import { matches } from "@server/services/nicejobs/application-configuration";
@@ -16,7 +16,9 @@ export function OnboardingCommand({ realm, own, command, label, form, evidence, 
   const router = useRouter();
   const [answers, setAnswers] = useState<Answers>({});
   const [outcome,setOutcome]=useState("");
+  const saved = useRef(false);
   const [state, action, pending] = useActionState(async (s: ApplicationActionState, fields: FormData) => {
+    saved.current = false;
     const data: Record<string, unknown> = { ...command };
     for(const key of [...(trainingControl==="EXTEND"?["dueAt"]:[]),...(reminder?["remindAt"]:[])])if(!Number.isFinite(new Date(String(fields.get(key))).getTime()))return {error:"Choose a valid date and time."};
     if (form) data.answers = Object.fromEntries(form.fields.filter(f => !f.when || matches(f.when, answers)).filter(f => answers[f.key] !== undefined).map(f => [f.key, answers[f.key]]));
@@ -33,9 +35,17 @@ export function OnboardingCommand({ realm, own, command, label, form, evidence, 
     if(controlDecision)delete data.proposalId;
     if(reminder)data.reminder={recipient:fields.get("recipient"),remindAt:new Date(String(fields.get("remindAt"))).toISOString(),message:fields.get("message")};
     fields.set("operation", "ONBOARDING"); fields.set("command", JSON.stringify(data)); fields.set("own", String(own));
-    const result = await applicationAction(s, fields); if (result.success) router.refresh(); return result;
+    const result = await applicationAction(s, fields);
+    saved.current = Boolean(result.success);
+    if (result.success) router.refresh();
+    return result;
   }, {});
-  return <Form action={action} className="nj-form"><HiddenField name="realm" value={realm} />
+  return <div onResetCapture={event => {
+      // React resets action forms even when the server returns a validation error.
+      if (!saved.current) { event.preventDefault(); event.stopPropagation(); }
+    }}><ConfirmationForm action={action} className="nj-form" aria-busy={pending}
+      prompt={realm === "jobs" && command.operation === "CANCEL" ? "Cancel this enrollment and stop its training activities?" : undefined}
+      confirmLabel="Cancel enrollment"><HiddenField name="realm" value={realm} />
     {form?.fields.filter(f => !f.when || matches(f.when, answers)).map(f => <div key={f.key} className="nj-field">{f.type === "SELECT" || f.type === "BOOLEAN" ? <ChoiceField required={f.required} value={String(answers[f.key] ?? "")} label={<>{f.label}{f.required ? " *" : ""}</>} onValueChange={selectedValue => setAnswers({ ...answers, [f.key]: f.type === "BOOLEAN" ? selectedValue === "true" : selectedValue })}
       options={[{ value: "", label: "Select" }, ...(f.type === "BOOLEAN" ? ["true", "false"] : f.options ?? []).map(o => ({ label: o }))]} /> : f.type === "MULTI_SELECT" ? <ChoiceField multiple required={f.required} value={Array.isArray(answers[f.key]) ? answers[f.key] as string[] : []} label={<>{f.label}{f.required ? " *" : ""}</>} onValueChange={(_value, selectedValues) => setAnswers({ ...answers, [f.key]: selectedValues })}
       options={(f.options?.map(o => ({ label: o }))) ?? []} /> : <TextField isRequired={f.required} type={f.type === "NUMBER" ? "number" : f.type === "DATE" ? "date" : f.type === "EMAIL" ? "email" : "text"} maxLength={4000} value={String(answers[f.key] ?? "")} onChange={e => setAnswers({ ...answers, [f.key]: f.type === "NUMBER" && e.target.value !== "" ? Number(e.target.value) : e.target.value })} label={<>{f.label}{f.required ? " *" : ""}</>} />}</div>)}
@@ -58,5 +68,5 @@ export function OnboardingCommand({ realm, own, command, label, form, evidence, 
     {management && <><TextAreaField name="reason" isRequired maxLength={1000} label="Private decision reason" />{(review || readiness) && <TextAreaField name="feedback" isRequired={review && ["REWORK_REQUIRED","REJECTED","FAIL","NEEDS_REVIEW"].includes(outcome)} maxLength={1000} label="Feedback / rework instructions" />}</>}
     <Checkbox isRequired isDisabled={pending || !!state.success}>Confirm {label.toLowerCase()}</Checkbox>
     <SubmitButton color="primary" className="button" pending={pending} pendingLabel="Saving..." isDisabled={!!state.success}>{label}</SubmitButton>{state.error && <Feedback tone="danger">{state.error}</Feedback>}{state.success && <Feedback tone="success" toast>{state.success}</Feedback>}
-  </Form>;
+  </ConfirmationForm></div>;
 }

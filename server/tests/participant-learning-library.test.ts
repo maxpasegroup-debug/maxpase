@@ -3,23 +3,27 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunity-training";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
+const assignments = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/participant-assignments", () => ({ readParticipantAssignments: assignments }));
 const list = vi.hoisted(() => vi.fn());
 const assigned = vi.hoisted(() => vi.fn());
 vi.mock("@server/services/nicejobs/advisor-training", () => ({ advisorTraining: { assigned } }));
 vi.mock("@server/view-actions/ssr-function", () => ({ saveAdvisorTraining: vi.fn() }));
 vi.mock("@server/services/nicejobs/onboarding", () => ({ onboardingService: { list } }));
+vi.mock("@server/services/nicejobs/training-sessions", () => ({ trainingSessions: { upcoming: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@server/services/nicejobs/participant-dashboard", () => ({
   dashboardRead: async (read: () => unknown) => ({ status: "AVAILABLE", data: await read() }),
 }));
 
-async function page(topic?: string, authorized = true) {
-  const props = { base: "/gateway", userId: "learner", query: { topic },
+async function page(topic?: string, authorized = true, worker = false) {
+  const props = { base: "/gateway", userId: "learner", worker, query: { topic },
     context: { navigation: { status: "AVAILABLE", data: { training: { own: authorized } } } },
   } as unknown as OverviewPageProps;
   return renderToStaticMarkup(await OverviewTraining(props));
 }
 
 beforeEach(() => {
+  assignments.mockReset().mockResolvedValue([]);
   list.mockReset().mockResolvedValue({ records: [], nextCursor: null });
   assigned.mockReset().mockResolvedValue({ lessons: [] });
 });
@@ -57,4 +61,13 @@ it("finds own role access outside the first page without granting another role",
   });
   expect(await page("nidus")).toContain("Explain the mentor role");
   expect(await page("aira")).toContain("unavailable for your current learning path");
+});
+
+
+it("opens the exact practical assignment and shows its completed job count before the guides", async () => {
+  assignments.mockResolvedValue([{ id: "active-assignment", templateCode: "JOB-001", title: "Academic Advisor", completed: 1, total: 3 }]);
+  const library = await page(undefined, true, true);
+  expect(library).toContain("1 of 3 jobs completed");
+  expect(library).toContain("view=level-details&amp;assignmentId=active-assignment#level-small-jobs");
+  expect(library.indexOf("Practical training")).toBeLessThan(library.indexOf("Onboarding &amp; Basics"));
 });

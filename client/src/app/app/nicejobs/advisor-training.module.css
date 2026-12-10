@@ -9,7 +9,8 @@
 .resource { padding: .9rem; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: .65rem; }
 .prose { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.management { min-width: 0; color: var(--nj-ink); }
+.management { min-width: 0; color: var(--nj-ink); display: grid; gap: 18px; }
+.tabs { min-width: 0; }
 .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .header h1, .management h2 { margin: 0; }
 .header p, .empty p { margin: 6px 0 0; color: var(--nj-muted); }

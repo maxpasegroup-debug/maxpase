@@ -12,6 +12,8 @@ import { registrationAdminAccess, registrationGrants } from "./registration-admi
 import { currentRegistrationDocuments } from "./registration-documents";
 import { NiceJobsError } from "./input";
 
+import { automaticApprovalStatus, readRegistrationProgress, registrationApproval } from "./registration-approval";
+
 export const reviewDecisions = ["UNDER_REVIEW", "APPROVED", "REJECTED", "ADDITIONAL_INFORMATION_REQUIRED"] as const;
 export const reviewStatuses = ["PENDING", ...reviewDecisions] as const;
 export const registrationDraft = z.object({
@@ -34,9 +36,6 @@ async function change(db: DB, row: Row, data: Prisma.NiceJobsRegistrationUncheck
 function requireRevision(row: Row, revision: number) {
   if (row.revision !== revision) throw new NiceJobsError("Your application changed. Refresh the page to continue.");
 }
-function approval(email: string, now: Date) {
-  return { status: "APPROVED", decidedAt: now, emailRecipient: email, emailStatus: "QUEUED", emailNextAttemptAt: now };
-}
 export function createRegistrationService(client: PrismaClient = prisma, rules = () => process.env.NICEJOBS_REGISTRATION_ELIGIBILITY) {
   async function begin(userId: string, introduction: RegistrationIntroduction) {
     await client.$transaction(async db => {
@@ -44,7 +43,7 @@ export function createRegistrationService(client: PrismaClient = prisma, rules =
       await db.niceJobsRegistration.upsert({ where: { userId }, update: {}, create: { userId, divisionId, ...introduction } });
     });
   }
-  const read = (userId: string) => client.niceJobsRegistration.findUnique({ where: { userId }, include: { documents: { orderBy: { key: "desc" } } } });
+  const read = (userId: string) => readRegistrationProgress(client, userId, () => client.niceJobsRegistration.findUnique({ where: { userId }, include: { documents: { orderBy: { key: "desc" } } } }));
   async function retryConfirmation(actor: string, userId: string, resendRevision?: number) {
     return client.$transaction(async db => {
       const { divisionId } = await registrationAdminAccess(db, actor);
@@ -120,20 +119,18 @@ export function createRegistrationService(client: PrismaClient = prisma, rules =
   }
   async function accept(userId: string, revision: number, versions: Record<string, unknown>, sessionId: string) {
     return client.$transaction(async db => {
-      const row = await db.niceJobsRegistration.findUniqueOrThrow({ where: { userId }, include: { documents: true, applicant: { select: { email: true } } } });
+      const row = await db.niceJobsRegistration.findUniqueOrThrow({ where: { userId }, include: { documents: true } });
       requireRevision(row, revision);
       if (row.status !== "DOCUMENT_ACCEPTANCE" || row.documents.length !== 2 ||
           row.documents.some(d => !d.reviewedAt || versions[d.key] !== d.version)) {
         throw new NiceJobsError("Review and explicitly accept both document versions to continue.");
       }
       const now = new Date(), result = check(JSON.parse(row.answers));
-      const approved = result.status === "ELIGIBLE";
-      await change(db, row, { ...(approved ? approval(row.applicant.email, now) : { status: "PENDING" }), eligibility: JSON.stringify(result) });
+      await change(db, row, { status: automaticApprovalStatus, updatedAt: now, eligibility: JSON.stringify(result) });
       await db.niceJobsRegistrationDocument.updateMany({ where: { userId, acceptedAt: null }, data: { acceptedAt: now } });
       await audit(db, row, userId, "documents_accepted", { sessionId, acceptedAt: now.toISOString(),
         documents: row.documents.map(d => ({ key: d.key, title: d.title, version: d.version, accepted: true, acceptedAt: (d.acceptedAt ?? now).toISOString() })) });
-      await audit(db, row, null, approved ? "auto_approved" : "queued", { eligibility: result.status });
-      return approved;
+      await audit(db, row, null, "auto_approval_scheduled", { eligibility: result.status });
     });
   }
   async function decide(actor: string, userId: string, revision: number, decision: string, remarks: unknown) {
@@ -147,7 +144,7 @@ export function createRegistrationService(client: PrismaClient = prisma, rules =
       requireRevision(row, revision);
       if (!["PENDING", "UNDER_REVIEW"].includes(row.status)) throw new NiceJobsError("This application is no longer awaiting review.");
       const now = new Date();
-      await change(db, row, { status, ...(status === "APPROVED" && approval(row.applicant.email, now)), reviewerUserId: actor, decidedAt: now, remarks: reason });
+      await change(db, row, { status, ...(status === "APPROVED" && registrationApproval(row.applicant.email, now)), reviewerUserId: actor, decidedAt: now, remarks: reason });
       await audit(db, row, actor, "decision", { previousStatus: row.status, status, remarks: reason });
     });
     return status === "APPROVED";
@@ -161,7 +158,7 @@ export function createRegistrationService(client: PrismaClient = prisma, rules =
       if (!["PENDING", "UNDER_REVIEW"].includes(row.status)) throw new NiceJobsError("Eligibility can be checked while an application awaits a decision.");
       const result = check(JSON.parse(row.answers));
       const approved = result.status === "ELIGIBLE";
-      await change(db, row, { eligibility: JSON.stringify(result), ...(approved && { ...approval(row.applicant.email, new Date()), reviewerUserId: null, remarks: null }) });
+      await change(db, row, { eligibility: JSON.stringify(result), ...(approved && { ...registrationApproval(row.applicant.email, new Date()), reviewerUserId: null, remarks: null }) });
       await audit(db, row, actor, "eligibility_rechecked", { eligibility: result.status, previousStatus: row.status, status: approved ? "APPROVED" : row.status });
       return approved;
     });

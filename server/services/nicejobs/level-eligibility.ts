@@ -12,13 +12,23 @@ export function evaluateLevelRule(rule: LevelRule, ready: boolean, verified: num
 export async function readLevelEligibility(db: Prisma.TransactionClient, scope: { companyId: string; productId: string; personId: string }, rule: LevelRule) {
   const { companyId, productId, personId } = scope;
   const template = { companyId, productId, code: rule.sourceCode };
-  const [training, verified] = await Promise.all([
+  const practicalJob = { isLevelTraining: true, assigneePersonId: personId };
+  const [training, direct, verified] = await Promise.all([
     db.niceJobsOnboarding.findFirst({
       where: { status: "READY", readinessStatus: "READY", completedAt: { not: null },
         application: { candidateId: personId, companyId, area: { version: { template } } } },
       select: { id: true }
     }),
+    db.niceJobsAssignment.findFirst({
+      where: { status: "ACTIVE", lifecycle: "ACTIVE", activatedAt: { not: null }, onboardingId: null, readinessReviewId: null,
+        profile: { personId, companyId }, version: { template },
+        tasks: {
+          some: { ...practicalJob, status: "COMPLETED" },
+          none: { ...practicalJob, status: { notIn: ["COMPLETED", "CANCELLED"] } },
+        } },
+      select: { id: true }
+    }),
     qualifyingAdmissions(db, { companyId, referral: { version: { template }, assignment: { profile: { personId, companyId } } } })
   ]);
-  return evaluateLevelRule(rule, !!training, verified);
+  return evaluateLevelRule(rule, !!training || !!direct, verified);
 }

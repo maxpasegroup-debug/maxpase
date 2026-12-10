@@ -5,8 +5,10 @@ import { applicantRoleKey } from "./applicant-access";
 import { registrationAdminAccess, registrationGrants } from "./registration-admin-access";
 import { reviewStatuses } from "./registration";
 
+import { automaticApprovalStatus } from "./registration-approval";
+
 export const incompleteStates = ["DRAFT", "DOCUMENT_REVIEW", "DOCUMENT_ACCEPTANCE"];
-export const directoryStatuses = ["ALL", "SUBMITTED", "INCOMPLETE", "INTRODUCTION_REQUIRED", "DRAFT", "DOCUMENT_REVIEW", "DOCUMENT_ACCEPTANCE", ...reviewStatuses] as const;
+export const directoryStatuses = ["ALL", "SUBMITTED", "INCOMPLETE", "INTRODUCTION_REQUIRED", "DRAFT", "DOCUMENT_REVIEW", "DOCUMENT_ACCEPTANCE", automaticApprovalStatus, ...reviewStatuses] as const;
 export const directoryQuery = z.object({ status: z.enum(directoryStatuses).default("ALL"), search: z.string().trim().max(120).default(""),
   after: z.string().min(1).max(200).optional() }).strict();
 
@@ -14,7 +16,7 @@ function legacy(divisionId: string): Prisma.UserWhereInput {
   return { niceJobsRegistration: null, person: { memberships: { some: { organizationId: divisionId, roles: { some: { role: { key: applicantRoleKey } } } } } } };
 }
 const manualReviewStates: Record<string, string> = {
-  PENDING: "AWAITING_REVIEWER", UNDER_REVIEW: "IN_PROGRESS", ADDITIONAL_INFORMATION_REQUIRED: "AWAITING_APPLICANT",
+  [automaticApprovalStatus]: "SCHEDULED", PENDING: "AWAITING_REVIEWER", UNDER_REVIEW: "IN_PROGRESS", ADDITIONAL_INFORMATION_REQUIRED: "AWAITING_APPLICANT",
   APPROVED: "APPROVED_BY_REVIEWER", REJECTED: "REJECTED_BY_REVIEWER"
 };
 const personFields = { displayName: true, niceJobsId: true, phone: true };

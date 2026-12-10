@@ -41,7 +41,7 @@ Participants start at `/signup`. After the introduction and account setup they c
 
 Administrators manage the recordings under **Introduction media** and review applicants under **Daily work → Onboarding Management**. Select a status count to open its applicant list. The section includes application counts, searchable records, acceptance evidence, a dated review history and confirmation status. The latest review remarks are visible to the applicant. Existing participants without a platform approval resume onboarding with their saved profile information.
 
-The default decision path is manual review. The optional `NICEJOBS_REGISTRATION_ELIGIBILITY` setting accepts the existing eligibility rule format, using submitted fields such as `minutes`, `education` and `experience`. Matching rules without review flags approve the application automatically. All other outcomes enter the review queue.
+Completing final acceptance starts a two-minute countdown. NICEJOBS approves the participant automatically when it expires and queues their confirmation email. Applicants can close the page, sign back in and resume from the same deadline. Existing manual-review records keep their review history and decision workflow. The optional `NICEJOBS_REGISTRATION_ELIGIBILITY` rules still supply eligibility evidence for reporting.
 
 Configure `RESEND_API_KEY` and `NICEJOBS_AUTH_FROM` for confirmation emails. Approval queues one initial message for the participant. The server retries transient failures, stores the provider receipt and checks delivery when the API key permits. A delivery marked `NEEDS_RECONCILIATION` requires checking Resend's records before any further dispatch. Apply the Prisma migration with `npm --prefix server run db:setup` before starting the updated application. With private R2 welcome media, upload the bundled assets with `npm --prefix server run storage:welcome` and run the existing `npm --prefix server run seed` to update the introduction catalog.
 
@@ -59,7 +59,7 @@ All routes below use the portal JWT cookie. Mutations also require the existing 
 | `POST /api/jobs/onboarding/application` | Validate and submit answers, consent and the expected revision |
 | `GET /api/jobs/onboarding/policies` | Retrieve the full versioned documents presented for this application |
 | `POST /api/jobs/onboarding/policies/review` | Acknowledge one document key and version at the expected revision |
-| `POST /api/jobs/onboarding/policies/accept` | Accept both versions explicitly and evaluate eligibility in one transaction |
+| `POST /api/jobs/onboarding/policies/accept` | Accept both versions, record eligibility evidence and schedule automatic approval in one transaction |
 | `GET /api/jobs/admin/registrations` | Overview and cursor-paginated table with optional `status`, `search` and `after` |
 | `GET /api/jobs/admin/registrations/:userId` | Applicant, submission, introduction, both acceptance records, eligibility and paginated audit history |
 | `POST /api/jobs/admin/registrations/:userId/eligibility` | Re-evaluate a pending or under-review application using its current revision |

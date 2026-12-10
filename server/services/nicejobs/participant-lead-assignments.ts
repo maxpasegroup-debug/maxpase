@@ -16,7 +16,7 @@ export async function workspaceAssignments(db: Prisma.TransactionClient, employe
   let after:string|undefined;
   for (;;) {
     const rows=await db.niceJobsAssignment.findMany({where:{profile:{companyId:b.company.id,personId:b.personId},status:"ACTIVE",
-      lifecycle:"ACTIVE",readinessReviewId:{not:null},onboardingId:{not:null},...(after?{id:{gt:after}}:{})},
+      lifecycle:"ACTIVE",...(after?{id:{gt:after}}:{})},
       include:employee.assignmentInclude,orderBy:{id:"asc"},take:25});
     for(const row of rows) {
       try {

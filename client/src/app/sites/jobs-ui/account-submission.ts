@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { submitPinLogin, submitPinRegistration, finishRegistration, submitEmailVerification, type PortalLoginState } from "@server/view-actions/ssr-function";
 
 type State = PortalLoginState & { navigating?: boolean };
@@ -28,7 +28,9 @@ export const verifyRegistrationEmail = postAccountForm.bind(null, submitEmailVer
 export const finishPinSetup = postAccountForm.bind(null, finishRegistration);
 
 export function useAccountForm(command: AccountAction) {
-  const [state, action, submitting] = useActionState(command, {});
+  const [result, action, submitting] = useActionState(command, {});
+  const [dismissedStep, setDismissedStep] = useState<State | null>(null);
+  const state: State = result === dismissedStep ? {} : result;
   const pending = submitting || Boolean(state.navigating);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,5 +38,8 @@ export function useAccountForm(command: AccountAction) {
     const data = new FormData(event.currentTarget);
     startTransition(() => action(data));
   }
-  return { state, action, pending, submit };
+  function restart() {
+    if (!pending) setDismissedStep(result);
+  }
+  return { state, action, pending, submit, restart };
 }

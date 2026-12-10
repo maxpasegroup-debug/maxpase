@@ -37,7 +37,6 @@ export function isParticipantDashboardView(
       "worker-resources",
       "worker-sops",
       "worker-help",
-      "worker-sia",
       "worker-profile",
       "worker-messages",
       "my-leads",

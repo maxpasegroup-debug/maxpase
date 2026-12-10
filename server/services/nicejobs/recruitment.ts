@@ -12,7 +12,7 @@ import { createApplicationService } from "./applications";
 import { configuration, NiceJobsError } from "./input";
 import { opportunityProfile, publicationIssues } from "./opportunity-configuration";
 import { requirePreOffer } from "./pre-offer";
-import { enableAcceptedApplicantTraining } from "./applicant-training-access";
+import { provisionOfferAssignment } from "./assignment-provision";
 import { formConfiguration } from "./application-configuration";
 import { createNiceJobsService } from "./service";
 import * as input from "./recruitment-input";
@@ -292,7 +292,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
               requireOfferProgramme(snapshot,programmeOfferSummary(a.area.version.configuration,a.versionId));
               const preOffer = await requirePreOffer(db, a.id, a.area.version.configuration);
               if (preOffer && snapshot.preOffer?.fingerprint !== preOffer.fingerprint) throw new NiceJobsError("Offer policy snapshot mismatch");
-              patch.status = "ACCEPTED"; patch.acceptedAt = now(); stage = "OFFER_ACCEPTED"; candidateNotice = "Offer accepted. Set your monthly goal and choose your earning opportunity.";
+              patch.status = "ACCEPTED"; patch.acceptedAt = now(); stage = "OFFER_ACCEPTED"; candidateNotice = "Offer accepted. Open My Training to see your level’s practical jobs.";
             }
             if (op === "DECLINE_OFFER") { if (snapshot.declineReasonRequired && !data.reason) throw new NiceJobsError("A decline reason is required"); patch.status = "DECLINED"; patch.declinedAt = now(); patch.declineReason = data.reason ?? null; patch.activeKey = null; stage = "OFFER_DECLINED"; candidateNotice = "Offer declined"; }
           } else if (op === "WITHDRAW_OFFER" || op === "EXPIRE_OFFER") {
@@ -302,7 +302,21 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
           const changed = await db.niceJobsOffer.updateMany({ where: { id: o.id, revision: o.revision, status: o.status, activeKey: a.id }, data: patch });
           if (changed.count !== 1) throw new NiceJobsError("Offer changed. Refresh before retrying.");
           updated = await advance(db, b, a, op, stage, data.reason, { offerReference: o.reference, number: o.number, status: String(patch.status), ...(op === "ACCEPT_OFFER" ? acceptedOfferEvidence(o) : {}) }, stage === "OFFER_DECLINED" && formConfiguration(config(a)).duplicatePolicy === "ACTIVE_PER_VERSION" ? { activeKey: null } : {});
-          if (op === "ACCEPT_OFFER") await enableAcceptedApplicantTraining(db, userId, b.personId, b.product.division!.id, a.id, now());
+          if (op === "ACCEPT_OFFER") {
+            // Small jobs on the assignment are the participant’s practical training.
+            const setup = config(a)?.programmeSetup;
+            const { assignment, created } = await provisionOfferAssignment(db, {
+              companyId: b.company.id, productId: b.product.id, candidateId: b.personId,
+              divisionId: a.divisionId, versionId: a.versionId,
+              templateCode: a.area.version.template.code, configuration: a.area.version.configuration,
+              applicationId: a.id, managerUserId: setup?.managerUserId ?? null,
+              actor: { userId, personId: b.personId }, now: now(),
+            });
+            if (created) await operationalEvent(db, { actorUserId: userId, actorPersonId: b.personId, organizationId: a.divisionId,
+              action: "nicejobs.participant.auto_assignment", entityType: "NiceJobsAssignment", entityId: assignment.id, result: "SUCCESS",
+              reference: `nicejobs.participant.assignment:${a.id}`,
+              metadata: { applicationId: a.id, offerId: o.id, automatic: true, smallJobs: true } });
+          }
           if (["READY_OFFER", "ACCEPT_OFFER", "DECLINE_OFFER"].includes(op)) await managerNotification(db, b, updated, o.createdByUserId, op.replaceAll("_", " "));
         }
       }

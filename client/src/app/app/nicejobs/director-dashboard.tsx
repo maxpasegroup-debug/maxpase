@@ -1,9 +1,8 @@
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { DirectorWorkspaceLink } from "./director-workspace-menu";
 import type { ReactNode } from "react";
-import { randomUUID } from "node:crypto";
 import { ArrowUpRight, ChevronDown, ChevronRight, FileBarChart2, Wallet } from "lucide-react";
-import { BriefcaseBusiness, CalendarDays, CircleDollarSign, PlayCircle, LibraryBig, GraduationCap, ClipboardCheck, RefreshCw, Sparkles, UsersRound, UserRoundPen, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, CircleDollarSign, PlayCircle, LibraryBig, GraduationCap, ClipboardCheck, RefreshCw, UsersRound, UserRoundPen, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
 import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities, type LaunchOpportunityCode } from "@server/services/nicejobs/in-house-opportunity";
 import { StatementDownload } from "@server/views/app/nicejobs/statement-download";
@@ -15,7 +14,6 @@ import { DirectorWorkQueue, type WorkQueue } from "./director-work-queue";
 import { DashboardCalendar } from "./dashboard-calendar";
 import styles from "./director-dashboard.module.css";
 import { ArrowRight, Clock3, Layers3 } from "lucide-react";
-import { BossSia } from "./boss-sia";
 import { DashboardTrends, trendRangeLabel } from "./dashboard-trends";
 import { currency, formatMinor } from "@server/services/nicejobs/money";
 import { OpportunityComparison } from "./opportunity-comparison";
@@ -26,7 +24,6 @@ import type { workforceCommandCenter } from "@server/services/nicejobs/command-c
 type Overview = Awaited<ReturnType<typeof workforceCommandCenter.executiveOverview>>;
 type Entry = { view: string; label: string };
 type Group = { key: string; label: string; entries: Entry[] };
-type Assistance = { state: "AVAILABLE" | "NOT_CONFIGURED" | "NOT_AUTHORIZED"; siaId: string | null; organizationId: string };
 type DashboardMetric = { key: string; label: string; Icon: typeof UsersRound; tone: string; value: string | string[]; note: string; href: string | null };
 
 function MetricReading({ metric }: { metric: DashboardMetric }) {
@@ -145,7 +142,7 @@ function dashboardMoney(amount: bigint | string, code: string) {
 
 export { DirectorWorkspaceShell } from "./director-workspace-shell";
 
-export function DirectorDashboard({ groups, base, query, data, incompleteProfileCount = null, registrationReviews, assistance, realm, division }: { groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; incompleteProfileCount?: number | null; registrationReviews?: { pending: number; underReview: number } | null; assistance: Assistance; realm: string; division: string }) {
+export function DirectorDashboard({ groups, base, query, data, incompleteProfileCount = null, registrationReviews, division }: { groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; incompleteProfileCount?: number | null; registrationReviews?: { pending: number; underReview: number } | null; division: string }) {
   const hasView = (view: string) => groups.some(group => group.entries.some(entry => entry.view === view));
   const actionHref = (view: string) => {
     const target = new URL(niceJobsControlHref(base, view, query), "https://nicejobs.local");
@@ -354,10 +351,6 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
         <li key={item.id}><span className={styles.activityIcon}><Layers3 size={15} aria-hidden="true"/></span><span className={styles.listCopy}><strong>{humanAction(item.action)}</strong><small>{item.entityType}</small></span>
           <time dateTime={item.createdAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(item.createdAt)} UTC</time></li>)}</ul>
         : <p className={styles.empty}>No recent activity in this workspace.</p>}
-    </section>}
-    {assistance.state === "AVAILABLE" && <section className={styles.assistance} aria-label="NICEJOBS AI assistance"><Sparkles size={18} aria-hidden="true" />
-      <div><strong>AI operations support</strong><p>Review your authorized operations data.</p></div>
-      <BossSia realm={realm} base={base} companyId={data.companyId} divisionId={data.divisionId} requestKey={randomUUID()} />
     </section>}
   </section>;
 }

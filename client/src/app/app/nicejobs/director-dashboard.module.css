@@ -7,7 +7,7 @@
   display: grid; gap: var(--gutter); min-width: 0;
   color: var(--nj-ink); font-variant-numeric: tabular-nums;
 }
-.pageHeader,.pageActions,.panelHeading,.updated,.monthNav,.calendarFoot,.assistance,.activityList li { display: flex; align-items: center; }
+.pageHeader,.pageActions,.panelHeading,.updated,.monthNav,.calendarFoot,.activityList li { display: flex; align-items: center; }
 .pageHeader { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 14px 24px; padding: 2px 0 4px; }
 .pageHeader h1 { margin: 0; font-size: clamp(1.85rem,2.65vw,2.55rem); font-weight: 700; line-height: 1.2; letter-spacing: -.045em; }
 .chartHeading p { margin: 6px 0 0; color: var(--nj-muted); font-size: .875rem; line-height: 1.5; }
@@ -25,7 +25,7 @@
 .actionsMenu nav { display: grid; width: 100%; }
 .actionsMenu a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 7px; color: var(--nj-ink); font-size: .875rem; text-decoration: none; }
 .actionsMenu a:is(:hover,:focus-visible) { background: var(--nj-tint); color: var(--nj-primary); }
-.panel,.calendar,.barPanel,.gaugePanel,.assistance,.calendarDisclosure,.featuredMetrics .metric {
+.panel,.calendar,.barPanel,.gaugePanel,.calendarDisclosure,.featuredMetrics .metric {
   border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: var(--radius);
   background: var(--admin-glass-fill, var(--nj-surface)); box-shadow: var(--panel-shadow);
 }
@@ -194,14 +194,8 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .empty,.taskEmpty { padding: 28px 18px; color: var(--nj-muted); text-align: center; font-size: .875rem; }
 .taskEmpty { display: grid; justify-items: center; gap: 6px; }
 .taskEmpty > span { width: 42px; height: 42px; border-radius: 50%; margin-bottom: 5px; }
-.taskEmpty strong,.assistance strong { color: var(--nj-ink); }
+.taskEmpty strong { color: var(--nj-ink); }
 .taskEmpty p,.empty { margin: 0; }
-.assistance { gap: 12px; padding: 15px 18px; color: var(--nj-muted); flex-wrap: wrap; }
-.assistance > svg { color: var(--nj-primary); }
-.assistance strong { font-size: .9rem; }
-.assistance p { margin: 3px 0 0; font-size: .82rem; }
-.assistance :global(.nj-boss-assistance) { margin-left: auto; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.assistance :global(.nj-boss-assistance) > h2 { display: none; }
 @container (max-width:920px) {
   .overviewGrid[data-paired="true"],.snapshotRow[data-paired="true"] { grid-template-columns: minmax(0,1.3fr) minmax(225px,1fr); }
   .barAxis { font-size: .68rem; }

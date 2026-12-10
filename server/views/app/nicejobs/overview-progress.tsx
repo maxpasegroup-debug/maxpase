@@ -46,10 +46,11 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
   const cursor = typeof query.cursor === "string" && query.cursor.length <= 120 ? query.cursor : undefined;
   const str=(key:string)=>typeof query[key]==="string"?String(query[key]).trim().slice(0,120):"";
   const filters=Object.fromEntries(["search","stage","opportunity","reviewAfter"].map(key=>[key,str(key)]).filter(([,value])=>value));
+  const listParams = { ...filters, filter: tab, ...(cursor ? {cursor} : {}) };
   if (str("admissionId") || str("admission")) {
     const result = await dashboardRead(() => readOwnedAdmission(userId,str("opportunity"),str("admissionId") || str("admission")));
     const row = result.data;
-    return <section className={ui.page}><Link href={pageLink(base,"admission-tracker",{opportunity:str("opportunity")})}>Back to admissions</Link>
+    return <section className={ui.page}><Link href={pageLink(base,"admission-tracker",listParams)}>Back to admissions</Link>
       <h1 className={ui.heading}>Admission verification</h1>{row ? <article className={ui.card}><h2>{row.externalAdmissionId}</h2>
         <p>{row.title}</p><p>Application reference · {row.externalApplicationId ?? "Awaiting CRM reference"}</p>
         <p>Submitted {row.recordedAt.toISOString().slice(0,10)} · {row.status.replaceAll("_"," ").toLowerCase()}</p>
@@ -61,35 +62,40 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
   const tracker = result?.data;
   const referral = tracker && !tracker.intake.length && !tracker.canCreate ? await dashboardRead(() => referralService.own(userId,tracker.assignmentId)) : null;
   const unavailable = result?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE";
-  const emptyTitle = !tracker ? "Your admission leads" : tab === "all" ? "No assigned leads yet" : tab === "completed" ? "No completed leads" : "No leads in progress";
+  const filtered = Boolean(filters.search || filters.stage);
+  const clearHref = pageLink(base, "admission-tracker", { filter: tab, ...(tracker ? { opportunity: tracker.assignmentId } : {}) });
+  const emptyTitle = filtered && tracker ? "No matching leads" : !tracker ? "Your admission leads" : tab === "all" ? "No assigned leads yet" : tab === "completed" ? "No completed leads" : "No leads in progress";
   const emptyNote = unavailable ? "Your leads could not be loaded. Try opening the tracker again."
     : !tracker ? worker ? "Your assignment needs lead access to open this tracker." : "Your assigned leads will appear here when your work assignment is active."
-    : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
+    : filtered ? "Try a different learner name or workflow stage." : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
   return <div className={ui.page}>
     <header><h1 className={ui.heading}>Admission Tracker</h1></header>
-    {realm === "jobs" && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
+    {tracker && <nav className={ui.actions} aria-label="Admission actions">
+      {tracker.intake.length > 0 && <Link href="#add-enquiry">Add enquiry</Link>}
+      <Link href="#admission-reviews">Admission reviews</Link>
+    </nav>}
     <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
       <AdmissionFilters base={base} tab={tab} counts={tracker?.counts} filters={filters}/>
-      {(tracker || worker) && <Form action={base} method="get" className="nj-filters"><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>
+      {(tracker || worker) && <Form action={base} method="get" className="nj-filters" key={JSON.stringify([filters.search, filters.stage, tracker?.assignmentId])}><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>
         <TextField type="search" name="search" label="Find learner name or reference" defaultValue={filters.search} maxLength={120}/>
         <TextField name="stage" label="Workflow stage" defaultValue={filters.stage} maxLength={120}/>
         {tracker && <ChoiceField name="opportunity" label="Opportunity" defaultValue={tracker.assignmentId} options={tracker.assignments.map(a=>({value:a.id,label:a.title}))}/>}
-        <Button type="submit">Search</Button><Link href={pageLink(base,"admission-tracker")}>Reset</Link>
+        <Button type="submit">Search</Button>{filtered && <Link href={clearHref}>Clear filters</Link>}
         <Link href={pageLink(base,"admission-tracker",{...filters,filter:tab})}>Refresh</Link></Form>}
       {tracker?.rows.length ? <ul className={styles.leads}>{tracker.rows.map(lead => {
         const state = lead.workflowInstance?.currentState;
         const label = state?.key.toLowerCase().replaceAll("_", " ").replaceAll("-", " ") ?? "Awaiting update";
-        const href = pageLink(base, "lead-detail", { leadId: lead.id });
+        const href = pageLink(base, "lead-detail", { ...listParams, fromTracker: "1", leadId: lead.id });
         return <li key={lead.id}><span className={ui.icon}>{state?.terminal ? <FileCheck2 size={20} /> : <CalendarCheck2 size={20} />}</span>
           <div><Link href={href} className={styles.leadName}>{lead.name}</Link><p className={ui.muted}>{tracker.role}</p>
             <Chip size="sm" variant="flat" className={styles.status}>{label}</Chip></div>
           <LinkButton isIconOnly variant="light" className={styles.contact} href={href} aria-label={`Contact details for ${lead.name}`}><Phone size={17} /></LinkButton>
         </li>;
       })}</ul> : <div className={styles.empty}><span className={styles.emptyIcon}><Users size={29} /></span>
-        <h2>{emptyTitle}</h2><p>{emptyNote}</p>{unavailable && <Link href={pageLink(base, "admission-tracker", { filter: tab })}>Try again</Link>}</div>}
+        <h2>{emptyTitle}</h2><p>{emptyNote}</p>{unavailable && <Link href={pageLink(base, "admission-tracker", { ...filters, filter: tab })}>Try again</Link>}</div>}
       {tracker?.next && <Link href={pageLink(base, "admission-tracker", { ...filters, filter: tab, cursor: tracker.next })}>More leads <ChevronRight size={15}/></Link>}
       <div className={styles.trackerActions}>
-        {tracker?.intake.length ? <section><h2>Add enquiry</h2><LeadCommand realm={realm} command={{operation:"CREATE_OWN",assignmentId:tracker.assignmentId,idempotencyKey:randomUUID()}} label="Save new enquiry" fields={[
+        {tracker?.intake.length ? <section id="add-enquiry"><h2>Add enquiry</h2><LeadCommand realm={realm} command={{operation:"CREATE_OWN",assignmentId:tracker.assignmentId,idempotencyKey:randomUUID()}} label="Save new enquiry" fields={[
           {name:"policyId",label:"Enquiry workflow",type:"select",choices:tracker.intake,required:true,value:tracker.intake[0].id},{name:"name",label:"Learner name",required:true},
           {name:"phone",label:"Agreed contact number with country code",required:true},{name:"notes",label:"Learner’s question and agreed next step",type:"textarea",required:true},
           {name:"consent",label:"The learner agreed to follow-up",type:"checkbox",required:true}
@@ -100,11 +106,12 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
             {tracker && <span className={ui.muted}>{referral?.status === "UNAVAILABLE" ? "Your enquiry link could not be loaded." : "Your manager can enable an approved enquiry link."}</span>}</>}
         {!worker && <Link href={pageLink(base, "opportunity-details")}>View opportunity <ArrowRight size={15}/></Link>}
       </div>
-      {tracker && <section><h2>Applications and admission reviews</h2>
-        {tracker.admissions.length?<ul>{tracker.admissions.map(a=><li key={a.id}><strong>{a.externalAdmissionId}</strong> <Link href={pageLink(base,"admission-tracker",{opportunity:tracker.assignmentId,admissionId:a.id})}>View verification</Link>{a.externalApplicationId && " · Application "+a.externalApplicationId}
+      {tracker && <section id="admission-reviews"><h2>Applications and admission reviews</h2>
+        {tracker.admissions.length?<ul>{tracker.admissions.map(a=><li key={a.id}><strong>{a.externalAdmissionId}</strong> <Link href={pageLink(base,"admission-tracker",{...listParams,opportunity:tracker.assignmentId,admissionId:a.id})}>View verification</Link>{a.externalApplicationId && " · Application "+a.externalApplicationId}
           <p>{a.status.replaceAll("_"," ").toLowerCase()} · {a.verifiedAt ? "Reviewed "+a.verifiedAt.toISOString().slice(0,10) : "Submitted "+a.recordedAt.toISOString().slice(0,10)}</p></li>)}</ul>:<p>No admission reviews attributed to this assignment.</p>}
-        {tracker.hasMoreAdmissions && <Link href={pageLink(base,"admission-tracker",{...filters,opportunity:tracker.assignmentId,reviewAfter:tracker.admissions[tracker.admissions.length-1].id})}>Older admission reviews</Link>}</section>}
+        {tracker.hasMoreAdmissions && <Link href={pageLink(base,"admission-tracker",{...listParams,opportunity:tracker.assignmentId,reviewAfter:tracker.admissions[tracker.admissions.length-1].id})}>Older admission reviews</Link>}</section>}
     </Card>
+    {realm === "jobs" && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
   </div>;
 }
 
@@ -212,12 +219,12 @@ export async function OverviewProgress(props: OverviewPageProps) {
 }
 
 
-export function EarningsCard({ base, label, goal, percent, value, admissions, remaining, source }: {
-  base: string; label: string; goal: string; percent: number | null; value: bigint | null; admissions: number | null; remaining: bigint | null; source: string
+export function EarningsCard({ base, label, goal, percent, value, admissions, remaining, source, targetHref }: {
+  base: string; label: string; goal: string; percent: number | null; value: bigint | null; admissions: number | null; remaining: bigint | null; source: string; targetHref?: string
 }) {
   return <Card as="section" shadow="none" className={ui.card}><div className={styles.walletTop}><div>
         <span className={styles.metricLabel}><Target size={15} />{label}</span>
-        <Link className={styles.goalAmount} href={pageLink(base, "worker-profile") + "#nicejobs-monthly-target"}>{goal}</Link>
+        <Link className={styles.goalAmount} href={targetHref ?? pageLink(base, "worker-profile") + "#nicejobs-monthly-target"}>{goal}</Link>
       </div><MoneyRing percent={percent}/></div>
         <MonthlyStats value={value} admissions={admissions} remaining={remaining}/>
         <p className={styles.source}><Banknote size={16}/>{source}</p>
@@ -236,9 +243,9 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
   const remaining=value!==null && target!==null ? BigInt(target)*100n-value : null;
   const safeRemaining=remaining!==null && remaining<0n?0n:remaining;
   return <section className={ui.card} id="monthly-plan"><h2>{monthLabel(month)} earning plan</h2><p>Planning calendar · {timezone}</p>
-    <EarningsCard base={base} label="Planning target" goal={target===null?"Set a target":formatOverviewMoney(BigInt(target)*100n)} percent={target && value!==null?Math.max(0,Math.min(100,Number(value*100n/(BigInt(target)*100n)))):null}
+    <EarningsCard base={base} targetHref={pageLink(base, "vision", { planMonth: month, editTarget: "1" }) + "#plan-target"} label="Planning target" goal={target===null?"Set a target":formatOverviewMoney(BigInt(target)*100n)} percent={target && value!==null?Math.max(0,Math.min(100,Number(value*100n/(BigInt(target)*100n)))):null}
       value={value} admissions={count} remaining={safeRemaining} source={month===next?"Scheduled next-month plan. Earnings are recorded on the actual accounting calendar.":"Verified posted INR credits and corrections."}/>
-    <Disclosure title="Edit monthly target"><MonthlyTargetForm initial={target} key={month+"-"+target} targetMonth={month} mode="PROFILE"/></Disclosure>
+    <Disclosure id="plan-target" key={month + String(query.editTarget === "1")} defaultOpen={query.editTarget === "1"} title="Edit monthly target"><MonthlyTargetForm initial={target} key={month+"-"+target} targetMonth={month} mode="PROFILE"/></Disclosure>
     <h3>Estimated admissions needed</h3>{rates?.data?.length && target ? rates.data.map(p=>{
       const estimate=admissionEstimate(target,p);
       return <p key={p.id}>{p.name} · {estimate ? estimate.admissions+" total verified admissions for the target under this policy" : "An estimate is unavailable under the published terms"}.</p>;
@@ -248,5 +255,5 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
         <ol className="grid list-decimal gap-2 pl-5">{personalPlanSteps.map(step=><li key={step}>{step}</li>)}</ol></> :
       <p>{context.account.journey.plan?.daily?.[0]?.title ?? (props.worker ? "Review your assigned training and follow up on learners who agreed to be contacted." : personalPlanSteps[0])}</p>}
     <div className={ui.actions}><Link href={pageLink(base,"earnings-overview",{month:current})+"#incentive-policy"}>View policy and calculations</Link>
-      <Link href={pageLink(base,"monthly-review",{month:current})}>View monthly review</Link><Link href={pageLink(base,"mentor")}>Ask Mentor</Link></div></section>;
+      <Link href={pageLink(base,"monthly-review",{month:current})}>View monthly review</Link></div></section>;
 }

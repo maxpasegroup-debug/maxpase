@@ -1,3 +1,4 @@
+import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { randomUUID } from "node:crypto";
 import { Feedback } from "@client/components/ui/feedback";
@@ -70,7 +71,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
           <Anchor key={view} href={href({view, status: undefined})} aria-current={mode === view ? "page" : undefined}>{label}</Anchor>)}
       </AdminTabNav>
-      <Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
+      <AdminDirectoryFilters title="Find job postings" active={Boolean(search || status || selectedDivision)}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
         <WorkspaceReturnFields query={query}/><HiddenField name="view" value={mode}/><HiddenField name="companyId" value={options.companyId}/>
         {typeof query.jobId === "string" && <HiddenField name="jobId" value={query.jobId}/>}
         <TextField className={styles.search} label="Search jobs" name="search" type="search" maxLength={200} defaultValue={search} placeholder="Job title or code" startContent={<Search size={16} aria-hidden="true"/>}/>
@@ -78,7 +79,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         {mode === "templates" && <ChoiceField label="Status" name="status" defaultValue={status} options={[{value:"", label:"All statuses"}, ...Object.entries(statusLabels).filter(([key]) => key !== "HISTORICAL").map(([value,label]) => ({value,label}))]}/>}
         <Button type="submit" variant="bordered" className={styles.secondary}>Apply filters</Button>
         {filtered && <Anchor className={styles.textLink} href={clearHref}>Clear filters</Anchor>}
-      </Form>
+      </Form></AdminDirectoryFilters>
       {jobs?.records.length ? <ul className={styles.records} aria-label="Job versions">
         {jobs.records.map(job => <li key={job.id}>
           <Anchor className={styles.record} href={href({ versionId: job.id })} aria-label={`Manage ${job.title}, version ${job.number}`}>

@@ -5,10 +5,10 @@
 .stage[data-inline] { min-height: min(62svh, 32rem); background: transparent; }
 .card {
   box-sizing: border-box; width: min(100%, 28rem); padding: clamp(23px, 4vw, 36px);
-  border: 1px solid var(--nj-line); border-radius: 18px; background: var(--nj-surface);
+  border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); background: var(--nj-surface);
   box-shadow: var(--nj-shadow); overflow-wrap: anywhere;
 }
-.message { display: grid; justify-items: start; gap: 10px; }
+.message { display: grid; justify-items: start; gap: var(--nj-space-3); }
 .symbol {
   display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 9px;
   border: 1px solid var(--nj-line);
@@ -18,17 +18,17 @@
 .stage .message p { margin: 0; color: var(--nj-muted); font-size: .96rem; line-height: 1.6; }
 .card .action {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; margin-top: 24px;
-  width: fit-content; max-width: 100%; min-height: 46px; height: auto; padding: 10px 17px;
-  border: 1px solid transparent; border-radius: 999px;
-  color: white; background: var(--nj-button); font: 650 .91rem/1.4 var(--nj-font);
+  width: fit-content; max-width: 100%; min-height: var(--nj-target); height: auto; padding: 10px 17px;
+  border: 1px solid transparent; border-radius: var(--nj-control-radius);
+  color: var(--nj-button-ink, var(--nj-white)); background: var(--nj-button); font: 650 .91rem/1.4 var(--nj-font);
   text-align: center; text-decoration: none; white-space: normal; cursor: pointer;
 }
 .card .action svg { flex: none; }
 .card .action:is(:hover,[data-hover="true"]) { background: var(--nj-button-hover); }
 .card .action:is(:focus-visible,[data-focus-visible="true"]) { outline: 2px solid var(--nj-focus); outline-offset: 4px; }
 @media (prefers-reduced-motion: no-preference) {
-  .action { transition: background-color .15s ease, transform .15s ease; }
-  .action:active { transform: translateY(1px); }
+  .action { transition: background-color var(--nj-transition), transform var(--nj-transition); }
+  .action:active { transform: scale(.98); }
   .action[aria-busy="true"] svg { animation: turn .85s linear infinite; }
 }
 @keyframes turn { to { transform: rotate(1turn); } }
@@ -41,5 +41,5 @@
 :global([data-admin-theme]) .stage[data-inline] { background: transparent; }
 :global([data-admin-theme]) .card { border-radius: var(--admin-radius); box-shadow: var(--admin-panel-shadow); }
 :global([data-admin-theme]) .symbol { color: var(--nj-brand); border-color: var(--nj-line); background: var(--nj-brand-soft); }
-:global([data-admin-theme]) .card .action { border-radius: 999px; background: var(--admin-gradient); color: var(--nj-button-ink); border-color: transparent; }
+:global([data-admin-theme]) .card .action { border-radius: var(--nj-control-radius); background: var(--admin-gradient); color: var(--nj-button-ink); border-color: transparent; }
 :global([data-admin-theme]) .card .action:is(:hover,[data-hover="true"]) { background: var(--nj-button-hover); color: var(--nj-button-ink); }

@@ -65,31 +65,34 @@ export function TodayDashboard({ base, name, greeting, intro, target, earned, re
 }) {
   const shortcuts = [
     { name: "Training", view: "training-resources", Icon: GraduationCap }, { name: "Admission Tracker", view: "admission-tracker", Icon: UsersRound },
-    { name: "Ask AI Mentor", view: "mentor", Icon: Headphones }, { name: "Resources", view: "share-resources", Icon: FolderOpen }
+    { name: "Resources", view: "share-resources", Icon: FolderOpen }
   ];
   return <div className={s.page}>
     <header className={s.welcome}>
       <h1>{greeting}, {name.trim().split(/\s+/)[0]}<span aria-hidden="true">{'\u00a0'}👋</span></h1>
-      <p>Welcome to your NICEJOBS dashboard. {intro}</p>
+      <p>{intro} <Link className={s.inlineAction} href={href(base, "journey-map")}>View journey <ArrowRight size={14} aria-hidden="true"/></Link></p>
     </header>
+    <section className={s.panel} aria-labelledby="today-mission">
+      <div className={s.panelHeading}><h2 className={s.withIcon} id="today-mission"><Target size={21} aria-hidden="true"/>Today’s Mission</h2>
+        <Link href={href(base, "missions")}>View all tasks <ArrowRight size={14} aria-hidden="true"/></Link></div>
+      <div className={s.missionLead}><span className={s.roleIcon}><BriefcaseBusiness size={28} aria-hidden="true"/></span>
+        <div><h3>{title}</h3><p>{description}</p></div>
+        <LinkButton className={s.primary} href={missionHref} endContent={<ArrowRight size={16}/>} prefetch={false}>{button}</LinkButton></div>
+      {progress != null && <Progress label="Mission progress" size="sm" value={progress} showValueLabel/>}
+    </section>
     <section aria-label="Monthly earnings goal" className={s.stats}>
       <div className={s.goal}><div><p>Monthly Goal</p>{target ? <strong>{wholeRupees.format(target)}</strong> : <Link href={href(base, "worker-profile") + "#nicejobs-monthly-target"}>Set your goal <ArrowUpRight size={16}/></Link>}</div>
         <div className={s.dial} style={{ "--pct": Math.min(100, Math.max(0, percentage ?? 0)) + "%" } as CSSProperties}>{percentage === null ? "—" : percentage + "%"}</div></div>
       <div className={s.stat}><span>Earnings So Far</span><strong>{earned === null ? "—" : formatOverviewMoney(earned)}</strong>
-        <small>{admissionLabel}</small></div>
+        <small>{admissionLabel}</small><Link className={s.inlineAction} href={href(base, "earnings-overview")}>View earnings <ArrowRight size={14} aria-hidden="true"/></Link></div>
       <div className={s.stat}><span>To Reach Goal</span><strong>{remaining === null ? "—" : formatOverviewMoney(remaining)}</strong><small>This month</small></div>
     </section>
-    <section className={s.panel}><h2 className={s.withIcon}><Target size={21}/> Today’s Mission</h2>
-      <div className={s.missionLead}><span className={s.roleIcon}><BriefcaseBusiness size={28}/></span><div><h3>{title}</h3><p>{description}</p></div>
-        <LinkButton className={s.primary} href={missionHref} endContent={<ArrowRight size={16}/>} prefetch={false}>{button}</LinkButton></div>
-    </section>
-    {progress != null && <Progress aria-label="Mission progress" value={progress} showValueLabel/>}
-    <nav className={s.shortcuts} aria-label="Workspace overview">
-      <LinkButton href={href(base,"journey-map")}>View journey</LinkButton><LinkButton href={href(base,"missions")}>View all tasks</LinkButton>
-      <LinkButton href={href(base,"earnings-overview")}>View earnings</LinkButton><LinkButton href={href(base,"opportunities")}>{active == null ? "Opportunities" : active + " active opportunities"}</LinkButton>
-    </nav>{pipeline && <p><Link href={href(base,"admission-tracker")}>{pipeline}</Link></p>}
+    <section className={s.stack} aria-labelledby="workspace-shortcuts"><div className={s.panelHeading}><h2 id="workspace-shortcuts">Your workspace</h2>
+      <Link href={href(base, "opportunities")}>{active == null ? "Opportunities" : active + " active " + (active === 1 ? "opportunity" : "opportunities")} <ArrowRight size={14}/></Link></div>
     <nav className={s.shortcuts} aria-label="Today’s shortcuts">{shortcuts.map(({ name, view, Icon }) =>
-      <LinkButton variant="flat" className={s.shortcut} key={name} href={href(base, view, name === "Training" ? { topic: "basics" } : {})} prefetch={false}><span><Icon size={23}/></span>{name}</LinkButton>)}</nav>
+      <LinkButton variant="flat" className={s.shortcut} key={name} href={href(base, view, {})} prefetch={false}><span><Icon size={23}/></span>{name}</LinkButton>)}</nav>
+      {pipeline && <Link className={s.inlineAction} href={href(base, "admission-tracker")}>{pipeline} <ArrowRight size={14}/></Link>}
+    </section>
   </div>;
 }
 
@@ -119,7 +122,7 @@ async function readMissions({ userId, worker, context, base }: OverviewPageProps
     }
   }
   for (const task of work?.data?.records ?? []) {
-    missions.push({ key: task.id, title: task.title, subtitle: task.lockReason ?? task.description ?? task.status.replaceAll("_", " "), group: "work", required:true,category:"Assigned work",opportunity:task.opportunity,
+    missions.push({ key: task.id, title: task.title, subtitle: task.lockReason ?? task.description ?? task.status.replaceAll("_", " "), group: "work", required:true,category:task.isLevelTraining ? "Practical training" : "Assigned work",opportunity:task.opportunity,
       status:task.status === "COMPLETED" ? "Completed" : !task.actionable ? "Locked" : task.status === "IN_PROGRESS" ? "In Progress" : task.status === "TODO" ? "Available" : "Locked",
       actionLabel:task.status==="COMPLETED" ? "Review" : !task.actionable ? "View details" : task.status==="IN_PROGRESS" ? "Resume" : "Start",
       href: href(base, "mission-details", { task: task.id }), due: task.dueDate && localDay(task.dueDate, context.account.timezone),
@@ -163,14 +166,12 @@ function TrainingDetail({ detail, activity, props }: { detail: Training; activit
     <nav className={s.tabs} aria-label="Lesson navigation">{activity.previousId && <Link href={href(props.base,"mission-details",{reference:detail.reference,activity:activity.previousId})}>Previous lesson</Link>}
       {activity.nextId && <Link href={href(props.base,"mission-details",{reference:detail.reference,activity:activity.nextId})}>Next lesson</Link>}</nav>
     {detail.nextRequirement && detail.nextRequirement.id!==activity.id && <Link className={s.textLink} href={href(props.base,"mission-details",{reference:detail.reference,activity:detail.nextRequirement.id})}>Continue to {detail.nextRequirement.title}</Link>}
-    <Link className={s.textLink} href={href(props.base,"mentor",{reference:detail.reference,activity:activity.id})}>Ask Mentor about this activity <Headphones size={15}/></Link>
     <Link className={s.textLink} href={href(props.base, "my-onboarding", { reference: detail.reference })}>Full training record <ArrowRight size={14}/></Link>
   </MissionActivity>;
 }
-function WorkDetail({ task, canPerform, lockReason, props, evidence }: { lockReason:string|null; evidence: {id:string;text:string;date:Date}[]; task: Pick<Task, "id" | "title" | "status" | "description" | "priority" | "revision" | "evidenceRequired">; canPerform: boolean; props: OverviewPageProps }) {
-  return <MissionActivity caption={"Assigned work · " + task.priority} title={task.title} resources={<Resources base={props.base}/>}>
+function WorkDetail({ task, canPerform, lockReason, props, evidence }: { lockReason:string|null; evidence: {id:string;text:string;date:Date}[]; task: Pick<Task, "id" | "title" | "status" | "description" | "priority" | "revision" | "evidenceRequired" | "isLevelTraining">; canPerform: boolean; props: OverviewPageProps }) {
+  return <MissionActivity caption={(task.isLevelTraining ? "Practical training" : "Assigned work") + " · " + task.priority} title={task.title} resources={<Resources base={props.base}/>}>
     <p>{task.description ?? "Check with your manager for the task instructions."}</p>
-    <Link className={s.textLink} href={href(props.base,"mentor",{task:task.id})}>Ask Mentor about this task <Headphones size={15}/></Link>
     {evidence.length>0 && <section><h3>Submitted evidence</h3>{evidence.map(row=><p key={row.id}>{row.text || "Evidence recorded"} · {row.date.toISOString().slice(0,10)}</p>)}</section>}
     {canPerform && task.status==="TODO" ? <EmployeeCommand realm={props.realm} label="Start task" command={{ operation:"TASK_STATE", taskId:task.id,revision:task.revision,to:"IN_PROGRESS",idempotencyKey:randomUUID() }}/> : canPerform && task.status==="IN_PROGRESS" ? <EmployeeCommand realm={props.realm} label="Mark as Completed"
       command={{ operation: "TASK_STATE", taskId: task.id, revision: task.revision, to: "COMPLETED", idempotencyKey: randomUUID() }}
@@ -204,7 +205,9 @@ async function MissionDetails(props: OverviewPageProps) {
     content = <PracticeDetail key={starter} userId={userId} base={base} worker={worker} today={localDay(new Date(), context.account.timezone)} practiceId={starter}
       media={starter === "learn" ? <IntroMedia base={base} language={context.account.introductionLanguage}/> : null}/>;
   }
-  return <div className={s.page}><header className={s.heading}><MissionBack base={base}/><h1>Mission Details</h1></header>
+  return <div className={s.page}><header className={s.heading}>{taskId && /^level-[23]$/.test(value(props, "level") ?? "") ? <Link className={s.back} href={href(base, "level-details", {
+      level: value(props, "level")!, ...(value(props, "assignmentId") ? { assignmentId: value(props, "assignmentId")! } : {}), ...(value(props, "jobsAfter") ? { jobsAfter: value(props, "jobsAfter")! } : {}),
+    }) + "#level-small-jobs"}>Back to level</Link> : <MissionBack base={base}/>}<h1>{taskId ? "Small job details" : "Mission Details"}</h1></header>
     {content ?? <Feedback>This mission is unavailable. Open My Missions to choose one of your current activities.</Feedback>}</div>;
 }
 export function OverviewJourney(props: OverviewPageProps) {

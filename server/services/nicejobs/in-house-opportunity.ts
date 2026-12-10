@@ -9,3 +9,10 @@ export const launchRoleCodes: string[] = launchOpportunities.map(opportunity => 
 export function isPublicInHouseOpportunity(engagement: string) {
   return ["PART_TIME_INCENTIVE", "PART_TIME", "FULL_TIME", "CONTRACT", "INTERNSHIP", "PERFORMANCE_BASED"].includes(engagement);
 }
+
+export function trainingJobsHref(base: string, assignmentId: string, templateCode: string) {
+  if (launchRoleCodes.includes(templateCode)) {
+    return base + "?" + new URLSearchParams({ view: "level-details", assignmentId }) + "#level-small-jobs";
+  }
+  return base + "?" + new URLSearchParams({ view: "my-work", workspaceId: assignmentId, workView: "level" });
+}

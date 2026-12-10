@@ -1,5 +1,5 @@
 import { demoWorkspaceLabel } from "@server/services/demo/workspace-label";
-import { DemoCalendar, DemoMentor, DemoNotices, DemoProfileEditor, DemoSupportRequests } from "./demo-participant-activity";
+import { DemoCalendar, DemoNotices, DemoProfileEditor, DemoSupportRequests } from "./demo-participant-activity";
 import { demoProfile, recommendedMission } from "@demo/participant-activity";
 import { DemoOpportunities, DemoShareResources } from "./demo-opportunity-hub";
 import { cookies } from "@server/http/context";
@@ -83,7 +83,6 @@ function content(props: DemoViewProps) {
     case "opportunities": return <DemoOpportunities {...props}/>;
     case "share-resources": return <DemoShareResources {...props}/>;
     case "progress-30": return <DemoCalendar {...props}/>;
-    case "mentor": return <DemoMentor {...props}/>;
     case "my-applications": return <DemoJourney {...props} view="opportunity-agreement"/>;
     case "journey-map": case "level-details": case "missions": case "mission-details":
     case "training-resources": case "practice-room": case "opportunity-agreement": case "opportunity-details": return <DemoJourney {...props}/>;

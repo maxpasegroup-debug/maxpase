@@ -1,3 +1,4 @@
+import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { randomUUID } from "node:crypto";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, FileText, FolderOpen, Megaphone, Plus, Search } from "lucide-react";
@@ -132,14 +133,14 @@ export function AdminResourceLibrary({realm,base,kind,query,list,detail,choices}
   return <section className={styles.workspace}><header className={styles.top}><div><h1>{kind==="COMMUNICATION"?"Participant communications":"Content library"}</h1>
     <p>{kind==="COMMUNICATION"?"Manage messages, recipients and acknowledgements.":"Manage resources and procedures for your participants."}</p></div>{canCreate&&createLink}</header>
     <div className={styles.library}><AdminTabNav aria-label="Content types" className={styles.tabs}>{kinds.map(({key,name,icon:Icon})=><Anchor key={key} href={href(key)} aria-current={key===kind?"page":undefined}><Icon size={16}/>{name}</Anchor>)}</AdminTabNav>
-      <Form action={base} method="get" className={styles.filters}>{["view","companyId","divisionId","organizationId"].map(key=>get(key)&&<HiddenField key={key} name={key} value={get(key)}/>)}<HiddenField name="kind" value={kind}/>
+      <AdminDirectoryFilters title="Find content" active={Boolean(filtered)}><Form action={base} method="get" className={styles.filters}>{["view","companyId","divisionId","organizationId"].map(key=>get(key)&&<HiddenField key={key} name={key} value={get(key)}/>)}<HiddenField name="kind" value={kind}/>
         <TextField name="search" label="Search" placeholder="Title or description" startContent={<Search size={16}/>} maxLength={200} defaultValue={get("search")}/>
         <ChoiceField name="status" label="Status" options={options(["DRAFT","IN_REVIEW","SCHEDULED","PUBLISHED","ARCHIVED","EXPIRED"])} defaultValue={get("status")??""}/>
         {kind==="RESOURCE"&&<ChoiceField name="resourceType" label="Resource type" options={options(resourceKinds)} defaultValue={get("resourceType")??""}/>}
         <ChoiceField name="priority" label="Priority" options={options(["LOW","NORMAL","HIGH","CRITICAL"])} defaultValue={get("priority")??""}/>
         <div className={styles.filterActions}><Checkbox name="required" value="true" defaultSelected={get("required")==="true"}>Acknowledgement required</Checkbox>
           <Button type="submit" variant="bordered">Apply filters</Button>{filtered&&<Anchor href={listHref}>Clear</Anchor>}</div>
-      </Form>
+      </Form></AdminDirectoryFilters>
       {list?.records.length?<ul className={styles.rows}>{list.records.map(r=><li key={r.id}><Anchor className={styles.row} href={href(kind,{versionId:r.id})}>
         <span className={styles.fileIcon}><FileText size={19}/></span><span><strong>{r.title}</strong><small>{r.resourceType?label(r.resourceType)+" · ":""}{label(r.audience)} · v{r.number}</small>{r.summary&&<small>{r.summary}</small>}</span>
         <span className={styles.rowState}><Status value={r.status}/><small>{formatUserTime(r.updatedAt,list.timezone)}</small></span><ChevronRight size={16}/></Anchor></li>)}</ul>:

@@ -104,7 +104,7 @@ export async function chooseMentorAction(actions: MentorAction[], preferences: P
 
 export async function dailyMentor(userId: string, worker: boolean, space: Space, preferences: Preferences) {
   let actions = candidateActions(space);
-  let completed: number | null = null;
+
   let workProgress: { completed: number; total: number } | null = null;
   if (worker) {
     const result = await dashboardRead(() => employeeService.participantWork(userId,true));
@@ -112,7 +112,6 @@ export async function dailyMentor(userId: string, worker: boolean, space: Space,
     if (!work) actions = [{ action:"retry", view:"home" }];
     else {
       workProgress = work.totals;
-      completed = work.totals?.completed ?? null;
       actions = work.records.filter(row=>row.actionable).map(row=>({
         action:"task",view:"my-work",anchor:"task-"+row.id,detail:row.title,priority:row.priority,dueAt:row.dueDate
       }));
@@ -123,7 +122,7 @@ export async function dailyMentor(userId: string, worker: boolean, space: Space,
   }
   // An outstanding offer has an acceptance window and must stay ahead of optional guidance.
   const urgent = actions.filter(item => item.action === "offer");
-  return { ...await chooseMentorAction(urgent.length ? urgent : actions, preferences, completed), workProgress };
+  return { action: rankActions(urgent.length ? urgent : actions, preferences)[0], workProgress };
 }
 
 type TrainingDetail = Awaited<ReturnType<typeof import("./onboarding").onboardingService.detail>>;

@@ -95,7 +95,7 @@ export async function OverviewProfile({ base, context, worker, userId, query, re
     participantId={account.participantId ?? undefined} editHref={preference("edit")} groups={groups} editor={editor}
     status={worker ? "Active worker assignment verified" : context.navigation.status === "UNAVAILABLE" ? "Account status temporarily unavailable" : "Candidate account"}
     termsHref={portalBase + "/terms"} privacyHref={portalBase + "/privacy"}
-    signOut={<ConfirmationForm prompt="Sign out of this NICEJOBS session?" action={portalLogoutAction}>
+    signOut={<ConfirmationForm confirmLabel="Sign out" prompt="Sign out of this NICEJOBS session?" action={portalLogoutAction}>
       <HiddenField name="site" value="jobs" />
       <Button className={accountStyles.logout} type="submit" variant="light" startContent={<LogOut size={17} aria-hidden="true" />}>
         <FormPendingLabel>Sign out</FormPendingLabel>

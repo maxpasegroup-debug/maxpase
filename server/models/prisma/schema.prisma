@@ -970,6 +970,7 @@ model User {
   niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
   registrationDecisions NiceJobsRegistration[] @relation("NiceJobsRegistration_reviewer")
   authoredAdvisorLessons NiceJobsAdvisorLesson[]
+  authoredTrainingSessions NiceJobsTrainingSession[]
   advisorPracticeAttempts NiceJobsAdvisorPractice[] @relation("AdvisorPracticeAuthor")
   reviewedAdvisorPractice NiceJobsAdvisorPractice[] @relation("AdvisorPracticeReviewer")
   id String @id @default(cuid())
@@ -2052,6 +2053,7 @@ model Organization {
   scopedRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_scope")
   registrations NiceJobsRegistration[] @relation("NiceJobsRegistration_division")
   advisorLessons NiceJobsAdvisorLesson[]
+  trainingSessions NiceJobsTrainingSession[]
   id String @id @default(cuid())
   type OrganizationType
   name String
@@ -2333,6 +2335,7 @@ model Responsibility {
 }
 
 model Task {
+  isLevelTraining Boolean @default(false)
   niceJobsAssignmentId String?
   evidenceRequired Boolean @default(false)
   revision Int @default(0)
@@ -2714,6 +2717,7 @@ model NiceJobsVersion {
   leadEligibility NiceJobsLeadEligibility[] @relation("NiceJobsLeadEligibility_version")
   referralLinks NiceJobsReferralLink[] @relation("NiceJobsReferralLink_version")
   trainingPlan NiceJobsTrainingPlan? @relation("NiceJobsTrainingPlan_version")
+  trainingSessions NiceJobsTrainingSession[]
   @@unique([templateId, number])
   @@index([templateId, status, id])
 }
@@ -3228,6 +3232,32 @@ model NiceJobsAdvisorPractice {
   reviewer User? @relation("AdvisorPracticeReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@unique([lessonId, advisorId, attempt])
   @@index([status, createdAt, id])
+}
+
+// Scheduled live training for participants in an authorized business area.
+model NiceJobsTrainingSession {
+  id String @id @default(uuid())
+  divisionId String
+  versionId String?
+  authorId String
+  title String
+  description String?
+  facilitator String?
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  timezone String
+  location String?
+  joinUrl String?
+  capacity Int?
+  status String @default("SCHEDULED")
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  version NiceJobsVersion? @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@index([divisionId, startsAt, id])
+  @@index([status, startsAt, id])
 }
 
 // Platform access is reviewed once per participant, independently of applications to specific jobs.

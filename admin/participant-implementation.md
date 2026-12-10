@@ -16,6 +16,18 @@ The participant portal is served by the existing Next gateway at `/sites/jobs/ga
 | 30-day progress | Application, training and worker records, monthly reviews | No dated activity timeline | Project recorded activity into participant-local calendar dates |
 | Staff | Existing Boss and director controls for training, media, CRM, finance | Journey publication and support handling | Extend authorized panel |
 
+## Practical training in a level
+
+In **My Journey**, open an assigned opportunity level to see its small jobs. Each job shows instructions, status, deadline and any evidence requirement. Start the job, do the work, then open it again to submit the result. **My Training** links back to the same assignment. **My Missions** includes the jobs under the Practical training category.
+
+For example, an Academic Advisor might follow up on assigned enquiries, prepare two admission files for review, and submit a daily follow-up summary. The manager can choose different jobs for each published version or assign work to one participant.
+
+The level counts completed practical jobs against all its assigned practical jobs. Cancelled and ordinary monthly tasks are excluded. A new assignment with zero jobs waits for its first job. Independently verified admissions still determine admission-based unlocks and earnings.
+
+### Screen checks
+
+The 13 participant destinations in the overview opened at 390 px and 1366 px in the local demo, with no page-wide horizontal scrolling. The phone check also followed an AIRA level job through starting, saving a draft, reloading, and submitting the activity. The PostgreSQL integration fixture exercises staff assignment, mandatory evidence, completion and exclusion of ordinary work from the level total.
+
 ## Implementation by phase
 
 | Phase | Delivered in the existing system |

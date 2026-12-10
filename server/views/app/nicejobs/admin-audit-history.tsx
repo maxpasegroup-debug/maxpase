@@ -1,3 +1,4 @@
+import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { adminHistory } from "@server/services/nicejobs/admin-history";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { DirectoryTable } from "./admin-directory-results";
@@ -14,10 +15,11 @@ export async function AdminAuditHistory({ userId, base, query, realm }: { userId
       ...data.records.map(row => [row.id, row.createdAt.toISOString(), row.action, row.result, row.organization?.name ?? "", row.entityType, row.entityId ?? "", row.actorUserId ?? ""]),
     ]}/>}
     </header>
+    <AdminDirectoryFilters title="Find audit events" active={Boolean(input.search || input.result)}>
     <HistoryFilters base={base} view="admin-audit" input={input} companyId={data.companyId} divisions={data.divisions} searchLabel="Action, record type, record ID or user ID">
       <ChoiceField name="result" label="Result" defaultValue={String(input.result ?? "")}
         options={[{ value: "", label: "All results" }, { value: "SUCCESS", label: "Success" }, { value: "FAILURE", label: "Failure" }, { value: "DENIED", label: "Denied" }]}/>
-    </HistoryFilters>
+    </HistoryFilters></AdminDirectoryFilters>
     {data.records.length ? <DirectoryTable realm={realm} legacyRegion="Audit event results" className="business-table" label="NiceJobs audit events"
       columns={["When (UTC)", "Action", "Result", "Organization", "Record", "Acting user"]}
       rows={data.records.map(row => ({ key: row.id,

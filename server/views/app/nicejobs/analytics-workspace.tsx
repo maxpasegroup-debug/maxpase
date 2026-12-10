@@ -24,19 +24,44 @@ const drilldowns: Record<string, [string, string]> = {
   "Conversion funnel": ["lead-pool", "Open lead pool"], Finance: ["finance-wallets", "Review wallets"],
   "Paid incentives": ["finance-payouts", "Review payout requests"], Support: ["participant-support-queue", "Open support queue"],
   Operations: ["workforce-command", "Open operations queue"], Performance: ["performance", "Open performance reviews"],
-  "Mentor usage": ["mentor-control", "Manage practice scenarios"], "Monthly retention": ["active-workforce", "Open workforce directory"],
+  "Monthly retention": ["active-workforce", "Open workforce directory"],
 };
 const rowKey = (row: AdminReportRow) => JSON.stringify([row.group, row.measure, row.opportunity, row.unit]);
 const displayPeriod = (row: AdminReportRow) => row.from ? row.from === row.to ? row.from : row.from + " – " + row.to : "As of " + row.to;
 const display = (row: AdminReportRow | undefined) => row ? row.value + (row.unit === "count" ? "" : " " + row.unit) : "—";
 
+function ReportTable({ label, columns, rows }: {
+  label: string;
+  columns: string[];
+  rows: { key: string; cells: string[] }[];
+}) {
+  return <div className={styles.scroll}>
+    <table className={styles.reportTable} aria-label={label} role="table">
+      <thead role="rowgroup"><tr role="row">{columns.map(column =>
+        <th key={column} scope="col" role="columnheader">{column}</th>
+      )}</tr></thead>
+      <tbody role="rowgroup">{rows.map(({ key, cells }) => <tr key={key} role="row">
+        <th scope="row" role="rowheader">{cells[0]}</th>
+        {cells.slice(1).map((value, index) => <td key={columns[index + 1]} role="cell">
+          <span className={styles.cellLabel} aria-hidden="true">{columns[index + 1]}</span>
+          <span>{value}</span>
+        </td>)}
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
 export async function AnalyticsWorkspace({ userId, base, query, views }: { userId: string; base: string; query: Query; views: string[] }) {
   const companyId = String(query.companyId), divisionId = typeof query.divisionId === "string" ? query.divisionId : undefined;
-  const { data, period, previous, activity, priorActivity, priorOverview } = await workforceCommandCenter.analyticsReport(userId,
+  const report = await workforceCommandCenter.analyticsReport(userId,
     divisionId ? { divisionId } : {}, { from: query.registrationFrom, to: query.registrationTo, opportunity: query.opportunity }, query.compare === "1");
+  const { data, period, previous, priorOverview } = report;
+  const visibleInAdmin = (row: AdminReportRow) => row.group !== "Mentor usage";
+  const activity = report.activity.filter(visibleInAdmin);
   const rows = [...dashboardReportRows(data), ...activity];
   const groupNames = Array.from(new Set(rows.map(r => r.group)));
-  const selected = typeof query.report === "string" ? query.report.trim().slice(0, 90) : "";
+  const requested = typeof query.report === "string" ? query.report.trim().slice(0, 90) : "";
+  const selected = requested === "Mentor usage" ? "" : requested;
   const selectedRows = rows.filter(r => !selected || r.group === selected);
   const groupBy = query.groupBy === "opportunity" || query.groupBy === "unit" ? query.groupBy : "group";
   const sections = new Map<string, AdminReportRow[]>();
@@ -46,7 +71,7 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
     sections.get(heading)!.push(row);
   }
   const currentValues = comparableRows(data, activity).filter(r => !selected || r.group === selected);
-  const priorValues = priorOverview ? comparableRows(priorOverview, priorActivity).filter(r => !selected || r.group === selected) : [];
+  const priorValues = priorOverview ? comparableRows(priorOverview, report.priorActivity.filter(visibleInAdmin)).filter(r => !selected || r.group === selected) : [];
   const currentByKey = new Map(currentValues.map(r => [rowKey(r), r]));
   const priorByKey = new Map(priorValues.map(r => [rowKey(r), r]));
   const comparisonKeys = Array.from(new Set([...currentByKey.keys(), ...priorByKey.keys()]));
@@ -93,10 +118,13 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
       {Array.from(sections.keys(), (name, index) => <Anchor key={name} href={"#report-section-" + index}>{name}</Anchor>)}
     </nav>}
     {previous && <section className={styles.panel}><h2>Period comparison</h2>
-      {comparisonKeys.length ? <div className={styles.scroll} role="region" aria-label="Comparison table" tabIndex={0}><table><thead><tr><th>Measure</th><th>Scope</th><th>{previous.from} – {previous.to}</th><th>{period.from} – {period.to}</th></tr></thead>
-        <tbody>{comparisonKeys.map(key => { const row = currentByKey.get(key) ?? priorByKey.get(key)!;
-          return <tr key={key}><th scope="row">{row.measure}</th><td>{row.opportunity}</td><td>{display(priorByKey.get(key))}</td><td>{display(currentByKey.get(key))}</td></tr>;
-        })}</tbody></table></div> : <p>This report contains point-in-time measures.</p>}</section>}
+      {comparisonKeys.length ? <ReportTable label="Period comparison"
+        columns={["Measure", "Scope", previous.from + " – " + previous.to, period.from + " – " + period.to]}
+        rows={comparisonKeys.map(key => {
+          const current = currentByKey.get(key), prior = priorByKey.get(key);
+          const row = current ?? prior!;
+          return { key, cells: [row.measure, row.opportunity, display(prior), display(current)] };
+        })}/> : <p>This report contains point-in-time measures.</p>}</section>}
     {!sections.size && <p role="status">No report data is available for this access scope.</p>}
     {Array.from(sections, ([group, records], index) => {
       const link = groupBy === "group" ? drilldowns[group] : undefined;
@@ -110,9 +138,11 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
               title={bucket.from + " – " + bucket.to + " · " + bucket.count} style={{ height: (bucket.count / peak * 100) + "%" }}/>)}</div>
           </figure>}
         </div>}
-        <div className={styles.scroll} role="region" aria-label={group + " table"} tabIndex={0}><table><thead><tr><th>Measure</th><th>Scope</th><th>Period (UTC)</th><th>Value</th></tr></thead><tbody>
-          {records.map(r => <tr key={rowKey(r) + r.from + r.to}><th scope="row">{groupBy === "group" ? r.measure : r.group + " · " + r.measure}</th><td>{r.opportunity}</td><td>{displayPeriod(r)}</td><td>{display(r)}</td></tr>)}
-        </tbody></table></div></section>;
+        <ReportTable label={group} columns={["Measure", "Scope", "Period (UTC)", "Value"]}
+          rows={records.map(r => ({ key: rowKey(r) + r.from + r.to, cells: [
+            groupBy === "group" ? r.measure : r.group + " · " + r.measure,
+            r.opportunity, displayPeriod(r), display(r),
+          ] }))}/></section>;
     })}
   </section>;
 }

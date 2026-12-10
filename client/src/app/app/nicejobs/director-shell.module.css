@@ -1,5 +1,9 @@
 /* The launch splash and portaled menus render outside the admin route. */
 .adminRoute { display: contents; }
+:global(body):has(.adminRoute) :global([role="dialog"] footer button) {
+  min-width: var(--admin-control-height);
+  min-height: var(--admin-control-height);
+}
 :global(body):has(.adminRoute) :global([data-launch-splash]),
 .adminRoute :global(.portal-workspace.portal-jobs),
 :global(body):has(.adminRoute),
@@ -46,7 +50,16 @@
   --admin-bar-active: var(--nj-primary);
   --admin-radius-sm: 8px;
   --admin-radius: 12px;
-  --admin-control-height: 40px;
+  --admin-control-height: 44px;
+  --admin-space-1: 4px;
+  --admin-space-2: 8px;
+  --admin-space-3: 12px;
+  --admin-space-4: 16px;
+  --admin-control-font: .875rem;
+  --admin-label-font: .8125rem;
+  --admin-control-motion: 180ms ease-out;
+  --admin-status-success: light-dark(#186b4c, #92d9b3);
+  --admin-status-pending: light-dark(#835716, #f5c777);
   --admin-panel-shadow: 0 12px 40px rgb(0 0 0 / 10%), 0 2px 6px rgb(0 0 0 / 4%);
   --admin-pad: clamp(20px, 2.5vw, 44px);
   --bg: var(--nj-canvas);
@@ -189,7 +202,7 @@
 .brandText strong { color: var(--admin-nav-text); font-size: 1.25rem; line-height: 1; letter-spacing: .025em; font-weight: 790; white-space: nowrap; }
 .brandText small { font-size: .72rem; line-height: 1.1; color: var(--admin-nav-muted); font-weight: 520; white-space: nowrap; }
 [data-collapsed] > .sidebar .brandRow { flex-direction: column; justify-content: center; padding-inline: 0; }
-.sidebar .desktopToggle { width: 36px; height: 36px; border-radius: 50%; }
+.sidebar .desktopToggle { border-radius: 50%; }
 .desktopToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 [data-collapsed] > .sidebar .brandText { display: none; }
 .navigation { flex: 1; min-height: 0; padding: 15px 12px 14px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--admin-nav-line) transparent; }
@@ -201,7 +214,7 @@
   position: relative; display: grid; width: 100%; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 10px;
   min-height: var(--admin-control-height); margin: 2px 0; padding: 8px 12px; border: 0; border-radius: var(--admin-radius-sm); background: transparent;
   color: var(--admin-nav-text); font: 540 .875rem/1.35 var(--nj-font); text-align: start; text-decoration: none; list-style: none;
-  cursor: pointer; overflow-wrap: anywhere; transition: color 140ms, background-color 140ms;
+  cursor: pointer; overflow-wrap: anywhere; transition: color var(--admin-control-motion), background-color var(--admin-control-motion);
 }
 .navigation summary.navRow { grid-template-columns: 18px minmax(0,1fr) 14px; }
 .navigation summary::-webkit-details-marker { display: none; }
@@ -215,7 +228,7 @@
 .navigation [data-current] .navRow > svg, .navigation .navRow[aria-current] > svg { color: var(--admin-navigation-accent); }
 .navEntries { display: grid; gap: 2px; border-inline-start: 1px solid var(--admin-nav-line); margin: 3px 0 8px 20px; padding-inline-start: 9px; }
 .navEntries a, .railMenu a, .searchResults a {
-  display: flex; min-height: 36px; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 6px;
+  display: flex; min-height: var(--admin-control-height); align-items: center; gap: var(--admin-space-2); padding: var(--admin-space-2) var(--admin-space-3); border-radius: var(--admin-radius-sm);
   color: var(--nj-muted); font: 510 .84rem/1.4 var(--nj-font); text-decoration: none; overflow-wrap: anywhere;
 }
 .navEntries a { color: var(--admin-nav-muted); }
@@ -225,7 +238,7 @@
 .navigation[data-rail] .navGroup > div { display: flex; align-items: center; justify-content: center; }
 .navigation[data-rail] .navLabel { display: none; }
 .navigation[data-rail] .navGroup + .navGroup { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--admin-nav-line); }
-.navigation[data-rail] .navRow { display: flex; justify-content: center; min-width: 0; width: min(42px, 100%); height: 42px; padding: 0; }
+.navigation[data-rail] .navRow { display: flex; justify-content: center; min-width: 0; width: var(--admin-control-height); height: var(--admin-control-height); padding: 0; }
 .railLabel {
   display: none; position: fixed; inset-inline-start: calc(var(--admin-rail) + 4px); width: max-content; max-width: 20ch; padding: 6px 10px; border-radius: 6px;
   color: var(--nj-surface); background: var(--nj-ink); font: 550 .77rem/1.4 var(--nj-font); pointer-events: none;
@@ -271,12 +284,11 @@
 .iconButton { position: relative; width: var(--admin-control-height); height: var(--admin-control-height); flex: none; }
 .iconButton:hover, .accountTrigger:hover, .accountTrigger[aria-expanded="true"] { color: var(--nj-primary); background: var(--nj-paper); }
 .iconButton[aria-current="page"] { color: var(--nj-primary); background: var(--nj-brand-soft); }
-.iconButton.pinButton { width: 32px; height: 32px; }
 .pinButton[aria-pressed="true"] { color: var(--nj-primary); background: var(--nj-brand-soft); }
 .iconButton.mobileToggle { display: none; }
 .unread { position: absolute; inset: 7px 8px auto auto; width: 9px; height: 9px; border: 2px solid var(--nj-surface); border-radius: 100%; background: var(--nj-primary); }
 .searchTrigger {
-  width: clamp(190px, 17vw, 280px); height: 36px; justify-content: flex-start; gap: 8px; margin-inline-end: 8px; padding: 0 8px 0 11px;
+  width: clamp(190px, 17vw, 280px); height: var(--admin-control-height); justify-content: flex-start; gap: 8px; margin-inline-end: 8px; padding: 0 8px 0 11px;
   border: 1px solid var(--nj-line); background: var(--nj-canvas); font-size: .8rem; font-weight: 490;
 }
 .searchTrigger > svg { flex: none; }
@@ -284,7 +296,7 @@
 .searchTrigger:hover { border-color: var(--nj-primary); }
 .searchTrigger kbd { flex: none; margin-inline-start: auto; padding: 2px 5px; border: 1px solid var(--nj-line); border-radius: 4px; color: var(--nj-muted); background: var(--nj-surface); font: 550 .64rem/1.4 var(--nj-font); }
 .topActions .headerProfile { margin: 0 0 0 7px; padding-inline-start: 10px; border-inline-start: 1px solid var(--nj-line); }
-.accountTrigger { min-height: 42px; gap: 10px; padding: 3px; color: var(--nj-ink); }
+.accountTrigger { min-height: var(--admin-control-height); gap: 10px; padding: 3px; color: var(--nj-ink); }
 .avatar, .profileAvatar {
   display: grid; flex: none; place-items: center; border-radius: 50%; background: var(--admin-avatar); color: var(--admin-avatar-ink);
   font: 700 .8rem/1 var(--nj-font); letter-spacing: .015em;
@@ -305,7 +317,7 @@
 .profileWorkspace svg { flex: none; color: var(--nj-muted); }
 .profileWorkspace strong { font-size: .82rem; line-height: 1.4; font-weight: 600; }
 .profileLinks { display: grid; gap: 2px; margin: 0; padding: 6px; list-style: none; }
-.profileLinks .profileItem { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 10px; border-radius: 7px; color: var(--nj-ink); font-size: .85rem; text-decoration: none; }
+.profileLinks .profileItem { display: flex; align-items: center; gap: 10px; min-height: var(--admin-control-height); padding: 8px 10px; border-radius: 7px; color: var(--nj-ink); font-size: .85rem; text-decoration: none; }
 .profileItem > svg { flex: none; color: var(--nj-muted); }
 .profileItem > svg:last-child { margin-inline-start: auto; }
 .profileLinks .profileItem:is([data-hover="true"],[data-focus="true"],:focus-visible) { color: var(--nj-primary); background: var(--nj-brand-soft); }
@@ -317,7 +329,7 @@
 .searchBody { display: grid; gap: 13px; padding: 7px 21px 18px; overflow: hidden; }
 .searchResults { overflow-y: auto; max-height: min(52vh, 420px); padding: 3px; scrollbar-width: thin; }
 .searchResults section + section, .recordLink { margin-top: 11px; }
-.searchResults a { min-height: 38px; color: var(--nj-ink); }
+.searchResults a { color: var(--nj-ink); }
 .searchResults .recordLink { color: var(--nj-primary); background: var(--nj-brand-soft); margin: 12px 0 0; }
 .main { width: 100%; max-width: 1660px; margin-inline: auto; padding: clamp(21px, 2.3vw, 36px) var(--admin-pad) 42px; }
 .navigation :is(a,button,summary):focus-visible { outline-color: var(--admin-navigation-accent); }
@@ -360,7 +372,7 @@
 }
 @media (max-width: 59rem) {
   .shell:global(.nj-director-shell) { --admin-sidebar: clamp(190px, 24vw, 216px); --admin-pad: clamp(17px, 2.5vw, 25px); }
-  .searchTrigger { width: auto; justify-content: center; min-width: 40px; height: 40px; padding: 0; margin: 0; border: 0; background: transparent; }
+  .searchTrigger { width: auto; justify-content: center; min-width: var(--admin-control-height); height: var(--admin-control-height); padding: 0; margin: 0; border: 0; background: transparent; }
   .searchTrigger:hover { color: var(--nj-primary); background: var(--nj-paper); }
   .searchTrigger > span, .searchTrigger kbd { display: none; }
   .topStart { gap: 8px; }
@@ -373,17 +385,17 @@
   nav[aria-label="Filter admission leads"], nav[aria-label="Related workspaces"],
   nav[aria-label="Training workspaces"], nav[aria-label="Launch job registries"]
 ) {
-  display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; gap: 3px;
+  display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; gap: var(--admin-space-1);
   width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box;
-  margin-block: 10px 14px; padding: 3px; border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: 11px;
+  margin-block: var(--admin-space-2) var(--admin-space-4); padding: var(--admin-space-1); border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: var(--admin-radius);
   background: var(--admin-glass-fill, var(--nj-paper)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nj-surface) 62%, transparent);
   overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--admin-nav-line) transparent;
   & > span:has(> a) { display: flex; flex: none; }
   & a {
     display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px;
-    width: auto; min-width: 0; min-height: 35px; margin: 0; padding: 5px 10px;
-    border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--nj-muted);
-    font-size: .8125rem; line-height: 1.3; font-weight: 580; white-space: nowrap; text-decoration: none;
+    width: auto; min-width: var(--admin-control-height); min-height: var(--admin-control-height); margin: 0; padding: var(--admin-space-2) var(--admin-space-3);
+    border: 1px solid transparent; border-radius: var(--admin-radius-sm); background: transparent; color: var(--nj-muted);
+    font-size: var(--admin-label-font); line-height: 1.3; font-weight: 600; white-space: nowrap; text-decoration: none;
   }
   &:has(> a:nth-of-type(7)) { gap: 2px; }
   &:has(> a:nth-of-type(7)) a { gap: 4px; padding-inline: 6px; }
@@ -391,17 +403,23 @@
   & a:hover { background: var(--nj-tint); color: var(--nj-ink); }
   & a[aria-current]:not([aria-current="false"]) { color: var(--nj-button-ink); background: var(--nj-button); font-weight: 660; }
   & a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
-  & > span[aria-hidden="true"] { display: none; }
-  @media (pointer: coarse) { & a { min-height: 44px; } }
+  & > span[aria-hidden="true"]:not([class*="marker"]) { display: none; }
   @media (forced-colors: active) { & a[aria-current]:not([aria-current="false"]) { border-color: Highlight; text-decoration: underline; } }
+}
+/* Section switchers sit a level above page tabs, so they read quieter than the pill row below. */
+.main :global(#nicejobs-control-content) nav[data-admin-tabs][data-section-tabs] {
+  gap: 2px; margin-block: 2px 16px; padding: 0; border: 0; border-bottom: 1px solid var(--nj-line);
+  border-radius: 0; background: transparent; box-shadow: none;
+  & a { padding: var(--admin-space-2) var(--admin-space-3); border-radius: 0; color: var(--nj-muted); }
+  & a:hover { background: color-mix(in srgb, var(--nj-primary) 7%, transparent); color: var(--nj-ink); }
+  & a[aria-current]:not([aria-current="false"]) { color: var(--nj-primary); background: transparent; font-weight: 650; }
 }
 @media (min-width: 56.01rem) {
   .navigation { padding: 10px 10px 12px; }
   .navGroup + .navGroup { margin-top: 12px; }
   .navLabel { margin-bottom: 4px; }
-  .navigation .navRow { min-height: 34px; margin-block: 1px; padding: 5px 10px; }
+  .navigation .navRow { margin-block: 0; padding: var(--admin-space-2) var(--admin-space-3); }
   .navEntries { gap: 1px; margin-block: 2px 5px; }
-  .navEntries a { min-height: 31px; padding-block: 4px; }
   .topbar { min-height: 56px; padding-block: 5px; }
 }
 @media (max-width: 56rem) {
@@ -412,10 +430,8 @@
   .topStart, .topActions { gap: 2px; }
   .topActions .headerProfile { padding: 0; margin-inline-start: 3px; border: 0; }
   .accountTrigger :is(.accountName, .accountChevron) { display: none; }
-  .topbar .iconButton, .topbar .searchTrigger, .topbar .accountTrigger { width: 44px; min-width: 44px; height: 44px; }
-  .topStart .pinButton { width: 36px; min-width: 36px; height: 44px; }
+  .topbar .iconButton, .topbar .searchTrigger, .topbar .accountTrigger { width: var(--admin-control-height); min-width: var(--admin-control-height); height: var(--admin-control-height); }
   .crumb { gap: 5px; padding: 0; border: 0; }
-  .drawer .navRow, .drawer .navEntries a { min-height: 44px; }
   .main { padding-top: 20px; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 }
 @media (max-width: 25rem) {
@@ -434,8 +450,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .desktopToggle svg { transition: transform 180ms ease-out; }
   .main nav :is(a,button), .main button[aria-pressed] { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
-  .navEntries, .railMenu nav { animation: workspaceEnter 140ms ease-out; }
-  .iconButton, .accountTrigger, .searchTrigger, .navEntries a { transition: background-color 150ms, border-color 150ms, color 150ms; }
+  .navEntries, .railMenu nav { animation: workspaceEnter var(--admin-control-motion); }
+  .iconButton, .accountTrigger, .searchTrigger, .navEntries a {
+    transition: background-color var(--admin-control-motion), color var(--admin-control-motion), transform var(--admin-control-motion);
+  }
+  .iconButton:active, .accountTrigger:active, .searchTrigger:active { transform: scale(.98); }
 }
 @media (prefers-reduced-motion: reduce) {
   .shell:global(.nj-director-shell), .navigation .navRow, .navigation summary > svg:last-child { transition: none; }
@@ -445,3 +464,6 @@
   .sidebar, .topbar { display: none; }
   .main { padding: 0; }
 }
+
+.searchCount { margin: 0; color: var(--nj-muted); font-size: .82rem; }
+.searchResults a:focus-visible { outline-offset: -2px; }

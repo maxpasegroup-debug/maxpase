@@ -40,6 +40,16 @@ The Next.js client and the Express server share the same views and actions. Post
 - Navigation comes from `client/src/lib/nicejobs-control-navigation.ts`. Each service checks its own read and mutation permissions. A selected division further restricts the result.
 - PostgreSQL migrations install constraints and indexes for monthly activity templates, cycle snapshots and generated task slots. Run the existing database setup against the intended deployment before enabling the planner there.
 
+### Assign practical training
+
+1. In **Journey and mission management**, open an editable opportunity version. Expand **Practical training · small jobs** to set each job’s title, instructions, due interval and evidence requirement. Save the version and use the existing approval and publication workflow. Participants starting this version receive its jobs when their assignment is created.
+2. To give an existing participant a job, select **Level participants**, open their workforce record, and choose **Assign a small job**. The practical-training checkbox controls whether that job contributes to the level.
+3. The participant completes the job in **My Journey** or **My Training**. Finishing a job records work progress. Admission verification and ledger posting follow their own workflows.
+
+### Module navigation checks
+
+The 21 modules in the delivery table were reviewed through 23 staff destinations at 390 px and 1366 px, including the workforce directory and notification inbox. Each rendered its workspace heading inside the page width. The page finder accepts terms such as “level builder” and “assign small job” within the current staff member’s authorized navigation.
+
 ### Executive dashboard metric definitions
 
 The Jobs admin page reads these figures through `executiveOverview` in `server/services/nicejobs/command-center.ts`. Its reporting queries are in `executive-outcomes.ts`, `finance-attention.ts` and `incentive-liabilities.ts`. Each card requires `nicejobs.command.read` and the source permission within the same division. An authorized empty result displays zero. A card outside the viewer's scope is hidden.

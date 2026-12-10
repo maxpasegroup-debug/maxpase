@@ -13,6 +13,7 @@ import layout from "@client/app/app/nicejobs/overview.module.css";
 import styles from "@client/app/app/nicejobs/overview-opportunity.module.css";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
+import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { referralService } from "@server/services/nicejobs/referrals";
 import { recruitmentService } from "@server/services/nicejobs/recruitment";
 import { mentorControl } from "@server/services/nicejobs/mentor-control";
@@ -62,23 +63,24 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
   const assignment = active.data?.find(a => a.versionId === job.id);
   const route = (view:string, fields:Record<string,string>={}) => base + "?" + new URLSearchParams({view,...fields});
   const terms = disclosure?.journey?.prerequisite;
-  const next = hasOffer ? route("opportunity-agreement",{reference:application.reference}) : application ? route("my-applications",{reference:application.reference}) :
+  const next = assignment ? trainingJobsHref(base, assignment.id, job.code) : hasOffer ? route("opportunity-agreement",{reference:application.reference}) : application ? route("my-applications",{reference:application.reference}) :
     own.status==="AVAILABLE" && (!terms || eligibility?.data?.eligible) ? route("apply",{versionId:job.id}) : null;
   return <section className={layout.page}>
     <header><Link href={route("opportunities")}>Back to opportunities</Link><h1 className={layout.heading}>Opportunity Details</h1></header>
     <OpportunityCard brand={disclosure?.brand ?? job.company} airaWordmark={job.code === "JOB-001"} title={job.title} description={job.description ?? ""}>
       <div className={styles.facts}><section><h3>Incentive</h3><p>{disclosure?.incentives ?? "See the published terms."}</p></section>
       <section><h3>Eligibility</h3><p>{disclosure?.eligibility ?? "See the published terms."}</p>
-        {terms && <p>{terms.requireReadiness && (eligibility?.data?.ready ? "Readiness approved. " : "Prior readiness approval required. ")}
+        {terms && <p>{terms.requireReadiness && (eligibility?.data?.ready ? "Prior training completed. " : "Complete the prior level’s practical jobs or obtain readiness approval. ")}
           {terms.verifiedAdmissions > 0 && (eligibility?.data ? eligibility.data.verified + " of " : "") + terms.verifiedAdmissions + " verified admissions required."}</p>}</section></div>
-      {next ? <LinkButton href={next} className={styles.primary} color="primary" endContent={<ArrowRight size={16}/>}>{hasOffer ? "Review agreement" : application ? "View my application" : "Start application"}</LinkButton> :
+      {next ? <LinkButton href={next} className={styles.primary} color="primary" endContent={<ArrowRight size={16}/>}>{assignment ? "Open training jobs" : hasOffer ? "Review agreement" : application ? "View my application" : "Start application"}</LinkButton> :
         <Feedback>{own.status !== "AVAILABLE" || eligibility?.status === "UNAVAILABLE" ? "Your eligibility or application status could not be checked." : "Complete the published prerequisites to apply."} <Link href={route("journey-map")}>View journey</Link></Feedback>}
     </OpportunityCard>
     <nav className={styles.choices} aria-label="Opportunity actions">
-      {hasOffer && application.status==="OFFER_ACCEPTED" && <Link href={route("job-space",{reference:application.reference,tab:"training"})}>Open assigned training</Link>}
+      {assignment && hasOffer && <Link href={route("opportunity-agreement",{reference:application.reference})}>Review agreement</Link>}
+      {!assignment && hasOffer && application.status==="OFFER_ACCEPTED" && <Link href={route("job-space",{reference:application.reference,tab:"training"})}>Open assigned training</Link>}
       <Link href={route("share-resources",assignment ? {assignmentId:assignment.id} : {})}>Share resources</Link>
-      <Link href={route("missions")}>Open my missions</Link><Link href={route("mentor",application ? {reference:application.reference} : {})}>Ask Mentor</Link>
-      {assignment && <Link href={route("admission-tracker",{opportunity:assignment.id})}>Start working</Link>}
+      <Link href={route("missions")}>Open my missions</Link>
+      {assignment && <Link href={route("admission-tracker",{opportunity:assignment.id})}>Open admission tracker</Link>}
     </nav><Disclosure title="Full published terms"><OpportunityDisclosure disclosure={disclosure ?? null}/></Disclosure>
     <div className={styles.choices}>{records.filter(other => other.id !== job.id).map(other => <Link key={other.id} href={route("opportunity-details",{versionId:other.id})}>{other.title}<ArrowRight size={15}/></Link>)}</div>
   </section>;
@@ -127,11 +129,11 @@ async function ParticipantPractice({ base, userId, query, context, realm }: Over
   const topic = typeof query.topic === "string" ? query.topic : undefined;
   const reference = typeof query.reference === "string" ? query.reference : undefined;
   const access = await readPracticeEnrollments(userId, context.navigation.data?.training.own, reference);
-  const { selected, options, reference: enrolled } = practiceSelection(access.enrollments, topic, reference);
+  const { selected, options } = practiceSelection(access.enrollments, topic, reference);
   const guide = realm === "jobs" ? (await mentorControl.read(userId, selected, false)).current.guide : { ...practiceGuides[selected], enabled: true };
   const route = (view: string, fields: Record<string, string> = {}) => base + "?" + new URLSearchParams({ view, ...fields });
   return <section className={layout.page}>
-    <header><h1 className={layout.heading}>AI Practice Room</h1><p>{guide.title}</p></header>
+    <header><h1 className={layout.heading}>Conversation practice</h1><p>{guide.title}</p></header>
     {options.length > 0 && <nav className={styles.choices} aria-label="Practice topic">
       {(["communication", ...options] as const).map(key =>
         <Link key={key} href={route("practice-room", {topic:key})} aria-current={selected === key ? "page" : undefined}>{key === selected ? guide.title : practiceGuides[key].title}</Link>)}
@@ -141,8 +143,7 @@ async function ParticipantPractice({ base, userId, query, context, realm }: Over
       : (reference || topic && topic !== "communication") && selected === "communication"
         ? <Feedback>This opportunity practice is unavailable for your learning path. You can rehearse a general learner conversation.</Feedback> : null}
     {guide.enabled ? <OverviewPractice key={selected} conversation={guide.turns} introduction={guide.introduction}/> : <Feedback>Practice for this topic is paused. Your training resources are available below.</Feedback>}
-    <div className={styles.choices}><Link href={route("training-resources", {topic:selected})}>Open practice guide</Link>
-      <Link href={route("mentor", enrolled ? {reference:enrolled} : {})}>Ask Mentor</Link></div>
+    <div className={styles.choices}><Link href={route("training-resources", {topic:selected})}>Open practice guide</Link></div>
   </section>;
 }
 

@@ -21,6 +21,10 @@ export const opportunityConfiguration = z.object({
   referral: z.object({ status: z.enum(["PENDING", "CONFIRMED"]), destination: referralDestination, evidence: z.string().trim().min(1).max(1000).nullable() }).strict().optional(),
   programme: z.object({ id: id, commercialRecordId: id, feeMinor: z.number().int().min(0).max(1_000_000_000), currency: z.string().regex(/^[A-Z]{3}$/), taxBasisPoints: z.number().int().min(0).max(10000), paymentConditions: text, refundRules: text }).strict().optional(),
   capacity: z.object({ admissionLimit: z.number().int().min(1).max(1000000), participantLimit: z.number().int().min(1).max(1000000), qualifyingPaymentMinor: z.string().regex(/^[1-9]\d{0,12}$/), currency: z.string().regex(/^[A-Z]{3}$/), evidence: z.string().trim().min(1).max(1000) }).strict().optional(),
+  smallJobs: z.array(z.object({
+    title: z.string().trim().min(1).max(200), description: text,
+    dueInDays: z.number().int().min(0).max(365), evidenceRequired: z.boolean().optional(),
+  }).strict()).max(25).optional(),
   journey: z.object({
     title: z.string().trim().min(1).max(100),
     order: z.number().int().min(1).max(999),

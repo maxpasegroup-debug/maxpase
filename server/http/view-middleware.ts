@@ -9,7 +9,7 @@ const portalRoutes = new Set([
   "privacy", "reset-password", "signup", "terms", "verify-email"
 ]);
 
-export function portalViewPath(path: string) {
+export function portalViewPath(path: string, browserPage = false) {
   if (path.startsWith("/_next/") || path.startsWith("/images/") || path === "/favicon.ico" ||
       path === "/sites/jobs" || path.startsWith("/sites/jobs/")) {
     return path;
@@ -17,11 +17,11 @@ export function portalViewPath(path: string) {
   if (path === "/" || path === "/aira/apply" || portalRoutes.has(path.split("/")[1])) {
     return "/sites/jobs" + (path === "/" ? "" : path);
   }
-  return null;
+  return browserPage ? "/sites/jobs/page-not-found" : null;
 }
 
 export const routeView: RequestHandler = async (req, res, next) => {
-  const destination = portalViewPath(req.path);
+  const destination = portalViewPath(req.path, req.method === "GET" && !!req.get("accept")?.includes("text/html"));
   if (!destination) { res.sendStatus(404); return; }
   const host = req.get("host");
   const site = siteByHost(host ?? null);

@@ -2,7 +2,8 @@ import { readAssignedWork, workConditions, workLockReason } from "./participant-
 import { matchesAcceptedOffer } from "./offer-acceptance";
 import { enableActivatedApplicantWorkspace } from "./applicant-workspace-access";
 import { workspaceAssignments } from "./participant-lead-assignments";
-import { readLevelEligibility, type LevelRule } from "./level-eligibility";
+import { readLevelEligibility } from "./level-eligibility";
+import { allowsAdditionalAssignment } from "./assignment-provision";
 import { opportunityProfile } from "./opportunity-configuration";
 import { readTransaction } from "@server/models/read-transaction";
 import { createHash } from "node:crypto";
@@ -29,9 +30,7 @@ const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(valu
 const open = ["BACKLOG", "TODO", "IN_PROGRESS", "BLOCKED"] as const;
 const assignmentInclude = { profile: { include: { person: { select: { id: true, displayName: true, status: true } } } }, version: { include: { template: true } }, division: { select: { id: true, name: true, parentId: true, status: true } }, manager: { select: { id: true, displayName: true, status: true } }, onboarding: { select: { id: true, status: true, applicationId: true } }, readinessReview: { select: { id: true, kind: true, outcome: true } } } satisfies Prisma.NiceJobsAssignmentInclude;
 type Assignment = Prisma.NiceJobsAssignmentGetPayload<{ include: typeof assignmentInclude }>;
-export function allowsAdditionalAssignment(code:string, previous:string, rule:LevelRule | undefined | null) {
-  return code === "JOB-DCM" && previous === "JOB-001" && rule?.sourceCode === previous;
-}
+export { allowsAdditionalAssignment } from "./assignment-provision";
 export function localDay(instant: Date, timezone: string) {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: isTimezone(timezone) ? timezone : "UTC", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
   return ["year", "month", "day"].map(k => p.find(v => v.type === k)!.value).join("-");
@@ -67,11 +66,15 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
   }
   async function active(db: DB, b: Boundary, a: Assignment) {
     relation(b, a);
-    if (a.status !== "ACTIVE" || a.lifecycle !== "ACTIVE" || !a.activatedAt || !a.onboardingId || !a.readinessReviewId || a.onboarding?.status !== "READY" || a.readinessReview?.kind !== "READINESS" || a.readinessReview.outcome !== "READY" || !a.startDate || a.startDate > now() || a.endDate && a.endDate <= now()) throw new AccessError("Active readiness-backed assignment required");
+    if (a.status !== "ACTIVE" || a.lifecycle !== "ACTIVE" || !a.activatedAt || !a.startDate || a.startDate > now() || a.endDate && a.endDate <= now()) throw new AccessError("Active assignment required");
+    const readyBacked = !!a.onboardingId && !!a.readinessReviewId;
+    if (readyBacked) {
+      if (a.onboarding?.status !== "READY" || a.readinessReview?.kind !== "READINESS" || a.readinessReview.outcome !== "READY") throw new AccessError("Active readiness-backed assignment required");
+    } else if (a.onboardingId || a.readinessReviewId) throw new AccessError("Assignment activation record is incomplete");
     await member(db, b, a.profile.personId, a.divisionId);
   }
   async function own(db: DB, b: Boundary, assignmentId?: string) {
-    const rows = await db.niceJobsAssignment.findMany({ where: { ...(assignmentId ? {id: assignmentId} : {}), profile: { companyId: b.company.id, personId: b.personId }, status: "ACTIVE", lifecycle: "ACTIVE", onboardingId: { not: null }, readinessReviewId: { not: null } }, include: assignmentInclude, take: 2 });
+    const rows = await db.niceJobsAssignment.findMany({ where: { ...(assignmentId ? {id: assignmentId} : {}), profile: { companyId: b.company.id, personId: b.personId }, status: "ACTIVE", lifecycle: "ACTIVE" }, include: assignmentInclude, take: 2 });
     if (rows.length !== 1) throw new AccessError("No unique active assignment is available");
     await active(db, b, rows[0]); await b.ctx.requireAccess("nicejobs.workspace.self", { organizationId: rows[0].divisionId });
     return rows[0];
@@ -79,8 +82,10 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
   async function applicationAssignment(userId:string, reference:string) {
     return readTransaction(client,async db => {
       const b = await boundary(db,userId);
+      const application = await db.niceJobsApplication.findFirst({ where: { reference, candidateId: b.personId, companyId: b.company.id }, select: { versionId: true } });
+      if (!application) return null;
       const row = await db.niceJobsAssignment.findFirst({where:{
-        profile:{personId:b.personId,companyId:b.company.id},onboarding:{application:{reference,candidateId:b.personId,companyId:b.company.id}},
+        profile:{personId:b.personId,companyId:b.company.id},versionId:application.versionId,
         status:"ACTIVE",lifecycle:"ACTIVE"
       },select:{id:true}});
       if (!row) return null;
@@ -149,9 +154,11 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
     if (c.managerId) { if (c.managerId === e.application.candidateId) throw new NiceJobsError("Self-supervision is forbidden"); await member(db, b, c.managerId, scope.organizationId); }
     const existing = await db.niceJobsAssignment.findUnique({ where: { onboardingId: e.id }, include: assignmentInclude });
     if (existing) {
-      if (existing.managerId !== (c.managerId ?? null) || existing.startDate?.getTime() !== c.startDate.getTime() ||
-          existing.profile.personId !== e.application.candidateId || existing.divisionId !== scope.organizationId ||
+      if (existing.profile.personId !== e.application.candidateId || existing.divisionId !== scope.organizationId ||
           existing.versionId !== e.plan.versionId || existing.readinessReviewId !== proof.id) throw new NiceJobsError("Activation replay mismatch");
+      // Readiness approval now provisions the assignment automatically. Re-activation is a no-op.
+      if (await db.operationalEvent.findUnique({ where: { reference: `nicejobs.assignment.auto:${existing.id}` }, select: { id: true } })) return existing;
+      if (existing.managerId !== (c.managerId ?? null) || existing.startDate?.getTime() !== c.startDate.getTime()) throw new NiceJobsError("Activation replay mismatch");
       return existing;
     }
     if (c.revision !== e.revision) throw new NiceJobsError("Readiness changed; refresh before activation");
@@ -218,7 +225,7 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
         const locked = workLockReason(t,true,now());
         if (locked) throw new NiceJobsError(locked);
         if (!["TODO", "IN_PROGRESS"].includes(t.status) || c.to === "IN_PROGRESS" && t.status !== "TODO") throw new NiceJobsError("Task transition unavailable");
-        if ((await db.task.updateMany({ where: { id: t.id, revision: c.revision }, data: { revision: { increment: 0 } } })).count !== 1) throw new NiceJobsError("Task changed; refresh before retrying");
+        if ((await db.task.updateMany({ where: { id: t.id, revision: c.revision }, data: { updatedAt: t.updatedAt, revision: { increment: 0 } } })).count !== 1) throw new NiceJobsError("Task changed; refresh before retrying");
         if (c.evidence) {
           if (c.evidence.attachment) { try { await attachments.authorize(userId, a.divisionId, c.evidence.attachment.reference); } catch { throw new NiceJobsError("Private evidence storage is not configured or authorized"); } }
           if (c.evidence.record) { const r = c.evidence.record.type === "TASK" ? await task(db, b, a, c.evidence.record.id) : await resolveResource(db, b.ctx, c.evidence.record.type, c.evidence.record.id); if (r.organizationId !== a.divisionId) throw new AccessError("Evidence scope mismatch"); }
@@ -234,7 +241,7 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
       } else if (c.operation === "ASSIGN_TASK") {
         await active(db, b, a); await b.ctx.requireAccess("task.manage", scope); await b.ctx.requireAccess("task.read", scope);
         const t = await createExecutionService(client).save(userId, "tasks", { ...c, organizationId: a.divisionId, assigneePersonId: a.profile.personId, status: "TODO" }, undefined, db);
-        await db.task.update({ where: { id: t.id }, data: { niceJobsAssignmentId: a.id, evidenceRequired: c.evidenceRequired } });
+        await db.task.update({ where: { id: t.id }, data: { niceJobsAssignmentId: a.id, isLevelTraining: c.isLevelTraining === true, evidenceRequired: c.evidenceRequired } });
         id = t.id; type = "Task"; title = "Task assigned";
       } else if (c.operation === "DAILY_REPORT") {
         if (c.reportDate !== localDay(now(), b.timezone)) throw new NiceJobsError("Reports reflect today's actual state; backdated reports are not supported");
@@ -268,8 +275,8 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
     const q = workQuery.parse(raw);
     return client.$transaction(async db => {
       const b = await boundary(db, userId, constraint), a = await readAssignment(db, b,q.workspaceId), bounds = dayBounds(localDay(now(), b.timezone), b.timezone);
-      const filter: Prisma.TaskWhereInput = q.view === "completed" ? { status: "COMPLETED" } : q.view === "overdue" ? { status: { in: [...open] }, dueDate: { lt: now() } } : q.view === "pending" ? { status: { in: [...open] } } : q.view === "today" ? { OR: [{ dueDate: { gte: bounds.start, lt: bounds.end } }, { status: "COMPLETED", completionDate: { gte: bounds.start, lt: bounds.end } }] } : {};
-      const rows = await db.task.findMany({ where: { AND: [taskWhere(b, a), filter, { title: { contains: q.search }, ...(q.after ? { id: { gt: q.after } } : {}) }] }, select: { id: true, title: true, description: true, status: true, priority: true, dueDate: true, completionDate: true, revision: true, evidenceRequired: true }, orderBy: { id: "asc" }, take: q.limit + 1 });
+      const filter: Prisma.TaskWhereInput = q.view === "level" ? { isLevelTraining: true, status: { not: "CANCELLED" } } : q.view === "completed" ? { status: "COMPLETED" } : q.view === "overdue" ? { status: { in: [...open] }, dueDate: { lt: now() } } : q.view === "pending" ? { status: { in: [...open] } } : q.view === "today" ? { OR: [{ dueDate: { gte: bounds.start, lt: bounds.end } }, { status: "COMPLETED", completionDate: { gte: bounds.start, lt: bounds.end } }] } : {};
+      const rows = await db.task.findMany({ where: { AND: [taskWhere(b, a), filter, { title: { contains: q.search }, ...(q.after ? { id: { gt: q.after } } : {}) }] }, select: { id: true, title: true, description: true, status: true, priority: true, dueDate: true, completionDate: true, revision: true, evidenceRequired: true, isLevelTraining: true }, orderBy: { id: "asc" }, take: q.limit + 1 });
       return { records: rows.slice(0, q.limit), nextCursor: rows.length > q.limit ? rows[q.limit - 1].id : null, timezone: b.timezone };
     });
   }
@@ -298,7 +305,7 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
       const b=await boundary(db,userId), a=await taskAssignment(db,b,id), t=await task(db,b,a,id);
       const evidence=await db.taskEvidence.findMany({where:{taskId:t.id,actorPersonId:b.personId},orderBy:{createdAt:"desc"},take:10,select:{id:true,data:true,createdAt:true}});
       const lockReason = workLockReason(t,(await b.ctx.decide("nicejobs.work.perform",{organizationId:a.divisionId})).allowed,now());
-      return {opportunityCode:a.version.template.code,lockReason,task:{id:t.id,title:t.title,status:t.status,description:t.description,priority:t.priority,revision:t.revision,evidenceRequired:t.evidenceRequired},
+      return {opportunityCode:a.version.template.code,lockReason,task:{id:t.id,isLevelTraining:t.isLevelTraining,title:t.title,status:t.status,description:t.description,priority:t.priority,revision:t.revision,evidenceRequired:t.evidenceRequired},
         canPerform:!lockReason,
         evidence:evidence.map(row=>({id:row.id,text: String(JSON.parse(row.data).text ?? ""), date:row.createdAt}))};
     });

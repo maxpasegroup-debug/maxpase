@@ -41,13 +41,15 @@ export function DemoAdmissions({ state, base, query, revision }: DemoViewProps) 
   const cases = state.assignments.map(a => opportunities.find(o => o.id === a.opportunityId)!).filter(Boolean);
   const param = (key:string) => typeof query[key] === "string" ? String(query[key]).trim() : "";
   const stage = param("stage"), opportunity = param("opportunity"), search = param("search"), filter=param("filter");
+  const filters = Object.fromEntries(Object.entries({ filter, stage, opportunity, search }).filter(([, value]) => value));
+  const resultsHref = trackerHref(base, filters);
   const admissionId = param("admissionId") || param("admission");
   if (param("enquiry") || admissionId) {
     const row = rows.find(r => (!opportunity || r.enquiry.opportunityId === opportunity) && (admissionId ? r.proof?.id === admissionId : r.enquiry.id === param("enquiry")));
-    if (!row) return <Feedback>Enquiry unavailable. <Link href={list}>Return to tracker</Link></Feedback>;
+    if (!row) return <Feedback>Enquiry unavailable. <Link href={resultsHref}>Return to tracker</Link></Feedback>;
     const {enquiry:e, application:a, proof} = row;
-    const returnTo=trackerHref(base,{enquiry:e.id});
-    return <section className={ui.page}><Link href={list}>Back to Admission Tracker</Link><header><h1 className={ui.heading}>{e.learner}</h1>
+    const returnTo = trackerHref(base, { ...filters, enquiry: e.id });
+    return <section className={ui.page}><Link href={resultsHref}>Back to Admission Tracker</Link><header><h1 className={ui.heading}>{e.learner}</h1>
       <p>{opportunities.find(o=>o.id===e.opportunityId)?.title} · {e.id}</p><Chip size="sm">{row.status}</Chip></header>
       <section className={ui.card}><h2>Enquiry and follow-up</h2><p>{e.question}</p><p>{e.agreedContact}</p>
         {e.followupAt && <p>Scheduled for {e.followupAt.replace("T"," ")} UTC</p>}
@@ -70,18 +72,18 @@ export function DemoAdmissions({ state, base, query, revision }: DemoViewProps) 
   const visible=rows.filter(r=>(!stage||r.status===stage)&&(!opportunity||r.enquiry.opportunityId===opportunity)&&
     (filter!=="active"||!r.closed)&&(filter!=="completed"||r.closed)&&(!q||[r.enquiry.learner,r.enquiry.id,r.enquiry.question,r.application?.id,r.proof?.id].some(t=>t?.toLowerCase().includes(q))));
   return <section className={ui.page}><header><h1 className={ui.heading}>Admission Tracker</h1></header>
-    {cases.some(o => o.id === "aira") && (!opportunity || opportunity === "aira") && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
+    {cases.length > 0 && <nav className={ui.actions} aria-label="Admission actions"><Link href="#add-enquiry">Add enquiry</Link></nav>}
     <section className={ui.card}><Form action={base} method="get" role="search" className="nj-filters"><HiddenField name="view" value="admission-tracker"/>
       <TextField type="search" name="search" maxLength={100} label="Search name, question or reference" defaultValue={search}/>
       <ChoiceField name="opportunity" label="Opportunity" defaultValue={opportunity} options={[{value:"",label:"All opportunities"},...opportunities.map(o=>({value:o.id,label:o.title}))]}/>
       <ChoiceField name="stage" label="Stage" defaultValue={stage} options={[{value:"",label:"All stages"},...[...enquiryStages,"Application recorded","Pending verification","Verified eligible","Ineligible","Reversed"].map(value=>({value,label:value}))]}/>
       <ChoiceField name="filter" label="Records" defaultValue={filter} options={[{value:"",label:"All"},{value:"active",label:"In progress"},{value:"completed",label:"Completed"}]}/>
-      <Button type="submit">Search</Button><Link href={list}>Reset</Link></Form>
-      {visible.length ? <ul>{visible.map(({enquiry:e,status})=><li key={e.id}><Link href={trackerHref(base,{enquiry:e.id})}>{e.learner}</Link> · {opportunities.find(o=>o.id===e.opportunityId)?.title} · {status}{e.followupAt && " · "+e.followupAt.replace("T"," ")+" UTC"}</li>)}</ul>
+      <Button type="submit">Search</Button><Link href={list}>Clear filters</Link></Form>
+      {visible.length ? <ul>{visible.map(({enquiry:e,status})=><li key={e.id}><Link href={trackerHref(base,{...filters,enquiry:e.id})}>{e.learner}</Link> · {opportunities.find(o=>o.id===e.opportunityId)?.title} · {status}{e.followupAt && " · "+e.followupAt.replace("T"," ")+" UTC"}</li>)}</ul>
         : <p>No enquiries match this view.</p>}
-      <Link href={trackerHref(base,Object.fromEntries(Object.entries({filter,stage,opportunity,search}).filter(([,v])=>v)))}>Refresh tracker</Link>
+      <Link href={resultsHref}>Refresh tracker</Link>
     </section>
-    <section className={ui.card}><h2>Add enquiry</h2>{cases.length ? <Save command={{type:"create-enquiry",requestId:randomUUID()}} revision={revision} returnTo={list} label="Save new enquiry">
+    <section id="add-enquiry" className={ui.card}><h2>Add enquiry</h2>{cases.length ? <Save command={{type:"create-enquiry",requestId:randomUUID()}} revision={revision} returnTo={list} label="Save new enquiry">
       <p>Use fictional details in this local demo.</p>
       <ChoiceField name="opportunityId" label="Assigned opportunity" options={cases.map(o=>({value:o.id,label:o.title}))} defaultValue={cases[0].id} required/>
       <TextField name="learner" label="Fictional learner name" maxLength={70} isRequired/>
@@ -89,5 +91,6 @@ export function DemoAdmissions({ state, base, query, revision }: DemoViewProps) 
       <TextField name="agreedContact" label="Agreed next contact" maxLength={160} isRequired/>
       <Checkbox name="consent" value="on" isRequired>The learner agreed to this follow-up.</Checkbox></Save>
       : <Link href={base+"?view=opportunities"}>Review opportunities and accept an assignment</Link>}</section>
+    {cases.some(o => o.id === "aira") && (!opportunity || opportunity === "aira") && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
   </section>;
 }

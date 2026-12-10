@@ -9,6 +9,7 @@ import { toolAuthority } from "@server/services/sia/context";
 import { configuredProvider } from "@server/services/sia/provider";
 import { boundedRead } from "@server/services/domain/query-bounds";
 import { configuredTrainingPlan } from "./training-programme";
+import { curriculumIssues } from "./curriculum";
 import { opportunityProfile } from "./opportunity-configuration";
 import { createRegistryDetails } from "./registry-details";
 import { vacancyPermissions } from "./programme-vacancies";
@@ -85,7 +86,7 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
           status: "PUBLISHED",
           publishedFor: { is: { ...scopeFilter.template, code: { in: launchRoleCodes }, status: "PUBLISHED", visibility: "PUBLIC" } },
         },
-        select: { id: true, configuration: true, title: true, template: { select: { code: true } } },
+        select: { id: true, templateId: true, configuration: true, title: true, template: { select: { code: true } } },
       }) : [],
     ]);
     const opportunityChapters = launchOpportunities.map(template => {
@@ -96,15 +97,20 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
         title: definition?.title ?? template.name,
         role: version?.title ?? template.role,
         order: definition?.order ?? template.order,
-        versionId: version?.id,
+        versionId: version?.id, ...(version && { templateId: version.templateId }),
       };
     }).sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));
     const rows = records.slice(0, 25).map(record => {
       const plan = configuredTrainingPlan(record.configuration);
+      const ojt = plan.ojt;
       return { id: record.id, title: record.title, number: record.number, code: record.template.code,
         status: record.template.status === "ARCHIVED" ? "ARCHIVED" : record.status, draft: !record.publishedAt && record.status === "DRAFT" && record.template.status !== "ARCHIVED",
         journey: opportunityProfile(record.configuration)?.journey, lessons: plan.orientation?.modules.reduce((sum, m) => sum + m.lessons.length, 0) ?? 0,
-        activities: plan.ojt?.stages.reduce((sum, stage) => sum + stage.activities.length, 0) ?? 0 };
+        activities: ojt?.stages.reduce((sum, stage) => sum + stage.activities.length, 0) ?? 0,
+        modules: plan.orientation?.modules.length ?? 0, stages: ojt?.stages.length ?? 0,
+        curriculum: !!ojt?.curriculum, curriculumIssues: ojt?.curriculum ? curriculumIssues(ojt).length : null,
+        readiness: !!plan.readiness, durationDays: ojt?.durationDays ?? null,
+        stageTitles: ojt?.stages.map(stage => stage.title) ?? [] };
     });
     return { rows, next: records.length > 25 ? rows[24].id : null, careerVisible, opportunityChapters };
   }

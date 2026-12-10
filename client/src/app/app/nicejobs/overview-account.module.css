@@ -8,7 +8,7 @@
 }
 .account .identity, .directory {
   border: 1px solid var(--nj-line);
-  border-radius: 16px;
+  border-radius: var(--nj-surface-radius);
   background: var(--nj-surface);
   box-shadow: 0 3px 14px -12px #1e415966;
 }
@@ -17,7 +17,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: "avatar name edit" "avatar email edit" "avatar metadata edit";
   align-items: center;
-  gap: 0 18px;
+  gap: 0 var(--nj-space-5);
   padding: clamp(18px, 3cqi, 30px);
   background: linear-gradient(110deg, var(--nj-tint), var(--nj-surface) 72%);
 }
@@ -42,13 +42,13 @@
 .metadata dt { white-space: nowrap; }
 .metadata dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .identity .edit {
-  grid-area: edit; min-height: 44px; height: auto; gap: 7px; padding: 8px 14px;
+  grid-area: edit; min-height: var(--nj-target); height: auto; gap: 7px; padding: 8px 14px;
   border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); color: var(--nj-primary);
   font-size: .86rem; font-weight: 650; white-space: normal;
 }
 .identity .edit:hover, .item:hover { background: var(--nj-tint); }
 .shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(12px, 3cqi, 28px); padding-inline: clamp(18px, 3cqi, 30px); border-top: 1px solid var(--nj-line); }
-.identity .shortcuts a, .sidebar .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--nj-primary); font-size: .83rem; font-weight: 610; }
+.identity .shortcuts a, .sidebar .legal a { display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary); font-size: .83rem; font-weight: 610; }
 .shortcuts a:hover, .legal a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) clamp(15rem, 29%, 20rem); align-items: start; gap: clamp(16px, 2cqi, 20px); }
 .content { display: grid; min-width: 0; gap: 16px; }
@@ -58,7 +58,7 @@
 .settingsGroup + .settingsGroup, .signOut { margin-top: 8px; border-top: 1px solid var(--nj-line); padding-top: 12px; }
 .directory .settingsGroup h3 { margin: 0 6px 4px; color: var(--nj-muted); font-size: .76rem; font-weight: 620; letter-spacing: .01em; }
 .settingsGroup ul { list-style: none; margin: 0; padding: 0; }
-.settingsGroup .item { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px; border-radius: 8px; color: var(--nj-ink); font-size: .89rem; line-height: 1.32; text-decoration: none; }
+.settingsGroup .item { display: flex; align-items: center; gap: 9px; min-height: var(--nj-target); padding: 6px; border-radius: 8px; color: var(--nj-ink); font-size: .89rem; line-height: 1.32; text-decoration: none; }
 .item span { flex: 1; font-weight: 560; }
 .item svg { flex: none; color: var(--nj-primary); }
 .item svg:last-child, .item small { color: var(--nj-muted); }
@@ -66,14 +66,14 @@
 .item[aria-expanded="true"] { background: var(--nj-tint); }
 .inlinePanel { display: grid; gap: 12px; min-width: 0; padding: 12px 4px 0; }
 .signOut { padding-top: 4px; }
-.signOut .logout { border: 0; background: transparent; box-shadow: none; min-height: 44px; width: 100%; justify-content: flex-start; padding-inline: 6px; gap: 9px; border-radius: 8px; color: var(--nj-muted); font-weight: 550; font-size: .88rem; }
+.signOut .logout { border: 0; background: transparent; box-shadow: none; min-height: var(--nj-target); width: 100%; justify-content: flex-start; padding-inline: 6px; gap: 9px; border-radius: 8px; color: var(--nj-muted); font-weight: 550; font-size: .88rem; }
 .legal { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding-inline: 8px; }
 .sidebar .legal a { color: var(--nj-muted); font-weight: 500; font-size: .79rem; }
 .account :is([id], input[id]) { scroll-margin-block-start: 6rem; }
 .account :is(a, button, h2[tabindex]):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .account .editor { max-width: 100%; }
 .editor > :global(.nj-form) { max-width: 38rem; }
-.editor > a { align-self: start; min-height: 44px; color: var(--nj-primary); }
+.editor > a { align-self: start; min-height: var(--nj-target); color: var(--nj-primary); }
 .bankOverview, .bankForm {
   display: grid;
   width: 100%;
@@ -102,9 +102,9 @@
 .bankFields { border: 0; align-items: start; }
 .bankFields legend { margin-bottom: 14px; font-weight: 650; }
 .bankActions, .bankLinks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
-.bankActions button { min-height: 44px; }
+.bankActions button { min-height: var(--nj-target); }
 .bankLinks { border-top: 1px solid var(--nj-line); }
-.bankLinks a { min-height: 44px; display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .88rem; }
+.bankLinks a { min-height: var(--nj-target); display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .88rem; }
 .bankLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
 @container account (max-width: 47.99rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
@@ -130,3 +130,5 @@
 .helpOption small { margin-top: 3px; color: var(--nj-muted); }
 .helpOption > svg { flex: none; color: var(--nj-primary); }
 @media(max-width:740px){ .helpOptions {grid-template-columns:minmax(0,1fr);} .helpHeader {padding:12px 0;} }
+
+.actions :is(a, button), .actions form button { min-height: var(--nj-target); }

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useCsrf } from "@client/components/ui/csrf";
 import { Feedback } from "@client/components/ui/feedback";
@@ -10,21 +10,22 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { Anchor } from "@client/components/ui/navigation";
 import { Button } from "@client/components/ui/primitives";
 import { SubmitButton } from "@client/components/ui/submit-button";
-import { jobsChangeRecoveryEmailAction, jobsResendVerificationAction, type PortalLoginState } from "@server/view-actions/ssr-function";
+import { jobsChangeRecoveryEmailAction, jobsResendVerificationAction } from "@server/view-actions/ssr-function";
 import { AccountLayout, type JobsAuthPaths } from "../jobs-ui/account-layout";
 import { useAccountForm, verifyRegistrationEmail } from "../jobs-ui/account-submission";
+import { SignupProgress } from "./signup/signup-progress";
 import { PhoneField } from "../jobs-ui/phone-field";
 import { PinField } from "../jobs-ui/pin-field";
 import styles from "../jobs-ui/account.module.css";
 
-export function JobsVerificationForm({ paths, initialChallenge, deliveryError }: {
-  paths: JobsAuthPaths; initialChallenge?: string; deliveryError?: string;
+export function JobsVerificationForm({ paths, initialChallenge, deliveryError, focusOnMount = false }: {
+  paths: JobsAuthPaths; initialChallenge?: string; deliveryError?: string; focusOnMount?: boolean;
 }) {
   const [mode, setMode] = useState<"code" | "resend" | "edit">(deliveryError ? "resend" : "code");
   const [challenge, setChallenge] = useState(initialChallenge);
   const [editable, setEditable] = useState(Boolean(initialChallenge));
-  const [notice, setNotice] = useState(deliveryError ?? "");
-  const { state: proof, action: verify, pending: verifying, submit } = useAccountForm(verifyRegistrationEmail);
+  const [notice, setNotice] = useState<{ message: string; tone: "danger" | "success" } | null>(deliveryError ? { message: deliveryError, tone: "danger" } : null);
+  const { state: proof, action: verify, pending: verifying, submit, restart: clearProof } = useAccountForm(verifyRegistrationEmail);
   const csrf = useCsrf();
   useEffect(() => {
     function verifyLink() {
@@ -41,13 +42,20 @@ export function JobsVerificationForm({ paths, initialChallenge, deliveryError }:
     return () => window.removeEventListener("hashchange", verifyLink);
   }, [csrf, verify]);
 
-  const [delivery, deliver, requesting] = useActionState(async (_state: PortalLoginState, form: FormData) => {
+  const { state: delivery, action: deliver, pending: requesting, submit: submitDelivery, restart: clearDelivery } = useAccountForm(async (_state, form) => {
     const edit = form.get("intent") === "edit";
     const result = edit ? await jobsChangeRecoveryEmailAction({}, form) : await jobsResendVerificationAction({}, form);
     if (result.challengeId) {
+      // Resending can replace the code without replacing the signup proof cookie.
+      // A reload can verify the new code by email using the same public form.
+      const url = new URL(window.location.href);
+      if (edit) url.searchParams.delete("delivery");
+      else url.searchParams.set("delivery", "resent");
+      window.history.replaceState(window.history.state, "", url);
       setChallenge(result.challengeId);
       setEditable(edit);
-      setNotice(result.message ?? "");
+      setNotice(result.message ? { message: result.message, tone: "success" } : null);
+      clearProof();
       setMode("code");
     } else if (result.deliveryPending) {
       setChallenge(undefined);
@@ -55,16 +63,25 @@ export function JobsVerificationForm({ paths, initialChallenge, deliveryError }:
       setMode("resend");
     }
     return result;
-  }, {} as PortalLoginState);
+  });
+  function selectMode(next: typeof mode) {
+    if (next === mode) return;
+    clearDelivery();
+    clearProof();
+    setNotice(null);
+    setMode(next);
+  }
 
-  return <AccountLayout paths={paths} mode="verify" title="Verify your email"
-    description="Enter the six-digit code from your email, or open the verification link in that message. Both expire in 10 minutes.">
-    <nav className={styles.verifyChoices} aria-label="Email verification options">
-      <Button type="button" aria-current={mode === "code" ? "page" : undefined} isDisabled={verifying || requesting} onPress={() => setMode("code")}>Enter code</Button>
-      <Button type="button" aria-current={mode === "resend" ? "page" : undefined} isDisabled={verifying || requesting} onPress={() => setMode("resend")}>Resend email</Button>
-      {editable && <Button type="button" aria-current={mode === "edit" ? "page" : undefined} isDisabled={verifying || requesting} onPress={() => setMode("edit")}>Edit email</Button>}
-    </nav>
-    {notice && <Feedback>{notice}</Feedback>}
+  return <AccountLayout paths={paths} focusOnMount={focusOnMount} mode="verify" title="Verify your email"
+    description={mode === "code" ? "Use the code below or open the verification link in your email."
+      : mode === "edit" ? "Enter the address where you want to receive your verification email." : "Confirm your registration details to request another verification email."}>
+    <SignupProgress current="Email" />
+    <div role="group" className={styles.verifyChoices} aria-label="Email verification options">
+      <Button type="button" aria-pressed={mode === "code"} isDisabled={verifying || requesting} onPress={() => selectMode("code")}>Enter code</Button>
+      <Button type="button" aria-pressed={mode === "resend"} isDisabled={verifying || requesting} onPress={() => selectMode("resend")}>Resend email</Button>
+      {editable && <Button type="button" aria-pressed={mode === "edit"} isDisabled={verifying || requesting} onPress={() => selectMode("edit")}>Edit email</Button>}
+    </div>
+    {notice && <Feedback tone={notice.tone}>{notice.message}</Feedback>}
     {mode === "code" ? <Form action={verify} onSubmit={submit} className={styles.form} aria-busy={verifying}>
       <fieldset disabled={verifying}>
         {challenge ? <HiddenField name="challengeId" value={challenge}/> : <div className={styles.field}>
@@ -72,12 +89,12 @@ export function JobsVerificationForm({ paths, initialChallenge, deliveryError }:
           <TextField id="verification-address" name="email" type="email" autoComplete="email" maxLength={254} isRequired/>
         </div>}
         <div className={styles.field}><label htmlFor="verification-code">Six-digit verification code</label>
-          <SixDigitField id="verification-code" name="code" autoComplete="one-time-code" isRequired/>
+          <SixDigitField id="verification-code" name="code" autoComplete="one-time-code" description="The code and verification link expire in 10 minutes." isRequired/>
         </div>
         <SubmitButton color="primary" className={styles.button} pending={verifying} pendingLabel="Verifying…" endContent={<ArrowRight size={18}/>}>Verify and continue</SubmitButton>
       </fieldset>
       {proof.error && <Feedback tone="danger">{proof.error}</Feedback>}
-    </Form> : <Form key={mode} action={deliver} className={styles.form} aria-busy={requesting}>
+    </Form> : <Form key={mode} action={deliver} onSubmit={event => { setNotice(null); submitDelivery(event); }} className={styles.form} aria-busy={requesting}>
       <fieldset disabled={requesting}>
         <HiddenField name="intent" value={mode}/>
         {mode === "resend" ? <PhoneField prefix="resend"/> : <HiddenField name="challengeId" value={challenge ?? ""}/>}

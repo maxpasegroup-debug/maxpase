@@ -1,3 +1,6 @@
+import { ApplicantDetail, ApplicantError, ApplicantLists } from "./applicant-applications";
+import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
+import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { TextAreaField, TextField } from "@client/components/ui/form-fields";
@@ -5,7 +8,7 @@ import { Feedback } from "@client/components/ui/feedback";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { Button } from "@client/components/ui/primitives";
-import { Link } from "@client/components/ui/navigation";
+import { Anchor, Link } from "@client/components/ui/navigation";
 import { WorkspaceReturnFields } from "@client/components/ui/workspace-return-fields";
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
@@ -19,17 +22,15 @@ import { randomUUID } from "node:crypto";
 import { OnboardingCommand } from "@client/app/app/nicejobs/onboarding-form";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
-import { ApplicantSiaGuide } from "@client/app/app/nicejobs/applicant-sia-guide";
-import { siaService } from "@server/services/sia/service";
 import { preOfferService } from "@server/services/nicejobs/pre-offer";
 import { PreOfferForm } from "@client/app/app/nicejobs/pre-offer-form";
 import { recruitmentService } from "@server/services/nicejobs/recruitment";
 import { CandidateJourney } from "@client/app/app/nicejobs/candidate-journey";
-import { TaraTranscript } from "@client/app/app/nicejobs/tara-transcript";
 
 export async function ApplicationWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const view = value("view") ?? "my-applications", own = view !== "applications";
+  const applicant = own && realm === "jobs";
   const href = (changes: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     for (const key of ["view", "status", "companyId", "divisionId", "versionId", "search", "interviewFrom", "interviewTo", ...workspaceReturnKeys]) if (value(key)) p.set(key, value(key)!);
@@ -47,32 +48,81 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     const offer=recruitment?.currentOffer;
     const guided = detail?.guided ?? false;
     const invited = detail?.status === "ORIENTATION_INVITED";
-    const opportunities = view === "opportunities" && !detail ? await service.opportunities(userId, filters) : null;
+    const opportunities = (view === "opportunities" || view === "apply") && !detail ? await service.opportunities(userId, filters) : null;
     const applications = !opportunities && !detail ? await service.list(userId, own, filters) : null;
     const options = !own && !detail ? await service.options(userId, false, value("versionId")) : null;
-    return <div className="nj-workspace"><header><p>AIRA Career Hub / Nice Jobs</p><h1>{detail ? detail.applicationId ?? "Draft application" : view === "opportunities" ? "Available jobs" : own ? "My Applications" : "Applications"}</h1></header>
-      <nav aria-label="Nice Jobs applications">{[["opportunities", "Available jobs", navigation.own && query.control !== "boss"], ["my-applications", "My Applications", navigation.own && query.control !== "boss"], ["applications", "Applications", navigation.manage && query.control === "boss"], ["templates", "Job Templates", navigation.templates && query.control === "boss"]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), reference: undefined, cursor: undefined, versionId: undefined, status: undefined, divisionId: undefined, search: undefined })} aria-current={view === key ? "page" : undefined}>{label}</Link>)}{[["my-onboarding", "My Onboarding", training.own && query.control !== "boss"], ["onboarding", "Onboarding", training.manage && query.control === "boss"], ["my-reviews", "My Reviews", training.reviews && query.control === "boss"]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), reference: undefined, status: undefined, cursor: undefined })}>{label}</Link>)}</nav>
-      {detail ? <><Link href={href({ reference: undefined, cursor: undefined })}>Back to applications</Link><h2>{detail.title}</h2><dl className="nj-detail"><dt>Candidate</dt><dd>{detail.candidateName}</dd><dt>Company</dt><dd>{detail.company}</dd><dt>Division</dt><dd>{detail.division}</dd><dt>Submitted</dt><dd>{detail.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"} {detail.submittedAt && "UTC"}</dd><dt>Status</dt><dd>{detail.status.replaceAll("_", " ")}</dd><dt>Eligibility</dt><dd>{detail.eligibilityStatus.replaceAll("_", " ")}</dd><dt>Screening</dt><dd>{detail.screeningStatus.replaceAll("_", " ")}</dd><dt>Next step</dt><dd>{enrolled ? enrolled.status === "CANCELLED" ? "Contact your manager about cancelled training" : "Open your recorded training enrollment" : invited && preOffer?.passed && preOffer.accepted ? "Submit your detailed application for human review" : detail.nextStep}</dd>{detail.candidateMessage && <><dt>Message</dt><dd>{detail.candidateMessage}</dd></>}</dl>
-        {detail.applicant && <Disclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Minutes available each day" : key}</dt><dd>{value || "None provided"}</dd></div>)}</dl></Disclosure>}
-        {own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>Set my monthly earning goal</Link>}
-        {own && invited && <Feedback>Orientation invitation recorded. This is not an employment decision or an issued offer.</Feedback>}
-        {detail.status === "OFFER_ACCEPTED" && own && training.own && <section><h2>Orientation &amp; OJT</h2>{!enrolled && <OnboardingCommand realm={realm} own command={{ applicationReference: detail.reference, revision: detail.revision, operation: "ENROLL", idempotencyKey: randomUUID() }} label="Enroll in approved training" />}{enrolled && <p>Enrollment recorded / {enrolled.status.replaceAll("_"," ")} / Job version {enrolled.version}</p>}<Link href={href({ view: "my-onboarding", reference: detail.reference })}>Open My Onboarding</Link></section>}
-        {own && recruitment && <CandidateJourney status={detail.status} eligibility={detail.eligibilityStatus} screening={detail.screeningStatus} orientation={preOffer?.passed??null} policies={preOffer?.accepted??null} interviewRequired={recruitment.interviewRequired} interviewCompleted={recruitment.completedInterview && detail.status!=="INTERVIEW"} offerIssued={!!offer} offerAccepted={!!offer?.acceptedAt} offerExpired={!!offer?.expired} enrollment={enrolled?.status??null} programme={offer?.snapshot.programme?{...offer.snapshot.programme,jobVersion:offer.snapshot.jobVersion}:null} guided={guided}/>}
-        {own && preOffer && (!guided || detail.status !== "DRAFT") && <PreOfferForm key={preOffer.revision} realm={realm} reference={detail.reference} detail={preOffer} />}
+    const NavLink = applicant ? Anchor : Link;
+    const links = <nav className={applicant ? styles.navigation : undefined} aria-label="Nice Jobs applications">
+      {[
+        ["opportunities", applicant ? "Explore opportunities" : "Available jobs", navigation.own && query.control !== "boss"],
+        ["my-applications", "My Applications", navigation.own && query.control !== "boss" && !(applicant && detail)],
+        ["applications", "Applications", navigation.manage && query.control === "boss"],
+        ["templates", "Job Templates", navigation.templates && query.control === "boss"],
+      ].filter(([, , allowed]) => allowed).map(([key, name]) => <NavLink key={String(key)}
+        href={href({ view: String(key), versionId: undefined, status: undefined, divisionId: undefined, search: undefined })}
+        aria-current={view === key && (!applicant || !detail) ? "page" : undefined}>{name}</NavLink>)}
+      {[
+        ["my-onboarding", "My Onboarding", training.own && query.control !== "boss"],
+        ["onboarding", "Onboarding", training.manage && query.control === "boss"],
+        ["my-reviews", "My Reviews", training.reviews && query.control === "boss"],
+      ].filter(([, , allowed]) => allowed).map(([key, name]) => <NavLink key={String(key)}
+        href={href({ view: String(key), status: undefined })}>{name}</NavLink>)}
+    </nav>;
+    if (applicant && !detail) return <ApplicantLists base={base} realm={realm} query={query} href={href} jobs={opportunities} applications={applications} navigation={links}/>;
+    function record() {
+      if (!detail) return null;
+      const profile = detail.applicant && <Disclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Minutes available each day" : key}</dt><dd>{value || "None provided"}</dd></div>)}</dl></Disclosure>;
+      const earningGoal = own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>Set my monthly earning goal</Link>;
+      const invitation = own && invited && <Feedback>Orientation invitation recorded. This is not an employment decision or an issued offer.</Feedback>;
+      const trainingSection = detail.status === "OFFER_ACCEPTED" && own && training.own && <section><h2>Orientation &amp; OJT</h2><p>Your approved training enrollment is created automatically from the accepted offer.</p>{!enrolled && <OnboardingCommand realm={realm} own command={{ applicationReference: detail.reference, revision: detail.revision, operation: "ENROLL", idempotencyKey: randomUUID() }} label="Restore training enrollment" />}{enrolled && <p>Enrollment recorded / {enrolled.status.replaceAll("_"," ")} / Job version {enrolled.version}</p>}<Link href={href({ view: "my-onboarding", reference: detail.reference })}>Open My Onboarding</Link></section>;
+      const journey = own && recruitment && <CandidateJourney status={detail.status} eligibility={detail.eligibilityStatus} screening={detail.screeningStatus} orientation={preOffer?.passed??null} policies={preOffer?.accepted??null} interviewRequired={recruitment.interviewRequired} interviewCompleted={recruitment.completedInterview && detail.status!=="INTERVIEW"} offerIssued={!!offer} offerAccepted={!!offer?.acceptedAt} offerExpired={!!offer?.expired} enrollment={enrolled?.status??null} programme={offer?.snapshot.programme?{...offer.snapshot.programme,jobVersion:offer.snapshot.jobVersion}:null} guided={guided}/>;
+      const orientation = own && preOffer && (!guided || detail.status !== "DRAFT") && <PreOfferForm key={preOffer.revision} realm={realm} reference={detail.reference} detail={preOffer} />;
+      const appeal = detail.status !== "DRAFT" && <Disclosure title="Human review and appeals">
+        {detail.appeals.map(entry => <p key={entry.revision}><strong>{entry.action === "APPEAL" ? "Participant request" : "Reviewer response"}</strong> · {entry.createdAt.toISOString().slice(0, 10)}<br/>{entry.internalReason}</p>)}
+        {own && detail.appeals[0]?.action !== "APPEAL" && <ApplicationCommand realm={realm} operation="APPEAL" reference={detail.reference} revision={detail.revision} label="Request human review"><TextAreaField name="reason" label="Which decision should be reviewed, and why?" maxLength={1000} isRequired /></ApplicationCommand>}
+        {detail.appeals[0]?.action === "APPEAL" && <Feedback>Awaiting human review.</Feedback>}
+        {detail.canAnswerAppeal && detail.appeals[0]?.action === "APPEAL" && <ApplicationCommand realm={realm} operation="ANSWER_APPEAL" reference={detail.reference} revision={detail.revision} label="Send reviewer response"><TextAreaField name="reason" label="Decision, reasons and next steps for the participant" maxLength={1000} isRequired /></ApplicationCommand>}
+      </Disclosure>;
+      const recruitmentSection = <RecruitmentWorkspace initial={recruitment??undefined} userId={userId} reference={detail.reference} own={own} realm={realm} href={href} interviewsAfter={value("interviewsAfter")} offersAfter={value("offersAfter")} interviewerSearch={value("interviewerSearch")} interviewersAfter={value("interviewersAfter")} />;
+      const profileLink = own && detail.canEdit && !detail.applicant && <Link className="button" href={((realm === "corporate" || base.startsWith("/sites/")) ? "/sites/jobs" : "") + "/signup/about-you?application=" + encodeURIComponent(detail.reference)}>Complete your application profile</Link>;
+      const questionForm = own && detail.canEdit && detail.applicant && (!invited || preOffer?.passed && preOffer.accepted) && <CandidateApplicationForm key={detail.revision} realm={realm} reference={detail.reference} revision={detail.revision} form={detail.form} initial={detail.answers} stage={guided ? invited ? "detailed" : "short" : "all"} />;
+      const closedDraft = own && detail.status === "DRAFT" && !detail.canEdit && <p>This job version is no longer receiving applications. Your draft is preserved.</p>;
+      const withdrawal = own && detail.canWithdraw && <ApplicationCommand realm={realm} operation="WITHDRAW" reference={detail.reference} revision={detail.revision} label="Withdraw application" confirm />;
+      const nextStep = enrolled
+        ? enrolled.status === "CANCELLED" ? "Contact your manager about cancelled training" : "Open your recorded training enrollment"
+        : invited && preOffer?.passed && preOffer.accepted ? "Submit your detailed application for human review" : detail.nextStep;
+      if (applicant) {
+        const orientationDue = orientation && preOffer?.actionable && !preOffer.accepted;
+        const questions = profileLink || questionForm || closedDraft;
+        let nextAction: { href: string; label: string } | undefined;
+        if (profileLink || questionForm) nextAction = { href: "#application-questions", label: profileLink ? "Go to profile step" : "Go to questions" };
+        else if (orientationDue) nextAction = { href: "#application-orientation", label: preOffer.passed ? "Review policies" : "Go to orientation" };
+        else if (trainingSection && enrolled?.status !== "CANCELLED") nextAction = { href: "#application-training", label: "View enrollment" };
+        else if (detail.status === "INTERVIEW" || detail.status === "OFFER") nextAction = { href: "#application-recruitment", label: detail.status === "INTERVIEW" ? "View interview" : "View offer" };
+        const guidance = detail.status === "DRAFT" && !detail.canEdit ? "This opening is closed to new submissions."
+          : invited && orientationDue ? preOffer.passed ? "Review and acknowledge the current policies." : "Complete your role orientation."
+          : nextStep;
+        return <ApplicantDetail detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
+          nextStep={guidance} nextAction={nextAction}
+          questions={questions && <section id="application-questions" tabIndex={-1} className={styles.panel}><h2>Application questions</h2>{questions}</section>}
+          journey={journey} orientation={orientation} training={trainingSection} earningGoal={earningGoal}
+          profile={profile} invitation={invitation} recruitment={recruitmentSection} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
+      }
+      return <><Link href={href({ reference: undefined, cursor: undefined })}>Back to applications</Link><h2>{detail.title}</h2><dl className="nj-detail"><dt>Candidate</dt><dd>{detail.candidateName}</dd><dt>Company</dt><dd>{detail.company}</dd><dt>Division</dt><dd>{detail.division}</dd><dt>Submitted</dt><dd>{detail.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"} {detail.submittedAt && "UTC"}</dd><dt>Status</dt><dd>{detail.status.replaceAll("_", " ")}</dd><dt>Eligibility</dt><dd>{detail.eligibilityStatus.replaceAll("_", " ")}</dd><dt>Screening</dt><dd>{detail.screeningStatus.replaceAll("_", " ")}</dd><dt>Next step</dt><dd>{nextStep}</dd>{detail.candidateMessage && <><dt>Message</dt><dd>{detail.candidateMessage}</dd></>}</dl>
+        {profile}
+        {earningGoal}
+        {invitation}
+        {trainingSection}
+        {journey}
+        {orientation}
         {!own && preOffer && <p>Pre-offer orientation: {preOffer.passed ? "Passed" : "Pending"}. Policies: {preOffer.accepted ? "Acknowledged" : "Pending"}.</p>}
-        {detail.status !== "DRAFT" && <Disclosure title="Human review and appeals">
-          {detail.appeals.map(entry => <p key={entry.revision}><strong>{entry.action === "APPEAL" ? "Participant request" : "Reviewer response"}</strong> · {entry.createdAt.toISOString().slice(0, 10)}<br/>{entry.internalReason}</p>)}
-          {own && detail.appeals[0]?.action !== "APPEAL" && <ApplicationCommand realm={realm} operation="APPEAL" reference={detail.reference} revision={detail.revision} label="Request human review"><TextAreaField name="reason" label="Which decision should be reviewed, and why?" maxLength={1000} isRequired /></ApplicationCommand>}
-          {detail.appeals[0]?.action === "APPEAL" && <Feedback>Awaiting human review.</Feedback>}
-          {detail.canAnswerAppeal && detail.appeals[0]?.action === "APPEAL" && <ApplicationCommand realm={realm} operation="ANSWER_APPEAL" reference={detail.reference} revision={detail.revision} label="Send reviewer response"><TextAreaField name="reason" label="Decision, reasons and next steps for the participant" maxLength={1000} isRequired /></ApplicationCommand>}
-        </Disclosure>}
-        <RecruitmentWorkspace initial={recruitment??undefined} userId={userId} reference={detail.reference} own={own} realm={realm} href={href} interviewsAfter={value("interviewsAfter")} offersAfter={value("offersAfter")} interviewerSearch={value("interviewerSearch")} interviewersAfter={value("interviewersAfter")} />
+        {appeal}
+        {recruitmentSection}
         <section><h2>Opportunity terms</h2><OpportunityDisclosure disclosure={detail.disclosure} /></section>
-        {own && <><ApplicantSiaGuide realm={realm} reference={detail.reference} available={(await siaService.applicantAvailability(userId, detail.reference)).available} idempotencyKey={randomUUID()} /><TaraTranscript turns={await siaService.transcript(userId, { audience: "APPLICANT", reference: detail.reference })} /></>}
-        {own && detail.canEdit && !detail.applicant && <Link className="button" href={((realm === "corporate" || base.startsWith("/sites/")) ? "/sites/jobs" : "") + "/signup/about-you?application=" + encodeURIComponent(detail.reference)}>Complete your application profile</Link>}
-        {own && detail.canEdit && detail.applicant && (!invited || preOffer?.passed && preOffer.accepted) && <CandidateApplicationForm key={detail.revision} realm={realm} reference={detail.reference} revision={detail.revision} form={detail.form} initial={detail.answers} stage={guided ? invited ? "detailed" : "short" : "all"} />}
-        {own && detail.status === "DRAFT" && !detail.canEdit && <p>This job version is no longer receiving applications. Your draft is preserved.</p>}
-        {own && detail.canWithdraw && <ApplicationCommand realm={realm} operation="WITHDRAW" reference={detail.reference} revision={detail.revision} label="Withdraw application" confirm />}
+        {profileLink}
+        {questionForm}
+        {closedDraft}
+        {withdrawal}
         {detail.management && <><h2>Management review</h2><p>{detail.management.candidate} / Job version {detail.management.version}</p><h3>Application answers</h3><dl className="nj-detail">{detail.form.fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{String(detail.answers[f.key] ?? "Not provided")}</dd></div>)}</dl>
           <div className="nj-actions">{[
             ["ELIGIBILITY", "Evaluate eligibility", "evaluate", ["SUBMITTED", "ELIGIBILITY_REVIEW"].includes(detail.status)],
@@ -87,11 +137,16 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       options={[{ value: "", label: "Select" }, ...detail.form.rejectionCategories.map(c => ({ label: c }))]} />}<TextAreaField name="candidateMessage" maxLength={1000} label="Candidate-visible message" /></>}</ApplicationCommand></Disclosure>)}</div>
           <h3>Decision history and evidence</h3><ol className="nj-history">{detail.management.history.map(h => <li key={h.id}><strong>{h.action.replaceAll("_", " ")}</strong><p>{h.actor} / {h.previousState} to {h.nextState} / {h.createdAt.toISOString()}</p>{h.internalReason && <p>Management-only: {h.internalReason}</p>}{h.candidateMessage && <p>Candidate-visible: {h.candidateMessage}</p>}{h.evidence && <Disclosure title="Evaluation evidence"><pre>{JSON.stringify(JSON.parse(h.evidence), null, 2)}</pre></Disclosure>}<small>Audit event: {h.eventId}</small></li>)}</ol>{detail.management.nextRevision !== null && <Link href={href({ reference: detail.reference, historyBefore: String(detail.management.nextRevision) })}>Older history</Link>}
         </>}
-      </> : <><Form method="get" action={base} className="nj-filters"><WorkspaceReturnFields query={query} /><HiddenField name="view" value={view} />{!options && value("companyId") && <HiddenField name="companyId" value={value("companyId")} />}<TextField name="search" maxLength={120} defaultValue={value("search") ?? ""} label={own ? "Search" : "Application ID or candidate"} />{!opportunities && <ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
+      </>;
+    }
+    if (applicant) return record();
+    return <div className="nj-workspace"><header><p>AIRA Career Hub / Nice Jobs</p><h1>{detail ? detail.applicationId ?? "Draft application" : view === "opportunities" ? "Available jobs" : own ? "My Applications" : "Applications"}</h1></header>
+      {links}
+      {detail ? record() : <><AdminDirectoryFilters title="Find applications" active={["search", "versionId", "status", "interviewFrom", "interviewTo"].some(key => value(key))}><Form method="get" action={base} className="nj-filters"><WorkspaceReturnFields query={query} /><HiddenField name="view" value={view} />{!options && value("companyId") && <HiddenField name="companyId" value={value("companyId")} />}<TextField name="search" maxLength={120} defaultValue={value("search") ?? ""} label={own ? "Search" : "Application ID or candidate"} />{!opportunities && <ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
       options={[{ value: "", label: "All statuses" }, ...applicationStates.map(s => ({ value: s, label: s.replaceAll("_", " ") }))]} />}{options && <><ChoiceField name="companyId" defaultValue={value("companyId") ?? options.company.id} label="Company"
       options={[{ value: options.company.id, label: options.company.name }]} /><ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"
       options={[{ value: "", label: "All divisions" }, ...options.divisions.map(d => ({ value: d.id, label: d.name }))]} /><ChoiceField name="versionId" defaultValue={value("versionId") ?? ""} label="Job version"
-      options={[{ value: "", label: "All job versions" }, ...options.versions.map(v => ({ value: v.id, label: `${v.title} / v${v.number}` }))]} /></>}{!own && <><TextField name="interviewFrom" type="date" defaultValue={value("interviewFrom")} label="Interview from (UTC)" /><TextField name="interviewTo" type="date" defaultValue={value("interviewTo")} label="Interview to (UTC)" /></>}<Button type="submit" color="primary" className="button">Filter</Button><Link href={href({ interviewFrom: undefined, interviewTo: undefined, status: undefined, search: undefined, divisionId: undefined, versionId: undefined, cursor: undefined })}>Clear filters</Link></Form>
+      options={[{ value: "", label: "All job versions" }, ...options.versions.map(v => ({ value: v.id, label: `${v.title} / v${v.number}` }))]} /></>}{!own && <><TextField name="interviewFrom" type="date" defaultValue={value("interviewFrom")} label="Interview from (UTC)" /><TextField name="interviewTo" type="date" defaultValue={value("interviewTo")} label="Interview to (UTC)" /></>}<Button type="submit" color="primary" className="button">Filter</Button><Link href={href({ interviewFrom: undefined, interviewTo: undefined, status: undefined, search: undefined, versionId: undefined, cursor: undefined })}>Clear filters</Link></Form></AdminDirectoryFilters>
         {opportunities && <div className="nj-application-list">{!opportunities.records.length && <p>No published jobs are receiving applications.</p>}{opportunities.records.map(job => <article key={job.id}><h2>{job.title}</h2><p>{job.engagement.replaceAll("_", " ")}</p><p>{job.description}</p><OpportunityDisclosure disclosure={job.disclosure} /><ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={href({ view: "my-applications", versionId: undefined, status: undefined, search: undefined, divisionId: undefined })}><ChoiceField name="divisionId" required label="Business division"
       options={job.areas.map(a => ({ value: a.divisionId, label: a.division.name }))} /></ApplicationCommand></article>)}</div>}
         {applications && <div className="nj-application-list">{!applications.records.length && <p>{own ? "No applications match these filters." : "No applications in your authorized scope match these filters."}</p>}{applications.records.map(a => <article key={a.reference}><h2><Link href={href({ reference: a.reference, cursor: undefined })}>{a.applicationId ?? "Draft application"}</Link></h2><h3>{a.title}</h3>{"candidate" in a && <p>{String(a.candidate)}</p>}<p>{a.company} / {a.division}</p><p>{a.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"}</p><strong>{a.status.replaceAll("_", " ")}</strong><p>{a.nextStep}</p></article>)}</div>}
@@ -99,6 +154,12 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       </>}
     </div>;
   } catch (e) {
+    if (applicant) {
+      const destination = href({ view: view === "apply" ? "apply" : "my-applications", reference: undefined, search: undefined, status: undefined, versionId: undefined, divisionId: undefined, companyId: undefined, interviewFrom: undefined, interviewTo: undefined });
+      if (e instanceof AccessError) return <ApplicantError title="Application access unavailable" message="This application or workspace is unavailable to your account." destination={base + "?view=home"} action="Return to Today"/>;
+      if (e instanceof ZodError) return <ApplicantError title="Check your application link" message="The filters or application reference could not be used." destination={destination} action="Reset view"/>;
+      if (e instanceof NiceJobsUnavailable) return <ApplicantError title="Applications are temporarily unavailable" message="Try loading this workspace again." destination={href({ reference: value("reference"), cursor: value("cursor") })} action="Try again"/>;
+    }
     if (e instanceof AccessError) return <section className="nj-workspace"><h1>Nice Jobs</h1><Feedback tone="danger">This view is not available to your account.</Feedback>{query.control !== "boss" && <Link href={`${base}?view=my-applications`}>My Applications</Link>} {query.control === "boss" && <Link href={`${base}?view=applications`}>Management applications</Link>}</section>;
     if (e instanceof NiceJobsUnavailable) return <section className="nj-workspace"><h1>Nice Jobs</h1><Feedback tone="danger">Nice Jobs is currently unavailable.</Feedback></section>;
     if (e instanceof ZodError) return <section className="nj-workspace"><h1>Applications</h1><Feedback tone="danger">Invalid filters or application reference.</Feedback><Link href={`${base}?view=${view}`}>Reset view</Link></section>;

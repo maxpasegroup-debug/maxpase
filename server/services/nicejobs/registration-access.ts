@@ -1,6 +1,8 @@
 import type { NiceJobsRegistration } from "@prisma/client";
 import { prisma } from "@server/models/db";
 
+import { readRegistrationProgress } from "./registration-approval";
+
 export function registrationStep(row: Pick<NiceJobsRegistration, "status" | "emailProviderId" | "emailSentAt"> | null) {
   if (!row) return 1;
   switch (row.status) {
@@ -20,5 +22,7 @@ export function registrationPath(step: number, paths: { signup: string; gateway:
   return step === 7 ? paths.gateway : paths.signup + "/complete";
 }
 export async function currentRegistrationStep(userId: string) {
-  return registrationStep(await prisma.niceJobsRegistration.findUnique({ where: { userId }, select: { status: true, emailProviderId: true, emailSentAt: true } }));
+  return registrationStep(await readRegistrationProgress(prisma, userId, () => prisma.niceJobsRegistration.findUnique({
+    where: { userId }, select: { status: true, updatedAt: true, emailProviderId: true, emailSentAt: true }
+  })));
 }

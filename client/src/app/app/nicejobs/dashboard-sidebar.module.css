@@ -35,3 +35,14 @@
   .quickNav a[aria-current] { color: var(--nj-primary); background: var(--nj-tint); }
   .content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+
+.location, .breadcrumb { min-width: 0; }
+.breadcrumb { display: inline-flex; align-items: center; gap: 5px; }
+.breadcrumb > svg { flex: none; }
+.breadcrumb a, .breadcrumb span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breadcrumb a { color: var(--nj-primary); }
+.quickNav a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
+@media (max-width: 900px) {
+  .drawer .navItem { min-height: 44px; }
+  .content :where([id]) { scroll-margin-block: 72px 80px; }
+}

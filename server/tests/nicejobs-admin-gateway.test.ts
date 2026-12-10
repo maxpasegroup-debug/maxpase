@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import Gateway from "@server/views/sites/[site]/gateway/page";
 import PortalLogin from "@server/views/sites/[site]/login/page";
 import AdminEntry from "@client/app/sites/[site]/admin/page";
+import { niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
 
 const { session, legacy, registration } = vi.hoisted(() => ({ session: vi.fn(), legacy: vi.fn(), registration: vi.fn() }));
 vi.mock("@server/services/portals/session", () => ({ getRegistrationIdentity: session, getAuthorizedPortalSession: session, getLegacyJobsAdmin: legacy }));
@@ -20,6 +21,21 @@ const props = (query: Record<string, string> = {}) => ({ params: Promise.resolve
 const admin = { access: { directorAppointment: true }, session: { userId: "director" } };
 const participant = { access: { directorAppointment: false }, session: { userId: "advisor" } };
 beforeEach(() => { session.mockReset(); legacy.mockReset(); registration.mockResolvedValue({ status: "APPROVED", emailProviderId: "sent" }); });
+
+it("retires the admin Mentor workspace and sends retired participant links home", async () => {
+  session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? admin : participant);
+  expect(niceJobsControlGroup("mentor-control")).toBeNull();
+  expect(niceJobsControlGroup("admin-communications")).toBeTruthy();
+  await expect(Gateway(props({ view: "mentor-control" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=mentor-control;"),
+  });
+  await expect(AdminEntry(props({ view: "mentor-control" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin;"),
+  });
+  for (const view of ["mentor", "worker-sia"]) {
+    await expect(Gateway(props({ view }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/gateway?view=home;") });
+  }
+});
 
 it("keeps legacy admin links and their filters in one console", async () => {
   await expect(Gateway(props({ view: "drafts", companyId: "company", compose: "new" }))).rejects.toMatchObject({
@@ -63,9 +79,9 @@ it("sends a signed-out participant to participant login and migrates a verified 
   await expect(AdminEntry(props({ view: "drafts" }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin/session?view=drafts") });
 });
 
-it.each(["PENDING", "UNDER_REVIEW", "REJECTED", "DOCUMENT_ACCEPTANCE"])("routes a %s participant away from restricted dashboard views", async status => {
+it.each(["PENDING", "AWAITING_AUTOMATIC_APPROVAL", "UNDER_REVIEW", "REJECTED", "DOCUMENT_ACCEPTANCE"])("routes a %s participant away from restricted dashboard views", async status => {
   session.mockResolvedValue(participant);
-  registration.mockResolvedValue({ status, emailProviderId: null });
+  registration.mockResolvedValue({ status, updatedAt: new Date(), emailProviderId: null });
   await expect(Gateway(props({ view: "worker-wallet" }))).rejects.toMatchObject({ digest: expect.stringContaining("/signup/complete") });
 });
 

@@ -5,8 +5,10 @@ import { missions } from "@demo/catalog";
 import { applyCommand } from "@demo/engine";
 import { defaultScenario, seedScenario, type ScenarioId } from "@demo/scenarios";
 import { DemoJourney } from "@server/views/app/nicejobs/demo-journey";
+import { DemoAdmissions } from "@server/views/app/nicejobs/demo-admissions";
 
 vi.mock("@server/view-actions/ssr-function", () => ({ demoCommandAction: vi.fn() }));
+vi.mock("@server/views/app/nicejobs/pba-demo", () => ({ PbaAdvisorIntake: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
 
 const base = "/sites/jobs/gateway";
@@ -15,6 +17,21 @@ function page(view: string, query: Record<string, string> = {}, scenario: Scenar
 }
 
 describe("Rahul’s journey navigation", () => {
+  it("preserves the enquiry search and filters across opening, editing and returning", () => {
+    const state = applyCommand(seedScenario(), { type: "create-enquiry", opportunityId: "aira", requestId: "tracker-test",
+      learner: "Test Learner", question: "When does the course start?", agreedContact: "Friday follow-up", consent: true });
+    const enquiry = state.enquiries.find(row => row.learner === "Test Learner")!;
+    const filters = { filter: "active", stage: "New", opportunity: "aira", search: "Test Learner" };
+    const resultHref = base + "?" + new URLSearchParams({ view: "admission-tracker", ...filters });
+    const detailHref = resultHref + "&enquiry=" + encodeURIComponent(enquiry.id);
+    const render = (query: Record<string, string>) => renderToStaticMarkup(createElement(DemoAdmissions,
+      { base, view: "admission-tracker", state, revision: 1, query })).replaceAll("&amp;", "&");
+    expect(render(filters)).toContain('href="' + detailHref + '"');
+    const detail = render({ ...filters, enquiry: enquiry.id });
+    expect(detail).toContain('href="' + resultHref + '"');
+    expect(detail).toContain('value="' + detailHref + '"');
+  });
+
   it("connects the orientation profile and prefills the current target in the planning-note form", () => {
     const profile = page("mission-details", { mission: "l1-m02", task: "l1-m02-t1" });
     expect(profile).toContain(base + "?view=worker-profile");

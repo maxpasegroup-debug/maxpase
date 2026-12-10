@@ -84,7 +84,7 @@ export async function SupportRequests({
               </small>
               <p>{r.message}</p>
               {r.response && <p>Support response · {r.response}</p>}
-              <Link href={page + "&caseId=" + encodeURIComponent(r.id)}>View case history</Link>
+              <Link href={page + "&caseId=" + encodeURIComponent(r.id)} aria-label={`View case history for ${r.subject}`}>View case history</Link>
               {staff && r.status !== "RESOLVED" && <>
                 <Disclosure title="Reassign reviewer"><ParticipantAccountForm type="reassign" realm={realm} label="Save reviewer">
                   <HiddenField name="id" value={r.id}/><HiddenField name="expectedAt" value={r.updatedAt.toISOString()}/>
@@ -109,7 +109,7 @@ export async function SupportRequests({
             </article>
           ))
         ) : (
-          <p>No requests in this view.</p>
+          <p>{staff && caseStatus ? "No "+caseStatus.toLowerCase()+" requests." : "No requests in this view."} {staff && caseStatus && <Link href={href}>View active requests</Link>}</p>
         )}
         {result.data && result.data.length > 25 && (
           <Link href={queue + "&after=" + encodeURIComponent(result.data[24].id)}>Older requests</Link>

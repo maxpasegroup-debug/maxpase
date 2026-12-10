@@ -28,6 +28,8 @@ export function OverviewMonthPicker({ base, view, current, selected, label }: { 
           aria-label={name + " " + year} aria-current={month === selected ? "date" : undefined}
           isDisabled={month > current} onNavigate={() => setOpen(false)}>{name}</LinkButton>;
       })}</div>
+      {selected !== current && <LinkButton size="sm" variant="flat" href={base + "?" + new URLSearchParams({ view, month: current })}
+        onNavigate={() => setOpen(false)}>This month</LinkButton>}
     </PopoverContent>
   </Popover>;
 }

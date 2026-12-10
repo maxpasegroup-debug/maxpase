@@ -1,0 +1,32 @@
+.amount { font-variant-numeric: tabular-nums; }
+.balance {
+  display: grid;
+  gap: var(--nj-space-2);
+  border-inline-start: var(--nj-space-1) solid var(--nj-primary);
+}
+.balance strong { font-size: clamp(1.6rem, 5cqi, 2.4rem); letter-spacing: -.035em; line-height: 1.12; }
+.balances { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap: var(--nj-space-3); }
+.balances > div { padding-block: var(--nj-space-2); border-top: 1px solid var(--nj-line); }
+.balances dt { color: var(--nj-muted); font-size: .875rem; }
+.balances dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.badge[data-status="PAID"], .badge[data-status="POSTED"], .badge[data-status="ELIGIBLE"] { background: var(--nj-success-surface); color: var(--nj-success-ink); }
+.badge:is([data-status="PROVIDER_NOT_CONFIGURED"],[data-status="UNDER_REVIEW"],[data-status="REVIEW"],[data-status="CALCULATED"]) { background: var(--nj-warning-surface); color: var(--nj-warning-ink); }
+.badge:is([data-status="VOIDED"],[data-status="NO_PAYABLE_RESULT"]) { background: var(--nj-danger-surface); color: var(--nj-danger-ink); }
+.records { width: 100%; background: var(--nj-surface); border-collapse: collapse; }
+.records :is(th,td) { padding: var(--nj-space-3); border-bottom: 1px solid var(--nj-line); text-align: start; vertical-align: top; }
+.records th { color: var(--nj-muted); font-size: .875rem; }
+.records td > div { display: grid; justify-items: start; gap: var(--nj-space-1); min-width: 0; }
+.records td::before { display: none; }
+.reference { font-size: .875rem; color: var(--nj-muted); overflow-wrap: anywhere; }
+.page form { min-width: 0; }
+.page :is(button, a[href]) { min-height: var(--nj-target); }
+.page .primary button { background: var(--nj-button); color: var(--nj-white); }
+.page .primary button:hover { background: var(--nj-button-hover); }
+@container (max-width: 38rem) {
+  .balances { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .page .records, .page .records tbody, .page .records tr { display: block; width: 100%; }
+  .records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .page .records tbody tr { padding: var(--nj-space-3); margin-bottom: var(--nj-space-2); border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); background: var(--nj-surface); }
+  .page .records tbody td { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.8fr); align-items: baseline; gap: var(--nj-space-2); padding: var(--nj-space-2) 0; border: 0; }
+  .page .records tbody td::before { display: block; content: attr(data-label); color: var(--nj-muted); font-size: .875rem; }
+}

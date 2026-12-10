@@ -500,7 +500,11 @@ async function main() {
       }
       const accept = { action: "accept", revision: String(revision), ...Object.fromEntries(ownRow.documents.map(d => [d.key, d.version])) };
       assert.equal((await command(accept)).destination, "/sites/jobs/signup/complete");
-      assert.equal((await command({ action: "decide", candidate: localUser.id, decision: "REJECTED", remarks: "Test decision", revision: String(++revision) }, true)).state.message, "Decision recorded.");
+      const rejection = { action: "decide", candidate: localUser.id, decision: "REJECTED", remarks: "Test decision", revision: String(++revision) };
+      assert.match((await command(rejection, true)).state.error, /no longer awaiting review/);
+      // Existing applications that were already in manual review keep their decision workflow.
+      await prisma.niceJobsRegistration.update({ where: { userId: localUser.id }, data: { status: "PENDING" } });
+      assert.equal((await command(rejection, true)).state.message, "Decision recorded.");
       assert.equal(await prisma.niceJobsRegistration.count({ where: { userId: localUser.id, status: "REJECTED", emailNextAttemptAt: null } }), 1);
       const { checkRegistrationApi } = await import("./test-registration-workflow");
       await checkRegistrationApi(prisma, origin, secondAdmin);
@@ -549,6 +553,40 @@ async function main() {
     const allLeads = await leadService.list(director.id, { divisionId: career.id });
     assert.equal(allLeads.records.length, 4);
     const enquiry = allLeads.records.find(lead => lead.name === "Anita Joshi (Demo)")!;
+    // Exercise the detail form commands against a disposable lead with an active assignment.
+    const manageLeads = await prisma.permission.findUniqueOrThrow({ where: { key: "nicejobs.lead.manage" } });
+    const leadGrant = { roleId:role.id, permissionId:manageLeads.id };
+    await prisma.rolePermission.create({ data:leadGrant });
+    const readLead = () => leadService.detail(director.id, enquiry.id);
+    const current = await readLead();
+    assert.equal(current.canPerform, true);
+    await assert.rejects(leadService.detail(director.id, enquiry.id, undefined, undefined, undefined, true), /unavailable/i);
+    const followup = { scheduledAt:new Date(Date.now()+86_400_000).toISOString(), type:"CALL", purpose:"Review intake" };
+    const recordContact = { operation:"CONTACT", leadId:enquiry.id, revision:current.lead.revision, confirmed:true,
+      idempotencyKey:randomUUID(), type:"CALL", outcome:"Requested information", nextAction:"Review intake", nextFollowup:followup };
+    await leadService.mutate(director.id, recordContact);
+    await leadService.mutate(director.id, recordContact);
+    const contacted = await readLead();
+    assert.equal(contacted.nextAction, "Review intake");
+    assert.equal(contacted.followups.length, 1);
+    assert.equal(contacted.activity.filter(a => a.kind === "CONTACT").length, 1);
+    const scheduled = contacted.followups[0];
+    const complete = { operation:"COMPLETE", confirmed:true, idempotencyKey:randomUUID(), leadId:enquiry.id,
+      revision:contacted.lead.revision, followupId:scheduled.id, followupRevision:scheduled.revision,
+      outcome:"Intake reviewed", nextAction:"Confirm decision", nextFollowup:{ ...followup, purpose:"Confirm decision" } };
+    await assert.rejects(leadService.mutate(director.id, { ...complete, revision:current.lead.revision }), /changed/i);
+    await leadService.mutate(director.id, complete);
+    const completed = await readLead();
+    assert.equal(completed.followups.find(f=>f.id===scheduled.id)?.status, "COMPLETED");
+    const remaining = completed.followups.find(f=>f.status==="SCHEDULED")!;
+    await leadService.mutate(director.id, { operation:"CANCEL", confirmed:true, idempotencyKey:randomUUID(), leadId:enquiry.id,
+      revision:completed.lead.revision, followupId:remaining.id, followupRevision:remaining.revision, reason:"Requested by learner" });
+    const cancelled = await readLead();
+    assert.equal(cancelled.nextFollowup, null);
+    assert.equal(cancelled.followups.find(f=>f.id===remaining.id)?.status, "CANCELLED");
+    await prisma.rolePermission.deleteMany({ where:leadGrant });
+    assert.equal((await readLead()).canPerform, false);
+    console.log("Verified scoped lead detail, contact replay, follow-up completion and cancellation, stale revisions and read-only access.");
     // Move ownership to Nidus. The CREATE activity must still credit the original AIRA assignment.
     await prisma.niceJobsLead.update({ where: { id: enquiry.id }, data: { currentWorkerAssignmentId: financeFixture.mentorAssignment.id } });
     const earlyQueue = await leadService.list(director.id, { divisionId: career.id, enquiriesAt: "2000-01-01T00:00:00Z" });
@@ -746,6 +784,10 @@ async function main() {
     assert.equal((await email.completeRegistration({ token }, secret)).session.userId, linkApplicant.userId);
     await assert.rejects(email.completeRegistration({ token }, secret));
     await assert.rejects(email.completeRegistration({ email: linkEmail, code }, secret));
+    const { checkPerformanceRecords } = await import("./test-performance-records");
+    await checkPerformanceRecords(prisma, career.parentId!, career.id, version.id);
+    const { checkKnowledgeReceipts } = await import("./test-knowledge-receipts");
+    await checkKnowledgeReceipts(prisma, career.parentId!, career.id, version.id);
     console.log("PostgreSQL registration, single-use email links and codes, PIN, Express sign-in and logout, session, dashboard, catalogue, concurrent rate limiting, optional fields and rollback passed.");
   } finally {
     // Only the fresh random database created above is eligible for cleanup.

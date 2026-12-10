@@ -20,6 +20,12 @@ const partner = {
 } as const;
 
 describe("Nice Jobs independent partner controls", () => {
+  it("keeps published small jobs and evidence rules in the opportunity version", () => {
+    const job = { title: "Record one enquiry", description: "Save the agreed follow-up date.", dueInDays: 2, evidenceRequired: true };
+    expect(opportunityConfiguration.parse({ ...partner, smallJobs: [job] }).smallJobs).toEqual([job]);
+    expect(opportunityConfiguration.parse({ ...partner, smallJobs: [] }).smallJobs).toEqual([]);
+    expect(opportunityConfiguration.safeParse({ ...partner, smallJobs: [{ ...job, dueInDays: -1 }] }).success).toBe(false);
+  });
   it("requires independent approval of the current revision and recognizes an unchanged historical approval", () => {
     const version = { revision: 6, updatedAt: new Date("2026-12-01T09:00:00Z") };
     const approval = { eventType: "nicejobs.job.approved", createdAt: version.updatedAt, metadata: JSON.stringify({ to: "APPROVED", toRevision: 6 }),

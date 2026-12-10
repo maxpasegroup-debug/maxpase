@@ -99,6 +99,24 @@ describe("registration and welcome introduction", () => {
     expect(dashboardCard.test(html)).toBe(canEnter);
   });
 
+  it("keeps approval and confirmation clear when the recipient is unavailable", async () => {
+    session.mockResolvedValue({ userId: "applicant" });
+    progress.mockResolvedValue({ status: "APPROVED", emailRecipient: null, documents: [] });
+    const html = renderToString(await RegistrationComplete(route()));
+    expect(html).toContain("Your confirmation email is pending.");
+    expect(html).toContain("Open your dashboard");
+    expect(html).not.toContain("to null");
+  });
+
+  it("shows the reviewer’s reason alongside the decision", async () => {
+    session.mockResolvedValue({ userId: "applicant" });
+    progress.mockResolvedValue({ status: "REJECTED", remarks: "Required qualification missing.", documents: [] });
+    const html = renderToString(await RegistrationComplete(route()));
+    expect(html).toContain("Reviewer remarks");
+    expect(html).toContain("Required qualification missing.");
+    expect(html).toContain("Refresh status");
+  });
+
   it("shows a tick for the accepted version and requests consent for the remaining policy", async () => {
     session.mockResolvedValue({ userId: "applicant" });
     const terms = { key: "participation", title: "Participation terms", version: "v1", body: "Terms", reviewedAt: new Date(), acceptedAt: new Date() };

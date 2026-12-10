@@ -30,7 +30,7 @@ export async function readAssignedWork(db:Prisma.TransactionClient, scopes:WorkS
   const [rows,done,due] = scopes.length ? await Promise.all([
     boundedRead(take => db.task.findMany({
       where:guidance ? {AND:[where,{status:{in:["TODO","IN_PROGRESS"]}}]} : where,
-      select:{id:true,niceJobsAssignmentId:true,title:true,description:true,status:true,startDate:true,dueDate:true,completionDate:true,...workConditions},
+      select:{id:true,isLevelTraining:true,niceJobsAssignmentId:true,title:true,description:true,status:true,startDate:true,dueDate:true,completionDate:true,...workConditions},
       orderBy:[{dueDate:"asc"},{id:"asc"}],take
     })),
     db.task.count({where:{AND:[where,{status:"COMPLETED",completionDate:near}]}}),
@@ -41,7 +41,7 @@ export async function readAssignedWork(db:Prisma.TransactionClient, scopes:WorkS
     if (!scope) return [];
     const lockReason=workLockReason(row,scope.canPerform,now);
     const urgency = row.dueDate && row.dueDate < now ? 0 : row.dueDate && row.dueDate < bounds.end ? 1 : 2;
-    return [{id:row.id,title:row.title,description:row.description,status:row.status,dueDate:row.dueDate,completionDate:row.completionDate,
+    return [{id:row.id,isLevelTraining:row.isLevelTraining,title:row.title,description:row.description,status:row.status,dueDate:row.dueDate,completionDate:row.completionDate,
       opportunity:scope.title,workspaceId:scope.id,actionable:!lockReason,lockReason,priority:urgency*2+Number(row.status!=="IN_PROGRESS")}];
   });
   return {records,totals:scopes.length ? {completed:done,total:done+due} : null};

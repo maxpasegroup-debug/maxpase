@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { niceJobsControlGroups, niceJobsControlGroup, niceJobsControlHref, isNiceJobsControlView, niceJobsControlRecordHref, resolveControlWorkspace } from "@client/lib/nicejobs-control-navigation";
+import { matchesControlWorkspace, niceJobsControlGroups, niceJobsControlGroup, niceJobsControlHref, isNiceJobsControlView, niceJobsControlRecordHref, resolveControlWorkspace } from "@client/lib/nicejobs-control-navigation";
 import { workforcePermissions } from "@server/services/authorization/registry";
 import { automationProvenance } from "@server/services/nicejobs/automation-provenance";
 
 describe("Nice Jobs focused management navigation", () => {
+  it("finds the level builder and participant assignment by the words staff use", () => {
+    const entries = niceJobsControlGroups.flatMap(group => group.entries.map(([view, label]) => ({ group: group.label, view, label })));
+    const results = (query: string) => entries.filter(entry => matchesControlWorkspace(entry.group, entry, query)).map(entry => entry.view);
+    expect(results("mission & task builder")).toContain("programme-management");
+    expect(results("assign small job")).toContain("active-workforce");
+    expect(results("payout")).not.toContain("programme-management");
+  });
   it("opens an allowed landing page and enforces each registered workspace independently", () => {
     const payouts = { key: "incentives", entries: [{ view: "finance-payouts" }] };
     const office = { key: "office", entries: [{ view: "office-admin" }] };

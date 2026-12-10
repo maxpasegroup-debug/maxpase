@@ -1,0 +1,83 @@
+.shell {
+  min-height: 100dvh;
+  background: var(--nj-paper);
+  color: var(--nj-ink);
+  font-family: var(--nj-font);
+}
+.masthead { background: var(--nj-surface); border-bottom: 1px solid var(--nj-line); }
+.bar, .page {
+  box-sizing: border-box;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding-inline: clamp(var(--nj-space-4), 4vw, calc(2 * var(--nj-space-5)));
+}
+.bar, .account, .filterActions, .pager, .related, .date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--nj-space-2) var(--nj-space-4);
+}
+.bar { justify-content: space-between; padding-block: var(--nj-space-3); }
+.bar :is(a, button) { min-height: var(--nj-target); }
+.shell :is(button, a, input, [tabindex]):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.account { min-width: 0; max-width: 100%; justify-content: flex-end; }
+.account span { color: var(--nj-muted); font-size: .875rem; overflow-wrap: anywhere; }
+.account button { border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); color: var(--nj-ink); background: var(--nj-surface); }
+.page { padding-block: var(--nj-space-5) calc(2 * var(--nj-space-6)); }
+.page :is(button, a[href]) { min-width: var(--nj-target); }
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  justify-self: start;
+  max-width: 100%;
+  gap: var(--nj-space-1);
+  padding: var(--nj-space-1);
+  border-radius: var(--nj-control-radius);
+  background: var(--nj-tint);
+}
+.tabs a { justify-content: center; padding-inline: var(--nj-space-4); border-radius: var(--nj-control-radius); color: var(--nj-ink); }
+.tabs a[aria-current] { color: var(--nj-white); background: var(--nj-button); }
+.results { min-width: 0; border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); background: var(--nj-surface); }
+.page .filters {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) auto;
+  gap: var(--nj-space-4);
+  padding: var(--nj-space-5);
+  border-bottom: 1px solid var(--nj-line);
+}
+.filterActions button { border: 1px solid transparent; border-radius: var(--nj-control-radius); }
+.results .count { padding: var(--nj-space-4) var(--nj-space-5); color: var(--nj-muted); font-size: .875rem; }
+.cardLabel { display: none; }
+.records { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.records :is(th, td) { text-align: start; padding: var(--nj-space-3) var(--nj-space-5); border-bottom: 1px solid var(--nj-line); white-space: normal; }
+.records th { background: var(--nj-paper); color: var(--nj-muted); font-size: .875rem; }
+.records th:first-child { width: 45%; }
+.records tbody tr:last-child td { border-bottom: 0; }
+.records [data-status="ACHIEVED"] { background: var(--nj-success-surface); color: var(--nj-success-ink); }
+.records :is([data-status="BLOCKED"], [data-status="AT_RISK"]) { background: var(--nj-warning-surface); color: var(--nj-warning-ink); }
+.records [data-status="MISSED"] { background: var(--nj-danger-surface); color: var(--nj-danger-ink); }
+.empty { display: grid; justify-items: start; gap: var(--nj-space-2); padding: var(--nj-space-6); }
+.empty > svg { color: var(--nj-primary); }
+.empty p { color: var(--nj-muted); }
+.pager { justify-content: flex-end; padding: var(--nj-space-2) var(--nj-space-5); border-top: 1px solid var(--nj-line); }
+.related { border-top: 1px solid var(--nj-line); padding-top: var(--nj-space-2); }
+@container (max-width: 44rem) {
+  .page .filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .filterActions { grid-column: 1/-1; }
+  .records, .records tbody, .records tr { display: block; width: 100%; }
+  .records thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .records tbody tr { padding: var(--nj-space-3) var(--nj-space-4); border-top: 1px solid var(--nj-line); }
+  .records tbody td { display: block; padding: var(--nj-space-1) 0; border: 0; }
+  .cardField { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); align-items: baseline; justify-items: start; gap: var(--nj-space-2); }
+  .cardLabel { display: block; color: var(--nj-muted); font-size: .875rem; }
+  .records tbody td:first-child { display: block; margin-bottom: var(--nj-space-2); }
+}
+@container (max-width: 31rem) {
+  .tabs { justify-self: stretch; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .page .filters { grid-template-columns: minmax(0,1fr); padding: var(--nj-space-4); }
+}
+@media (max-width: 36rem) {
+  .account { display: contents; }
+  .account > span { order: 1; flex-basis: 100%; }
+}

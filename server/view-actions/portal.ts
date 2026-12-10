@@ -1,10 +1,18 @@
 "use server";
+import { redirect } from "next/navigation";
+import { requestPortal } from "@server/services/portals/request";
 import type * as Controller from "@server/controllers/forms/portal";
 import { sendForm, submitForm } from "./submit-form";
 export type { PortalLoginState } from "@server/controllers/forms/portal";
 
 export async function jobsPhoneSignupAction(...args: Parameters<typeof Controller.jobsPhoneSignupAction>): ReturnType<typeof Controller.jobsPhoneSignupAction> {
-  return submitForm("portal/jobs-phone-signup", args[1]);
+  const state = await submitForm<Controller.PortalLoginState>("portal/jobs-phone-signup", args[1]);
+  if (state.pendingVerification) {
+    const { paths } = await requestPortal("jobs");
+    const verifyEmail = paths.login.replace(/\/login$/, "/verify-email");
+    redirect(state.error ? verifyEmail + "?delivery=retry" : verifyEmail);
+  }
+  return state;
 }
 
 export async function jobsChangeRecoveryEmailAction(...args: Parameters<typeof Controller.jobsChangeRecoveryEmailAction>): ReturnType<typeof Controller.jobsChangeRecoveryEmailAction> {

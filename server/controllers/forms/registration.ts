@@ -41,9 +41,9 @@ export async function updateRegistration(form: FormData): Promise<RegistrationRe
       await registrationService.reviewDocument(session.userId, String(form.get("key")), String(form.get("version")), revision.data,
         action === "accept-document" ? { sessionId: session.sessionId } : undefined);
     } else if (!admin && action === "accept") {
-      if (await registrationService.accept(session.userId, revision.data, {
+      await registrationService.accept(session.userId, revision.data, {
         participation: form.get("participation"), incentive: form.get("incentive")
-      }, session.sessionId)) approvedId = session.userId;
+      }, session.sessionId);
     } else return { error: "This action is unavailable for your account." };
   } catch (error) {
     if (error instanceof NiceJobsError) return { error: error.message };

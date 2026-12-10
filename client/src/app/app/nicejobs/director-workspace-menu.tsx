@@ -5,6 +5,7 @@ import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, M
 import { participantInitials } from "@client/lib/participant-language";
 import { TextField } from "@client/components/ui/form-fields";
 import { Anchor, Link } from "@client/components/ui/navigation";
+import { matchesControlWorkspace } from "@client/lib/nicejobs-control-navigation";
 import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import styles from "./director-shell.module.css";
 import { Bell, Building2, ChevronDown, ChevronRight, CircleHelp, FileSearch, LogOut, Search } from "lucide-react";
@@ -28,10 +29,10 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
   const [shortcut, setShortcut] = useState("Ctrl K");
   const trigger = useRef<HTMLButtonElement>(null), list = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null);
   const term = search.trim().toLowerCase();
-  const words = term.split(/\s+/);
   const matches = groups.map(group => ({
-    ...group, entries: group.entries.filter(entry => words.every(word => (group.label + " " + entry.label + " " + entry.view.replaceAll("-", " ")).toLowerCase().includes(word))),
+    ...group, entries: group.entries.filter(entry => matchesControlWorkspace(group.label, entry, term)),
   })).filter(group => group.entries.length);
+  const matchCount = matches.reduce((total, group) => total + group.entries.length, 0);
   const finder = groups.flatMap(group => group.entries).find(entry => entry.view === "admin-search");
   const records = finder && term ? finder.href + "&" + new URLSearchParams({search: search.trim()}) : undefined;
   function changeOpen(next: boolean) {
@@ -77,13 +78,13 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
         <ModalHeader className={styles.searchHeading}>{finder ? "Find a page or record" : "Find a workspace"}</ModalHeader>
         <ModalBody className={styles.searchBody} onKeyDown={moveFocus}>
           <TextField autoFocus ref={input} maxLength={200} type="search" aria-label="Search workspaces and records" placeholder={finder ? "Page, person or reference…" : "Search by page or section…"} value={search}
-            onValueChange={setSearch} startContent={<Search size={18} aria-hidden="true"/>}/>
+            onValueChange={setSearch} isClearable onClear={() => { setSearch(""); input.current?.focus(); }} startContent={<Search size={18} aria-hidden="true"/>}/>
+          {term && <p className={styles.searchCount} role="status">{matchCount ? matchCount + (matchCount === 1 ? " matching workspace" : " matching workspaces") : "No matching workspaces"}</p>}
           <nav ref={list} className={styles.searchResults} aria-label="Matching workspaces">
             {matches.map(group => <section key={group.key}><h2>{group.label}</h2>
               {group.entries.map(entry => <DirectorWorkspaceLink key={entry.view} entry={entry} aria-current={entry.view === activeView ? "page" : undefined}
                 onNavigate={() => changeOpen(false)}>{entry.label}</DirectorWorkspaceLink>)}
             </section>)}
-            {!matches.length && <p role="status">No matching workspaces.</p>}
             {records && <Link className={styles.recordLink} href={records} prefetch={false} onNavigate={() => changeOpen(false)}>
               <FileSearch size={17} aria-hidden="true"/><span>Search records for “{search.trim()}”</span>
             </Link>}

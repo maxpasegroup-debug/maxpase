@@ -8,7 +8,6 @@ export const overviewGroups = [
   ] },
   { title: "Learning and planning", links: [
     { key: "training-resources", label: "My Training" },
-    { key: "mentor", label: "AI Mentor" },
     { key: "vision", label: "My Earning Plan" },
     { key: "progress-30", label: "30-Day Progress" },
   ] },
@@ -24,10 +23,13 @@ export type OverviewView = typeof overviewGroups[number]["links"][number]["key"]
 export const overviewLinks = overviewGroups.flatMap<{ key: OverviewView; label: string }>(group => group.links);
 
 const relatedSections: Partial<Record<string, OverviewView>> = {
+  "job-space": "opportunities", "work-sops": "share-resources", "worker-reports": "progress-30",
+  "worker-performance": "progress-30", "worker-performance-detail": "progress-30", "worker-performance-evidence": "progress-30",
+  "worker-pips": "progress-30", "worker-pip": "progress-30",
   overview: "home", "level-details": "journey-map", "mission-details": "missions", "my-work": "missions", "my-day": "missions",
   "worker-training": "training-resources", "my-onboarding": "training-resources", "worker-sops": "share-resources",
   "worker-resources": "share-resources", "knowledge-detail": "share-resources", apply: "opportunity-details",
-  "my-applications": "opportunities", "opportunity-agreement": "opportunity-details", "worker-sia": "mentor", "practice-room": "mentor",
+  "my-applications": "opportunities", "opportunity-agreement": "opportunity-details", "practice-room": "training-resources",
   "worker-wallet": "earnings-overview", "worker-payouts": "earnings-overview", "worker-statements": "earnings-overview",
   "worker-statement": "earnings-overview", "monthly-review": "progress-30", "worker-incentives": "earnings-overview",
   "worker-incentive-detail": "earnings-overview", "my-leads": "admission-tracker", "my-followups": "admission-tracker",

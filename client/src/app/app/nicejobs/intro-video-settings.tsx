@@ -42,11 +42,11 @@ export function IntroVideoSettings({ items, organizationId, base, realm }: { ite
       options={items.map(item => ({ value: item.languageCode, label: `${item.languageName} (${item.languageCode})` }))} /></div>
       {current && <>
         <div className="nj-intro-actions">
-          {current.publishedAt && <ConfirmationForm action={action} prompt={realm === "jobs" ? `Unpublish the ${current.languageName} introduction? Participants will lose access to the published version.` : undefined}>
+          {current.publishedAt && <ConfirmationForm action={action} confirmLabel="Unpublish" prompt={realm === "jobs" ? `Unpublish the ${current.languageName} introduction? Participants will lose access to the published version.` : undefined}>
             <HiddenField name="realm" value={realm}/><HiddenField name="operation" value="unpublish"/><HiddenField name="languageCode" value={selected}/>
             <Button type="submit" className="button secondary" isDisabled={pending}><FormPendingLabel>Unpublish</FormPendingLabel></Button>
           </ConfirmationForm>}
-          {selectedDraftMedia && <ConfirmationForm action={action} prompt={realm === "jobs" && current.publishedAt ? `Replace the published ${current.languageName} introduction with this ${type.toLowerCase()} draft?` : undefined}>
+          {selectedDraftMedia && <ConfirmationForm action={action} confirmLabel="Replace introduction" prompt={realm === "jobs" && current.publishedAt ? `Replace the published ${current.languageName} introduction with this ${type.toLowerCase()} draft?` : undefined}>
             <HiddenField name="realm" value={realm}/><HiddenField name="operation" value="publish"/><HiddenField name="languageCode" value={selected}/><HiddenField name="mediaType" value={type}/>
             <Button type="submit" color="primary" className="button" isDisabled={pending}><FormPendingLabel>Publish selected {type.toLowerCase()}</FormPendingLabel></Button>
           </ConfirmationForm>}

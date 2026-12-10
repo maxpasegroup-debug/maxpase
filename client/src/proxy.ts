@@ -70,7 +70,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(url, { request: { headers } });
   }
 
-  const destination = portalViewPath(path);
+  const destination = portalViewPath(path, request.method === "GET" && !!request.headers.get("accept")?.includes("text/html"));
   if (!destination) return new NextResponse(null, { status: 404 });
   if (destination === path) return pageResponse(request, headers);
   url.pathname = destination;

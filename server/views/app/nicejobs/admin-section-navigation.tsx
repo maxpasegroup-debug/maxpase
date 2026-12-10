@@ -10,7 +10,7 @@ export function AdminSectionNavigation({ base, query, adminViews, sections, labe
   const available = sections.filter(s => adminViews.includes(s.key));
   if (!available.length) return null;
   const current = niceJobsSidebarView(typeof query.view === "string" ? query.view : "");
-  return <AdminTabNav aria-label={label}>
+  return <AdminTabNav aria-label={label} data-section-tabs="">
     {available.map(({ key, label, Icon, kind }) => <Link key={key} href={niceJobsControlHref(base, key, query) + (kind ? "&kind=" + kind : "")}
       aria-current={key === current ? "page" : undefined}><Icon size={16} strokeWidth={1.7} aria-hidden="true"/><span>{label}</span></Link>)}
   </AdminTabNav>;
@@ -19,7 +19,7 @@ export function AdminSectionNavigation({ base, query, adminViews, sections, labe
 const trainingSections = [
   { key: "onboarding", label: "Orientation and OJT", Icon: ListChecks },
   { key: "my-reviews", label: "Assigned training reviews", Icon: ClipboardCheck },
-  { key: "training-management", label: "Training management", Icon: GraduationCap },
+  { key: "training-management", label: "Training", Icon: GraduationCap },
   { key: "applications", label: "Applications", Icon: BookOpen },
 ];
 export function AdminTrainingNavigation(props: Props) {

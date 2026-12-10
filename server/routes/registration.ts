@@ -75,9 +75,7 @@ registrationApi.post(self + "/policies/review", async (req, res) => {
 });
 registrationApi.post(self + "/policies/accept", async (req, res) => {
   const data = z.object({ revision, acceptedVersions: versions }).strict().parse(req.body);
-  if (await registrationService.accept(res.locals.actor, data.revision, data.acceptedVersions, res.locals.sessionId)) {
-    await registrationMail.processOne(res.locals.actor);
-  }
+  await registrationService.accept(res.locals.actor, data.revision, data.acceptedVersions, res.locals.sessionId);
   res.sendStatus(204);
 });
 registrationApi.get(queue, async (req, res) => {

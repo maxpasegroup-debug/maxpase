@@ -10,7 +10,7 @@ import { requirePortalAccess } from "@server/services/portals/policy";
 import type { OverviewPageProps } from "./overview-types";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarCheck2, CalendarDays,
-  CheckCheck, ChevronRight, ClipboardList, Clock3, FileText, ListTodo, MessageCircle, UserCheck,
+  CheckCheck, ChevronRight, ClipboardList, Clock3, FileText, ListTodo, UserCheck,
 } from "lucide-react";
 import styles from "@client/app/app/nicejobs/participant-calendar.module.css";
 
@@ -59,7 +59,7 @@ export function ActivityCalendar({ base, query, timezone, now, entries, partial 
           <span className={styles.timezone}>{timezone.replaceAll("_", " ")}</span>
         </p>
       </div>
-      <Link className={styles.reportLink} href={base + "?view=monthly-review"}>Monthly performance <ArrowUpRight size={16} aria-hidden="true"/></Link>
+      <Link className={styles.reportLink} href={base + "?view=monthly-review&month=" + selected.day.slice(0, 7)}>Monthly performance <ArrowUpRight size={16} aria-hidden="true"/></Link>
     </header>
     {partial && <Feedback tone="warning">Some activity is unavailable. Open the original record for its latest status.</Feedback>}
 
@@ -142,7 +142,6 @@ export function ActivityCalendar({ base, query, timezone, now, entries, partial 
         </div>
         <div className={styles.footerLinks}>
           <Link href={base + "?view=missions"}><ListTodo size={16} aria-hidden="true"/>Continue a mission</Link>
-          <Link href={base + "?view=mentor"}><MessageCircle size={16} aria-hidden="true"/>Ask Mentor</Link>
         </div>
       </section>
     </div>

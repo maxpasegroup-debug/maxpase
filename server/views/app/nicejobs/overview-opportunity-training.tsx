@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
-import { ArrowRight, BookOpen, Building2, ChevronLeft, ChevronRight, GraduationCap, Megaphone, MessagesSquare, PlayCircle } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Building2, CalendarClock, ChevronLeft, ChevronRight, GraduationCap, MapPin, Megaphone, MessagesSquare, PlayCircle, Users, Video } from "lucide-react";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Feedback } from "@client/components/ui/feedback";
-import { Link } from "@client/components/ui/navigation";
+import { Anchor, Link } from "@client/components/ui/navigation";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { practiceTopic, readPracticeEnrollments } from "@server/services/nicejobs/participant-practice";
+import { readParticipantAssignments } from "@server/services/nicejobs/participant-assignments";
+import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
+import { trainingSessions } from "@server/services/nicejobs/training-sessions";
+import { formatUserTime } from "@client/lib/timezone";
+import sessions from "@client/app/app/nicejobs/training-sessions.module.css";
 import type { OverviewPageProps } from "./overview-types";
 import layout from "@client/app/app/nicejobs/overview.module.css";
 import styles from "@client/app/app/nicejobs/overview-opportunity.module.css";
@@ -48,8 +53,26 @@ export type LearningTopic = {
   key: string; title: string; minutes: number; icon: typeof BookOpen; lessons: readonly (readonly string[])[];
 };
 
-export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, assignedLessons, children }: {
-  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; assignedLessons?: ReactNode; children?: ReactNode;
+type UpcomingSession = Awaited<ReturnType<typeof trainingSessions.upcoming>>[number];
+
+function UpcomingSessions({ sessions: rows, timezone }: { sessions: UpcomingSession[]; timezone: string }) {
+  if (!rows.length) return null;
+  return <section className={layout.card} aria-labelledby="upcoming-training-sessions">
+    <h2 id="upcoming-training-sessions"><CalendarClock size={18} aria-hidden="true"/> Scheduled live training</h2>
+    <div className={sessions.upcoming}>{rows.map(row => <article className={sessions.upcomingItem} key={row.id}>
+      <span className={sessions.dateBox} aria-hidden="true"><strong>{new Intl.DateTimeFormat("en-GB", { timeZone: row.timezone, day: "2-digit" }).format(row.startsAt)}</strong>
+        <span>{new Intl.DateTimeFormat("en-GB", { timeZone: row.timezone, month: "short" }).format(row.startsAt)}</span></span>
+      <div><h3>{row.title}</h3><p>{formatUserTime(row.startsAt, timezone)} · {row.division.name}</p>
+        {row.facilitator && <p><Users size={13}/> {row.facilitator}</p>}
+        {row.location && <p><MapPin size={13}/> {row.location}</p>}
+        {row.description && <p>{row.description}</p>}</div>
+      {row.joinUrl && <Anchor href={row.joinUrl} target="_blank" rel="noopener noreferrer"><Video size={15}/> Join online <ArrowUpRight size={14}/></Anchor>}
+    </article>)}</div>
+  </section>;
+}
+
+export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, assignedLessons, recommendation, sessions: upcomingSessions, children }: {
+  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; assignedLessons?: ReactNode; recommendation?: ReactNode; sessions?: ReactNode; children?: ReactNode;
 }) {
   const topic = library.find(item => item.key === topicKey);
   const page = base + "?view=training-resources";
@@ -65,7 +88,9 @@ export function TrainingLibrary({ base, topicKey, library = topics, livePractice
     </section>;
   }
   return <section className={layout.page}>
-    <header><h1 className={layout.heading}>My Training</h1><p className={layout.subtitle}>Choose a practice guide or continue your assigned learning.</p></header>
+    <header><h1 className={layout.heading}>My Training</h1><p className={layout.subtitle}>Continue your practical jobs and lessons, or open a practice guide.</p></header>
+    {recommendation}
+    {upcomingSessions}
     {assignedLessons}
     <div className={styles.library}>{library.map(({ key, title, minutes, icon: Icon, lessons }) =>
       <Link key={key} className={styles.libraryCard} href={page + "&topic=" + key}>
@@ -77,7 +102,7 @@ export function TrainingLibrary({ base, topicKey, library = topics, livePractice
   </section>;
 }
 
-export async function OverviewTraining({ base, query, context, userId }: OverviewPageProps) {
+export async function OverviewTraining({ base, query, context, userId, worker }: OverviewPageProps) {
   const topicKey = typeof query.topic === "string" ? query.topic : undefined;
   const page = base + "?view=training-resources";
   const canLearn = context.navigation.data?.training.own;
@@ -90,6 +115,10 @@ export async function OverviewTraining({ base, query, context, userId }: Overvie
       <Feedback>{unavailable ? "Your learning access could not be checked." : "This guide is unavailable for your current learning path."}</Feedback>
       <Link href={page}>Back to learning</Link></section>;
   }
+  const [liveSessions, practical] = await Promise.all([
+    dashboardRead(() => trainingSessions.upcoming(userId), "workspace_training"),
+    worker ? dashboardRead(() => readParticipantAssignments(userId)) : null,
+  ]);
   const tracks = await Promise.all(enrollments.map(r=>dashboardRead(
     ()=>onboardingService.detail(userId,r.reference,true), "workspace_training")));
   const lessons = tracks.flatMap(track => track.data ? track.data.progress.map(item=>({item,track:track.data!})) : []);
@@ -98,11 +127,23 @@ export async function OverviewTraining({ base, query, context, userId }: Overvie
   const lessonUrl = (reference:string,activity:string) => base+"?"+new URLSearchParams({view:"mission-details",reference,activity});
   const { AdvisorAssignedLessons } = await import("./advisor-training");
   const assignedLessons = await AdvisorAssignedLessons({ userId, base, query });
-  return <TrainingLibrary base={base} library={library} assignedLessons={assignedLessons}>
-    {!assignedLessons && !enrollments.length && assigned?.status !== "UNAVAILABLE" && context.navigation.status !== "UNAVAILABLE" &&
+  return <TrainingLibrary base={base} library={library} assignedLessons={assignedLessons}
+    recommendation={<>
+      {practical?.data && practical.data.length > 0 && <section className={layout.card}><h2>Practical training</h2>
+        <p>Open a level to work on its assigned small jobs.</p>
+        <ul className={styles.trainingLevels}>{practical.data.map(assignment => {
+          return <li key={assignment.id}><Link href={trainingJobsHref(base, assignment.id, assignment.templateCode)}>
+            <span><strong>{assignment.title}</strong><small>{assignment.total ? assignment.completed + " of " + assignment.total + " jobs completed" : "Awaiting your first job"}</small></span>
+            <ArrowRight size={16} aria-hidden="true"/></Link></li>;
+        })}</ul></section>}
+      {practical?.status === "UNAVAILABLE" && <Feedback>Practical training could not be loaded. <Link href={page}>Try again</Link></Feedback>}
+      {recommended && <section className={layout.card}><h2>Recommended next lesson</h2><p>{recommended.track.title}</p>
+      <Link href={lessonUrl(recommended.track.reference,recommended.item.id)}>{recommended.item.startedAt ? "Resume" : "Start"} {recommended.item.title} <ArrowRight size={15}/></Link></section>}</>}
+    sessions={liveSessions.data?.length ? <UpcomingSessions sessions={liveSessions.data} timezone={context.account.timezone}/> :
+      liveSessions.status === "UNAVAILABLE" ? <Feedback>Live training sessions could not be loaded. <Link href={page}>Try again</Link></Feedback> : null}>
+    {!practical?.data?.length && !assignedLessons && !enrollments.length && assigned?.status !== "UNAVAILABLE" && context.navigation.status !== "UNAVAILABLE" &&
       <p>No opportunity training has been assigned yet. You can use the general practice guides above.</p>}
-    {recommended && <section className={layout.card}><h2>Recommended next lesson</h2><p>{recommended.track.title}</p>
-      <Link href={lessonUrl(recommended.track.reference,recommended.item.id)}>{recommended.item.startedAt ? "Resume" : "Start"} {recommended.item.title} <ArrowRight size={15}/></Link></section>}
+
     {tracks.some(track=>track.status==="UNAVAILABLE") && <Feedback>Some personal learning records are temporarily unavailable.</Feedback>}
     {lessons.length>0 && <section className={layout.card}><h2>Your learning path</h2><div className={styles.choices}>{lessons.map(({track,item})=>
        <Link key={item.id} href={lessonUrl(track.reference,item.id)}><span>{item.title}<small> · {item.contentType ?? item.phase} · {item.complete ? "Completed" : item.status==="SUBMITTED" ? "Awaiting review" : item.actionable ? "Available" : "Locked"}</small></span><ChevronRight size={16}/></Link>)}</div></section>}

@@ -59,7 +59,7 @@ export function DemoPlan({ state, revision, base, view }: Pick<DemoViewProps, "s
     {editor}
     <p>Review open enquiries and follow up with learners who agreed to a counselling call. Estimates depend on independent admission verification.</p>
     <div className={ui.actions}><Link href={base+"?view=earnings-overview#incentive-policy"}>View policy and calculate earnings</Link>
-    <Link href={base+"?view=monthly-review"}>View monthly plan</Link><Link href={base+"?view=mentor"}>Ask Mentor</Link></div></section>;
+    <Link href={base+"?view=monthly-review"}>View monthly plan</Link></div></section>;
 }
 
 export function DemoEarnings({ state, revision, view, query, base }: DemoViewProps) {

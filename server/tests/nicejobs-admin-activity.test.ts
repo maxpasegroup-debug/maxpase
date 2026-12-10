@@ -62,8 +62,7 @@ it("displays zero for an authorized empty cohort and omits outcomes outside the 
   const db = { $queryRaw: queryRaw, auditEvent: { findMany }, organization: { findMany }, niceJobsAdmission: { count, findMany }, niceJobsFinanceException: { count: async () => 0 } };
   const service = createWorkforceCommandCenter(db as unknown as PrismaClient);
   const render = (data: Awaited<ReturnType<typeof service.executiveOverview>>) => renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [], base: "/admin", query: {}, realm: "jobs", division: "Selected division",
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    data, groups: [], base: "/admin", query: {}, division: "Selected division",
   }));
   const career = await service.executiveOverview("director", { divisionId: "career" });
   expect(career.outcomes).toMatchObject({ registration: { total: 0, thisMonth: 0, selectedCount: 0 }, activeParticipants: null, pending: null, eligible: null, admissionTrend: null });
@@ -127,9 +126,8 @@ it("round-trips custom dates and scope through the form and refresh link", async
   expect(data.outcomes.registration?.recentWeeks.map(week => week.count)).toEqual([0, 0, 0, 0, 0, 3]);
   expect(data.outcomes.registration?.buckets.map(bucket => bucket.count)).toEqual([0, 3, 0]);
   const html = renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [], base: "/gateway", realm: "jobs", division: "Career Hub",
+    data, groups: [], base: "/gateway", division: "Career Hub",
     query: { companyId: "company", divisionId: "career", registrationFrom: range.from, registrationTo: range.to },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
   }));
   expect(html).toContain("New registrations in range</small><strong>3</strong>");
   expect(html).toContain("companyId=company&amp;divisionId=career&amp;registrationFrom=2024-02-28&amp;registrationTo=2024-03-01");
@@ -147,9 +145,8 @@ it("links the incomplete profile count, including zero, to the scoped registrati
   const data = await createWorkforceCommandCenter(db as unknown as PrismaClient).executiveOverview("director", { divisionId: "career" });
   const groups = [{ key: "participants", label: "Participants", entries: [{ view: "registered-participants", label: "Registered participants" }] }];
   const render = (count: number | null, navigation = groups) => renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: navigation, base: "/sites/jobs/gateway", realm: "jobs", division: "Career Hub", incompleteProfileCount: count,
+    data, groups: navigation, base: "/sites/jobs/gateway", division: "Career Hub", incompleteProfileCount: count,
     query: { companyId: "company", divisionId: "career", registrationFrom: "2024-01-01", opportunity: "JOB-001", cursor: "previous" },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
   }));
   for (const count of [0, 32]) {
     const card = render(count).match(/<a\b[^>]*>[\s\S]*?<\/a>/g)?.find(anchor => anchor.includes("Incomplete profiles"));
@@ -179,10 +176,9 @@ it.each(["JOB-001", "JOB-DCM"])("applies %s to the referral and assignment withi
   expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { AND: [{ OR: scopes }, { status: "VERIFIED" }] } }));
   expect(data.outcomes).toMatchObject({ pending: 1, eligible: 0, registration: null, admissionTrend: { ...range, selectedCount: 0 } });
   const html = renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [], base: "/gateway", realm: "jobs", division: "Training", query: {
+    data, groups: [], base: "/gateway", division: "Training", query: {
       divisionId: "training", registrationFrom: range.from, registrationTo: range.to,
     },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
   }));
   const link = html.match(/<a\b[^>]*aria-current="page"[^>]*>[^<]*<\/a>/g) ?? [];
   expect(link).toHaveLength(1);
@@ -208,8 +204,7 @@ it("shows completion counts to onboarding readers for the selected division and 
   }) });
   expect(data.outcomes.onboardingCompletions).toBe(0);
   const html = renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [], base: "/gateway", realm: "jobs", division: "Training", query: {},
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    data, groups: [], base: "/gateway", division: "Training", query: {},
   }));
   expect(html).toContain("Onboarding completions</small><strong>0</strong>");
   const other = await service.executiveOverview("training-director", { divisionId: "career" });
@@ -232,8 +227,7 @@ it("links the enquiry count to the matching Lead Pool snapshot only with access 
     }) }) },
   }) });
   const render = (entries: { view: string; label: string }[]) => renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [{ key: "crm", label: "CRM", entries }], base: "/gateway", realm: "jobs", division: "Training", query: { divisionId: "training" },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    data, groups: [{ key: "crm", label: "CRM", entries }], base: "/gateway", division: "Training", query: { divisionId: "training" },
   }));
   const html = render([{ view: "lead-pool", label: "Lead Pool" }]);
   expect(html).toContain("Enquiries generated</small><strong>0</strong>");
@@ -266,8 +260,7 @@ it("renders exact approved payout amounts in each currency and links the authori
   expect(parameters).toEqual(expect.arrayContaining([asOf, "company", "training", "jobs", opportunity]));
   const render = (overview: typeof data) => renderToStaticMarkup(createElement(DirectorDashboard, {
     data: overview, groups: [{ key: "finance", label: "Finance", entries: [{ view: "finance-payouts", label: "Payouts" }] }],
-    base: "/gateway", realm: "jobs", division: "Training", query: { divisionId: "training" },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    base: "/gateway", division: "Training", query: { divisionId: "training" },
   }));
   const html = render(data);
   expect(html).toContain("Approved payouts</small><strong>5</strong>");
@@ -305,8 +298,7 @@ it("renders outstanding wallet balances separately in each currency and retains 
   const read = (divisionId: string) => service.executiveOverview("wallet-director", { divisionId }, { opportunity: "JOB-DCM" });
   const render = (data: Awaited<ReturnType<typeof read>>) => renderToStaticMarkup(createElement(DirectorDashboard, {
     data, groups: [{ key: "incentives", label: "Incentives", entries: [{ view: "finance-wallets", label: "Wallets" }] }],
-    base: "/gateway", realm: "jobs", division: "Training", query: { companyId: "company", divisionId: "training" },
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    base: "/gateway", division: "Training", query: { companyId: "company", divisionId: "training" },
   }));
   const html = render(await read("training"));
   expect(html).toContain("Cumulative incentive liabilities");
@@ -399,8 +391,7 @@ it("shows the in-range eligible count in both the chart and the table with one d
   expect(data.outcomes.comparison.map(p => [p.code, p.eligible])).toEqual([["JOB-001", 1], ["JOB-DCM", 1]]);
   expect(data.outcomes.admissionTrend?.buckets.map(bucket => bucket.count)).toEqual([0, 1, 0]);
   const html = renderToStaticMarkup(createElement(DirectorDashboard, {
-    data, groups: [], base: "/gateway", realm: "jobs", division: "All divisions", query: {},
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    data, groups: [], base: "/gateway", division: "All divisions", query: {},
   }));
   expect(html).toContain("Registration trend");
   expect(html.match(/name="registrationFrom"/g)).toHaveLength(1);
@@ -450,8 +441,7 @@ it("shows distinct active participants across all templates and reuses the selec
     ] } });
   }
   const render = (overview: typeof data) => renderToStaticMarkup(createElement(DirectorDashboard, {
-    data: overview, groups: [], base: "/gateway", query: {}, realm: "jobs", division: "Career Hub",
-    assistance: { state: "NOT_CONFIGURED", siaId: null, organizationId: "company" },
+    data: overview, groups: [], base: "/gateway", query: {}, division: "Career Hub",
   }));
   const advisor = "Active Academic Advisors</small><strong>2</strong>";
   const mentor = "Active Defence Career Mentors</small><strong>0</strong>";

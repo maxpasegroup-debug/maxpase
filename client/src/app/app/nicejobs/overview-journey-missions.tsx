@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ClipboardList, Flame, Headphones, MessageCircle, Play, Trophy, UsersRound } from "lucide-react";
 import { Button, Checkbox, Progress } from "@client/components/ui/primitives";
@@ -22,7 +23,7 @@ const practice = [
     description: "Practise introducing the PBA program at AIRA Startup Skool to a prospective learner.",
     tasks: ["Review the program introduction", "Read the key talking points", "Practise your introduction aloud"] },
   { key: "work", title: "Do the Task", subtitle: "Practise three learner conversations", heading: "Talk to potential learners",
-    description: "Rehearse three learner conversations in the AI Practice Room before starting an assigned outreach task.",
+    description: "Rehearse three learner conversations in the practice room before starting an assigned outreach task.",
     tasks: ["Ask what the learner wants to study", "Explain where to find the published program details", "Agree on a follow-up question"] },
   { key: "record", title: "Update Progress", subtitle: "Review your conversations", heading: "Review your conversations",
     description: "Think through your practice conversations and choose one thing to improve next time.",
@@ -77,9 +78,19 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
     ...item, required:false, group: item.key, due: saved[item.key] || today, completed: !!saved[item.key], completedDay: saved[item.key] ?? null,
     href: href(base, "mission-details", { practice: item.key }),
   })) : missions;
-  const [status, setStatus] = useState("");
-  const [opportunity, setOpportunity] = useState("");
-  const [category, setCategory] = useState("");
+  const params = useSearchParams();
+  const status = params?.get("status") ?? "";
+  const opportunity = params?.get("opportunity") ?? "";
+  const category = params?.get("category") ?? "";
+  const filters = Object.fromEntries(Object.entries({ status, opportunity, category }).filter(([, value]) => value));
+  function updateFilters(changes: Record<string, string>) {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
   const stateOf = (row: MissionSummary) => row.status ?? (row.completed ? "Completed" : "Available");
   const opportunities = [...new Set(rows.map(r => r.opportunity).filter((s): s is string => !!s))];
   const categories = [...new Set(rows.map(r => r.category ?? r.group))];
@@ -108,28 +119,37 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
     { key: "recurring", name: "Recurring", rows: rows.filter(r => r.recurring) }
   ];
   const chosen = buckets.find(item => item.key === tab) ?? buckets[0];
+  const visible = chosen.rows.filter(matches);
   const done = daily.filter(item => item.completed).length;
   const percent = daily.length ? Math.round(100 * done / daily.length) : 0;
   return <div className={s.split}>
     <section className={s.stack} aria-label="Mission list">
       {showPractice && <p className={s.note}>Optional self-guided practice. Your checklist is saved on this device.</p>}
-      <nav className={s.tabs} aria-label="Filter missions">{buckets.map(bucket =>
-        <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key })} prefetch={false} size="sm"
+      <nav className={s.tabs} aria-label="Mission period">{buckets.slice(0, 3).map(bucket =>
+        <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
           aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.length})</LinkButton>)}</nav>
-      <div className="grid gap-3 sm:grid-cols-3"><ChoiceField label="Status" value={status} onValueChange={setStatus} options={options(statuses)}/>
-        <ChoiceField label="Opportunity" value={opportunity} onValueChange={setOpportunity} options={options(opportunities)}/>
-        <ChoiceField label="Category" value={category} onValueChange={setCategory} options={options(categories)}/></div>
-      {(status || opportunity || category) && <Button size="sm" variant="flat" className="w-fit" onPress={() => {setStatus("");setOpportunity("");setCategory("");}}>Reset filters</Button>}
-      {chosen.rows.filter(matches).map(row => {
+      <Disclosure title={Object.keys(filters).length ? "Mission filters (" + Object.keys(filters).length + ")" : "Mission filters"}
+        defaultOpen={Object.keys(filters).length > 0 || buckets.indexOf(chosen) > 2}>
+        <nav className={s.tabs} aria-label="More mission views">{buckets.slice(3).map(bucket =>
+          <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
+            aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.length})</LinkButton>)}</nav>
+        <div className={s.filterFields}><ChoiceField label="Status" value={status} onValueChange={value => updateFilters({ status: value })} options={options(statuses)}/>
+          <ChoiceField label="Opportunity" value={opportunity} onValueChange={value => updateFilters({ opportunity: value })} options={options(opportunities)}/>
+          <ChoiceField label="Category" value={category} onValueChange={value => updateFilters({ category: value })} options={options(categories)}/></div>
+      </Disclosure>
+      <div className={s.panelHeading}><h2 aria-live="polite">{chosen.name} · {visible.length} {visible.length === 1 ? "mission" : "missions"}</h2>
+        {Object.keys(filters).length > 0 && <Button size="sm" variant="light" onPress={() => updateFilters({ status: "", opportunity: "", category: "" })}>Reset filters</Button>}</div>
+      {visible.map(row => {
         const Icon = row.completed ? CheckCircle2 : icons[row.group];
         return <article className={s.task} key={row.key}><span className={s.tileIcon}><Icon size={20}/></span>
           <div><h2>{row.title}</h2><p>{row.subtitle}</p>
             <small>{[row.opportunity, row.category, row.minutes ? row.minutes+" min" : undefined, row.required === undefined ? undefined : row.required ? "Required" : "Optional", stateOf(row)].filter(Boolean).join(" · ")}</small>
             {row.progress !== undefined && <Progress size="sm" aria-label={row.title+" progress"} showValueLabel value={row.progress}/>}</div>
-          <LinkButton href={row.href} size="sm" prefetch={false} className={s.primary}>{row.actionLabel ?? (row.completed ? "Review" : "Start")}</LinkButton>
+          <LinkButton href={row.href} aria-label={`${row.actionLabel ?? (row.completed ? "Review" : "Start")} ${row.title}`} size="sm" prefetch={false} className={s.primary}>{row.actionLabel ?? (row.completed ? "Review" : "Start")}</LinkButton>
         </article>;
       })}
-      {!chosen.rows.some(matches) && <p className={s.empty}>{chosen.key === "completed" ? "No completed missions match these filters." : "No missions match this selection."}</p>}
+      {!visible.length && <div className={s.empty}><p>{Object.keys(filters).length ? "No missions match these filters." : "No missions in this view."}</p>
+        {chosen.key !== "all" && <Link className={s.inlineAction} href={href(base, "missions", { tab: "all" })}>Browse all missions <ArrowRight size={14}/></Link>}</div>}
       {truncated && <Link href={href(base, "my-onboarding", {section:"records"})}>Open all training records <ArrowRight size={14}/></Link>}
     </section>
     <aside className={s.stack}>
@@ -158,7 +178,7 @@ export function PracticeDetail({ base, userId, today, practiceId, media, worker 
         <Image alt="" width={750} height={350} src="/images/nicejobs-guided-practice.webp" sizes="(max-width: 800px) 94vw, 55vw" />
         {media}
       </div>}
-      {item.key === "work" && <LinkButton prefetch={false} href={href(base, "practice-room")} className={s.secondary} startContent={<MessageCircle size={16}/>}>Open AI Practice Room</LinkButton>}
+      {item.key === "work" && <LinkButton prefetch={false} href={href(base, "practice-room")} className={s.secondary} startContent={<MessageCircle size={16}/>}>Open conversation practice</LinkButton>}
       <h3>Your Task</h3>
       <div className={s.checklist}>{item.tasks.map(label =>
         <Checkbox key={label} isSelected={done || checked.includes(label)} isDisabled={done}

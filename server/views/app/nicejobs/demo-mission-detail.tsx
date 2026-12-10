@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Headphones, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, LockKeyhole } from "lucide-react";
 import { demoAgreementForTask } from "@demo/agreements";
 import { demoQuizPolicy, opportunities, practiceScenarios, quizzes, resources } from "@demo/catalog";
 import type { DemoCommand, derive } from "@demo/engine";
@@ -134,7 +134,7 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
     <section className={s.panel}><h2 className={s.withIcon}><BookOpen size={18}/> Learning resources</h2><ResourceList ids={mission.resourceIds}/>
       <Link className={s.textLink} href={dest(base, "training-resources")}>Training library <ArrowRight size={14}/></Link></section>
     <section className={s.panel}><h2>Completion criteria</h2><p>{mission.completionCriteria}</p><h3>Verification</h3><p>{mission.verificationMethod}</p>
-      <Link className={s.textLink} href={dest(base, "mentor", {mission:mission.id})}><Headphones size={15}/> Ask the AI Mentor</Link></section>
+      </section>
   </aside>;
   const agreement = task?.type === "accept-agreement" ? level.opportunityId : null;
   return <div className={s.page}>
@@ -169,7 +169,7 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
       })}</ul></div>}
       <h2>Tasks</h2><ol className={d.rows}>{mission.tasks.map(t =>
         <li key={t.id}><Link href={missionUrl(base, mission.id, t.id)} prefetch={false}>
-          <span><strong>{t.title}</strong><small>{t.type.replaceAll("-", " ")}</small></span>
+          <span><strong>{t.title}</strong><small>{t.type === "practice-ai" ? "Conversation practice" : t.type.replaceAll("-", " ")}</small></span>
           <Status value={t.status}/>{t.status === "Locked" ? <LockKeyhole size={15}/> : <ArrowRight size={16}/>}</Link></li>)}</ol>
       {mission.completedAt && <p>Completed {dates.format(new Date(mission.completedAt))}</p>}
     </section>{common}</div>}

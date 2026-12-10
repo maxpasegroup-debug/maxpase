@@ -15,7 +15,8 @@ import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
 import { redirect } from "next/navigation";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
-import { referralService } from "@server/services/nicejobs/referrals";
+import { readParticipantAssignments } from "@server/services/nicejobs/participant-assignments";
+import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import styles from "@client/app/app/nicejobs/explore-opportunities.module.css";
 
@@ -60,7 +61,7 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
   try {
     const [page, options, assignments] = await Promise.all([
       applicationService.opportunities(userId,{search,...(divisionId ? {divisionId} : {}),...(after ? {after} : {}),limit:12}),
-      applicationService.options(userId,true), dashboardRead(() => referralService.assignments(userId))
+      applicationService.options(userId,true), dashboardRead(() => readParticipantAssignments(userId))
     ]);
     const statuses = new Map(await Promise.all(page.records.map(async job => {
       const [applications, eligibility] = await Promise.all([
@@ -68,14 +69,17 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
         job.disclosure?.journey?.prerequisite ? dashboardRead(() => applicationService.levelEligibility(userId,job.id)) : null
       ]);
       const app = applications.data?.records[0], assignment = assignments.data?.find(a => a.versionId === job.id);
-      const enrolled = app?.status === "OFFER_ACCEPTED" ? await dashboardRead(() => onboardingService.enrollment(userId,app.reference)) : null;
-      const training = enrolled?.data?.status.replaceAll("_", " ").toLowerCase();
+      const enrolled = !assignment && app?.status === "OFFER_ACCEPTED" ? await dashboardRead(() => onboardingService.enrollment(userId,app.reference)) : null;
+      const training = assignment
+        ? assignment.total ? `${assignment.completed} of ${assignment.total} small jobs completed` : "Awaiting your first small job"
+        : enrolled?.data?.status.replaceAll("_", " ").toLowerCase();
       const incentives = job.disclosure?.incentives;
       return [job.id, {
         eligibility: eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : "Open for applications",
         available: !eligibility || eligibility.data?.eligible === true,
         application: assignment ? "Active assignment" : assignments.status === "UNAVAILABLE" ? "Assignment status unavailable" : app ? app.status.replaceAll("_", " ").toLowerCase() : applications.status === "UNAVAILABLE" ? "Unavailable" : "No application",
         training: training || (applications.status === "UNAVAILABLE" || enrolled?.status === "UNAVAILABLE" ? "Unavailable" : app?.status === "OFFER_ACCEPTED" ? "Awaiting enrollment" : "After offer acceptance"),
+        trainingHref: assignment ? trainingJobsHref(base, assignment.id, assignment.templateCode) : null,
         incentives: incentives && incentives !== "Pending confirmation" && incentives !== "Not applicable" ? "Terms published" : incentives || "See compensation terms",
       }] as const;
     })));
@@ -123,7 +127,8 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
                 <div><dt>Training</dt><dd>{status.training}</dd></div>
                 <div><dt>Incentives</dt><dd>{status.incentives}</dd></div>
               </dl>
-              <Link className={styles.details} href={base+"?view=opportunity-details&versionId="+encodeURIComponent(job.id)} aria-label={`View details for ${job.title}`}>
+              {status.trainingHref && <Link className={styles.details} href={status.trainingHref} aria-label={`Open training jobs for ${job.title}`}>Open training jobs <ArrowRight size={16} aria-hidden="true"/></Link>}
+              <Link className={status.trainingHref ? styles.clear : styles.details} href={base+"?view=opportunity-details&versionId="+encodeURIComponent(job.id)} aria-label={`View details for ${job.title}`}>
                 View details <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </article>;

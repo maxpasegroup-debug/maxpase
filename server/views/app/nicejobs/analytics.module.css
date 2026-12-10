@@ -76,6 +76,8 @@
 .panel thead th { background: var(--nj-paper); color: var(--nj-muted); font-size: .8125rem; font-weight: 600; }
 .panel tbody th { font-weight: 550; }
 .panel tbody tr:hover { background: var(--nj-paper); }
+.panel td svg, .panel tbody th svg { vertical-align: -2px; margin-inline-end: 4px; }
+.panel td:last-child a { white-space: nowrap; }
 
 @container report (max-width: 65rem) {
   .filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -111,6 +113,7 @@
 .chapterList { list-style: none; margin: 0; padding: 0 clamp(16px, 2vw, 24px); }
 .chapterList li { display: grid; align-items: center; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 12px; padding: 13px 0; border-top: 1px solid var(--nj-line); }
 .chapterList li > span { color: var(--nj-primary); font-size: .83rem; font-weight: 600; }
+.chapterActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .chapterList strong { display: block; font-size: .93rem; }
 .chapterList small { color: var(--nj-muted); font-size: .8rem; }
 .chapterEditor { padding: 6px clamp(16px, 2vw, 24px) 18px; }
@@ -120,6 +123,20 @@
 }
 
 .reports { gap: 14px; }
+.reports .actions :is(button, a), .reports .check, .reports .filterPanel summary { min-height: var(--admin-control-height); }
+.cellLabel { display: none; }
+@media screen {
+  @container report (max-width: 42rem) {
+    .reports .panel .reportTable { display: block; width: 100%; min-width: 0; }
+    .reportTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .reportTable tbody { display: grid; gap: var(--admin-space-2); padding: var(--admin-space-3); }
+    .reports .panel .reportTable tbody tr { display: block; padding: var(--admin-space-3); border: 1px solid var(--nj-line); border-radius: var(--admin-radius-sm); background: var(--nj-surface); }
+    .reports .panel .reportTable tbody th { display: block; padding: 0 0 var(--admin-space-2); color: var(--nj-ink); text-align: start; }
+    .reports .panel .reportTable tbody td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--admin-space-3); padding: var(--admin-space-2) 0; border: 0; text-align: start; }
+    .reportTable :is(th, td, span) { overflow-wrap: anywhere; white-space: normal; }
+    .cellLabel { display: block; color: var(--nj-muted); font-weight: 500; }
+  }
+}
 .reports .heading { gap: 14px; padding-bottom: 2px; }
 .reports .heading .actions button, .reports .filterFooter .actions a { border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); text-decoration: none; }
 .reports .heading .actions button:hover, .reports .filterFooter .actions a:hover { border-color: var(--nj-brand); color: var(--nj-brand); }

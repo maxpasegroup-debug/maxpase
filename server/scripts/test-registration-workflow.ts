@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { createRegistrationService, registrationStep } from "../services/nicejobs/registration";
 import { createRegistrationDirectory } from "../services/nicejobs/registration-directory";
+import { automaticApprovalStatus, approvalDueAt, approveDueRegistration, processDueRegistrations } from "../services/nicejobs/registration-approval";
 import { createRegistrationMail } from "../services/nicejobs/registration-email";
 
 export async function checkRegistrationWorkflow(db: PrismaClient, userId: string, director: string, authorized: () => Promise<boolean>) {
@@ -32,9 +33,18 @@ export async function checkRegistrationWorkflow(db: PrismaClient, userId: string
   await service.reviewDocument(userId, docs[1].key, docs[1].version, 3, { sessionId: "session" });
   assert.equal(registrationStep(await read()), 4);
   await assert.rejects(service.accept(userId, 4, { participation: versions.participation }, "session"));
-  assert.equal(await service.accept(userId, 4, versions, "session"), false);
+  await service.accept(userId, 4, versions, "session");
   assert.deepEqual((await read()).documents[0].acceptedAt, firstAcceptance);
-  assert.equal((await createRegistrationDirectory(db).list(director, { status: "PENDING" })).applications.some(row => row.userId === userId), true);
+  assert.equal((await createRegistrationDirectory(db).list(director, { status: automaticApprovalStatus })).applications.some(row => row.userId === userId), true);
+  const scheduled = await read();
+  const deadline = approvalDueAt(scheduled)!;
+  assert.equal(deadline.getTime() - scheduled.updatedAt.getTime(), 120_000);
+  assert.equal(await approveDueRegistration(db, userId, new Date(deadline.getTime() - 1)), false);
+  assert.equal(await authorized(), false);
+  await assert.rejects(service.decide(director, userId, scheduled.revision, "APPROVED", "Early"));
+  await assert.rejects(service.rerun(director, userId, scheduled.revision));
+  // Exercise the separate historical manual-review path using the same participant fixture.
+  await db.niceJobsRegistration.update({ where: { userId }, data: { status: "PENDING" } });
   await assert.rejects(service.accept(userId, 5, versions, "session"));
   await assert.rejects(service.decide(userId, userId, 5, "APPROVED", "Self approval"));
   const directory = createRegistrationDirectory(db);
@@ -163,6 +173,13 @@ export async function checkRegistrationApi(db: PrismaClient, origin: string, adm
     const accepts = await Promise.all([0, 1].map(() => request("onboarding/policies/accept", { body: { revision: 4, acceptedVersions: versions } })));
     assert.deepEqual(accepts.map(r => r.status).sort(), [204,409]);
   } finally { delete process.env.NICEJOBS_REGISTRATION_ELIGIBILITY; }
+  const waiting = await (await request("onboarding")).json();
+  assert.equal(waiting.step, 5);
+  assert.equal(waiting.status, automaticApprovalStatus);
+  const scheduled = await db.niceJobsRegistration.findUniqueOrThrow({ where: { userId: applicant.userId } });
+  const deadline = approvalDueAt(scheduled)!;
+  await Promise.all([processDueRegistrations(db, deadline), approveDueRegistration(db, applicant.userId, deadline)]);
+  assert.equal(await db.auditEvent.count({ where: { entityId: applicant.userId, action: "nicejobs.registration.auto_approved" } }), 1);
   const progress = await (await request("onboarding")).json();
   assert.equal(progress.step, 6); assert.equal(progress.eligibility, "ELIGIBLE"); assert.equal(progress.status, "APPROVED");
   const reviewed = await (await request("admin/registrations?status=APPROVED", { admin: true })).json();
@@ -176,7 +193,7 @@ export async function checkRegistrationApi(db: PrismaClient, origin: string, adm
   assert.equal((await request("admin/registrations/" + applicant.userId + "/eligibility", { admin: true, body: { revision: progress.revision } })).status, 409);
   assert.equal((await request("onboarding/confirmation/retry", { body: {} })).status, 404);
   let sends = 0;
-  const mail = createRegistrationMail(db, { NODE_ENV: "test", RESEND_API_KEY: "fixture", NICEJOBS_AUTH_FROM: "mock@example.invalid" }, async () => { sends++; return Response.json({ id: randomUUID() }); });
+  const mail = createRegistrationMail(db, { NODE_ENV: "test", RESEND_API_KEY: "fixture", NICEJOBS_AUTH_FROM: "mock@example.invalid" }, async () => { sends++; return Response.json({ id: randomUUID() }); }, () => new Date(Math.max(Date.now(), deadline.getTime())));
   await mail.processOne(applicant.userId);
   assert.equal((await request("admin/registrations/" + applicant.userId + "/confirmation/retry", { admin: true, body: {} })).status, 204);
   await mail.processOne(applicant.userId);

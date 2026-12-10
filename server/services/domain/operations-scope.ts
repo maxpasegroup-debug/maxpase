@@ -62,7 +62,9 @@ export async function resolveResource(db: DB, ctx: Context, type: typeof resourc
       if (!a || a.profile.company.slug !== "aira-skill-city" || a.profile.company.status !== "ACTIVE" || a.profile.company.company?.status !== "ACTIVE" || a.profile.person.status !== "ACTIVE" || a.division.parentId !== a.profile.companyId || a.division.status !== "ACTIVE" || a.version.template.companyId !== a.profile.companyId || a.version.template.product.slug !== "nice-jobs" || a.version.template.product.status !== "ACTIVE" || a.version.template.product.division?.slug !== "aira-career-hub" || a.version.template.product.division.status !== "ACTIVE") throw new AccessError("Worker resource unavailable");
       scope = { organizationId: a.divisionId };
       if (a.profile.personId === ctx.user?.personId) {
-        if (a.status !== "ACTIVE" || a.lifecycle !== "ACTIVE" || !a.activatedAt || a.onboarding?.status !== "READY" || a.readinessReview?.outcome !== "READY" || !a.startDate || a.startDate > new Date() || a.endDate && a.endDate <= new Date()) throw new AccessError("Active worker resource unavailable");
+        const readyBacked = !!a.onboarding && a.onboarding.status === "READY" && a.readinessReview?.outcome === "READY";
+        const direct = !a.onboarding && !a.readinessReview;
+        if (a.status !== "ACTIVE" || a.lifecycle !== "ACTIVE" || !a.activatedAt || (!readyBacked && !direct) || !a.startDate || a.startDate > new Date() || a.endDate && a.endDate <= new Date()) throw new AccessError("Active worker resource unavailable");
         read = "nicejobs.workspace.self";
       } else { await ctx.requireAccess("person.read", scope); read = "nicejobs.workspace.read"; }
       break;

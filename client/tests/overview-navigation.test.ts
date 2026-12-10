@@ -5,7 +5,9 @@ import { overviewLinks, overviewSection } from "@client/lib/overview-navigation"
 import { isNiceJobsControlView } from "@client/lib/nicejobs-control-navigation";
 
 it("routes every sidebar destination to its own participant page", () => {
-  expect(new Set(overviewLinks.map(link => link.key)).size).toBe(13);
+  expect(new Set(overviewLinks.map(link => link.key)).size).toBe(12);
+  expect(overviewLinks.map(link => link.key)).not.toContain("mentor");
+  expect(overviewSection("practice-room")).toBe("training-resources");
   for (const { key } of overviewLinks) {
     expect(isParticipantDashboardView(key)).toBe(true);
     expect(isNiceJobsControlView(key, {})).toBe(false);

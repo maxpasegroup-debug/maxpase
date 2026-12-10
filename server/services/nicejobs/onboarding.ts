@@ -23,6 +23,9 @@ import { trainingControls,validateExtension,TrainingControlError,type TrainingCo
 import { createOperationsService } from "@server/services/domain/operations-service";
 import { READ_BUDGET,QueryBudgetError } from "@server/services/domain/query-bounds";
 import { trainingReminderPrefix } from "./training-reminder";
+import { orderedTrainingItems as orderedItems } from "./training-items";
+import { ensureOfferEnrollment } from "./offer-enrollment";
+import { provisionReadinessAssignment } from "./assignment-provision";
 
 const include = { reviewer: { select: { person: { select: { displayName: true } } } }, readinessReviewer: { select: { person: { select: { displayName: true } } } }, plan: true, offer: true, application: { include: { candidate: { select: { displayName: true } }, area: { include: { division: { select: { name: true, parentId: true, status: true } }, version: { include: { template: true } } } } } } } satisfies Prisma.NiceJobsOnboardingInclude;
 type Enrollment = Prisma.NiceJobsOnboardingGetPayload<{ include: typeof include }>;
@@ -148,9 +151,6 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
     return { trainingControl:paused?"PAUSED":"ACTIVE", orientation: !p.orientation ? "NOT_CONFIGURED" : e.orientationCompletedAt && complete("ORIENTATION", orientation) ? "PASS" : "INCOMPLETE", ojt: !p.ojt || p.ojt.curriculum && curriculumIssues(p.ojt).length ? "NOT_CONFIGURED" : e.ojtStartedAt && complete("OJT", activities) ? "PASS" : "INCOMPLETE", assessment: !p.readiness ? "NOT_CONFIGURED" : !p.readiness.requireAssessment ? "NOT_REQUIRED" : !p.ojt?.assessment ? "NOT_CONFIGURED" : rows.some(r => r.phase === "ASSESSMENT" && trainingComplete(p,r)) ? "PASS" : "INCOMPLETE", duration: !p.ojt?.durationDays ? "NOT_REQUIRED" : finish && now().getTime() >= finish ? "PASS" : "INCOMPLETE", readiness: p.readiness ? "CONFIGURED" : "NOT_CONFIGURED", reviewer: e.readinessReviewerUserId ? "ASSIGNED" : "NOT_ASSIGNED" };
   }
   function ready(r: Awaited<ReturnType<typeof requirements>>) { return r.trainingControl==="ACTIVE" && r.orientation === "PASS" && r.ojt === "PASS" && ["PASS", "NOT_REQUIRED"].includes(r.assessment) && ["PASS", "NOT_REQUIRED"].includes(r.duration) && r.readiness === "CONFIGURED" && r.reviewer === "ASSIGNED"; }
-  function orderedItems(p: Plan, phase: string) {
-    return phase === "ORIENTATION" ? [...(p.orientation?.modules ?? [])].sort((a, b) => a.order - b.order).flatMap(m => [...m.lessons].sort((a, b) => a.order - b.order).map(l => ({ ...l, module: m.title, required: m.required && l.required }))) : [...(p.ojt?.stages ?? [])].sort((a, b) => a.order - b.order).flatMap(s => [...s.activities].sort((a, b) => a.order - b.order).map(a => ({ ...a, module: s.title })));
-  }
   type TrainingRow = { id: string; phase: string; key: string; status: string; attempt: number };
   function readableActivity(p: Plan, e: Enrollment, all: TrainingRow[], row: TrainingRow, paused: boolean) {
     if (trainingComplete(p,row) || row.attempt > 0) return true;
@@ -198,14 +198,8 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
         const existing = await db.niceJobsOnboarding.findUnique({ where: { applicationId: a.id }, include });
         if (existing) { await readAccess(b, existing, own); return { reference: a.reference, status: existing.status }; }
         if (data.revision !== a.revision) throw new NiceJobsError("Application changed. Refresh before retrying.");
-        const p = configuredTrainingPlan(a.area.version.configuration);
-        if (p.ojt?.curriculum && curriculumIssues(p.ojt).length) throw new NiceJobsError("The pinned training curriculum is incomplete");
-        const snapshot = JSON.stringify(p), digest = hash(p);
-        const shared = await db.niceJobsTrainingPlan.upsert({ where: { versionId: a.versionId }, create: { versionId: a.versionId, configuration: snapshot, fingerprint: digest }, update: {} });
-        if (shared.fingerprint !== digest || shared.configuration !== snapshot) throw new NiceJobsError("Pinned training configuration changed unexpectedly");
-        const e = await db.niceJobsOnboarding.create({ data: { applicationId: a.id, offerId: o.id, planId: shared.id }, include });
-        const lessons = orderedItems(p, "ORIENTATION");
-        if (lessons.length) await db.niceJobsTrainingProgress.createMany({ data: lessons.map(l => ({ onboardingId: e.id, phase: "ORIENTATION", key: l.key })) });
+        const { enrollment } = await ensureOfferEnrollment(db, a, o);
+        const e = await db.niceJobsOnboarding.findUniqueOrThrow({ where: { id: enrollment.id }, include });
         await event(db, b, e, data, fingerprint, "NOT_ENROLLED"); await notice(db, b, e, "Orientation enrollment created");
         return { reference: a.reference, status: e.status };
       }
@@ -364,7 +358,7 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
         if (data.outcome === "READY" && !ready(r)) throw new NiceJobsError("Incomplete onboarding cannot become ready");
         patch.status = data.outcome === "NEEDS_REVIEW" ? "READINESS_REVIEW" : data.outcome; patch.readinessStatus = data.outcome; patch.completedAt = data.outcome === "READY" ? now() : null;
         const completion = await db.niceJobsTrainingProgress.findMany({ where: { onboardingId: e.id, phase:{in:trainingPhases} }, take: 222, select: { id: true, phase: true, key: true, status: true, attempt: true, completedAt: true, submissions: { orderBy: { attempt: "desc" }, take: 1, select: { id: true, result: true, score: true, review: { select: { id: true, outcome: true, reviewerUserId: true, reviewerPersonId: true, eventId: true } } } } } });
-        reviewData = { onboardingId: e.id, kind: "READINESS", outcome: data.outcome, privateNotes: data.reason!, feedback: data.feedback ?? null, requirements: JSON.stringify({ versionId: e.plan.versionId, offerId: e.offerId, planFingerprint: e.plan.fingerprint, checks: r, completion, criteria: p.readiness?.criteria }), reviewerUserId: userId, reviewerPersonId: b.personId }; title = data.outcome === "READY" ? "Ready for activation (not activated)" : "Readiness review update";
+        reviewData = { onboardingId: e.id, kind: "READINESS", outcome: data.outcome, privateNotes: data.reason!, feedback: data.feedback ?? null, requirements: JSON.stringify({ versionId: e.plan.versionId, offerId: e.offerId, planFingerprint: e.plan.fingerprint, checks: r, completion, criteria: p.readiness?.criteria }), reviewerUserId: userId, reviewerPersonId: b.personId }; title = data.outcome === "READY" ? "Training complete · job assignment active" : "Readiness review update";
       } else if (["REOPEN", "CANCEL", "REMIND"].includes(data.operation)) {
         if (own) throw new AccessError("Onboarding administrator required"); await requirePermission(b, e, "nicejobs.onboarding.manage");
         if (data.operation === "REOPEN") { if (!["NOT_READY", "READINESS_REVIEW"].includes(e.status)) throw new NiceJobsError("Only readiness follow-up may reopen OJT"); patch.status = "OJT"; patch.readinessStatus = "NEEDS_REVIEW"; patch.ojtCompletedAt = null; }
@@ -375,7 +369,27 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
       if (changed.count !== 1) throw new NiceJobsError("Onboarding changed. Refresh before retrying.");
       e = await db.niceJobsOnboarding.findUniqueOrThrow({ where: { id: e.id }, include });
       const recorded = await event(db, b, e, data, fingerprint, from);
-      if (reviewData) await db.niceJobsTrainingReview.create({ data: { ...reviewData, eventId: recorded.id } });
+      let readinessReviewId: string | null = null;
+      if (reviewData) {
+        const review = await db.niceJobsTrainingReview.create({ data: { ...reviewData, eventId: recorded.id } });
+        if (reviewData.kind === "READINESS") readinessReviewId = review.id;
+      }
+      if (data.operation === "DECIDE_READINESS" && data.outcome === "READY" && readinessReviewId) {
+        const parsed = e.application.area.version.configuration ? configuration.safeParse(JSON.parse(e.application.area.version.configuration)) : null;
+        const { assignment } = await provisionReadinessAssignment(db, {
+          companyId: b.company.id, productId: b.product.id, candidateId: e.application.candidateId,
+          divisionId: e.application.divisionId, versionId: e.plan.versionId,
+          templateCode: e.application.area.version.template.code,
+          configuration: e.application.area.version.configuration,
+          onboardingId: e.id, readinessReviewId,
+          managerUserId: parsed?.success ? parsed.data.programmeSetup?.managerUserId ?? null : null,
+          actor: { userId, personId: b.personId }, now: now(),
+        });
+        await operationalEvent(db, { actorUserId: userId, actorPersonId: b.personId, organizationId: e.application.divisionId,
+          action: "nicejobs.work.activate", entityType: "NiceJobsAssignment", entityId: assignment.id, result: "SUCCESS",
+          reference: `nicejobs.assignment.auto:${assignment.id}`,
+          metadata: { automatic: true, onboardingId: e.id, readinessReviewId, versionId: e.plan.versionId } });
+      }
       await notice(db, b, e, title); if (alertReviewer) await notice(db, b, e, "Review required", alertReviewer);
       return { reference: e.application.reference, status: e.status };
     });

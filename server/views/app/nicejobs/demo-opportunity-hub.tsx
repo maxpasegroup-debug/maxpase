@@ -5,6 +5,7 @@ import { Form } from "@client/components/ui/form";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
+import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
 import { Button } from "@client/components/ui/primitives";
 import { Disclosure } from "@client/components/ui/disclosure";
@@ -21,12 +22,16 @@ export function DemoOpportunities({state,base}:DemoViewProps) {
       const accepted=state.assignments.find(a=>a.opportunityId===o.id);
       return <article key={o.id} className={ui.card}><p>{o.title} · Level {level.number} · {level.status}</p><h2>{o.role}</h2><p>{level.about}</p>
         <p>{accepted?"Assignment accepted":"Review the level’s readiness missions before accepting the assignment."}</p><p>{incentivePolicy.name}</p>
-        <div className={ui.actions}><Link href={base+"?view=opportunity-details&level="+o.levelId}>View opportunity and requirements</Link>
+        <div className={ui.actions}>
+          {accepted && <LinkButton color="primary" href={base+"?view=level-details&level="+o.levelId+"#level-small-jobs"}>Open training jobs</LinkButton>}
+          <Link href={base+"?view=opportunity-details&level="+o.levelId}>View requirements</Link>
+        </div>
+        <Disclosure title={`More about ${o.role}`}><div className={ui.actions}>
           <Link href={base+"?view=opportunity-agreement&level="+o.levelId}>Review agreement</Link>
-          <Link href={base+"?view=training-resources&topic="+o.id}>Training</Link>
-          {accepted && <Link href={base+"?view=admission-tracker&opportunity="+o.id}>Start working</Link>}
+          <Link href={base+"?view=training-resources&topic="+o.id}>Training guides</Link>
+          {accepted && <Link href={base+"?view=admission-tracker&opportunity="+o.id}>Open admission tracker</Link>}
           <Link href={base+"?view=share-resources&opportunity="+o.id}>Share resources</Link>
-          <Link href={base+"?view=mentor&opportunity="+o.id}>Ask mentor</Link></div>
+        </div></Disclosure>
       </article>;
     })}</section>;
 }
@@ -50,10 +55,11 @@ export function DemoShareResources({query,base}:DemoViewProps) {
       <TextField type="search" name="search" label="Find resources" defaultValue={search} maxLength={120}/>
       <ChoiceField name="category" label="Category" defaultValue={category} options={[{value:"",label:"All categories"},...categories.map(value=>({value,label:value}))]}/>
       <ChoiceField name="opportunity" label="Opportunity" defaultValue={opportunity} options={[{value:"",label:"All opportunities"},...opportunities.map(o=>({value:o.id,label:o.title}))]}/>
-      <Button type="submit">Search</Button><Link href={base+"?view=share-resources"}>Reset</Link></Form>
-    {(!opportunity || opportunity === "aira") && !category && !search && <PbaDemoShare/>}
+      <Button type="submit">Search</Button>{(search || category || opportunity) && <Link href={base+"?view=share-resources"}>Clear filters</Link>}</Form>
+    {matches.length > 0 && <p>{matches.length} {matches.length === 1 ? "resource" : "resources"}</p>}
     {matches.map(r=><article className={ui.card} key={r.category + ":" + r.id}><p>{r.category}</p><h2>{r.title}</h2>
       {r.category==="Training"?<Link href={base+"?view=training-resources&resource="+r.id}>Open training</Link>:
         <Disclosure title="Preview and share"><p>{r.body}</p><ResourceShare label="Share demo material" material={{title:r.title,text:r.body,url:null}}/></Disclosure>}</article>)}
-    {!matches.length && <p>No resources match these filters.</p>}</section>;
+    {!matches.length && <p>No resources match these filters.</p>}
+    {(!opportunity || opportunity === "aira") && !category && !search && <PbaDemoShare/>}</section>;
 }

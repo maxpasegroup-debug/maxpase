@@ -25,15 +25,15 @@ type Preferences = { vision: PersonalVision | null; target: number | null; minut
 // Today and My Plan use the same guidance within this authenticated server render.
 const readGuidance = cache(async (userId: string, worker: boolean, participantId: string | null, canLearn: boolean | undefined, preferences: Preferences) => {
   const data = await participantDashboard.candidateSpace(userId, { participantId, canLearn });
-  const { action, modelUsed, workProgress } = await dailyMentor(userId, worker, data, preferences);
+  const { action, workProgress } = await dailyMentor(userId, worker, data, preferences);
   const training = action.reference && ["train", "review", "wait"].includes(action.action)
     ? await dashboardRead(() => onboardingService.detail(userId, action.reference!, true, undefined, { today: true }), "workspace_training") : null;
   const session = training?.data ? trainingSession(training.data, preferences.vision?.dailyMinutes ?? preferences.minutes) : null;
-  return { data, action, modelUsed, session, training, workProgress };
+  return { data, action, session, training, workProgress };
 });
 
 export async function CandidateSpace({ userId, base, name, worker = false, timezone, language, preferences, participantId, canLearn, planOnly = false }: { userId: string; base: string; name?: string; timezone: string; worker?: boolean; language: string; planOnly?: boolean; participantId: string | null; canLearn?: boolean; preferences: Preferences }) {
-  const { data, action, modelUsed, session, training, workProgress } = await readGuidance(userId, worker, participantId, canLearn, preferences);
+  const { data, action, session, training, workProgress } = await readGuidance(userId, worker, participantId, canLearn, preferences);
   const applications = data.applications.data?.records ?? [];
   const learning = data.learning.data?.records ?? [];
   const words = participantLabels(language);
@@ -50,7 +50,7 @@ export async function CandidateSpace({ userId, base, name, worker = false, timez
     <CardBody className={styles.featureBody}>
       <Image alt="" src="/images/nicejobs-cinematic-hero.webp" fill sizes="(max-width: 680px) 100vw, 60vw" className={styles.featurePhoto} />
       <div className={styles.featureCopy}>
-        <p className={styles.eyebrow}><Sparkles size={17} aria-hidden="true" />{modelUsed ? words.ai : words.mentor}</p>
+        <p className={styles.eyebrow}><Sparkles size={17} aria-hidden="true" />{words.mentor}</p>
         <h2>{next.title}</h2>
         <p className={styles.detail}>{next.description}</p>
         {!next.planning && progress && progress.total > 0 && <Progress label={worker ? "Today's completed and due tasks" : "Required training completed"} size="sm" value={progress.completed} maxValue={progress.total} valueLabel={progress.completed + " / " + progress.total} showValueLabel/>}
