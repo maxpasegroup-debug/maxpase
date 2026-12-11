@@ -1,7 +1,7 @@
 import { demoWorkspaceLabel } from "@server/services/demo/workspace-label";
 import { DemoCalendar, DemoNotices, DemoProfileEditor, DemoSupportRequests } from "./demo-participant-activity";
 import { demoProfile, recommendedMission } from "@demo/participant-activity";
-import { DemoOpportunities, DemoShareResources } from "./demo-opportunity-hub";
+import { DemoOpportunities, DemoSearch, DemoShareResources } from "./demo-opportunity-hub";
 import { cookies } from "@server/http/context";
 import { LaunchDemo, ScenarioControls } from "@admin/scenario-controls";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
@@ -77,8 +77,9 @@ function content(props: DemoViewProps) {
     case "admission-tracker": return <DemoAdmissions {...props}/>;
     case "monthly-review": case "earnings-overview": return <DemoEarnings {...props}/>;
     case "worker-profile": return <DemoProfile {...props}/>;
-    case "vision": return <div className={ui.page}><h1 className={ui.heading}>My earning plan</h1><DemoPlan {...props}/><Link href={props.base + "?view=monthly-review"}>Review this cycle</Link></div>;
+    case "vision": return <DemoPlan {...props}/>;
     case "worker-help": return <OverviewSupport base={props.base} query={props.query} worker={false} requests={<DemoSupportRequests {...props}/>}/>;
+    case "search": return <DemoSearch {...props}/>;
     case "notifications": return <DemoNotices {...props}/>;
     case "opportunities": return <DemoOpportunities {...props}/>;
     case "share-resources": return <DemoShareResources {...props}/>;

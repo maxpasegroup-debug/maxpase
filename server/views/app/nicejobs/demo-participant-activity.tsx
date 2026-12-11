@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
+import { opportunities } from "@demo/catalog";
 import { derive } from "@demo/engine";
 import { demoProfile } from "@demo/participant-activity";
 import { bundledIntroductions } from "@server/services/nicejobs/bundled-introductions";
@@ -9,9 +10,9 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
-import { Button } from "@client/components/ui/primitives";
-import { FormPendingLabel } from "@client/components/ui/pending-label";
 import type { TimelineEntry } from "@client/lib/participant-calendar";
+import { NotificationInbox, NotificationRecord, notificationHref } from "./notification-center";
+import { SubmitButton } from "@client/components/ui/submit-button";
 import { ActivityCalendar } from "./participant-calendar";
 import type { DemoViewProps } from "./demo-finance";
 import styles from "@client/app/app/nicejobs/overview.module.css";
@@ -36,9 +37,7 @@ function Command({
       <HiddenField name="returnTo" value={href} />
       <HiddenField name="command" value={JSON.stringify(command)} />
       {children}
-      <Button type="submit" color="primary">
-        <FormPendingLabel>{label}</FormPendingLabel>
-      </Button>
+      <SubmitButton color="primary">{label}</SubmitButton>
     </Form>
   );
 }
@@ -103,40 +102,21 @@ export function DemoSupportRequests({ state, base, revision }: DemoViewProps) {
     </div>
   );
 }
-export function DemoNotices({ state, revision, base }: DemoViewProps) {
-  return (
-    <div className={styles.page}>
-      <h1 className={styles.heading}>Notifications</h1>
-      {!state.admissions.length && <p>No admission updates yet.</p>}
-      {[...state.admissions].reverse().map((a) => {
-        const read = state.experience?.readNotices?.includes(a.id) ?? false;
-        return (
-          <section key={a.id} id={"notification-" + a.id} className={styles.card}>
-            <h2>
-              {a.learner} ·{" "}
-              {a.reversal
-                ? "Verification reversed"
-                : a.status === "verified"
-                  ? "Admission verified"
-                  : "Awaiting verification"}
-            </h2>
-            <p>
-              {read ? "Read" : "Unread"} · {(a.reversal?.at ?? a.verifiedAt ?? a.submittedAt).slice(0, 10)}
-            </p>
-            <div className={styles.actions}>
-              <Link href={base + "?view=admission-tracker"}>Open tracker</Link>
-              <Command
-                revision={revision}
-                href={base + "?view=notifications"}
-                command={{ type: "notice-read", id: a.id, read: !read }}
-                label={read ? "Mark unread" : "Mark read"}
-              />
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
+export function DemoNotices({ state, revision, base, query }: DemoViewProps) {
+  const read = query.read === "read" || query.read === "unread" ? query.read : undefined;
+  const href = base + "?view=notifications";
+  const seen = new Set(state.experience?.readNotices);
+  const rows = [...state.admissions].reverse().filter(item => !read || seen.has(item.id) === (read === "read"));
+  return <NotificationInbox href={href} read={read}>
+    {rows.length ? rows.map(a => <NotificationRecord key={a.id} id={a.id} read={seen.has(a.id)}
+      title={a.learner + " · " + (a.reversal ? "Verification reversed" : a.status === "verified" ? "Admission verified" : "Awaiting verification")}
+      date={(a.reversal?.at ?? a.verifiedAt ?? a.submittedAt).slice(0,10)}>
+      <Link href={base + "?view=admission-tracker&admissionId=" + encodeURIComponent(a.id)}>View admission</Link>
+      <Command revision={revision} href={notificationHref(href,read)} command={{type:"notice-read",id:a.id,read:!seen.has(a.id)}}
+        label={seen.has(a.id) ? "Mark unread" : "Mark read"}/>
+    </NotificationRecord>) : <p>{read === "unread" ? "No unread notifications." : read === "read" ? "No read notifications." : "No admission updates yet."}
+      {read && <> <Link href={href}>View all notifications</Link></>}</p>}
+  </NotificationInbox>;
 }
 export function DemoCalendar({ state, base, query }: DemoViewProps) {
   const entries: TimelineEntry[] = [];
@@ -157,16 +137,18 @@ export function DemoCalendar({ state, base, query }: DemoViewProps) {
       at: a.reversal?.at ?? a.verifiedAt ?? a.submittedAt,
       title: a.learner + " · " + (a.reversal ? "reversal" : a.status),
       kind: "Admission",
-      href: base + "?view=admission-tracker",
+      href: base + "?" + new URLSearchParams({ view: "admission-tracker", admissionId: a.id }),
     });
-  for (const a of state.assignments)
+  for (const a of state.assignments) {
+    const role = opportunities.find(opportunity => opportunity.id === a.opportunityId);
     entries.push({
       id: a.id,
       at: a.acceptedAt,
-      title: "Assignment accepted · " + a.opportunityId,
+      title: "Assignment accepted · " + (role?.title ?? a.opportunityId),
       kind: "Assignment",
-      href: base + "?view=opportunity-agreement",
+      href: base + "?" + new URLSearchParams(role ? { view: "opportunity-agreement", level: role.levelId } : { view: "opportunities" }),
     });
+  }
   return (
     <ActivityCalendar
       {...{ base, query, entries }}

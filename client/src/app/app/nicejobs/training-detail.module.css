@@ -1,0 +1,35 @@
+.page { min-width: 0; overflow-wrap: anywhere; }
+.hero, .collection { display: grid; gap: var(--nj-space-3); min-width: 0; }
+.hero {
+  align-content: start; justify-items: start; padding: clamp(var(--nj-space-4), 3vw, var(--nj-space-6));
+  background: var(--nj-tint); color: var(--nj-ink); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius);
+}
+.hero :is(h1,h2,h3,p), .collection h2 { margin: 0; }
+.hero p { max-width: 68ch; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nj-space-2); color: var(--nj-muted); font-weight: 600; font-size: .875rem; }
+.meta svg { color: var(--nj-primary); flex: none; }
+.hero [role=progressbar] { width: min(100%, 32rem); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nj-space-2) var(--nj-space-4); }
+.page a[href], .page button:not([aria-hidden=true]), .page label:has(input[type=checkbox]) { min-height: var(--nj-target); }
+.page a[href] { align-items: center; }
+.page :is(a,button,summary):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.page :is(button,a) { max-width: 100%; }
+.page [id] { scroll-margin-block-start: var(--nj-space-5); }
+.page .guide { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: space-between; gap: var(--nj-space-3); padding: var(--nj-space-4); }
+.guide > strong { width: 100%; }
+.guide > small { flex: 1; color: var(--nj-muted); }
+.guide > svg { color: var(--nj-primary); }
+.page .guideGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--nj-space-3); }
+.steps { display: grid; gap: var(--nj-space-2); }
+.steps label { margin: 0; padding: var(--nj-space-2); border-radius: var(--nj-control-radius); }
+.steps label[data-focus-visible=true] { outline: 2px solid var(--nj-focus); }
+.rows { display: grid; list-style: none; margin: 0; padding: 0; }
+.rows li + li { border-top: 1px solid var(--nj-line); }
+.rows a { display: flex; align-items: center; justify-content: space-between; gap: var(--nj-space-3); padding-block: var(--nj-space-2); color: var(--nj-primary); }
+.rows a > span { display: grid; min-width: 0; }
+.rows small { color: var(--nj-muted); }
+.rows a svg { flex-shrink: 0; }
+@media (max-width: 36rem) {
+  .actions { width: 100%; }
+  .actions > :first-child { flex: 1 1 100%; }
+}

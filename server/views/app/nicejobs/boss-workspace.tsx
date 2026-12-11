@@ -51,6 +51,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const workspace = resolveControlWorkspace(nav.groups, requested, realm === "jobs" ? "office-admin" : "workforce-command");
     if (!workspace) throw new AccessError("This section is not authorized");
     const { view, current } = workspace;
+    const financeView = view === "finance-ledger" ? "finance-wallets" : view;
     const group = current.key;
     const scopedQuery = { ...query, companyId: nav.companyId };
     const href = (destination: string) => niceJobsControlHref(base, destination, scopedQuery);
@@ -97,7 +98,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       ].map(([destination, label]) => { const url = allowedHref(destination); return url ? <li key={destination}><Link href={url}>{label}</Link></li> : null; })}</ul></nav>
       <h2>Human decision boundaries</h2><ul><li>Offers require management approval; acceptance records the candidate and immutable policy versions.</li><li>Activation requires readiness evidence and an authorized human.</li><li>Compensation rules, incentive decisions and settlements retain their independent approvals.</li><li>External messages require a verified provider, current consent, an approved policy and independent human approval followed by explicit dispatch confirmation.</li></ul>
       {realm === "corporate" && <p><Link href="/app/communications">Open separately authorized communication controls</Link></p>}
-    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(view) ? <FinanceWorkspace {...props} /> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
+    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(financeView) ? <FinanceWorkspace {...props} query={{...props.query,view:financeView}}/> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
     const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>
       {content}
     </div>;

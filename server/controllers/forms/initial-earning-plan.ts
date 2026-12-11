@@ -7,6 +7,7 @@ import { consumeSecurityBudget, securityKey, RateLimitError } from "@server/serv
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsError } from "@server/services/nicejobs/input";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
+import { z } from "zod";
 
 export async function completeInitialEarningPlanAction(form: FormData) {
   const { site, paths } = await requestPortal("jobs", true);
@@ -23,6 +24,11 @@ export async function completeInitialEarningPlanAction(form: FormData) {
     else { safeDiagnostic("operation_failed"); retry = true; }
   }
   if (missingPrerequisite) redirect(`${paths.signup}/next-stage`);
-  if (retry) redirect(`${paths.signup}/target-complete?error=retry`);
+  if (retry) {
+    const query = new URLSearchParams({ error: "retry" });
+    const reference = z.uuid().safeParse(form.get("opportunity"));
+    if (form.get("plan") !== "personal" && reference.success) query.set("opportunity", reference.data);
+    redirect(`${paths.signup}/target-complete?${query}`);
+  }
   redirect(paths.signup + "/plan-complete");
 }

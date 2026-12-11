@@ -11,11 +11,12 @@ import { TextAreaField, TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
-import { FormPendingLabel } from "@client/components/ui/pending-label";
-import { Button, Checkbox, Chip, Progress } from "@client/components/ui/primitives";
+import { SubmitButton } from "@client/components/ui/submit-button";
+import { Checkbox, Chip, Progress } from "@client/components/ui/primitives";
 import { OverviewPractice } from "@client/app/app/nicejobs/overview-opportunity-practice";
 import { RecordedLesson } from "@client/app/app/nicejobs/recorded-lesson";
 import { MissionActivity } from "./mission-activity";
+import u from "@client/app/app/nicejobs/training-detail.module.css";
 import s from "@client/app/app/nicejobs/overview-journey.module.css";
 import d from "@client/app/app/nicejobs/demo-level.module.css";
 
@@ -66,16 +67,16 @@ export function TaskForm({ task, revision, returnTo, monthlyTarget }: { task: Ta
       max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={monthlyTarget} isRequired/>}
     {(task.type === "submit-activity" || task.type === "practice-ai") && <TextAreaField name="answer" label={task.type === "practice-ai" ? "What would you say on your next call?" : "Your activity notes"}
       defaultValue={task.draft} description="Use fictional details. Write at least 12 characters." minLength={12} maxLength={1500} isRequired/>}
-    <Button type="submit" className={s.primary} color="primary"><FormPendingLabel>{task.primaryAction}</FormPendingLabel></Button>
+    <SubmitButton className={s.primary} color="primary">{task.primaryAction}</SubmitButton>
     {monthlyTarget === undefined && (task.type === "submit-activity" || task.type === "practice-ai") &&
-      <Button type="submit" name="intent" value="save-draft" formNoValidate variant="light"><FormPendingLabel>Save draft</FormPendingLabel></Button>}
+      <SubmitButton name="intent" value="save-draft" formNoValidate variant="light">Save draft</SubmitButton>}
   </Form>;
 }
 function StartTask({ task, revision, returnTo }: { task: Task; revision: number; returnTo: string }) {
   const command: DemoCommand = { type: "start-task", taskId: task.id };
   return <Form action={demoCommandAction}><HiddenField name="command" value={JSON.stringify(command)}/>
     <HiddenField name="revision" value={revision}/><HiddenField name="returnTo" value={returnTo}/>
-    <Button type="submit" className={s.primary}><FormPendingLabel>Start task</FormPendingLabel></Button></Form>;
+    <SubmitButton className={s.primary}>Start task</SubmitButton></Form>;
 }
 export function PracticeSession({ mission, task, revision, returnTo }: { mission: Mission; task: Task; revision: number; returnTo: string }) {
   const scenario = practiceScenarios.find(row => row.id === task.practiceId);
@@ -119,17 +120,25 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
 }) {
   const level = data.levels.find(l => l.id === mission.levelId)!;
   const task = mission.tasks.find(t => t.id === taskId);
-  if (taskId && !task) return <Feedback>This task is unavailable. <Link href={missionUrl(base, mission.id)}>Open its mission</Link>.</Feedback>;
+  if (taskId && !task) return <section className={s.page + " " + u.page}><h1>Task unavailable</h1><Feedback><Link href={missionUrl(base, mission.id)}>Open its mission</Link> to choose a task.</Feedback></section>;
   const levelTasks=data.missions.filter(m=>m.levelId===mission.levelId).flatMap(m=>m.tasks.filter(t=>t.status!=="Locked").map(t=>({mission:m.id,task:t})));
   const index=task ? levelTasks.findIndex(item=>item.task.id===task.id) : -1;
   const previous=index>0 ? levelTasks[index-1] : null, next=index>=0 ? levelTasks[index+1] : null;
-  if (mission.status==="Locked" || task?.status==="Locked") return <section className={s.page}>
-    <Back href={levelUrl(base,level.id)}>{level.title}</Back><h1>{task?.title ?? mission.title}</h1><Status value="Locked"/>
-    {task ? <TaskWork task={task} mission={mission} level={level} base={base} data={data} revision={revision}/> : <><p>{mission.description}</p>
-      <h2>Tasks</h2><ul>{mission.tasks.map(item=><li key={item.id}><Link href={missionUrl(base,mission.id,item.id)}>{item.title}</Link> · Locked</li>)}</ul>
-      <h2>Prerequisites</h2><ul>{mission.prerequisites.map(id=>{ const prerequisite=data.missions.find(m=>m.id===id);return prerequisite && <li key={id}><Link href={missionUrl(base,id)}>{prerequisite.title}</Link> · {prerequisite.status}</li>;})}</ul>
-      <Link href={levelUrl(base,level.id)}>View level unlock requirements</Link></>}
+  if (mission.status==="Locked" || task?.status==="Locked") return <section className={s.page + " " + u.page}>
+    <Back href={levelUrl(base,level.id)}>{level.title}</Back>
+    <header className={u.hero}><Status value="Locked"/><h1>{task?.title ?? mission.title}</h1>
+      {!task && <><p>{mission.description}</p><LinkButton className={s.primary} href={levelUrl(base,level.id)}>View level unlock requirements</LinkButton></>}
+    </header>
+    {task ? <TaskWork task={task} mission={mission} level={level} base={base} data={data} revision={revision}/> : <div className={s.stack}>
+      {mission.prerequisites.length > 0 && <section className={s.panel}><h2>Prerequisites</h2><ul className={u.rows}>{mission.prerequisites.map(id => {
+        const prerequisite = data.missions.find(item => item.id === id);
+        return prerequisite && <li key={id}><Link href={missionUrl(base,id)}><strong>{prerequisite.title}</strong><Status value={prerequisite.status}/></Link></li>;
+      })}</ul></section>}
+      <section className={s.panel}><h2>Tasks</h2><ul className={u.rows}>{mission.tasks.map(item =>
+        <li key={item.id}><Link href={missionUrl(base,mission.id,item.id)}><strong>{item.title}</strong><Status value="Locked"/></Link></li>)}</ul></section>
+    </div>}
     </section>;
+  const nextTask = mission.tasks.find(item => item.status === "In Progress") ?? mission.tasks.find(item => item.status === "Available");
   const common = <aside className={s.stack}>
     <section className={s.panel}><h2 className={s.withIcon}><BookOpen size={18}/> Learning resources</h2><ResourceList ids={mission.resourceIds}/>
       <Link className={s.textLink} href={dest(base, "training-resources")}>Training library <ArrowRight size={14}/></Link></section>
@@ -137,14 +146,13 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
       </section>
   </aside>;
   const agreement = task?.type === "accept-agreement" ? level.opportunityId : null;
-  return <div className={s.page}>
-    <header className={s.heading}>
+  return <div className={s.page + " " + u.page}>
       <Back href={task ? missionUrl(base, mission.id) : levelUrl(base, level.id)}>{task ? mission.title : level.title}</Back>
-      <span className={d.caption}>Level {level.number} · {mission.category}</span><h1>{task ? "Task details" : mission.title}</h1>
-      <p>{mission.description}</p>
-    </header>
-    {task ? <MissionActivity title={task.title} caption={mission.title} resources={common} introduction={<div className={d.meta}><Status value={task.status}/>
-      <span>{mission.required ? "Required mission" : "Optional mission"}</span></div>}>
+    {!task && <header className={u.hero}><div className={u.meta}>Level {level.number} · {mission.category}<Status value={mission.status}/></div>
+      <h1>{mission.title}</h1><p>{mission.description}</p>
+      {nextTask && <LinkButton className={s.primary} href={missionUrl(base, mission.id, nextTask.id)}>{nextTask.status === "In Progress" ? "Continue" : "Open"} {nextTask.title}</LinkButton>}</header>}
+    {task ? <MissionActivity title={task.title} caption={"Level " + level.number + " · " + mission.category} status={task.status} resources={common} introduction={<><p>{mission.description}</p><div className={d.meta}>
+      <span>{mission.required ? "Required mission" : "Optional mission"}</span></div></>}>
       <Instructions steps={task.instructions}/>
       <nav className={s.tabs} aria-label="Task navigation">{previous && <Link href={missionUrl(base,previous.mission,previous.task.id)}>Previous task</Link>}
         {next && <Link href={missionUrl(base,next.mission,next.task.id)}>Next task</Link>}</nav>
@@ -160,7 +168,7 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
       {(task.type !== "watch-video" || task.status === "Completed") &&
         <TaskWork task={task} mission={mission} level={level} base={base} data={data} revision={revision} response={response}/>}
     </MissionActivity> : <div className={s.split}><section className={s.panel}>
-      <div className={d.meta}><Status value={mission.status}/><span>{mission.minutes} min</span><span>{mission.required ? "Required" : "Optional"}</span></div>
+      <div className={d.meta}><span>{mission.minutes} min</span><span>{mission.required ? "Required" : "Optional"}</span></div>
       <Progress size="sm" aria-label="Mission progress" value={mission.progress} showValueLabel/>
       <h2>Instructions</h2><Instructions steps={mission.instructions}/>
       {mission.prerequisites.length > 0 && <div><h3>Prerequisites</h3><ul className={d.dependencies}>{mission.prerequisites.map(id => {

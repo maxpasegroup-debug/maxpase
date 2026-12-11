@@ -1,4 +1,4 @@
-import { redirect } from "@server/http/context";
+import { redirect, revalidatePath } from "@server/http/context";
 import { ZodError } from "zod";
 import { requestPortal } from "@server/services/portals/request";
 import { getPortalSession } from "@server/services/portals/session";
@@ -26,5 +26,6 @@ export async function saveMonthlyEarningTargetAction(_state: MonthlyTargetAction
     return { error: "We could not save this yet. Please try again." };
   }
   if (onboarding) redirect(`${paths.signup}/target-complete`);
+  if (form.has("targetMonth")) revalidatePath(paths.gateway);
   return { message: "Your monthly earning target has been updated." };
 }

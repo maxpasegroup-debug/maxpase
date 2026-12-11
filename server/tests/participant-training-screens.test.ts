@@ -1,0 +1,56 @@
+import { createElement } from "react";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { AccessError } from "@server/services/authorization/engine";
+import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
+import { OverviewJourney } from "@server/views/app/nicejobs/overview-journey";
+import { TrainingLibrary } from "@server/views/app/nicejobs/overview-opportunity-training";
+import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
+
+vi.mock("server-only", () => ({}));
+const ownTask = vi.hoisted(() => vi.fn());
+vi.mock(import("@server/services/nicejobs/employee"), async original => {
+  const employee = await original();
+  return { ...employee, employeeService: { ...employee.employeeService, ownTask } };
+});
+
+const base = "/sites/jobs/gateway";
+async function mission() {
+  const props = { base, userId: "worker", worker: true, realm: "jobs", view: "mission-details",
+    context: { navigation: { status: "AVAILABLE" } }, query: { task: "job-1", level: "level-2", assignmentId: "assignment", jobsAfter: "page2" },
+  } as unknown as OverviewPageProps;
+  const stream = await renderToReadableStream(createElement(OverviewJourney, props));
+  await stream.allReady;
+  return new Response(stream).text();
+}
+
+it("shows the assigned job title and preserves the return to the original page of training jobs", async () => {
+  ownTask.mockResolvedValueOnce({ task: { id: "job-1", title: "Review the learner brief", status: "COMPLETED", priority: "NORMAL", isLevelTraining: true },
+    evidence: [], canPerform: false, lockReason: null });
+  const html = await mission();
+  expect(html).toContain("<h1>Review the learner brief</h1>");
+  expect(html).toContain("Completed");
+  expect(html).toContain("view=level-details&amp;level=level-2&amp;assignmentId=assignment&amp;jobsAfter=page2#level-small-jobs");
+  expect(html).not.toContain("Start task");
+});
+
+it("retries a failed mission read with its original context and offers a way back when access is denied", async () => {
+  ownTask.mockRejectedValueOnce(new NiceJobsUnavailable());
+  const failed = await mission();
+  expect(failed).toContain("Retry mission");
+  expect(failed).toContain("view=mission-details&amp;task=job-1&amp;level=level-2&amp;assignmentId=assignment&amp;jobsAfter=page2");
+  ownTask.mockRejectedValueOnce(new AccessError());
+  const denied = await mission();
+  expect(denied).toContain("Choose another mission");
+  expect(denied).not.toContain("Retry mission");
+});
+
+it("places a participant’s recommended lesson before the guides and links to the supplied activity", () => {
+  const href = base + "?view=mission-details&reference=training&activity=lesson";
+  const html = renderToStaticMarkup(createElement(TrainingLibrary, { base, nextActivity: { label: "Recommended next lesson", title: "Orientation", context: "Programme", action: "Resume lesson", href } }));
+  expect(html).toContain(href.replaceAll("&", "&amp;"));
+  expect(html.indexOf("Resume lesson")).toBeLessThan(html.indexOf("Self-guided practice"));
+  const empty = renderToStaticMarkup(createElement(TrainingLibrary, { base }));
+  expect(empty).toContain('href="#practice-guides"');
+  expect(empty).not.toContain("Resume lesson");
+});

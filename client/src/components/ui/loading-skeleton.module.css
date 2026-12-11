@@ -72,5 +72,5 @@
 .headerBell { width: 44px; height: 44px; }
 .accountName { width: 70px; height: 12px; }
 @media (prefers-reduced-motion: reduce) {
-  .headerSkeleton *::before { animation: none !important; }
+  :is(.shapes, .headerSkeleton) *, :is(.shapes, .headerSkeleton) *::before, :is(.shapes, .headerSkeleton) *::after { animation: none !important; transition: none !important; }
 }

@@ -35,6 +35,14 @@ function destination(html: string, label: string) {
   return anchor?.[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
 }
 
+it("identifies the current level and opens its assigned small training jobs", async () => {
+  const assigned: ParticipantLevel = { ...aira, status: "Active", assignment: { id: "placement", total: 3, completed: 1 } };
+  const map = await page([complete, assigned, future], assigned);
+  expect(map).toContain("<h2>AIRA</h2>");
+  expect(map).toContain("Level 2 · Active");
+  expect(destination(map, "Open training jobs")).toBe(base + "?view=level-details&level=level-2&assignmentId=placement#level-small-jobs");
+});
+
 it("takes a participant from a completed chapter to the next actionable chapter in published order", async () => {
   const levels = [complete, aira, nidus, future];
   const orientation = await page(levels, nidus, complete);

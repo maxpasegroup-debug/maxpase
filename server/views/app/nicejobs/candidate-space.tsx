@@ -14,6 +14,7 @@ import { participantLabels, participantPlanCopy } from "@client/lib/participant-
 import { ArrowRight, ArrowUpRight, BookOpenCheck, BriefcaseBusiness, CalendarDays, Clock3, Fingerprint, Flag, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { participantDashboard, type DashboardResult } from "@server/services/nicejobs/participant-dashboard";
 import { applicationStage } from "@client/lib/nicejobs-application-stage";
+import planning from "@client/app/app/nicejobs/participant-planning.module.css";
 import styles from "@client/app/app/nicejobs/candidate-space.module.css";
 
 function State({ result, empty }: { result: DashboardResult<unknown>; empty: string }) {
@@ -46,15 +47,15 @@ export async function CandidateSpace({ userId, base, name, worker = false, timez
     completed: training.data.orientation.completed + training.data.ojt.completed,
     total: training.data.orientation.required + training.data.ojt.required
   } : null;
-  const guidance = <Card as="section" shadow="none" className={styles.feature}>
-    <CardBody className={styles.featureBody}>
-      <Image alt="" src="/images/nicejobs-cinematic-hero.webp" fill sizes="(max-width: 680px) 100vw, 60vw" className={styles.featurePhoto} />
-      <div className={styles.featureCopy}>
+  const guidance = <Card as="section" shadow="none" className={planOnly ? styles.panel : styles.feature}>
+    <CardBody className={planOnly ? planning.guidance : styles.featureBody}>
+      {!planOnly && <Image alt="" src="/images/nicejobs-cinematic-hero.webp" fill sizes="(max-width: 680px) 100vw, 60vw" className={styles.featurePhoto} />}
+      <div className={planOnly ? planning.guidanceCopy : styles.featureCopy}>
         <p className={styles.eyebrow}><Sparkles size={17} aria-hidden="true" />{words.mentor}</p>
         <h2>{next.title}</h2>
         <p className={styles.detail}>{next.description}</p>
         {!next.planning && progress && progress.total > 0 && <Progress label={worker ? "Today's completed and due tasks" : "Required training completed"} size="sm" value={progress.completed} maxValue={progress.total} valueLabel={progress.completed + " / " + progress.total} showValueLabel/>}
-        <LinkButton href={next.href} radius="full" className={styles.primary} endContent={<ArrowRight size={17} />}>{next.button}</LinkButton>
+        <LinkButton href={next.href} radius="full" className={planOnly ? styles.panelAction : styles.primary} endContent={<ArrowRight size={17} />}>{next.button}</LinkButton>
       </div>
     </CardBody>
     {!next.planning && session && <CardBody className={styles.session}>

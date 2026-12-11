@@ -258,11 +258,11 @@
   line-height: 1.5;
 }
 
-.operations :global(.nj-workspace) table:has(th:nth-child(5)) {
+.operations :global(.nj-workspace) table:where(:has(th:nth-child(5))) {
   min-width: 42rem;
 }
 
-.operations :global(.nj-workspace) table:has(th:nth-child(7)) {
+.operations :global(.nj-workspace) table:where(:has(th:nth-child(7))) {
   min-width: 52rem;
 }
 
@@ -526,6 +526,12 @@
 /* Keep each record and its actions together on small screens. Sorting shares state
    with the desktop column headers, including after an orientation change. */
 @media (max-width: 640px) {
+  .operations :global(.table-scroll) table:has(td[data-label]) { display: block; min-width: 0; }
+  .operations :global(.table-scroll) table:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .operations :global(.table-scroll) table:has(td[data-label]) :is(tbody,tr) { display: block; width: 100%; }
+  .operations :global(.table-scroll) tr:has(td[data-label]) { padding: var(--nj-space-3); border-block-end: 1px solid var(--nj-line); }
+  .operations :global(.table-scroll) td[data-label] { display: block; padding: var(--nj-space-1) 0; border: 0; }
+  .operations :global(.table-scroll) td[data-label]::before { content: attr(data-label); display: block; color: var(--nj-muted); font-weight: 600; }
   .results .desktopSort { display: none; }
   .recordsCount { align-items: center; }
   .mobileSort { display: flex; flex: 0 1 10.5rem; gap: 4px; align-items: center; min-width: 0; }

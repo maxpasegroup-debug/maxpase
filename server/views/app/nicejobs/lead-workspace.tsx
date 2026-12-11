@@ -96,7 +96,7 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
     </section>;
   } catch (e) {
     if (!(e instanceof AccessError || e instanceof NiceJobsError || e instanceof ZodError || e instanceof RangeError)) throw e;
-    if (view === "my-leads" && (e instanceof RangeError || (e instanceof ZodError && e.issues.some(issue => issue.message === "Invalid date range")))) {
+    if (view === "my-leads" && ((e instanceof ZodError && e.issues.some(issue => issue.message === "Invalid date range")) || e instanceof RangeError)) {
       return <section className={[s.page,layout.surface,styles.page].join(" ")}><header className={s.heading}><h1>My leads</h1></header>
         <ParticipantNav base={base} view={view} workspaceId={value("workspaceId")}/>
         <AssignedFilters {...{base,query,href}} dateError="Enter valid dates with the end date on or after the start date."/></section>;

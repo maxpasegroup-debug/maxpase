@@ -1,5 +1,8 @@
+import { PlanningHeading, TargetSummary } from "./planning-summary";
+import planning from "@client/app/app/nicejobs/participant-planning.module.css";
 import { AdmissionCalculator } from "@client/app/app/nicejobs/admission-calculator";
 import { MonthlyTargetForm } from "@client/app/app/nicejobs/monthly-target-form";
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { EarningsSummary } from "./earnings-summary";
 import { targetForCycle, planCalendarMonth, followingCalendarMonth } from "@server/services/nicejobs/monthly-target-history";
@@ -12,12 +15,11 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { TextField } from "@client/components/ui/form-fields";
-import type { CSSProperties } from "react";
-import { ArrowRight, Banknote, BookOpenCheck, CalendarCheck2, CheckCheck, ChevronRight, CircleCheck, FileCheck2, Flag, Phone, Plus, Target, Trophy, Users } from "lucide-react";
+import { ArrowRight, BookOpenCheck, CalendarCheck2, CheckCheck, ChevronRight, CircleCheck, FileCheck2, Flag, Phone, Plus, Target, Users } from "lucide-react";
 import { Feedback } from "@client/components/ui/feedback";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Anchor, Link } from "@client/components/ui/navigation";
-import { Button, Card, Chip, Progress } from "@client/components/ui/primitives";
+import { Button, Card, Chip } from "@client/components/ui/primitives";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
 import { OverviewMonthPicker } from "@client/app/app/nicejobs/overview-progress-month";
 import ui from "@client/app/app/nicejobs/overview.module.css";
@@ -69,7 +71,7 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
     : !tracker ? worker ? "Your assignment needs lead access to open this tracker." : "Your assigned leads will appear here when your work assignment is active."
     : filtered ? "Try a different learner name or workflow stage." : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
   return <div className={ui.page}>
-    <header><h1 className={ui.heading}>Admission Tracker</h1></header>
+    <PlanningHeading title="Admission Tracker" context="Find your enquiries, follow their progress and review admissions."/>
     {tracker && <nav className={ui.actions} aria-label="Admission actions">
       {tracker.intake.length > 0 && <Link href="#add-enquiry">Add enquiry</Link>}
       <Link href="#admission-reviews">Admission reviews</Link>
@@ -92,7 +94,7 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
           <LinkButton isIconOnly variant="light" className={styles.contact} href={href} aria-label={`Contact details for ${lead.name}`}><Phone size={17} /></LinkButton>
         </li>;
       })}</ul> : <div className={styles.empty}><span className={styles.emptyIcon}><Users size={29} /></span>
-        <h2>{emptyTitle}</h2><p>{emptyNote}</p>{unavailable && <Link href={pageLink(base, "admission-tracker", { ...filters, filter: tab })}>Try again</Link>}</div>}
+        <h2>{emptyTitle}</h2><p>{emptyNote}</p>{unavailable && <Anchor href={pageLink(base,"admission-tracker",listParams)}>Try again</Anchor>}</div>}
       {tracker?.next && <Link href={pageLink(base, "admission-tracker", { ...filters, filter: tab, cursor: tracker.next })}>More leads <ChevronRight size={15}/></Link>}
       <div className={styles.trackerActions}>
         {tracker?.intake.length ? <section id="add-enquiry"><h2>Add enquiry</h2><LeadCommand realm={realm} command={{operation:"CREATE_OWN",assignmentId:tracker.assignmentId,idempotencyKey:randomUUID()}} label="Save new enquiry" fields={[
@@ -144,19 +146,12 @@ async function IncentiveTerms({ base, userId, worker, month }: OverviewPageProps
   </Card>;
 }
 
-function MoneyRing({ percent }: { percent: number | null }) {
-  return <div className={styles.ring} style={{ "--fill": (percent ?? 0) + "%" } as CSSProperties}
-    aria-label={percent === null ? "Goal progress unavailable" : `${percent}% of monthly goal`}>
-    <span>{percent === null ? "—" : percent + "%"}</span>
-  </div>;
-}
-
-export function MonthlyStats({ value, admissions, remaining }: { value: bigint | null; admissions: number | null; remaining: bigint | null }) {
-  return <dl className={styles.metrics}>{[
-    { label: "Verified Admissions", value: admissions ?? "—" },
-    { label: "Current Earnings", value: value === null ? "—" : formatOverviewMoney(value) },
-    { label: "To Reach", value: remaining === null ? "—" : formatOverviewMoney(remaining) }
-  ].map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>;
+function recordedEarningsFacts(earnings: bigint | null, admissions: number | null, remaining: bigint | null) {
+  return [
+    ...(earnings === null ? [] : [{ label: "Posted earnings", value: formatOverviewMoney(earnings) }]),
+    ...(admissions === null ? [] : [{ label: "Verified admissions", value: admissions }]),
+    ...(remaining === null ? [] : [{ label: "Remaining to target", value: formatOverviewMoney(remaining) }])
+  ];
 }
 
 export async function OverviewProgress(props: OverviewPageProps) {
@@ -166,6 +161,7 @@ export async function OverviewProgress(props: OverviewPageProps) {
   const requested = typeof query.month === "string" ? query.month : "";
   const month = /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/.test(requested) && requested <= current ? requested : current;
   const review = view === "monthly-review";
+  const nextMonth = followingCalendarMonth(current);
   const earnings = context.navigation.data?.canReadOwnWallet ? await dashboardRead(() => readMonthlyEarnings(userId, month)) : null;
   const activity = review && worker ? await dashboardRead(() => readMonthlyActivity(userId, month)) : null;
   const storedTarget=month===current ? context.account.target : targetForCycle(context.account.targetCycles??[],month);
@@ -178,33 +174,34 @@ export async function OverviewProgress(props: OverviewPageProps) {
   const goal = target !== null ? formatOverviewMoney(target) : month===current ? "Set a goal" : "No recorded target";
   const plan = context.account.journey.plan;
   const activityData = activity?.data;
-  return <div className={ui.page}>
-    <header className={styles.pageHeader}><h1 className={ui.heading}>{review ? "Monthly Review" : "My Earnings"}</h1><OverviewMonthPicker base={base} view={view} current={current} selected={month} label={monthLabel(month)}/></header>
-    {earnings?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE" ? <Feedback tone="warning">Financial records could not be loaded. Try again shortly.</Feedback> : null}
+  const picker = <OverviewMonthPicker base={base} view={view} current={current} selected={month} label={monthLabel(month)}/>;
+  const retry = <Anchor href={pageLink(base, view, { month })}>Retry monthly review</Anchor>;
+  return <div className={planning.page}>
+    {review ? <PlanningHeading title="Monthly Review" context={monthLabel(month) + " · Reporting calendar · " + context.account.planTimezone} controls={picker}/>
+      : <PlanningHeading title="My Earnings" context={monthLabel(month) + " · Posted earnings and incentives · " + context.account.planTimezone} controls={picker}/>}
+    {(earnings?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE") &&
+      <Feedback tone="warning">Financial records could not be loaded. {review ? retry : "Try again shortly."}</Feedback>}
     {review ? <>
-      <Card as="section" shadow="none" className={ui.card} aria-label="Monthly performance">
-        <p>Wallet reporting calendar · {context.account.planTimezone}</p><div className={styles.performance}><span className={styles.trophy}><Trophy size={32}/></span>
-          <div><h2>{monthLabel(month)} Performance</h2><strong className={ui.metric}>{value === null ? "Awaiting earnings" : formatOverviewMoney(value)}</strong>
-            <p>{admissions === null ? "Verified admissions will appear here." : `${admissions} verified admission${admissions === 1 ? "" : "s"}`}</p></div>
-        </div>
-        <div className={styles.goalLine}><span>{percent === null ? label : `${percent}% of your monthly goal`}</span>
-          <Link href={pageLink(base, "worker-profile") + "#nicejobs-monthly-target"}>{goal}</Link></div>
-        <Progress value={percent ?? 0} aria-label="Monthly goal progress" size="sm" classNames={{ indicator: styles.indicator, track: styles.track }}/>
-      </Card>
-      <div className={ui.grid}>
+      <TargetSummary title={monthLabel(month) + " results"} percent={percent}
+        facts={[{label:"Monthly target", value: target !== null ? goal : "No recorded target"}, ...recordedEarningsFacts(value, admissions, remaining)]}
+        note={earnings?.status === "AVAILABLE" && value === null ? "There was no INR wallet for this reporting month." : value === null ? "Posted earnings are unavailable for this month." : "Earnings include posted INR credits and corrections for the selected month."}>
+        <div className={planning.actions}><Link href={pageLink(base, "earnings-overview", {month})}>View earnings</Link>
+          <Link href={pageLink(base, "worker-profile") + "#nicejobs-monthly-target"}>Manage current target</Link></div>
+      </TargetSummary>
+      <div className={planning.columns}>
         <Card as="section" shadow="none" className={ui.card}><h2>Highlights</h2>
           <ul className={styles.highlights}>
-            <li><BookOpenCheck size={18}/><div><strong>Training</strong><p>{activityData?.trainingTotal ? `${activityData.trainingDone} of ${activityData.trainingTotal} activities assigned this month completed` : "No monthly training results available"}</p></div></li>
-            <li><CheckCheck size={18}/><div><strong>Tasks</strong><p>{activityData?.tasksTotal ? `${activityData.tasksDone} of ${activityData.tasksTotal} tasks due this month completed` : "No monthly task results available"}</p></div></li>
+            <li><BookOpenCheck size={18}/><div><strong>Training</strong><p>{activityData?.trainingTotal != null ? `${activityData.trainingDone} of ${activityData.trainingTotal} activities assigned this month completed` : "No monthly training results available"}</p></div></li>
+            <li><CheckCheck size={18}/><div><strong>Tasks</strong><p>{activityData?.tasksTotal != null ? `${activityData.tasksDone} of ${activityData.tasksTotal} tasks due this month completed` : "No monthly task results available"}</p></div></li>
             <li><CircleCheck size={18}/><div><strong>Admissions</strong><p>{admissions === null ? "Awaiting verified admissions" : admissions + " verified"}</p></div></li>
           </ul>{activityData?.feedback && <p className={ui.muted}>{activityData.feedback}</p>}
-          {activity?.status === "UNAVAILABLE" && <Feedback tone="warning">Your activity records could not be loaded.</Feedback>}
+          {activity?.status === "UNAVAILABLE" && <Feedback tone="warning">Your activity records could not be loaded. {retry}</Feedback>}
         </Card>
-        <Card as="section" shadow="none" className={ui.card}><h2>Next Month Plan</h2>
-          <ul className={styles.highlights}><li><Target size={18}/><div><strong>Your target</strong><p>{target === null ? "Set your monthly earning target in your profile." : goal}</p></div></li>
+        <Card as="section" shadow="none" className={ui.card}><h2>Plan ahead</h2>
+          <ul className={styles.highlights}><li><Target size={18}/><div><strong>{monthLabel(month)} target</strong><p>{target === null ? "No target recorded for this month." : goal}</p></div></li>
             <li><Flag size={18}/><div><strong>Your next step</strong><p>{activityData?.nextMonth ?? (plan ? `Continue ${plan.title}.` : "Choose an opportunity and set your next goal.")}</p></div></li></ul>
-          <LinkButton className={ui.button} href={pageLink(base,"vision",{planMonth:followingCalendarMonth(planCalendarMonth(new Date(),context.account.planTimezone??context.account.timezone))})}
-            endContent={<ArrowRight size={16}/>}>Plan next month</LinkButton>
+          <LinkButton className={ui.button} href={pageLink(base,"vision",{planMonth:nextMonth})}
+            endContent={<ArrowRight size={16}/>}>Plan for {monthLabel(nextMonth)}</LinkButton>
         </Card>
       </div>
     </> : <>
@@ -222,13 +219,9 @@ export async function OverviewProgress(props: OverviewPageProps) {
 export function EarningsCard({ base, label, goal, percent, value, admissions, remaining, source, targetHref }: {
   base: string; label: string; goal: string; percent: number | null; value: bigint | null; admissions: number | null; remaining: bigint | null; source: string; targetHref?: string
 }) {
-  return <Card as="section" shadow="none" className={ui.card}><div className={styles.walletTop}><div>
-        <span className={styles.metricLabel}><Target size={15} />{label}</span>
-        <Link className={styles.goalAmount} href={targetHref ?? pageLink(base, "worker-profile") + "#nicejobs-monthly-target"}>{goal}</Link>
-      </div><MoneyRing percent={percent}/></div>
-        <MonthlyStats value={value} admissions={admissions} remaining={remaining}/>
-        <p className={styles.source}><Banknote size={16}/>{source}</p>
-      </Card>;
+  return <TargetSummary title="Earnings summary" facts={[{label, value:goal},...recordedEarningsFacts(value,admissions,remaining)]} percent={percent} note={source}>
+    <div className={planning.actions}><Link href={targetHref ?? pageLink(base,"worker-profile")+"#nicejobs-monthly-target"}>Manage current target</Link></div>
+  </TargetSummary>;
 }
 
 export async function ParticipantEarningPlan(props: OverviewPageProps) {
@@ -242,18 +235,35 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
   const value=facts?.data?.earnedMinor??null, count=facts?.data?.admissions??null;
   const remaining=value!==null && target!==null ? BigInt(target)*100n-value : null;
   const safeRemaining=remaining!==null && remaining<0n?0n:remaining;
-  return <section className={ui.card} id="monthly-plan"><h2>{monthLabel(month)} earning plan</h2><p>Planning calendar · {timezone}</p>
-    <EarningsCard base={base} targetHref={pageLink(base, "vision", { planMonth: month, editTarget: "1" }) + "#plan-target"} label="Planning target" goal={target===null?"Set a target":formatOverviewMoney(BigInt(target)*100n)} percent={target && value!==null?Math.max(0,Math.min(100,Number(value*100n/(BigInt(target)*100n)))):null}
-      value={value} admissions={count} remaining={safeRemaining} source={month===next?"Scheduled next-month plan. Earnings are recorded on the actual accounting calendar.":"Verified posted INR credits and corrections."}/>
-    <Disclosure id="plan-target" key={month + String(query.editTarget === "1")} defaultOpen={query.editTarget === "1"} title="Edit monthly target"><MonthlyTargetForm initial={target} key={month+"-"+target} targetMonth={month} mode="PROFILE"/></Disclosure>
-    <h3>Estimated admissions needed</h3>{rates?.data?.length && target ? rates.data.map(p=>{
-      const estimate=admissionEstimate(target,p);
-      return <p key={p.id}>{p.name} · {estimate ? estimate.admissions+" total verified admissions for the target under this policy" : "An estimate is unavailable under the published terms"}.</p>;
-    }): <p>A published admission policy is required for an estimate.</p>}
-    <h3>Suggested activity plan</h3>{context.account.journey.personalPlan && !context.account.journey.plan ?
-      <><p>{context.account.journey.personalPlan.minutes} minutes per day · {context.account.journey.personalPlan.reason}</p>
-        <ol className="grid list-decimal gap-2 pl-5">{personalPlanSteps.map(step=><li key={step}>{step}</li>)}</ol></> :
-      <p>{context.account.journey.plan?.daily?.[0]?.title ?? (props.worker ? "Review your assigned training and follow up on learners who agreed to be contacted." : personalPlanSteps[0])}</p>}
-    <div className={ui.actions}><Link href={pageLink(base,"earnings-overview",{month:current})+"#incentive-policy"}>View policy and calculations</Link>
-      <Link href={pageLink(base,"monthly-review",{month:current})}>View monthly review</Link></div></section>;
+  const percent = target && value !== null ? Math.max(0, Math.min(100, Number(value * 100n / (BigInt(target) * 100n)))) : null;
+  const retry = <Anchor href={pageLink(base, "vision", { planMonth: month, ...(query.editTarget === "1" ? { editTarget: "1" } : {}) })}>Retry plan</Anchor>;
+  const periods = <nav aria-label="Planning month" className={planning.periods}>
+    {[current,next].map(period => <Link key={period} aria-current={month === period ? "page" : undefined}
+      href={pageLink(base, "vision", { planMonth: period })}>{monthLabel(period)}</Link>)}</nav>;
+  return <>
+    <PlanningHeading title="My Earning Plan" context={monthLabel(month) + " · Planning calendar · " + timezone} controls={periods}/>
+    {(facts?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE") && <Feedback tone="warning">Earnings could not be loaded. {retry}</Feedback>}
+    <TargetSummary title={month === next ? "Next month’s target" : "This month’s target"} percent={percent}
+      facts={[{label:"Planning target", value: target === null ? "Not set" : formatOverviewMoney(BigInt(target)*100n)},
+        ...recordedEarningsFacts(value, count, safeRemaining)]}
+      note={month === next ? "This target is for the next calendar month. Posted earnings will appear when that month begins." : facts?.status === "AVAILABLE" && value === null ? "Earnings will appear when an INR wallet is opened for this month." : value === null ? "Progress will appear when posted earnings are available." : "Progress uses verified, posted INR credits and corrections."}>
+      <NativeDisclosure id="plan-target" key={month + String(query.editTarget === "1")} defaultOpen={query.editTarget === "1"} title={target === null ? "Set monthly target" : "Edit monthly target"}>
+        <MonthlyTargetForm initial={target} key={month} targetMonth={month} mode="PROFILE"/></NativeDisclosure>
+    </TargetSummary>
+    <div className={planning.columns}>
+      <section className={ui.card}><h2>Estimated admissions needed</h2>
+        {rates?.status === "UNAVAILABLE" ? <Feedback tone="warning">Incentive policies could not be loaded. {retry}</Feedback> :
+          rates?.data?.length && target ? rates.data.map(p=>{
+            const estimate=admissionEstimate(target,p);
+            return <p key={p.id}><strong>{p.name}</strong> · {estimate ? estimate.admissions+" total verified admissions for this target" : "Estimate unavailable under these terms"}.</p>;
+          }) : <p>{target === null ? "Set a target to estimate the admissions you need." : "An estimate requires a published admission policy."}</p>}
+        <Link href={pageLink(base,"earnings-overview",{month:current})+"#incentive-policy"}>View policy and calculations</Link>
+      </section>
+      <section className={ui.card}><h2>Suggested activity plan</h2>{context.account.journey.personalPlan && !context.account.journey.plan ?
+        <><p>{context.account.journey.personalPlan.minutes} minutes per day · {context.account.journey.personalPlan.reason}</p>
+          <ol className={planning.steps}>{personalPlanSteps.map(step=><li key={step}>{step}</li>)}</ol></> :
+        <p>{context.account.journey.plan?.daily?.[0]?.title ?? (props.worker ? "Review your assigned training and follow up on learners who agreed to be contacted." : personalPlanSteps[0])}</p>}
+        <Link href={pageLink(base,"monthly-review",{month:current})}>Review {monthLabel(current)}</Link>
+      </section>
+    </div></>;
 }

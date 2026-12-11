@@ -15,7 +15,7 @@
 .header, .footer, .footer nav, .brand, .home { display: flex; align-items: center; }
 .header, .footer { justify-content: space-between; gap: 16px; }
 .header { padding-block: 28px; }
-.brand { gap: 9px; color: var(--ink); font-size: 18px; font-weight: 800; letter-spacing: -.04em; }
+.brand { min-height: var(--nj-target); gap: 9px; color: var(--ink); font-size: 18px; font-weight: 800; letter-spacing: -.04em; }
 .brandMark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--nj-control-radius); background: var(--nj-navy); color: var(--nj-lime); font-style: italic; font-size: 22px; font-weight: 800; }
 .home { min-height: var(--nj-target); gap: 4px; color: var(--muted); font-size: 14px; }
 .page a { text-decoration: none; }
@@ -93,7 +93,7 @@
   background: var(--nj-surface);
   color: var(--nj-ink);
   font-family: var(--nj-font);
-  box-shadow: 0 8px 24px #21172c26;
+  box-shadow: var(--nj-shadow);
 }
 .countryOption { height: 44px; padding-inline: 10px; gap: 10px; border-radius: 8px; }
 .countryOption:is([data-hover="true"], [data-focus="true"]) { background: var(--nj-canvas); }
@@ -189,11 +189,11 @@
 }
 
 .page[data-admin-login] { background: var(--nj-surface); }
-.page[data-admin-login] .brandMark { background: var(--nj-button); color: var(--nj-button-ink); }
+.page[data-admin-login] .brandMark { background: var(--nj-button); color: var(--nj-button-ink, var(--nj-white)); }
 .page[data-admin-login] .formContent { border: 0; border-radius: 0; box-shadow: none; }
 .page[data-admin-login] .formContent h1 { font-size: clamp(2.1rem, 3.2vw, 3rem); }
 .page[data-admin-login] .footer { border-color: var(--nj-line); }
-.page[data-admin-login] button[type="submit"] { color: var(--nj-button-ink); background: var(--nj-button); }
+.page[data-admin-login] button[type="submit"] { color: var(--nj-button-ink, var(--nj-white)); background: var(--nj-button); }
 .page[data-admin-login] button[type="submit"]:enabled:hover { background: var(--nj-button-hover); }
 @media (max-width: 760px) {
   .page[data-admin-login] .formContent { padding-inline: 0; }

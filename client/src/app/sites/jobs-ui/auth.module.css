@@ -16,7 +16,7 @@
 .header nav { gap: 3px; }
 .header nav a, .footer a { display: inline-flex; align-items: center; min-height: var(--nj-target); padding: 7px 10px; border-radius: var(--nj-control-radius); color: var(--nj-primary); font-size: 13px; font-weight: 650; }
 .header nav a[aria-current] { background: var(--nj-tint); }
-.brand { gap: 9px; color: var(--nj-ink); font-size: 18px; font-weight: 750; letter-spacing: -.05em; }
+.brand { min-height: var(--nj-target); gap: 9px; color: var(--nj-ink); font-size: 18px; font-weight: 750; letter-spacing: -.05em; }
 .brandMark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 11px 11px 11px 3px; color: var(--nj-lime); background: var(--nj-navy); font-size: 23px; font-style: italic; }
 .brand small { display: block; margin-top: 2px; color: var(--nj-muted); font-size: 10px; font-weight: 550; letter-spacing: 0; }
 .formWrap { flex: 1; display: grid; align-items: center; justify-items: center; padding: 26px 0 40px; }

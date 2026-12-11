@@ -3,15 +3,19 @@ import { ArrowRight, BookOpen, ChevronRight, Flag, GraduationCap, Headphones, Lo
 import { opportunities, participant, practiceScenarios, resources, trainingModules } from "@demo/catalog";
 import { derive, type DemoState } from "@demo/engine";
 import { JourneyMapView } from "@client/app/app/nicejobs/journey-map-view";
+import { LevelSummary } from "./level-summary";
+import u from "@client/app/app/nicejobs/training-detail.module.css";
+import { JourneyHeading } from "./journey-heading";
 import { MissionList, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Feedback } from "@client/components/ui/feedback";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
 import { Progress } from "@client/components/ui/primitives";
-import { AssignmentTerms, Back, dest, levelUrl, missionUrl, MissionDetail, money, PracticeSession, Status, type JourneyData, type Level, type Mission } from "./demo-mission-detail";
+import { Back, dest, levelUrl, missionUrl, MissionDetail, money, PracticeSession, Status, type JourneyData, type Level, type Mission } from "./demo-mission-detail";
 import { TrainingLibrary } from "./overview-opportunity-training";
-import { AssignmentCard, OpportunityCard } from "./overview-opportunity";
+import { browseContext } from "./opportunity-browse";
+import { AgreementHeader, OpportunityBack, OpportunityCard } from "./overview-opportunity";
 import s from "@client/app/app/nicejobs/overview-journey.module.css";
 import d from "@client/app/app/nicejobs/demo-level.module.css";
 
@@ -31,12 +35,12 @@ function MilestoneNext({ data }: { data: JourneyData }) {
   return nidus?.status === "Available" ? <>Complete Nidus readiness and accept the assignment to work with both opportunities.</>
     : <>AIRA and Nidus remain available across monthly earning cycles.</>;
 }
-function SidePanel({ base, data, level }: JourneyProps & { level: Level }) {
+function SidePanel({ base, data, level, showProgress = true }: JourneyProps & { level: Level; showProgress?: boolean }) {
   const active = data.monthly;
   return <aside className={s.stack}>
-    <section className={s.panel}><h2 className={s.withIcon}><Flag size={18}/> Level progress</h2>
+    {showProgress && <section className={s.panel}><h2 className={s.withIcon}><Flag size={18}/> Level progress</h2>
       <Progress size="sm" showValueLabel value={level.progress} aria-label="Required mission progress"/>
-      <small className={s.note}>Counts required missions in this level.</small></section>
+      <small className={s.note}>Counts required missions in this level.</small></section>}
     <section className={s.panel}><h2 className={s.withIcon}><Target size={18}/> Monthly plan</h2>
       <dl className={d.metrics}><div><dt>Monthly target</dt><dd>{money.format(active.target)}</dd></div>
         <div><dt>Verified earnings</dt><dd>{money.format(active.earned)}</dd></div><div><dt>Verified admissions</dt><dd>{active.verifiedAdmissions}</dd></div></dl>
@@ -52,10 +56,9 @@ function Journey({ base, data }: JourneyProps) {
   const flagStates = { Completed: "completed", Active: "active", Available: "available", Locked: "locked", "Coming Soon": "locked" } as const;
   const rows = data.levels.map(level => ({ name: level.title, role: level.role || "Future chapter", state: level.status, progress: level.progress, visualState: flagStates[level.status],
     link: levelUrl(base, level.id), openOnSelect: true, action: level.status === "Coming Soon" ? "Preview chapter" : "Open level" }));
-  return <div className={s.page}><header className={s.heading}><h1>My Opportunity Journey</h1>
-    <p>Select a flag to open its missions and explore the next opportunity.</p></header>
-    <nav className={s.tabs} aria-label="Journey actions">{next && <LinkButton color="primary" href={missionUrl(base,next.id,task?.id)}>Continue journey</LinkButton>}
-    <Link href={dest(base,"missions")}>My missions</Link><Link href={dest(base,"home")}>Back to Today</Link></nav>
+  return <div className={s.page}><JourneyHeading base={base} levelNumber={current + 1} name={rows[current].name} status={rows[current].state}
+    actionHref={next ? missionUrl(base,next.id,task?.id) : levelUrl(base,data.levels[current].id)}
+    actionLabel={next ? "Continue journey" : "Review level"}/>
     <div className={s.split}><JourneyMapView current={current} milestones={rows}/><SidePanel base={base} data={data} level={data.levels[current]}/></div></div>;
 }
 function MissionRow({ base, mission }: { base: string; mission: Mission }) {
@@ -91,10 +94,13 @@ function LevelDetail({ base, data, level, filter }: JourneyProps & { level: Leve
   const selected = tabs.find(t => t.key === filter) ?? tabs[0];
   const admissionTasks = missions.flatMap(m => m.tasks.filter(t => t.type === "verify-admission").map(task => ({ mission: m, task })));
   const ids = new Set(missions.flatMap(m => m.resourceIds));
-  return <div className={s.page}>
-    <header className={s.heading}><Back href={dest(base, "journey-map")}>My Journey</Back>
-      <div className={d.meta}><span className={d.caption}>Level {level.number}</span><Status value={level.status}/></div>
-      <h1>{level.title}</h1>{level.role && <p>{level.role}</p>}</header>
+  const nextMission = missions.find(mission => mission.status === "In Progress") ?? missions.find(mission => mission.status === "Available");
+  return <div className={s.page + " " + u.page}>
+    <Back href={dest(base, "journey-map")}>My Journey</Back>
+    <LevelSummary number={level.number} title={level.title} status={level.status} description={level.role}
+      progress={level.status === "Coming Soon" ? undefined : level.progress}>
+      {nextMission && <LinkButton className={s.primary} href={missionUrl(base, nextMission.id)}>{nextMission.status === "In Progress" ? "Continue" : "Open"} {nextMission.title}</LinkButton>}
+    </LevelSummary>
     {level.status === "Coming Soon" ? <section className={d.mystery}>
       <span className={d.mysteryIcon}><LockKeyhole size={24}/></span><h2>Opportunity under wraps</h2><p>{level.teaser}</p>
     </section> : <div className={s.split}><div className={s.stack}>
@@ -114,7 +120,7 @@ function LevelDetail({ base, data, level, filter }: JourneyProps & { level: Leve
           <Link href={missionUrl(base, mission.id, task.id)}><span><strong>{mission.title}</strong></span><Status value={task.status}/><ChevronRight size={15}/></Link></li>)}</ul></section>}
       <section className={s.panel}><h2>Training resources</h2>{resources.filter(r => ids.has(r.id)).map(r =>
         <Link key={r.id} className={s.resource} href={dest(base, "training-resources", { topic: r.topic, resource: r.id })}><BookOpen size={16}/>{r.title}<ArrowRight size={14}/></Link>)}</section>
-    </div><SidePanel base={base} data={data} level={level}/></div>}
+    </div><SidePanel base={base} data={data} level={level} showProgress={false}/></div>}
   </div>;
 }
 function Training({ base, topic, resource, data }: JourneyProps & { topic?: string; resource?: string }) {
@@ -122,8 +128,8 @@ function Training({ base, topic, resource, data }: JourneyProps & { topic?: stri
   const selected = resources.find(row => row.id === resource);
   const trainingMissions = data.missions.filter(m=>trainingModules.some(t=>t.missionId===m.id));
   const recommended = trainingMissions.find(m=>m.status==="In Progress") ?? trainingMissions.find(m=>m.status==="Available");
-  if (selected && !accessibleResources.has(selected.id)) return <Feedback>This resource opens with its assigned mission. <Link href={dest(base,"journey-map")}>View level requirements</Link></Feedback>;
-  if (selected) return <div className={s.page}><header className={s.heading}><Back href={dest(base, "training-resources", { topic: selected.topic })}>Training &amp; Resources</Back>
+  if (selected && !accessibleResources.has(selected.id)) return <section className={s.page + " " + u.page}><h1>Training resource unavailable</h1><Feedback>This resource opens with its assigned mission. <Link href={dest(base,"journey-map")}>View level requirements</Link></Feedback></section>;
+  if (selected) return <div className={s.page + " " + u.page}><header className={s.heading}><Back href={dest(base, "training-resources", { topic: selected.topic })}>Training &amp; Resources</Back>
     <h1>{selected.title}</h1></header><section className={s.panel}>{selected.body.map(p => <p key={p}>{p}</p>)}</section>
     <section className={s.panel}><h2>Related missions</h2><ol className={d.rows}>{data.missions.filter(m => m.resourceIds.includes(selected.id)).map(m =>
       <MissionRow key={m.id} base={base} mission={m}/>)}</ol></section></div>;
@@ -139,12 +145,13 @@ function Training({ base, topic, resource, data }: JourneyProps & { topic?: stri
     return { ...item, lessons: lessons.map(r => [r.title, r.body.join(" ")]), minutes: minutes || lessons.length * 3 };
   });
   return <TrainingLibrary base={base} topicKey={topic} library={library}
+    nextActivity={recommended ? { label: "Recommended next lesson", title: recommended.title, context: data.levels.find(level => level.id === recommended.levelId)?.title ?? recommended.category,
+      action: recommended.status === "In Progress" ? "Resume lesson" : "Start lesson", href: missionUrl(base, recommended.id) } : undefined}
     recommendation={<section className={s.panel}><h2>Practical training</h2><ol className={d.rows}>
       {data.levels.filter(level => level.opportunityId).map(level => <li key={level.id}>
         <Link href={levelUrl(base, level.id) + "#level-small-jobs"}><span><strong>{level.title}</strong><small>{level.role}</small></span>
           <Status value={level.status}/><ChevronRight size={16}/></Link></li>)}
     </ol></section>}>
-    {recommended && <section className={s.panel}><h2>Recommended next lesson</h2><MissionRowList base={base} rows={[recommended]}/></section>}
     <section className={s.panel}><h2>Learning history</h2>{trainingMissions.some(m=>m.completedAt) ? <MissionRowList base={base} rows={trainingMissions.filter(m=>m.completedAt).sort((a,b)=>(b.completedAt ?? "").localeCompare(a.completedAt ?? ""))}/>
       : <p>Completed lessons and assessments will appear here.</p>}</section>
     <section className={s.panel}><h2>My training modules</h2><ol className={d.rows}>{trainingModules.map(module => {
@@ -166,28 +173,34 @@ function Practice({ base, scenario, data, revision }: JourneyProps & { scenario?
       <Link className={s.textLink} href={missionUrl(base, picked.mission.id)}>Review mission <ArrowRight size={15}/></Link></>}
   </div>;
 }
-function Opportunity({ base, data, levelId, agreement, assignments }: JourneyProps & { levelId?: string; agreement: boolean; assignments: DemoPageProps["state"]["assignments"] }) {
+function Opportunity({ base, data, levelId, agreement, assignments, context }: JourneyProps & { context: Record<string, string>; levelId?: string; agreement: boolean; assignments: DemoPageProps["state"]["assignments"] }) {
   const opportunity = opportunities.find(o => o.levelId === levelId) ?? opportunities.find(o => data.levels.find(l => l.id === o.levelId)?.number === data.currentLevel) ?? opportunities[0];
   const level = data.levels.find(l => l.id === opportunity.levelId)!;
   const mission = data.missions.find(m => m.levelId === level.id && m.tasks.some(t => t.type === "accept-agreement"))!;
   const task = mission.tasks.find(t => t.type === "accept-agreement")!;
   const view = agreement ? "opportunity-agreement" : "opportunity-details";
   const accepted = assignments.find(row=>row.opportunityId===opportunity.id);
-  return <div className={s.page}><header className={s.heading}><h1>{agreement ? "Opportunity Agreement" : "Opportunity Details"}</h1></header>
+  return <div className={s.page + " " + u.page}>
+    {agreement ? <OpportunityBack href={dest(base, "opportunity-details", {level:level.id, ...context})}>Back to opportunity</OpportunityBack>
+      : <OpportunityBack href={dest(base, "opportunities", context)}>Back to opportunities</OpportunityBack>}
     <nav className={s.tabs} aria-label="Choose opportunity">{opportunities.map(o => <LinkButton key={o.id}
-      href={dest(base, view, { level: o.levelId })} aria-current={o.id === opportunity.id ? "page" : undefined} size="sm">{o.title}</LinkButton>)}</nav>
-    {agreement ? <AssignmentCard><h2>{opportunity.role} Assignment</h2><p>{opportunity.title}</p>
-      <Status value={task.status}/>{accepted ? <section><p>Accepted {accepted.acceptedAt.slice(0,10)} · {accepted.acceptedBy ?? "Demo participant"} · {accepted.version ?? "Original demo terms"}</p>{accepted.terms ? <ul>{accepted.terms.map(term=><li key={term}>{term}</li>)}</ul>:<AssignmentTerms opportunityId={opportunity.id}/>}</section> : <AssignmentTerms opportunityId={opportunity.id}/>}
-      <LinkButton className={s.primary} href={missionUrl(base, mission.id, task.id)}>{task.status === "Completed" ? "Review acceptance" : "Open assignment task"}</LinkButton>
-    </AssignmentCard> : <OpportunityCard brand={opportunity.title} airaWordmark={opportunity.id === "aira"} title={opportunity.role}
-      description={level.about} badge={<div className={d.meta}><span className={d.caption}>Level {level.number} · {opportunity.code}</span><Status value={level.status}/></div>}>
-      <ul className={d.objectives}>{level.objectives.map(x => <li key={x}>{x}</li>)}</ul>
+      href={dest(base, view, { level: o.levelId, ...context })} aria-current={o.id === opportunity.id ? "page" : undefined} size="sm">{o.title}</LinkButton>)}</nav>
+    {agreement ? <><AgreementHeader title={opportunity.role} company={opportunity.title} status={accepted ? "Accepted" : task.status}>
+      {accepted && <p>Accepted <time dateTime={accepted.acceptedAt}>{accepted.acceptedAt.slice(0,10)}</time> · {accepted.acceptedBy ?? "Demo participant"} · {accepted.version ?? "Original demo terms"}</p>}
+      </AgreementHeader><section className={s.panel}><h2>Assignment terms</h2>
+        <ul className={d.instructions}>{(accepted?.terms ?? opportunity.assignmentTerms).map(term => <li key={term}>{term}</li>)}</ul>
+        <LinkButton className={s.primary} href={missionUrl(base, mission.id, task.id)}>{task.status === "Completed" ? "Review acceptance" : "Open assignment task"}</LinkButton>
+      </section></> : <><OpportunityCard brand={opportunity.title} airaWordmark={opportunity.id === "aira"} title={opportunity.role}
+      description={level.about} badge={<div className={d.meta}><span>Level {level.number} · {opportunity.code}</span><Status value={level.status}/></div>}>
       <LinkButton className={s.primary} href={levelUrl(base, level.id) + (accepted ? "#level-small-jobs" : "")}>{accepted ? "Open training jobs" : "Open level missions"}</LinkButton>
-      <Link href={dest(base, "opportunity-agreement", { level: level.id })}>View assignment terms</Link>
+    </OpportunityCard><section className={s.panel}><h2>Level objectives</h2><ul className={d.objectives}>{level.objectives.map(x => <li key={x}>{x}</li>)}</ul></section>
+    <nav className={u.actions} aria-label="Opportunity actions">
+      <Link href={dest(base, "opportunity-agreement", {level:level.id, ...context})}>View assignment terms</Link>
       <Link href={dest(base, "training-resources", { topic: opportunity.id })}>Open training</Link>
       <Link href={dest(base, "share-resources", { opportunity: opportunity.id })}>Program resources</Link>
       {accepted && <Link href={dest(base,"admission-tracker",{opportunity:opportunity.id})}>Open admission tracker</Link>}
-    </OpportunityCard>}</div>;
+    </nav></>}
+  </div>;
 }
 export function DemoJourney({ base, state, query, view, revision }: DemoPageProps) {
   const data = derive(state), levelId = singular(query.level), missionId = singular(query.mission);
@@ -196,7 +209,7 @@ export function DemoJourney({ base, state, query, view, revision }: DemoPageProp
     case "journey-map": return <Journey {...common}/>;
     case "level-details": {
       const level = data.levels.find(l => l.id === levelId);
-      return level ? <LevelDetail {...common} level={level} filter={singular(query.filter)}/> : <Feedback>Choose a level from <Link href={dest(base, "journey-map")}>My Journey</Link>.</Feedback>;
+      return level ? <LevelDetail {...common} level={level} filter={singular(query.filter)}/> : <section className={s.page + " " + u.page}><h1>Level details</h1><Feedback>Choose a level from <Link href={dest(base, "journey-map")}>My Journey</Link>.</Feedback></section>;
     }
     case "missions": {
       const rows: MissionSummary[] = data.missions.map(m => ({
@@ -211,19 +224,18 @@ export function DemoJourney({ base, state, query, view, revision }: DemoPageProp
         completedDay: null, status: data.monthly.earned >= data.monthly.target ? "Completed" : "In Progress", actionLabel: "View month",
         progress: Math.min(100,Math.floor(100*data.monthly.earned/Math.max(1,data.monthly.target))) });
       return <div className={s.page}><header className={s.heading}><h1>My Missions</h1><p>Your learning, practice and admissions work.</p></header>
-        <MissionList base={base} userId={participant.id} today={state.clock.slice(0, 10)} missions={rows} showPractice={false} truncated={false} tab={singular(query.tab) ?? "today"}/>
-        <Link className={s.textLink} href={dest(base, "journey-map")}>Explore all levels <ArrowRight size={14}/></Link></div>;
+        <MissionList base={base} userId={participant.id} today={state.clock.slice(0, 10)} missions={rows} showPractice={false} truncated={false} tab={singular(query.tab) ?? "today"}/></div>;
     }
     case "mission-details": {
       const mission = missionId ? data.missions.find(m => m.id === missionId) : data.missions.find(m => m.status === "In Progress") ?? data.missions.find(m => m.status === "Available");
-      if (!mission) return <Feedback>Open <Link href={dest(base, "missions")}>My Missions</Link> to choose a mission.</Feedback>;
+      if (!mission) return <section className={s.page + " " + u.page}><h1>Mission details</h1><Feedback>Open <Link href={dest(base, "missions")}>My Missions</Link> to choose a mission.</Feedback></section>;
       const task = singular(query.task);
       return <MissionDetail {...common} mission={mission} taskId={task} revision={revision} response={task ? state.taskProgress[task]?.answer : undefined}/>;
     }
     case "training-resources": return <Training {...common} topic={singular(query.topic)} resource={singular(query.resource)}/>;
     case "practice-room": return <Practice {...common} scenario={singular(query.scenario)} revision={revision}/>;
     case "opportunity-agreement":
-    case "opportunity-details": return <Opportunity {...common} assignments={state.assignments} levelId={levelId} agreement={view === "opportunity-agreement"}/>;
+    case "opportunity-details": return <Opportunity {...common} assignments={state.assignments} levelId={levelId} context={browseContext(query)} agreement={view === "opportunity-agreement"}/>;
     default: return null;
   }
 }

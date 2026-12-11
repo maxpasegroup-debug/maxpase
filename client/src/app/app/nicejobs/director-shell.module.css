@@ -467,3 +467,14 @@
 
 .searchCount { margin: 0; color: var(--nj-muted); font-size: .82rem; }
 .searchResults a:focus-visible { outline-offset: -2px; }
+
+/* Keep record links, compact filters and row actions usable across admin workspaces. */
+.main :global(#nicejobs-control-content) :is(a[href],button,summary,[data-slot="input-wrapper"],[data-slot="trigger"]) {
+  min-height: var(--admin-control-height);
+}
+.main :global(#nicejobs-control-content) :is(a[href],button,summary) { min-width: var(--admin-control-height); }
+.main :global(#nicejobs-control-content) :where(p,li,td,h2,h3,article,footer) > a[href]:not(:has(div)) {
+  display: inline-flex; align-items: center;
+}
+.main :global(#nicejobs-control-content) summary { align-content: center; }
+.main :global(#nicejobs-control-content) button[data-slot="clear-button"] { flex: none; }

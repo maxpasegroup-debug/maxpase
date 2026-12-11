@@ -1,3 +1,4 @@
+import panel from "@client/app/app/nicejobs/enrollments.module.css";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -21,12 +22,20 @@ import { KnowledgeList, KnowledgeRecord, KnowledgeUnavailable, knowledgeDetailHr
 export const knowledgeViews=["worker-sops","worker-resources","worker-messages","knowledge-detail","content-management","work-sops"];
 export async function KnowledgeWorkspace({userId,realm,base,query}:{userId:string;realm:string;base:string;query:Record<string,string|string[]|undefined>}) {
   const value=(key:string)=>typeof query[key]==="string"?query[key] as string:undefined,view=value("view"),communications=view==="admin-communications",management=query.control==="boss"||communications||view==="content-management"||value("management")==="true"; let kind=communications?"COMMUNICATION":value("kind")??(view==="worker-sops"?"SOP":view==="worker-messages"?"COMMUNICATION":"RESOURCE");
-  const participantScreen = realm === "jobs" && !management && ["worker-resources", "worker-messages", "knowledge-detail"].includes(view ?? "");
+  const participantScreen = realm === "jobs" && !management && ["worker-sops", "worker-resources", "worker-messages", "knowledge-detail"].includes(view ?? "");
   const href=(entries:Record<string,string|undefined>)=> { const p = new URLSearchParams(); for (const key of ["companyId", "divisionId", "control", "assignmentId"]) if (value(key)) p.set(key, value(key)!); for (const [key, entry] of Object.entries(entries)) if (entry) p.set(key, communications && key === "view" && ["knowledge-detail","content-management"].includes(entry) ? "admin-communications" : entry); return base+"?"+p; };
   const back=()=>!management && value("assignmentId") ? href({view:"share-resources"}) : href({view:management?"content-management":kind==="SOP"?"worker-sops":kind==="COMMUNICATION"?"worker-messages":"worker-resources",kind,organizationId:value("organizationId")});
   const command=(operation:string,data={})=>({operation,idempotencyKey:randomUUID(),...data});
   try {
-    if(view === "work-sops") { const type=value("type"); if(type!=="TASK"&&type!=="LEAD"&&type!=="FOLLOWUP")throw new AccessError("Work reference unavailable");const records=await knowledgeService.forWork(userId,type,value("resourceId")??"");return <section className="nj-workspace nj-knowledge"><h1>Related SOP</h1><Link href={base+"?view=my-work"}>Back to My Work</Link>{records.map(r=><p key={r.id}><Link href={href({view:"knowledge-detail",versionId:r.id,kind:"SOP"})}>{r.title} / v{r.number}</Link></p>)}{!records.length&&<p>No authorized SOP is explicitly linked to this work.</p>}</section>; }
+    if (view === "work-sops") {
+      const type=value("type"), id=value("resourceId");
+      const records=id && (type==="TASK" || type==="LEAD" || type==="FOLLOWUP") ? await knowledgeService.forWork(userId,type,id) : null;
+      return <section className={panel.page}><header className={panel.heading}><h1>Related work instructions</h1>
+        <p>Procedures linked to the selected work record.</p></header><section className={panel.panel}>
+        {records?.length ? records.map(r => <p key={r.id}><Link href={href({view:"knowledge-detail",versionId:r.id,kind:"SOP"})}>{r.title} · v{r.number}</Link></p>)
+          : <p>{records ? "No work instructions are linked to this record." : "Select a work record to see its linked instructions."}</p>}
+        <Link href={base+"?view=my-work"}>Back to My Work</Link></section></section>;
+    }
     if (participantScreen && view === "knowledge-detail" && !value("versionId")) throw new AccessError("Content unavailable");
     const detail=value("versionId")?await knowledgeService.detail(userId,value("versionId")!,management,undefined,value("receiptCursor"),value("assignmentId")):null;
     const list=detail?null:await knowledgeService.list(userId,{kind,management,assignmentId:value("assignmentId"),search:value("search")??"",...(value("organizationId")?{organizationId:value("organizationId")} : {}),...(value("status")?{status:value("status")}:{}),...(value("resourceType")?{resourceType:value("resourceType")}:{}),...(value("priority")?{priority:value("priority")}:{}),unread:value("unread")==="true",required:value("required")==="true",...(value("cursor")?{after:value("cursor")}: {})});
@@ -66,6 +75,7 @@ export async function KnowledgeWorkspace({userId,realm,base,query}:{userId:strin
       </>}
     </section>;
   }catch(e){
+    if (view === "work-sops" && (e instanceof AccessError || e instanceof NiceJobsError || e instanceof ZodError)) return <section className={panel.page}><header className={panel.heading}><h1>Related work instructions</h1></header><section className={panel.empty}><p>This work record is unavailable.</p><Link href={base+"?view=my-work"}>Back to My Work</Link></section></section>;
     if (participantScreen && (e instanceof AccessError || e instanceof NiceJobsError || e instanceof ZodError)) {
       return <KnowledgeUnavailable base={base} query={query} kind={kind} message={e instanceof NiceJobsError ? e.message : undefined}/>;
     }

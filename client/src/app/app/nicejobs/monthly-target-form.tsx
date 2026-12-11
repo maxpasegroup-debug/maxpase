@@ -8,7 +8,7 @@ import { Slider, Button } from "@client/components/ui/primitives";
 import { TargetProjection } from "./profile-charts";
 import { ArrowRight, ChartSpline, Info, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useActionState, useId, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 import { saveMonthlyEarningTargetAction, type MonthlyTargetActionState } from "@server/view-actions/ssr-function";
 import styles from "./monthly-target.module.css";
 
@@ -24,12 +24,18 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
   const controlSize = isProfile ? "sm" : "md";
   const saveButton = <SubmitButton color="primary" size={controlSize} className={styles.submit} pending={pending} pendingLabel="Saving..."
     aria-label={isProfile && !pending ? "Save target" : undefined} endContent={isProfile ? undefined : <ArrowRight size={17} aria-hidden="true" />}>
-    {isProfile ? <span>Save<span className={styles.saveDetail}> target</span></span> : "Continue"}
+    {isProfile ? <span>Save<span className={styles.saveDetail}> target</span></span> : "Review my plan"}
   </SubmitButton>;
   const cancel = <Button type="button" size="sm" variant="light" isDisabled={pending} onPress={()=>setAmount(initial?.toString()??"50000")}>Cancel</Button>;
   const formattedAmount = isProfile && amount && Number.isSafeInteger(Number(amount)) && Number(amount) > 0
     ? rupees.format(Number(amount)) : undefined;
-  return <Form action={action} className={`${styles.form} ${isProfile ? styles.profileForm : styles.onboardingForm}`}>
+  return <Form action={action} className={`${styles.form} ${isProfile ? styles.profileForm : styles.onboardingForm} ${targetMonth && isProfile ? styles.planForm : ""}`} aria-busy={pending}
+    onSubmit={isProfile ? undefined : event => {
+      event.preventDefault();
+      if (pending) return;
+      const data = new FormData(event.currentTarget);
+      startTransition(() => action(data));
+    }}>
     <HiddenField name="mode" value={mode}/>{targetMonth && <HiddenField name="targetMonth" value={targetMonth}/>}
     <div className={styles.targetRow}>
       {!isProfile && <label className={styles.label} htmlFor="nicejobs-monthly-target">Monthly earning target</label>}
@@ -62,7 +68,7 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}>
+            transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}>
             <div className={styles.chartPanel}><TargetProjection amount={Number(amount)} /></div>
           </motion.div>}
         </AnimatePresence>
@@ -71,11 +77,13 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
     {!isProfile && <div className={styles.planFields}>
       <div>
         <label className={styles.label} id="target-reason-label" htmlFor="target-reason">Why do you want to earn?</label>
-        <TextAreaField id="target-reason" aria-labelledby="target-reason-label" name="reason" minRows={2} isRequired maxLength={500} defaultValue={reason}/>
+        <TextAreaField id="target-reason" aria-labelledby="target-reason-label" name="reason" minRows={2} isRequired maxLength={500}
+          defaultValue={reason} validate={value => value.trim() ? null : "Enter a reason for your earning goal."}/>
       </div>
       <div>
         <label className={styles.label} id="target-minutes-label" htmlFor="target-minutes">Daily time commitment</label>
-        <TextField id="target-minutes" aria-labelledby="target-minutes-label" name="minutes" type="number" min={5} max={720} isRequired defaultValue={minutes?.toString()}
+        <TextField id="target-minutes" aria-labelledby="target-minutes-label" name="minutes" type="number" min={5} max={720} isRequired
+          defaultValue={minutes?.toString()}
           endContent={<span className={styles.unit} aria-hidden="true">min / day</span>} aria-describedby="minutes-help"/>
         <p id="minutes-help" className={styles.helper}>Choose 5 to 720 minutes.</p>
       </div>

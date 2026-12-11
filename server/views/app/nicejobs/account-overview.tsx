@@ -5,7 +5,7 @@ import { Avatar, Card, CardBody, Chip } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
 import styles from "@client/app/app/nicejobs/overview-account.module.css";
-import overview from "@client/app/app/nicejobs/overview.module.css";
+import { PlanningHeading } from "./planning-summary";
 
 type SettingsGroup = {
   title: string;
@@ -32,7 +32,7 @@ export function AccountOverview({
   termsHref, privacyHref, editor, signOut, children,
 }: AccountOverviewProps) {
   return <div className={styles.account}>
-    <h1 className={overview.heading}>Account overview</h1>
+    <PlanningHeading title="Account overview" context="Manage your personal details, earning target and account settings."/>
     <Card as="section" shadow="none" aria-labelledby="account-name" className={styles.identity}>
       <CardBody className={styles.identityBody}>
         <Avatar name={name} aria-hidden="true" fallback={participantInitials(name)} className={styles.avatar} />

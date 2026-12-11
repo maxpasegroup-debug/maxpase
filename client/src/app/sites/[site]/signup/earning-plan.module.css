@@ -1,0 +1,26 @@
+.content, .choices { display: grid; gap: var(--nj-space-6); min-width: 0; overflow-wrap: anywhere; }
+.grid, .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--nj-space-4); }
+.card, .metrics { border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); }
+.card { min-width: 0; color: var(--nj-ink); background: var(--nj-paper); }
+.cardBody, .group, .terms { display: grid; align-content: start; gap: var(--nj-space-2); }
+.cardBody, .terms, .metrics { padding: var(--nj-space-5); }
+.content :is(h2, h3) { margin: 0; color: var(--nj-ink); font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
+.content p, .steps { margin: 0; color: var(--nj-muted); line-height: 1.55; }
+.terms { padding-inline-start: var(--nj-space-4); border-inline-start: var(--nj-space-1) solid var(--nj-line); }
+.metrics { margin: 0; background: var(--nj-tint); }
+.metrics dt { color: var(--nj-muted); font-size: .875rem; }
+.metrics dd { margin: var(--nj-space-1) 0 0; color: var(--nj-ink); font-size: clamp(1.25rem, 4vw, 1.75rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.steps { display: grid; gap: var(--nj-space-2); padding-inline-start: var(--nj-space-6); list-style: decimal; }
+.steps li::marker { color: var(--nj-primary); font-weight: 700; }
+.note { font-size: .875rem; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--nj-space-2); }
+.primary, .secondary { min-height: var(--nj-target); height: auto; padding: var(--nj-space-3) var(--nj-space-4); border-radius: var(--nj-control-radius); font-weight: 650; white-space: normal; }
+.primary { color: var(--nj-button-ink, var(--nj-white)); background: var(--nj-button); }
+.primary:hover:enabled, a.primary:hover { background: var(--nj-button-hover); }
+.secondary { color: var(--nj-primary); }
+.choices { border-top: 1px solid var(--nj-line); padding-top: var(--nj-space-5); }
+.cardBody .secondary { justify-self: start; }
+@media (max-width: 37.5rem) {
+  .actions { display: grid; }
+  .primary, .secondary { width: 100%; }
+}

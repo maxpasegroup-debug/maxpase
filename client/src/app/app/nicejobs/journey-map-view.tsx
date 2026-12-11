@@ -6,15 +6,20 @@ import { useAppearanceMode } from "@client/components/ui/appearance";
 import { PendingLabel } from "@client/components/ui/pending-label";
 import { Link } from "@client/components/ui/navigation";
 import { Button } from "@client/components/ui/primitives";
+import { reducedMotionQuery } from "@client/components/ui/view-motion";
 import { JourneyFlags, positionJourneyFlags, type Milestone } from "./journey-flags";
 import type { FlagBounds } from "./journey-garden-flags";
 import s from "./journey-map-view.module.css";
 
 type TerrainHandle = Awaited<ReturnType<typeof import("./journey-terrain").mountJourneyTerrain>>;
 
-const subscribeToHydration = () => () => {};
-const clientSnapshot = () => true;
-const serverSnapshot = () => false;
+function subscribeToMotion(update: () => void) {
+  const preference = window.matchMedia(reducedMotionQuery);
+  preference.addEventListener("change", update);
+  return () => preference.removeEventListener("change", update);
+}
+const preferredView = () => window.matchMedia(reducedMotionQuery).matches ? "list" : "3d";
+const serverView = () => null;
 
 function Terrain({ milestones, current, selected, dark, onPick }: {
   milestones: Milestone[]; current: number; selected: number; dark: boolean;
@@ -82,19 +87,19 @@ function MilestoneList({ milestones, current }: { milestones: Milestone[]; curre
 }
 
 export function JourneyMapView({ milestones, current }: { milestones: Milestone[]; current: number }) {
-  const hydrated = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
+  const defaultView = useSyncExternalStore(subscribeToMotion, preferredView, serverView);
   const dark = useAppearanceMode() === "dark";
-  const [mode, setMode] = useState<"3d" | "list">("3d");
+  const [mode, setMode] = useState<"3d" | "list" | null>(null);
   const [selection, setSelection] = useState<{ level: number; selected: number }>({ level: current, selected: current });
   if (selection.level !== current) setSelection({ level: current, selected: current });
   const selected = selection.level === current ? selection.selected : current;
-  const mapVisible = hydrated && mode === "3d";
+  const mapVisible = (mode ?? defaultView) === "3d";
   const item = milestones[selected];
 
   if (!item) return null;
   return <section className={s.map} aria-label="Opportunity map">
     <header className={s.header}><h2>Opportunity map</h2>
-      {hydrated && <div className={s.switcher} role="group" aria-label="Map view">
+      {defaultView && <div className={s.switcher} role="group" aria-label="Map view">
         <Button size="sm" variant="light" aria-pressed={mapVisible} onPress={() => setMode("3d")}><Box size={15} aria-hidden="true"/>3D view</Button>
         <Button size="sm" variant="light" aria-pressed={!mapVisible} onPress={() => setMode("list")}>
           <List size={15} aria-hidden="true"/>List view</Button>

@@ -5,7 +5,7 @@ import { LinkButton } from "@client/components/ui/link-button";
 import { Anchor } from "@client/components/ui/navigation";
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Popover, PopoverContent, PopoverTrigger, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@client/components/ui/primitives";
 
-import { ArrowRight, Bell, BellOff, CheckCheck, ChevronDown, ChevronRight, CircleHelp, FolderOpen, LogOut, Target, UserRound } from "lucide-react";
+import { ArrowRight, Bell, BellOff, CheckCheck, ChevronDown, ChevronRight, CircleHelp, FolderOpen, LogOut, Search, Target, UserRound } from "lucide-react";
 import NextLink from "next/link";
 import { useRef, useState } from "react";
 import { participantHeaderCopy, participantInitials, participantLabels } from "@client/lib/participant-language";
@@ -31,6 +31,7 @@ export function DashboardHeaderTools({ base, name, email, language, notification
   const available = notifications.status === "AVAILABLE";
   const accountItems = [
     { key: "worker-profile", label: words.profile, Icon: UserRound },
+    { key: "search", label: "Search workspace", Icon: Search },
     { key: "vision", label: words.plan, Icon: Target },
     { key: "worker-help", label: words.help, Icon: CircleHelp },
     ...(!exitDemo ? [{ key: "programs", label: copy.records, Icon: FolderOpen }] : []),

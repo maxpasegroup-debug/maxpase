@@ -10,7 +10,7 @@
   border: 1px solid var(--nj-line);
   border-radius: var(--nj-surface-radius);
   background: var(--nj-surface);
-  box-shadow: 0 3px 14px -12px #1e415966;
+  box-shadow: var(--nj-shadow);
 }
 .identity .identityBody {
   display: grid;
@@ -26,8 +26,8 @@
   width: 62px;
   height: 62px;
   border-radius: 17px;
-  background: linear-gradient(145deg, #537c9a, #294962);
-  color: white;
+  background: var(--nj-button);
+  color: var(--nj-button-ink);
   font-size: 1.3rem;
   font-weight: 650;
 }
@@ -118,9 +118,6 @@
   .shortcuts { justify-content: space-between; gap: 0 8px; padding-inline: 16px; }
   .identity .shortcuts a { font-size: .79rem; }
 }
-.helpHeader { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 24px 12px; }
-.helpHeader > span { display: grid; place-items: center; height: 64px; width: 64px; background: var(--nj-tint); color: var(--nj-primary); border-radius: 20px; }
-.helpHeader h2 { margin: 0; font-size: 1.45rem; font-weight: 650; letter-spacing: -.035em; }
 .helpBody { width: min(100%, 840px); margin-inline: auto; display: grid; gap: 16px; }
 .helpOptions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .helpOption { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 13px 15px; border: 1px solid var(--nj-line); border-radius: 13px; background: var(--nj-surface); color: var(--nj-ink); text-decoration: none; }
@@ -129,6 +126,6 @@
 .helpOption strong,.helpOption small { display: block; }
 .helpOption small { margin-top: 3px; color: var(--nj-muted); }
 .helpOption > svg { flex: none; color: var(--nj-primary); }
-@media(max-width:740px){ .helpOptions {grid-template-columns:minmax(0,1fr);} .helpHeader {padding:12px 0;} }
+@media(max-width:740px){ .helpOptions {grid-template-columns:minmax(0,1fr);} }
 
 .actions :is(a, button), .actions form button { min-height: var(--nj-target); }

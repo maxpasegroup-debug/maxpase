@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ClipboardList, Flame, Headphones, MessageCircle, Play, Trophy, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ClipboardList, Headphones, MessageCircle, Play, UsersRound } from "lucide-react";
 import { Button, Checkbox, Progress } from "@client/components/ui/primitives";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
@@ -10,11 +10,12 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { Feedback } from "@client/components/ui/feedback";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Image } from "@client/components/ui/media";
+import u from "./training-detail.module.css";
 import s from "./overview-journey.module.css";
 
 export type MissionSummary = {
   key: string; title: string; subtitle: string; href: string; group: "learn" | "work" | "record";
-  due: string | null; completed: boolean; completedDay: string | null; actionLabel?: string;
+  due: string | null; scheduled?: boolean; completed: boolean; completedDay: string | null; actionLabel?: string;
   status?: "Available" | "In Progress" | "Pending Verification" | "Completed" | "Locked";
   opportunity?: string; category?: string; minutes?: number | null; required?: boolean; progress?: number; recurring?: boolean;
 };
@@ -31,6 +32,7 @@ const practice = [
 ] as const;
 const icons = { learn: Play, work: UsersRound, record: ClipboardList };
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const displayDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 type SavedPractice = Record<string, string>;
 const emptySnapshot = () => "";
 function subscribe(callback: () => void) {
@@ -46,10 +48,15 @@ function usePractice(userId: string) {
   const snapshot = useSyncExternalStore(subscribe, () => {
     try { return localStorage.getItem(key) ?? ""; } catch { return ""; }
   }, emptySnapshot);
-  let saved: SavedPractice = {};
+  const saved: SavedPractice = {};
   try {
     const value = JSON.parse(snapshot) as SavedPractice;
-    saved = Object.fromEntries(practice.filter(item => datePattern.test(value[item.key])).map(item => [item.key, value[item.key]]));
+    for (const item of practice) {
+      const day = value[item.key];
+      if (typeof day !== "string" || !datePattern.test(day)) continue;
+      const stamp = Date.parse(day + "T12:00:00Z");
+      if (Number.isFinite(stamp) && new Date(stamp).toISOString().startsWith(day)) saved[item.key] = day;
+    }
   } catch { /* A new account has no practice history on this device. */ }
   function complete(id: string, day: string) {
     try {
@@ -70,8 +77,8 @@ function dayOffset(day: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function MissionList({ base, userId, today, missions, showPractice, tab, truncated }: {
-  base: string; userId: string; today: string; missions: MissionSummary[]; showPractice: boolean; tab: string; truncated: boolean;
+export function MissionList({ base, userId, today, missions, showPractice, tab, truncated, partial = false }: {
+  base: string; userId: string; today: string; missions: MissionSummary[]; showPractice: boolean; tab: string; truncated: boolean; partial?: boolean;
 }) {
   const { saved } = usePractice(userId);
   const rows = showPractice ? practice.map((item): MissionSummary => ({
@@ -127,23 +134,26 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
       {showPractice && <p className={s.note}>Optional self-guided practice. Your checklist is saved on this device.</p>}
       <nav className={s.tabs} aria-label="Mission period">{buckets.slice(0, 3).map(bucket =>
         <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
-          aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.length})</LinkButton>)}</nav>
+          aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.filter(matches).length})</LinkButton>)}</nav>
       <Disclosure title={Object.keys(filters).length ? "Mission filters (" + Object.keys(filters).length + ")" : "Mission filters"}
         defaultOpen={Object.keys(filters).length > 0 || buckets.indexOf(chosen) > 2}>
         <nav className={s.tabs} aria-label="More mission views">{buckets.slice(3).map(bucket =>
           <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
-            aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.length})</LinkButton>)}</nav>
+            aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.filter(matches).length})</LinkButton>)}</nav>
         <div className={s.filterFields}><ChoiceField label="Status" value={status} onValueChange={value => updateFilters({ status: value })} options={options(statuses)}/>
           <ChoiceField label="Opportunity" value={opportunity} onValueChange={value => updateFilters({ opportunity: value })} options={options(opportunities)}/>
           <ChoiceField label="Category" value={category} onValueChange={value => updateFilters({ category: value })} options={options(categories)}/></div>
       </Disclosure>
       <div className={s.panelHeading}><h2 aria-live="polite">{chosen.name} · {visible.length} {visible.length === 1 ? "mission" : "missions"}</h2>
-        {Object.keys(filters).length > 0 && <Button size="sm" variant="light" onPress={() => updateFilters({ status: "", opportunity: "", category: "" })}>Reset filters</Button>}</div>
+        {Object.keys(filters).length > 0 && <Button className={s.resetFilters} size="sm" variant="light" onPress={() => updateFilters({ status: "", opportunity: "", category: "" })}>Reset filters</Button>}</div>
       {visible.map(row => {
         const Icon = row.completed ? CheckCircle2 : icons[row.group];
-        return <article className={s.task} key={row.key}><span className={s.tileIcon}><Icon size={20}/></span>
-          <div><h2>{row.title}</h2><p>{row.subtitle}</p>
-            <small>{[row.opportunity, row.category, row.minutes ? row.minutes+" min" : undefined, row.required === undefined ? undefined : row.required ? "Required" : "Optional", stateOf(row)].filter(Boolean).join(" · ")}</small>
+        const date = row.completed ? row.completedDay : row.due;
+        return <article className={s.task} key={row.key}><span className={s.tileIcon}><Icon size={20} aria-hidden="true"/></span>
+          <div className={s.taskBody}><span className={s.missionStatus} data-status={stateOf(row)}>{stateOf(row)}</span>
+            <h3>{row.title}</h3><p>{row.subtitle}</p>
+            <small>{[row.opportunity, row.category, row.minutes ? row.minutes+" min" : undefined, row.required === undefined ? undefined : row.required ? "Required" : "Optional"].filter(Boolean).join(" · ")}</small>
+            {date && (!showPractice || row.completed) && <time dateTime={date}>{row.completed ? "Completed" : row.scheduled ? "Scheduled" : "Due"} {displayDay.format(new Date(date + "T12:00:00Z"))}</time>}
             {row.progress !== undefined && <Progress size="sm" aria-label={row.title+" progress"} showValueLabel value={row.progress}/>}</div>
           <LinkButton href={row.href} aria-label={`${row.actionLabel ?? (row.completed ? "Review" : "Start")} ${row.title}`} size="sm" prefetch={false} className={s.primary}>{row.actionLabel ?? (row.completed ? "Review" : "Start")}</LinkButton>
         </article>;
@@ -153,11 +163,14 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
       {truncated && <Link href={href(base, "my-onboarding", {section:"records"})}>Open all training records <ArrowRight size={14}/></Link>}
     </section>
     <aside className={s.stack}>
-      <section className={s.panel}><h2>{showPractice ? "Today’s practice" : "Today’s Progress"}</h2><div className={s.progressValue}><strong>{percent}%</strong><span>{done} of {daily.length} completed</span></div>
-        <Progress size="sm" aria-label={showPractice ? "Local practice progress" : "Today’s mission progress"} value={percent}/></section>
-      <section className={s.panel}><span className={s.tileIcon}><Flame size={20}/></span><h2>Streak</h2><p>{streak} {streak === 1 ? "day" : "days"}{truncated ? " in the records shown" : ""}</p></section>
-      <section className={s.panel}><span className={s.tileIcon}><Trophy size={20}/></span><h2>{done && done === daily.length ? "All done today" : "Keep going!"}</h2>
-        <p>{daily.length > done ? (daily.length - done) + " more " + (daily.length - done === 1 ? "mission" : "missions") + " to complete today." : "Open your journey for the next opportunity."}</p></section>
+      <section className={s.panel}><h2>{showPractice ? "Today’s practice" : "Today’s progress"}</h2>
+        {(partial || truncated) && <p className={s.note}>Based on the missions shown.</p>}
+        {daily.length > 0 ? <><div className={s.progressValue}><strong>{percent}%</strong><span>{done} of {daily.length} completed</span></div>
+          <Progress size="sm" aria-label={showPractice ? "Local practice progress" : "Today’s mission progress"} value={percent}/>
+          {done === daily.length && <p>All done today.</p>}</> : <p>No missions scheduled for today in this list.</p>}
+        <div className={s.streak}><span>Current streak</span><strong>{streak} {streak === 1 ? "day" : "days"}</strong></div>
+        <Link className={s.inlineAction} href={href(base, "journey-map")}>View my journey <ArrowRight size={14} aria-hidden="true"/></Link>
+      </section>
     </aside>
   </div>;
 }
@@ -169,18 +182,19 @@ export function PracticeDetail({ base, userId, today, practiceId, media, worker 
   const { saved, complete } = usePractice(userId);
   const [checked, setChecked] = useState<string[]>([]);
   const [error, setError] = useState(false);
-  if (!item) return <Feedback>This exercise is unavailable. <Link href={href(base,"missions")}>Return to My Missions</Link></Feedback>;
+  if (!item) return <section className={s.panel}><h1>Practice unavailable</h1><Feedback>Choose a current exercise from <Link href={href(base,"missions")}>My Missions</Link>.</Feedback></section>;
   const done = !!saved[item.key];
-  return <div className={s.split}>
-    <section className={s.panel}><p className={s.caption}>Optional self-guided practice</p><h2 className={s.detailTitle}>{item.heading}</h2>
-      <p>{item.description}</p>
+  const count = done ? item.tasks.length : checked.length;
+  return <><header className={u.hero}><div className={u.meta}>Optional self-guided practice</div><h1>{item.heading}</h1>
+      <p>{item.description}</p></header><div className={s.split}><section className={s.panel}>
       {item.key === "learn" && <div className={s.recording}>
-        <Image alt="" width={750} height={350} src="/images/nicejobs-guided-practice.webp" sizes="(max-width: 800px) 94vw, 55vw" />
+        <Image alt="" loading="eager" width={750} height={350} src="/images/nicejobs-guided-practice.webp" sizes="(max-width: 800px) 94vw, 55vw" />
         {media}
       </div>}
       {item.key === "work" && <LinkButton prefetch={false} href={href(base, "practice-room")} className={s.secondary} startContent={<MessageCircle size={16}/>}>Open conversation practice</LinkButton>}
-      <h3>Your Task</h3>
-      <div className={s.checklist}>{item.tasks.map(label =>
+      <h2>Your checklist</h2>
+      <Progress size="sm" label={count + " of " + item.tasks.length + " steps checked"} value={100 * count / item.tasks.length}/>
+      <div className={u.steps}>{item.tasks.map(label =>
         <Checkbox key={label} isSelected={done || checked.includes(label)} isDisabled={done}
           onValueChange={selected => setChecked(previous => selected ? [...previous, label] : previous.filter(value => value !== label))}>{label}</Checkbox>)}</div>
       <div className={s.actionLine}><Button size="sm" color="primary" className={s.primary} isDisabled={done || checked.length !== item.tasks.length}
@@ -199,7 +213,7 @@ export function PracticeDetail({ base, userId, today, practiceId, media, worker 
       <Disclosure title="Sample conversation"><p>“Which program are you interested in? Let’s look at its requirements together. What would you like to know before applying?”</p></Disclosure>
       <Link prefetch={false} className={s.resource} href={href(base, "practice-room")}><Headphones size={17}/> Practice scripts <ArrowRight size={14}/></Link>
     </aside>
-  </div>;
+  </div></>;
 }
 export function MissionBack({ base }: { base: string }) {
   return <Link prefetch={false} className={s.back} href={href(base, "missions")}><ArrowLeft size={16}/> My Missions</Link>;

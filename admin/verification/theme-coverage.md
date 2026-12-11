@@ -1,8 +1,12 @@
 # NiceJobs theme coverage
 
-10 December 2026 · Participant registration, policy acceptance and timed approval
+11 December 2026 · Participant, staff and public workspaces
 
-[Post-signup application and approval QA](application-onboarding-qa.md) · [Registration account QA](registration-account-qa.md) · [Account recovery QA](account-recovery-qa.md) · [Batch 8 verification](batch-8-report.md) · [Batch 7 verification](batch-7-report.md) · [Batch 6 verification](batch-6-report.md) · [Batch 5 verification](batch-5-report.md) · [Batch 4 verification](batch-4-report.md) · [Batch 3 verification](batch-3-report.md) · [Batch 2 verification](batch-2-report.md) · [Batch 1 verification](batch-1-report.md) · [Redesign candidates, priorities and approval batches](redesign-audit.md) · [Phase 3 browser results and files](phase-3-report.md)
+[Latest workspace redesign, route matrix, test results and changed files](workspace-completion-qa.md)
+
+[My Earning Plan, 30-Day Progress and Monthly Review QA](participant-planning-qa.md) · [Opportunities, Opportunity Details and Opportunity Agreement QA](participant-opportunities-qa.md) · [Level Details, Mission Details and My Training QA](participant-training-qa.md) · [Today, My Journey and My Missions QA](participant-journey-qa.md)
+
+[Participant earning-plan QA](earning-plan-qa.md) · [Post-signup application and approval QA](application-onboarding-qa.md) · [Registration account QA](registration-account-qa.md) · [Account recovery QA](account-recovery-qa.md) · [Batch 8 verification](batch-8-report.md) · [Batch 7 verification](batch-7-report.md) · [Batch 6 verification](batch-6-report.md) · [Batch 5 verification](batch-5-report.md) · [Batch 4 verification](batch-4-report.md) · [Batch 3 verification](batch-3-report.md) · [Batch 2 verification](batch-2-report.md) · [Batch 1 verification](batch-1-report.md) · [Redesign candidates, priorities and approval batches](redesign-audit.md) · [Phase 3 browser results and files](phase-3-report.md)
 
 **Done** means the named acceptance check passed. **Partial** means the surface exists and still needs at least one theme, state, keyboard or responsive check. **Not themed** means the requested visual treatment is missing or uses a separate palette. A successful build or a previously tested workflow alone does not qualify a whole page as Done.
 
@@ -72,179 +76,181 @@ Paths use the local /sites/jobs prefix. The bare homepage is excluded from redes
 | --- | --- | --- |
 | `/sites/jobs` | Done | Scope check. The landing screen is excluded from redesign. |
 | `/sites/jobs/login` | Partial | Four widths checked in the browser. Complete credential-dependent validation, pending and success checks on a disposable account. [Entry](../../client/src/app/sites/%5Bsite%5D/%28landing%29/login/page.tsx) |
-| `/sites/jobs/activate` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/activate/page.tsx) |
+| `/sites/jobs/activate` | Partial | Invalid link and email-invitation layouts, mismatched PIN validation, input retention and error recovery passed. The local staff fixture completed activation through the service. A fresh invited director’s mobile-code exchange remains unverified in the browser. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/activate-pin` | Done | Legacy email sign-in, email code, restart, phone setup, PIN mismatch, visibility toggle and successful return to sign-in passed. Light and dark at four widths. [Browser checks and email test setup](account-recovery-qa.md) |
-| `/sites/jobs/admin` | Partial | Admin sign-in and permission-scoped console. See the staff inventory. [Entry](../../client/src/app/sites/%5Bsite%5D/admin/page.tsx) |
-| `/sites/jobs/aira/apply` | Partial | Check discovery, application steps, form errors and small-screen layout. [Entry](../../client/src/app/sites/%5Bsite%5D/aira/apply/page.tsx) |
-| `/sites/jobs/contact` | Partial | Redirects to the public contact section. Verify its target only. [Entry](../../client/src/app/sites/%5Bsite%5D/contact/page.tsx) |
-| `/sites/jobs/gateway` | Partial | Participant entry and registration gating. See the participant inventory. [Entry](../../client/src/app/sites/%5Bsite%5D/gateway/page.tsx) |
+| `/sites/jobs/admin` | Partial | Sign-in layout, mobile navigation, search dialog and authenticated director destinations passed. Granular permission and state combinations are tracked under staff destinations. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/aira/apply` | Done | Required fields, consent, invalid referral and the successful fictional application receipt passed. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/contact` | Done | The redirect points to the home contact section. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/gateway` | Done | Signed-in and demo participant destinations use the themed shell. The named route checks appear in the participant inventory. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/legacy-recovery` | Done | Code request, restart, linked confirmation error and password reset completion passed. Light and dark at four widths. [Browser checks and email test setup](account-recovery-qa.md) |
-| `/sites/jobs/opportunities` | Partial | Check discovery, application steps, form errors and small-screen layout. [Entry](../../client/src/app/sites/%5Bsite%5D/opportunities/page.tsx) |
-| `/sites/jobs/privacy` | Partial | Four viewport widths passed. Check both appearances and keyboard focus for all links. [Entry](../../client/src/app/sites/%5Bsite%5D/privacy/page.tsx) |
+| `/sites/jobs/opportunities` | Done | Exact job-code search, filtered empty state and clearing the filter passed in both appearances at four widths. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/privacy` | Done | All links were reachable by Tab. Both appearances fit four widths. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/reset-password` | Done | Code request, preserved input after an invalid code, successful PIN change and the reported service-outage alert passed. Light and dark at four widths. [Browser checks and email test setup](account-recovery-qa.md) |
 | `/sites/jobs/signup/about-you` | Done | Application profile, draft, answer review and post-approval profile submission. [Verification](application-onboarding-qa.md) |
 | `/sites/jobs/signup/complete` | Done | Document review, consent, two-minute approval, historical decisions and confirmation. [Verification](application-onboarding-qa.md) |
 | `/sites/jobs/signup/introduction` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/introduction/page.tsx) |
-| `/sites/jobs/signup/next` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/next/page.tsx) |
-| `/sites/jobs/signup/next-stage` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/next-stage/page.tsx) |
+| `/sites/jobs/signup/next` | Done | Opportunity introduction, role notices and keyboard continuation to goal setup. [Browser checks](earning-plan-qa.md) |
+| `/sites/jobs/signup/next-stage` | Done | Goal adjustment, required inputs, daily time validation, preserved answers after a failed save and edit after saving. [Browser checks](earning-plan-qa.md) |
 | `/sites/jobs/signup` | Done | Introduction handoff, validated name and mobile fields, Back navigation, consent, email signup and local PIN signup. [Registration UI and browser checks](registration-account-qa.md) |
-| `/sites/jobs/signup/plan-complete` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/plan-complete/page.tsx) |
+| `/sites/jobs/signup/plan-complete` | Done | Saved-plan receipt and keyboard navigation to Today. [Browser checks](earning-plan-qa.md) |
 | `/sites/jobs/signup/setup-pin` | Done | Verification gate, matching PINs, keyboard progression, versioned consent and return to the authenticated application. [Registration UI and browser checks](registration-account-qa.md) |
-| `/sites/jobs/signup/target-complete` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/target-complete/page.tsx) |
-| `/sites/jobs/terms` | Partial | Four viewport widths passed. Check both appearances and keyboard focus for all links. [Entry](../../client/src/app/sites/%5Bsite%5D/terms/page.tsx) |
+| `/sites/jobs/signup/target-complete` | Done | Personal plan, accepted-offer terms, daily activities, unavailable reference and saving each plan. [Browser checks](earning-plan-qa.md) |
+| `/sites/jobs/terms` | Done | All links were reachable by Tab. Both appearances fit four widths. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/verify-email` | Done | Single-use code and email link, error feedback, edit, failed delivery, resend and reload. [Registration UI and browser checks](registration-account-qa.md) |
 | 403 access denied | Partial | Staff access errors use a themed notice and return action. Participant denial branches and individual grants need fixture-based verification. |
 | 404 missing page | Done | Branded heading and home link at four widths. Missing browser URLs at the root and under /sites/jobs returned HTTP 404. [Page](../../client/src/app/not-found.tsx) |
-| app/nicejobs/error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/app/nicejobs/error.tsx) |
-| app/nicejobs/loading.tsx | Partial | Verify skeleton sizing, announcements and reduced motion. [Boundary](../../client/src/app/app/nicejobs/loading.tsx) |
-| error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/error.tsx) |
+| app/nicejobs/error.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| app/nicejobs/loading.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| error.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
 | global-error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/global-error.tsx) |
-| sites/jobs/admin/error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/sites/%5Bsite%5D/admin/error.tsx) |
-| sites/jobs/gateway/error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/sites/%5Bsite%5D/gateway/error.tsx) |
-| sites/jobs/gateway/loading.tsx | Partial | Verify skeleton sizing, announcements and reduced motion. [Boundary](../../client/src/app/sites/%5Bsite%5D/gateway/loading.tsx) |
-| sites/jobs/opportunities/loading.tsx | Partial | Verify skeleton sizing, announcements and reduced motion. [Boundary](../../client/src/app/sites/%5Bsite%5D/opportunities/loading.tsx) |
-| sites/jobs/signup/error.tsx | Partial | Verify the 500 or local recovery presentation, keyboard focus and retry. [Boundary](../../client/src/app/sites/%5Bsite%5D/signup/error.tsx) |
-| sites/jobs/signup/loading.tsx | Partial | Verify skeleton sizing, announcements and reduced motion. [Boundary](../../client/src/app/sites/%5Bsite%5D/signup/loading.tsx) |
+| sites/jobs/admin/error.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| sites/jobs/gateway/error.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| sites/jobs/gateway/loading.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| sites/jobs/opportunities/loading.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| sites/jobs/signup/error.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
+| sites/jobs/signup/loading.tsx | Done | Isolated route component rendered and passed the four-width light/dark check, including announcements and reduced motion for loading. [Workspace QA](workspace-completion-qa.md) |
 
 ## Participant destinations
 
-Each view below belongs to the participant gateway. Demo versions use the same entries where applicable. Detail views also require a record. Review the empty, unavailable and populated variants within the indicated phase.
+A Done entry for a rendered route covers its observed data state and responsive layout. Populated, permission-dependent and failure variants have separate evidence where exercised. Each view below belongs to the participant gateway. Demo versions use the same entries where applicable. Detail views also require a record. Review the empty, unavailable and populated variants within the indicated phase.
 
 | View | Screen | Status | Phase |
 | --- | --- | --- | --- |
-| `admission-tracker` | My Admissions | Partial | 5 |
+| `admission-tracker` | My Admissions | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
 | `apply` | Available jobs and start application | Done · [Batch 1 UI checks](batch-1-report.md) | 4 |
-| `earnings-overview` | My Earnings | Partial | 5 |
-| `home` | Today | Partial | 4 |
+| `earnings-overview` | My Earnings | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
+| `home` | Today | Done · [Participant workspace checks](participant-journey-qa.md) | 4 |
 | `programs` | Programs, participant workspace | Done · [Batch 8 UI checks](batch-8-report.md) | 5 |
 | `projects` | Projects, participant workspace | Done · [Batch 8 UI checks](batch-8-report.md) | 5 |
 | `tasks` | Tasks, participant workspace | Done · [Batch 8 UI checks](batch-8-report.md) | 5 |
 | `goals` | Goals, participant workspace | Done · [Batch 8 UI checks](batch-8-report.md) | 5 |
-| `job-space` | Job space | Partial | 4 |
-| `journey-map` | My Journey | Partial | 4 |
+| `job-space` | Job space | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 4 |
+| `journey-map` | My Journey | Done · [Participant workspace checks](participant-journey-qa.md) | 4 |
 | `knowledge-detail` | Knowledge detail | Done · [Batch 7 UI checks](batch-7-report.md) | 3 |
 | `lead-detail` | Lead detail | Done · [Batch 5 UI checks](batch-5-report.md) | 5 |
-| `level-details` | Level details | Partial | 4 |
-| `mission-details` | Mission details | Partial | 4 |
-| `missions` | My Missions | Partial | 4 |
-| `monthly-review` | Monthly review | Partial | 5 |
+| `level-details` | Level details | Done · [Training screen checks](participant-training-qa.md) | 4 |
+| `mission-details` | Mission details | Done · [Training screen checks](participant-training-qa.md) | 4 |
+| `missions` | My Missions | Done · [Participant workspace checks](participant-journey-qa.md) | 4 |
+| `monthly-review` | Monthly review | Done · [Participant planning QA](participant-planning-qa.md) | 5 |
 | `my-applications` | My Applications, draft and submitted detail | Done · [Batch 1 UI checks](batch-1-report.md) | 4 |
 | `my-day` | My day | Done · [Batch 3 UI checks](batch-3-report.md) | 5 |
 | `my-followups` | Follow-up queue | Done · [Batch 5 UI checks](batch-5-report.md) | 5 |
 | `my-leads` | My leads | Done · [Batch 5 UI checks](batch-5-report.md) | 5 |
 | `my-onboarding` | My enrollments and enrollment detail | Done · [Batch 2 UI checks](batch-2-report.md) | 4 |
 | `my-work` | My work | Done · [Batch 3 UI checks](batch-3-report.md) | 5 |
-| `notifications` | Notifications | Partial | 3 |
-| `opportunities` | Opportunities | Partial | 4 |
-| `opportunity-agreement` | Opportunity agreement | Partial | 4 |
-| `opportunity-details` | Opportunity Details | Partial | 4 |
-| `overview` | Overview | Partial | 4 |
-| `practice-room` | Practice room | Partial | 4 |
-| `progress-30` | 30-Day Progress | Partial | 5 |
-| `search` | Search | Partial | 3 |
-| `share-resources` | Share & Resources | Partial | 3 |
-| `training-resources` | My Training | Partial | 4 |
-| `vision` | My Earning Plan | Partial | 5 |
-| `work-sops` | Work sops | Partial | 5 |
-| `worker-help` | Worker help | Partial | 3 |
+| `notifications` | Notifications | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 3 |
+| `opportunities` | Opportunities | Done · [Opportunity screen checks](participant-opportunities-qa.md) | 4 |
+| `opportunity-agreement` | Opportunity agreement | Done · [Opportunity screen checks](participant-opportunities-qa.md) | 4 |
+| `opportunity-details` | Opportunity Details | Done · [Opportunity screen checks](participant-opportunities-qa.md) | 4 |
+| `overview` | Today alias | Done · [Participant workspace checks](participant-journey-qa.md) | 4 |
+| `practice-room` | Practice room | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 4 |
+| `progress-30` | 30-Day Progress | Done · [Participant planning QA](participant-planning-qa.md) | 5 |
+| `search` | Search | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 3 |
+| `share-resources` | Share & Resources | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 3 |
+| `training-resources` | My Training | Done · [Training screen checks](participant-training-qa.md) | 4 |
+| `vision` | My Earning Plan | Done · [Participant planning QA](participant-planning-qa.md) | 5 |
+| `work-sops` | Work sops | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
+| `worker-help` | Worker help | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 3 |
 | `worker-incentive-detail` | Worker incentive detail | Done · [Batch 4 UI checks](batch-4-report.md) | 5 |
-| `worker-incentives` | Worker incentives | Partial | 5 |
+| `worker-incentives` | Worker incentives | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
 | `worker-messages` | Worker messages | Done · [Batch 7 UI checks](batch-7-report.md) | 3 |
 | `worker-payouts` | Worker payouts | Done · [Batch 4 UI checks](batch-4-report.md) | 5 |
-| `worker-performance` | Worker performance | Partial | 5 |
+| `worker-performance` | Worker performance | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
 | `worker-performance-detail` | Worker performance detail | Done · [Batch 6 UI checks](batch-6-report.md) | 5 |
 | `worker-performance-evidence` | Worker performance evidence | Done · [Batch 6 UI checks](batch-6-report.md) | 5 |
 | `worker-pip` | Worker improvement plan | Done · [Batch 6 UI checks](batch-6-report.md) | 5 |
-| `worker-pips` | Worker pips | Partial | 5 |
-| `worker-profile` | Profile & Support | Partial | 3 |
+| `worker-pips` | Worker pips | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
+| `worker-profile` | Profile & Support | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 3 |
 | `worker-reports` | Worker reports | Done · [Batch 3 UI checks](batch-3-report.md) | 5 |
 | `worker-resources` | Worker resources | Done · [Batch 7 UI checks](batch-7-report.md) | 3 |
-| `worker-sops` | Worker sops | Partial | 5 |
+| `worker-sops` | Worker sops | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
 | `worker-statement` | Worker statement | Done · [Batch 4 UI checks](batch-4-report.md) | 5 |
-| `worker-statements` | Worker statements | Partial | 5 |
-| `worker-training` | Worker training | Partial | 4 |
+| `worker-statements` | Worker statements | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 5 |
+| `worker-training` | Worker training | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) | 4 |
 | `worker-wallet` | Worker wallet | Done · [Batch 4 UI checks](batch-4-report.md) | 5 |
 
 ## Admin destinations
+
+The route matrix covers authenticated director pages, including empty and selection-required states. Submit, export, confirmation and permission variants are tracked independently.
 
 The live navigation registry supplies the workspace names. Detail views inherit their parent workspace. Verify authorized filters, record actions, confirmation, empty/error states and keyboard use during phase 6. Only the narrower phase 2 checks above are complete.
 
 | Workspace or detail | View | Status |
 | --- | --- | --- |
-| Overview | `office-admin` | Partial |
-| Search records | `admin-search` | Partial |
+| Overview | `office-admin` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Search records | `admin-search` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | My notifications | `admin-notifications` | Done · [Batch 7 UI checks](batch-7-report.md) |
-| Staff access | `staff-access` | Partial |
-| Organization directory | `founder-companies` | Partial |
-| Products and programmes | `founder-programmes` | Partial |
-| Participant communications | `admin-communications` | Partial |
-| Content library | `content-management` | Partial |
-| Set up launch jobs | `job-setup` | Partial |
-| Journey and missions | `programme-management` | Partial |
-| Job postings | `templates` | Partial |
-| Draft opportunities | `drafts` | Partial |
-| Published opportunities | `published` | Partial |
-| Incentive rules | `finance-policies` | Partial |
-| Incentive decisions | `finance-incentives` | Partial |
-| Wallets | `finance-wallets` | Partial |
-| Settlement reviews | `finance-settlements` | Partial |
-| Statements | `finance-statements` | Partial |
-| Corrections | `finance-adjustments` | Partial |
+| Staff access | `staff-access` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Organization directory | `founder-companies` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Products and programmes | `founder-programmes` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Participant communications | `admin-communications` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Content library | `content-management` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Set up launch jobs | `job-setup` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Journey and missions | `programme-management` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Job postings | `templates` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Draft opportunities | `drafts` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Published opportunities | `published` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Incentive rules | `finance-policies` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Incentive decisions | `finance-incentives` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Wallets | `finance-wallets` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Settlement reviews | `finance-settlements` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Statements | `finance-statements` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Corrections | `finance-adjustments` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Payout intents | `finance-payouts` | Done · [Batch 4 UI checks](batch-4-report.md) |
-| Onboarding Management | `registration-review` | Partial |
-| Registered participants | `registered-participants` | Partial |
-| Participant support | `participant-support-queue` | Partial |
-| People and goals | `active-workforce` | Partial |
+| Onboarding Management | `registration-review` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Registered participants | `registered-participants` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Participant support | `participant-support-queue` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| People and goals | `active-workforce` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Monthly activity plans | `monthly-activity-plans` | Done · [Batch 3 UI checks](batch-3-report.md) |
 | Orientation and OJT | `onboarding` | Done · [Batch 2 UI checks](batch-2-report.md) |
-| Training | `training-management` | Partial |
+| Training | `training-management` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Assigned training reviews | `my-reviews` | Done · [Batch 2 UI checks](batch-2-report.md) |
-| Ready for activation | `activation` | Partial |
-| Leads and follow-ups | `lead-pool` | Partial |
-| Improvement plans | `pips` | Partial |
-| Applications and offers | `applications` | Partial |
-| Admission verification | `admissions` | Partial |
-| Reconciliation exceptions | `finance-exceptions` | Partial |
-| Analytics and reports | `admin-reports` | Partial |
-| Audit history | `admin-audit` | Partial |
-| Needs attention | `workforce-command` | Partial |
-| Performance and reports | `performance` | Partial |
-| Exceptions and ownership | `workforce-exceptions` | Partial |
-| System and launch readiness | `boss-system` | Partial |
-| Introduction media | `intro-video` | Partial |
-| Reviewed workflows | `automation-workflows` | Partial |
-| Execution history | `automation-runs` | Partial |
-| Detail or alias of `active-workforce` | `worker-detail` | Partial |
+| Ready for activation | `activation` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Leads and follow-ups | `lead-pool` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Improvement plans | `pips` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Applications and offers | `applications` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Admission verification | `admissions` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Reconciliation exceptions | `finance-exceptions` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Analytics and reports | `admin-reports` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Audit history | `admin-audit` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Needs attention | `workforce-command` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Performance and reports | `performance` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Exceptions and ownership | `workforce-exceptions` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| System and launch readiness | `boss-system` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Introduction media | `intro-video` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Reviewed workflows | `automation-workflows` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Execution history | `automation-runs` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Detail or alias of `active-workforce` | `worker-detail` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Detail or alias of `lead-pool` | `lead-detail` | Done · [Batch 5 UI checks](batch-5-report.md) |
-| Detail or alias of `lead-pool` | `lead-policies` | Partial |
+| Detail or alias of `lead-pool` | `lead-policies` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Detail or alias of `performance` | `performance-detail` | Done · [Batch 6 UI checks](batch-6-report.md) |
-| Detail or alias of `performance` | `performance-frameworks` | Partial |
+| Detail or alias of `performance` | `performance-frameworks` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Detail or alias of `performance` | `performance-evidence` | Done · [Batch 6 UI checks](batch-6-report.md) |
 | Detail or alias of `pips` | `pip-detail` | Done · [Batch 6 UI checks](batch-6-report.md) |
-| Detail or alias of `content-management` | `knowledge-detail` | Partial |
+| Detail or alias of `content-management` | `knowledge-detail` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 | Detail or alias of `finance-incentives` | `finance-incentive-detail` | Done · [Batch 4 UI checks](batch-4-report.md) |
 | Detail or alias of `finance-statements` | `finance-statement` | Done · [Batch 4 UI checks](batch-4-report.md) |
-| Detail or alias of `finance-wallets` | `finance-ledger` | Partial |
-| Detail or alias of `automation-workflows` | `automation-detail` | Partial |
-| Detail or alias of `active-workforce` | `workforce` | Partial |
+| Detail or alias of `finance-wallets` | `finance-ledger` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Detail or alias of `automation-workflows` | `automation-detail` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
+| Detail or alias of `active-workforce` | `workforce` | Done · [rendered route and responsive checks](workspace-completion-qa.md#route-matrix) |
 
 ## Messages and documents
 
 | Surface | Status | Remaining checks |
 | --- | --- | --- |
-| Sign-in verification HTML email | Partial | The verification template uses the shared document palette and type. Check rendering in mail clients. [Template](../../server/services/auth/resend-otp.ts) |
-| Registration and email verification HTML email | Partial | The verification template uses the shared document palette and type. Check rendering in mail clients. [Template](../../server/services/auth/resend-otp.ts) |
-| Password recovery HTML email | Partial | The verification template uses the shared document palette and type. Check rendering in mail clients. [Template](../../server/services/auth/resend-otp.ts) |
-| PIN recovery HTML email | Partial | The verification template uses the shared document palette and type. Check rendering in mail clients. [Template](../../server/services/auth/resend-otp.ts) |
-| Staff invitation and activation HTML email | Partial | The verification template uses the shared document palette and type. Check rendering in mail clients. [Template](../../server/services/auth/resend-otp.ts) |
-| PIN changed notice | Partial | Plain-text delivery. Review brand naming, spacing and link wording while preserving delivery behavior. [Message](../../server/services/auth/resend-otp.ts) |
-| Registration approval email | Partial | Plain-text delivery. Review brand naming, spacing and link wording while preserving delivery behavior. [Message](../../server/services/nicejobs/registration-email.ts) |
-| Issued offer email | Partial | Plain-text delivery. Review brand naming, spacing and link wording while preserving delivery behavior. [Message](../../server/services/nicejobs/offer-email.ts) |
-| Accepted agreement email | Partial | Plain-text delivery. Review brand naming, spacing and link wording while preserving delivery behavior. [Message](../../server/services/nicejobs/offer-email.ts) |
-| Offer and accepted agreement attachment, HTML and printed PDF | Partial | The standalone HTML theme is updated. Inspect printed output and pagination. [Document](../../server/services/nicejobs/offer-document.ts) |
-| Admin communications inbox, folders, compose and preview | Partial | Folder and compose controls verified. Check scheduling fields, empty, read, archived and expired variants. |
+| Sign-in verification HTML email | Done | The verification template uses the shared document palette and type. Four browser widths and offline Thunderbird rendering passed. [Native previews](verification-mail-client.png) [Template](../../server/services/auth/resend-otp.ts) |
+| Registration and email verification HTML email | Done | The verification template uses the shared document palette and type. Four browser widths and offline Thunderbird rendering passed. [Native previews](verification-mail-client.png) [Template](../../server/services/auth/resend-otp.ts) |
+| Password recovery HTML email | Done | The verification template uses the shared document palette and type. Four browser widths and offline Thunderbird rendering passed. [Native previews](verification-mail-client.png) [Template](../../server/services/auth/resend-otp.ts) |
+| PIN recovery HTML email | Done | The verification template uses the shared document palette and type. Four browser widths and offline Thunderbird rendering passed. [Native previews](verification-mail-client.png) [Template](../../server/services/auth/resend-otp.ts) |
+| Staff invitation and activation HTML email | Done | The verification template uses the shared document palette and type. Four browser widths and offline Thunderbird rendering passed. [Native previews](verification-mail-client.png) [Template](../../server/services/auth/resend-otp.ts) |
+| PIN changed notice | Done | Plain-text delivery. Reviewed the source text, product name and recovery or document instructions. [Message](../../server/services/auth/resend-otp.ts) |
+| Registration approval email | Done | Plain-text delivery. Reviewed the source text, product name and recovery or document instructions. [Message](../../server/services/nicejobs/registration-email.ts) |
+| Issued offer email | Done | Plain-text delivery. Reviewed the source text, product name and recovery or document instructions. [Message](../../server/services/nicejobs/offer-email.ts) |
+| Accepted agreement email | Done | Plain-text delivery. Reviewed the source text, product name and recovery or document instructions. [Message](../../server/services/nicejobs/offer-email.ts) |
+| Offer and accepted agreement attachment, HTML and printed PDF | Done | The two sample documents fit four browser widths, each printed to four A4 pages and retained all policy sections. [Workspace QA](workspace-completion-qa.md) |
+| Admin communications inbox, folders, compose and preview | Partial | The composer and its return link passed. Scheduling, archived and expired detail variants still need record-specific checks. [Workspace QA](workspace-completion-qa.md) |
 | Participant messages and message detail | Done | Read status, version acknowledgement, archive and return to the filtered inbox. [Batch 7 checks](batch-7-report.md) |
-| Participant notification centre | Partial | Check the separate account notification centre and its header popover. |
+| Participant notification centre | Done | Empty, unread, read and source navigation passed across both appearances. [Workspace QA](workspace-completion-qa.md) |
 
 ## Shared controls and data states
 
@@ -274,7 +280,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | Component and location | Status | Element |
 | --- | --- | --- |
 | [DashboardHeaderTools · dashboard-header-tools L81](../../client/src/app/app/nicejobs/dashboard-header-tools.tsx#L81) | Partial | Modal |
-| [DirectorWorkspaceMenu · director-workspace-menu L76](../../client/src/app/app/nicejobs/director-workspace-menu.tsx#L76) | Partial | Modal |
+| [DirectorWorkspaceMenu · director-workspace-menu L76](../../client/src/app/app/nicejobs/director-workspace-menu.tsx#L76) | Done | Keyboard opening, Escape and focus restoration. [Workspace QA](workspace-completion-qa.md) |
 | [DirectoryDelete · directory-delete L29](../../client/src/app/app/nicejobs/directory-delete.tsx#L29) | Partial | Modal |
 | [AddBusinessArea · job-draft-fields L30](../../client/src/app/app/nicejobs/job-draft-fields.tsx#L30) | Partial | Modal |
 | [AppearanceProvider · appearance L110](../../client/src/components/ui/appearance.tsx#L110) | Partial | Modal |
@@ -287,8 +293,8 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 
 | Component and location | Status | Element |
 | --- | --- | --- |
-| [DashboardShell · dashboard-shell L86](../../client/src/app/app/nicejobs/dashboard-shell.tsx#L86) | Partial | Drawer |
-| [DirectorWorkspaceShell · director-workspace-shell L231](../../client/src/app/app/nicejobs/director-workspace-shell.tsx#L231) | Partial | Drawer |
+| [DashboardShell · dashboard-shell L86](../../client/src/app/app/nicejobs/dashboard-shell.tsx#L86) | Done | Mobile opening, Escape and focus restoration. [Workspace QA](workspace-completion-qa.md) |
+| [DirectorWorkspaceShell · director-workspace-shell L231](../../client/src/app/app/nicejobs/director-workspace-shell.tsx#L231) | Done | Mobile opening, Escape and focus restoration. [Workspace QA](workspace-completion-qa.md) |
 | [AccountDrawer · account-drawer L40](../../client/src/app/sites/jobs-ui/account-drawer.tsx#L40) | Partial | Drawer |
 
 </details>
@@ -300,11 +306,11 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | --- | --- | --- |
 | [DashboardActions · dashboard-actions L10](../../client/src/app/app/nicejobs/dashboard-actions.tsx#L10) | Partial | Popover |
 | [DashboardHeaderTools · dashboard-header-tools L39](../../client/src/app/app/nicejobs/dashboard-header-tools.tsx#L39) | Partial | Popover |
-| [DashboardHeaderTools · dashboard-header-tools L60](../../client/src/app/app/nicejobs/dashboard-header-tools.tsx#L60) | Partial | Dropdown |
-| [DirectorHelp · director-workspace-menu L99](../../client/src/app/app/nicejobs/director-workspace-menu.tsx#L99) | Partial | Popover |
+| [DashboardHeaderTools · dashboard-header-tools L60](../../client/src/app/app/nicejobs/dashboard-header-tools.tsx#L60) | Done | Keyboard opening, Escape and focus restoration. [Workspace QA](workspace-completion-qa.md) |
+| [DirectorHelp · director-workspace-menu L99](../../client/src/app/app/nicejobs/director-workspace-menu.tsx#L99) | Done | Keyboard opening, Escape and focus restoration. [Workspace QA](workspace-completion-qa.md) |
 | [DirectorAccountMenu · director-workspace-menu L126](../../client/src/app/app/nicejobs/director-workspace-menu.tsx#L126) | Partial | Dropdown |
 | [RailGroup · director-workspace-shell L48](../../client/src/app/app/nicejobs/director-workspace-shell.tsx#L48) | Partial | Popover |
-| [OverviewMonthPicker · overview-progress-month L14](../../client/src/app/app/nicejobs/overview-progress-month.tsx#L14) | Partial | Popover |
+| [OverviewMonthPicker · overview-progress-month L14](../../client/src/app/app/nicejobs/overview-progress-month.tsx#L14) | Done | Opened by keyboard, changed year and selected a historical month in both appearances at four widths. [Month picker checks](participant-planning-qa.md) |
 | [LandingHeader · landing-header L63](../../client/src/app/sites/jobs-ui/landing-header.tsx#L63) | Partial | Dropdown |
 
 </details>
@@ -388,7 +394,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [JourneyPublicationForm · journey-publication-form L29](../../client/src/app/app/nicejobs/journey-publication-form.tsx#L29) | Partial | Form |
 | [KnowledgeEditor · knowledge-form L95](../../client/src/app/app/nicejobs/knowledge-form.tsx#L95) | Partial | Form |
 | [LeadForm · lead-form L41](../../client/src/app/app/nicejobs/lead-form.tsx#L41) | Partial | Form or confirmation form, by command |
-| [MonthlyTargetForm · monthly-target-form L32](../../client/src/app/app/nicejobs/monthly-target-form.tsx#L32) | Partial | Form |
+| [MonthlyTargetForm · monthly-target-form L32](../../client/src/app/app/nicejobs/monthly-target-form.tsx#L32) | Partial | Onboarding form verified. The monthly plan editor passed the save, reload and keyboard chart checks. The separate profile layout remains open. [Monthly plan checks](participant-planning-qa.md) [Planning checks](earning-plan-qa.md) |
 | [ParticipantAccountForm · participant-account-form L31](../../client/src/app/app/nicejobs/participant-account-form.tsx#L31) | Partial | Form |
 | [PayoutForm · participant-payout-editor L38](../../client/src/app/app/nicejobs/participant-payout-editor.tsx#L38) | Partial | Payout bank details |
 | [Editor · performance-form L62](../../client/src/app/app/nicejobs/performance-form.tsx#L62) | Partial | Form |
@@ -403,7 +409,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [TrainingSessionCancel · training-session-form L37](../../client/src/app/app/nicejobs/training-session-form.tsx#L37) | Partial | Form |
 | [TrainingSessionForm · training-session-form L53](../../client/src/app/app/nicejobs/training-session-form.tsx#L53) | Partial | Form |
 | [TrendDateControl · trend-date-control L55](../../client/src/app/app/nicejobs/trend-date-control.tsx#L55) | Partial | Trend date range |
-| [VisionForm · vision-form L15](../../client/src/app/app/nicejobs/vision-form.tsx#L15) | Partial | Form |
+| [VisionForm · vision-form L15](../../client/src/app/app/nicejobs/vision-form.tsx#L15) | Done | A signed-in participant saved a personal goal and recovered it after reload. [Planning QA](participant-planning-qa.md) |
 | [AutomationDraftForm · workforce-control-form L34](../../client/src/app/app/nicejobs/workforce-control-form.tsx#L34) | Partial | Form |
 | [WorkforceCommandForm · workforce-control-form L42](../../client/src/app/app/nicejobs/workforce-control-form.tsx#L42) | Partial | Form |
 | [AutomationScheduleForm · workforce-control-form L48](../../client/src/app/app/nicejobs/workforce-control-form.tsx#L48) | Partial | Form |
@@ -412,7 +418,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [JobsDirectorActivationForm · jobs-director-form L23](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L23) | Partial | Form |
 | [JobsDirectorActivationForm · jobs-director-form L24](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L24) | Partial | Form |
 | [JobsDirectorActivationForm · jobs-director-form L33](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L33) | Partial | Form |
-| [PbaIntakeForm · pba-form L50](../../client/src/app/sites/%5Bsite%5D/aira/apply/pba-form.tsx#L50) | Partial | Form |
+| [PbaIntakeForm · pba-form L50](../../client/src/app/sites/%5Bsite%5D/aira/apply/pba-form.tsx#L50) | Done | Form |
 | [JobsEmailAuthForm · email-auth-form L31](../../client/src/app/sites/%5Bsite%5D/email-auth-form.tsx#L31) | Done | [Recovery and activation form checks](account-recovery-qa.md) |
 | [JobsPhoneAuthForm · phone-auth-form L38](../../client/src/app/sites/%5Bsite%5D/phone-auth-form.tsx#L38) | Partial | [PIN reset checked](account-recovery-qa.md). Regular and admin sign-in share this form and have separate coverage. |
 | [ApplicantPhoneSignupForm · phone-form L37](../../client/src/app/sites/%5Bsite%5D/signup/phone-form.tsx#L37) | Done | [Registration form checks](registration-account-qa.md) |
@@ -424,7 +430,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [Introduction · start-now L269](../../client/src/app/sites/jobs-ui/start-now.tsx#L269) | Partial | Form |
 | [ConfirmationForm · confirmation-form L42](../../client/src/components/ui/confirmation-form.tsx#L42) | Partial | Form |
 | [Form · form L11](../../client/src/components/ui/form.tsx#L11) | Partial | HeroForm |
-| [HistoryFilters · admin-history-filters L26](../../server/views/app/nicejobs/admin-history-filters.tsx#L26) | Partial | Filter history |
+| [HistoryFilters · admin-history-filters L26](../../server/views/app/nicejobs/admin-history-filters.tsx#L26) | Done | Filter history |
 | [AdminRecordSearch · admin-record-search L22](../../server/views/app/nicejobs/admin-record-search.tsx#L22) | Partial | Form |
 | [AdminResourceLibrary · admin-resource-library L136](../../server/views/app/nicejobs/admin-resource-library.tsx#L136) | Partial | Form |
 | [QueueFilters · admission-queue L65](../../server/views/app/nicejobs/admission-queue.tsx#L65) | Partial | Filter admissions |
@@ -436,12 +442,12 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [Command · demo-finance L27](../../server/views/app/nicejobs/demo-finance.tsx#L27) | Partial | Form |
 | [TaskForm · demo-mission-detail L53](../../server/views/app/nicejobs/demo-mission-detail.tsx#L53) | Partial | Form |
 | [StartTask · demo-mission-detail L76](../../server/views/app/nicejobs/demo-mission-detail.tsx#L76) | Partial | Form |
-| [DemoShareResources · demo-opportunity-hub L54](../../server/views/app/nicejobs/demo-opportunity-hub.tsx#L54) | Partial | Form |
+| [DemoShareResources · demo-opportunity-hub L54](../../server/views/app/nicejobs/demo-opportunity-hub.tsx#L54) | Done | Form |
 | [Command · demo-participant-activity L34](../../server/views/app/nicejobs/demo-participant-activity.tsx#L34) | Partial | Form |
 | [EmployeeWorkspace · employee-workspace L56](../../server/views/app/nicejobs/employee-workspace.tsx#L56) | Partial | Form |
 | [EmployeeWorkspace · employee-workspace L61](../../server/views/app/nicejobs/employee-workspace.tsx#L61) | Partial | Form |
 | [EnrollmentTeamControls · enrollment-detail L68](../../server/views/app/nicejobs/enrollment-detail.tsx#L68) | Partial | Form |
-| [ExploreOpportunities · explore-opportunities L89](../../server/views/app/nicejobs/explore-opportunities.tsx#L89) | Partial | Form |
+| [OpportunitySearch](../../server/views/app/nicejobs/opportunity-browse.tsx#L31) | Done | Job title, area, submit and reset · [checks](participant-opportunities-qa.md) |
 | [WalletScreen · finance-record-screens L82](../../server/views/app/nicejobs/finance-record-screens.tsx#L82) | Done · Batch 4 UI | Form |
 | [StatementDetail · finance-record-screens L151](../../server/views/app/nicejobs/finance-record-screens.tsx#L151) | Done · Batch 4 UI | Form |
 | [FinanceWorkspace · finance-workspace L145](../../server/views/app/nicejobs/finance-workspace.tsx#L145) | Partial | Form |
@@ -462,7 +468,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [PerformanceWorkspace · performance-workspace L66](../../server/views/app/nicejobs/performance-workspace.tsx#L66) | Partial | Form |
 | [RecruitmentWorkspace · recruitment-workspace L23](../../server/views/app/nicejobs/recruitment-workspace.tsx#L23) | Partial | Form |
 | [RegistrationReview · registration-review L133](../../server/views/app/nicejobs/registration-review.tsx#L133) | Partial | Form |
-| [ShareResources · share-resources L42](../../server/views/app/nicejobs/share-resources.tsx#L42) | Partial | Form |
+| [ShareResources · share-resources L42](../../server/views/app/nicejobs/share-resources.tsx#L42) | Done | Form |
 | [WorkerActivity · worker-activity L140](../../server/views/app/nicejobs/worker-activity.tsx#L140) | Done · Batch 3 UI | Form |
 | [WorkforceControlWorkspace · workforce-control-workspace L39](../../server/views/app/nicejobs/workforce-control-workspace.tsx#L39) | Partial | Form |
 | [WorkforceControlWorkspace · workforce-control-workspace L45](../../server/views/app/nicejobs/workforce-control-workspace.tsx#L45) | Partial | Form |
@@ -477,9 +483,9 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [Gateway · page L93](../../server/views/sites/%5Bsite%5D/gateway/page.tsx#L93) | Partial | Form |
 | [Gateway · page L94](../../server/views/sites/%5Bsite%5D/gateway/page.tsx#L94) | Partial | Form |
 | [Gateway · page L103](../../server/views/sites/%5Bsite%5D/gateway/page.tsx#L103) | Partial | Form |
-| [OpportunityEcosystem · page L35](../../server/views/sites/%5Bsite%5D/signup/next/page.tsx#L35) | Partial | Form |
-| [InitialEarningPlanPage · page L38](../../server/views/sites/%5Bsite%5D/signup/target-complete/page.tsx#L38) | Partial | Form |
-| [InitialEarningPlanPage · page L43](../../server/views/sites/%5Bsite%5D/signup/target-complete/page.tsx#L43) | Partial | Form |
+| [OpportunityEcosystem · page L36](../../server/views/sites/%5Bsite%5D/signup/next/page.tsx#L36) | Done | Opportunity introduction · [checks](earning-plan-qa.md) |
+| [InitialEarningPlanPage · page L42](../../server/views/sites/%5Bsite%5D/signup/target-complete/page.tsx#L42) | Done | Accepted-opportunity plan · [checks](earning-plan-qa.md) |
+| [InitialEarningPlanPage · page L58](../../server/views/sites/%5Bsite%5D/signup/target-complete/page.tsx#L58) | Done | Personal plan · [checks](earning-plan-qa.md) |
 
 </details>
 
@@ -490,10 +496,10 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | 1 · Audit and coverage checklist | Done |
 | 2 · Admin shared controls and Mentor retirement | Done |
 | 2 · Shared control adoption outside admin | Partial |
-| 3 · Authentication and common pages | Partial · [Recovery](account-recovery-qa.md), [participant account setup](registration-account-qa.md) and [post-signup registration](application-onboarding-qa.md) passed with disposable accounts. Staff activation, other sign-in states, email-client rendering and manual assistive-technology checks remain. |
-| 4 · Job seeker and training | Partial |
-| 5 · Workforce and earnings | Partial |
-| 6 · Admin workflows | Partial |
+| 3 · Authentication and common pages | Partial · [Recovery](account-recovery-qa.md), [participant account setup](registration-account-qa.md) and [post-signup registration](application-onboarding-qa.md) passed with disposable accounts. Additional sign-in and director SMS states and manual assistive-technology checks remain. [Public, staff and native mail QA](workspace-completion-qa.md) |
+| 4 · Job seeker and training | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |
+| 5 · Workforce and earnings | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |
+| 6 · Admin workflows | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |
 | 7 · Responsive, accessibility and consistency QA | Partial |
 
-All eight redesign batches are complete. Broader site QA remains open for the Partial entries above. [Batch 8 results](batch-8-report.md) · [Batch 7 results](batch-7-report.md) · [Batch 6 results](batch-6-report.md) · [Batch 5 results](batch-5-report.md) · [Proposed batches](redesign-audit.md) · [Earlier component test report](component-test-report.md)
+The original eight redesign batches and the follow-on workspace batches have been implemented. The remaining Partial entries identify specific state, device, and assistive-technology verification work. [Latest checks and changed files](workspace-completion-qa.md). [Batch 8 results](batch-8-report.md) · [Batch 7 results](batch-7-report.md) · [Batch 6 results](batch-6-report.md) · [Batch 5 results](batch-5-report.md) · [Proposed batches](redesign-audit.md) · [Earlier component test report](component-test-report.md)

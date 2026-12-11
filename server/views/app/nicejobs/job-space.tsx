@@ -21,9 +21,10 @@ type Props = { userId: string; realm: "corporate" | "jobs"; base: string; query:
 
 export async function JobSpace({ userId, realm, base, query, worker }: Props) {
   const reference = typeof query.reference === "string" ? query.reference : "";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)) return <section className={styles.space}><h1>Job space unavailable</h1><p>Select a job from My Workspace.</p><Link href={`${base}?view=home`}>Back to My Workspace</Link></section>;
+  const applicationsHref = base+"?view=my-applications";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reference)) return <section className={styles.overview}><h1>My assignment</h1><p>Select an application to open its job space.</p><Link href={applicationsHref}>My applications</Link></section>;
   const application = await dashboardRead(() => applicationService.detail(userId, reference, true));
-  if (!application.data) return <section className={styles.space}><h1>Job space unavailable</h1><Feedback>{application.status === "UNAUTHORIZED" ? "This job does not belong to your account." : "We could not load this job right now."}</Feedback><Link href={`${base}?view=home`}>Back to My Workspace</Link></section>;
+  if (!application.data) return <section className={styles.overview}><h1>Job space unavailable</h1><Feedback>{application.status === "UNAUTHORIZED" ? "This job does not belong to your account." : "We could not load this job right now."}</Feedback>{application.status === "UNAVAILABLE" && <Anchor href={base+"?"+new URLSearchParams({view:"job-space",reference,...(typeof query.tab==="string" && {tab:query.tab})})}>Retry assignment</Anchor>}<Link href={applicationsHref}>My applications</Link></section>;
   const job = application.data;
   const enrollment = job.status === "OFFER_ACCEPTED" ? await dashboardRead(() => onboardingService.enrollment(userId, reference)) : null;
   const assigned = worker ? await dashboardRead(() => employeeService.applicationAssignment(userId,reference)) : null;

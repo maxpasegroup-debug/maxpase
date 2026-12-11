@@ -36,4 +36,4 @@ Previously queued or decided manual-review applications keep their existing stat
 | Regression coverage | [Signup screens](../../client/tests/nicejobs-signup-entry.test.ts), [gateway access](../../server/tests/nicejobs-admin-gateway.test.ts), [PostgreSQL checks](../../server/scripts/test-postgres.ts), [registration integration checks](../../server/scripts/test-registration-workflow.ts) |
 | Documentation | [Registration behavior](../../README.md#participant-registration), [coverage checklist](theme-coverage.md), [this report](application-onboarding-qa.md) |
 
-The next group is the opportunity introduction, earning preferences and initial plan. These screens remain open in the coverage checklist.
+The subsequent [earning-plan QA report](earning-plan-qa.md) covers the opportunity introduction, earning preferences, plan review and confirmation.

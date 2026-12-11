@@ -1,11 +1,11 @@
 import { LinkButton } from "@client/components/ui/link-button";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { requestPortal } from "@server/services/portals/request";
 import { getPortalSession } from "@server/services/portals/session";
 import { candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
 import { JobsAuthShell } from "@client/app/sites/jobs-ui/auth-shell";
-import styles from "@client/app/sites/jobs-ui/auth.module.css";
+import styles from "@client/app/sites/[site]/signup/earning-plan.module.css";
 
 export const metadata = { title: "Initial plan saved | Nice Jobs", robots: { index: false, follow: false } };
 export default async function PlanComplete({ params }: { params: Promise<{ site: string }> }) {
@@ -18,8 +18,7 @@ export default async function PlanComplete({ params }: { params: Promise<{ site:
   if (!progress.ecosystemCompletedAt) redirect(`${paths.signup}/next`);
   if (!progress.monthlyTargetCompletedAt) redirect(`${paths.signup}/next-stage`);
   if (!progress.initialEarningPlanCompletedAt) redirect(`${paths.signup}/target-complete`);
-  return <JobsAuthShell sidebar="badge" paths={paths} mode="signup" eyebrow="INITIAL PLAN SAVED" title="Your earning goal is saved" description="Open Today to see your next activity or review the opportunities available to you.">
-    <p className={styles.status}><Check size={16} aria-hidden="true"/> Your progress is saved.</p>
-    <LinkButton color="primary" href={paths.gateway + "?view=home"}>Go to Today <ArrowRight size={18}/></LinkButton>
+  return <JobsAuthShell sidebar="none" paths={paths} workspaceHref={paths.gateway} mode="signup" eyebrow="Plan complete" title="Your earning plan is saved" description="Open Today to see your next activity and the opportunities available to you.">
+    <LinkButton color="primary" className={styles.primary} href={paths.gateway + "?view=home"}>Go to Today <ArrowRight size={18} aria-hidden="true"/></LinkButton>
   </JobsAuthShell>;
 }

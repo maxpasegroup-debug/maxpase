@@ -6,6 +6,7 @@ import { journeyProfile, nextPlanningStep } from "@server/services/nicejobs/jour
 import { aboutYouOptions } from "@server/services/nicejobs/candidate-about-you";
 import { saveAboutYou } from "@server/controllers/forms/about-you";
 import { createContext, requests } from "@server/http/context";
+import { consumeSecurityBudget, RateLimitError } from "@server/services/security/rate-limit";
 
 const db = vi.hoisted(() => ({
   $transaction: vi.fn(), user: { findUnique: vi.fn() }, person: { updateMany: vi.fn() }, auditEvent: { create: vi.fn() }
@@ -82,6 +83,19 @@ it("returns to the draft application after completing a missing profile", async 
   const reference = "c679d2f0-6d32-4461-83af-31dadefc732c";
   await expect(submit("OTHER", "ONBOARDING", reference)).rejects.toMatchObject({ location: "/sites/jobs/gateway?view=my-applications&reference=" + reference });
   await expect(submit("OTHER", "ONBOARDING", "https://example.invalid/")).rejects.toMatchObject({ location: "/sites/jobs/signup/next" });
+});
+
+it("keeps the selected opportunity on a retry without changing the personal plan route", async () => {
+  const reference = "c679d2f0-6d32-4461-83af-31dadefc732c";
+  vi.mocked(consumeSecurityBudget).mockRejectedValue(new RateLimitError());
+  for (const [plan, opportunity, suffix] of [["", reference, "&opportunity=" + reference], ["personal", reference, ""], ["", "invalid", ""]]) {
+    const form = new FormData();
+    form.set("plan", plan);
+    form.set("opportunity", opportunity);
+    await expect(requests.run(createContext(new Headers()), () => completeInitialEarningPlanAction(form))).rejects.toMatchObject({
+      location: "/sites/jobs/signup/target-complete?error=retry" + suffix
+    });
+  }
 });
 
 it("takes a participant without an offer through personal planning and returns to Today", async () => {

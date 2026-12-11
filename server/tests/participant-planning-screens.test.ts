@@ -1,0 +1,73 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, expect, it, vi } from "vitest";
+import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
+import { currentEarningsMonth } from "@server/services/nicejobs/overview-progress";
+import { followingCalendarMonth } from "@server/services/nicejobs/monthly-target-history";
+import { OverviewProgress, ParticipantEarningPlan } from "@server/views/app/nicejobs/overview-progress";
+import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
+import { ActivityCalendar } from "@server/views/app/nicejobs/participant-calendar";
+import { createElement } from "react";
+vi.mock("server-only", () => ({}));
+
+const reads = vi.hoisted(() => ({ readMonthlyEarnings: vi.fn(), readMonthlyActivity: vi.fn(), readParticipantIncentives: vi.fn() }));
+vi.mock(import("@server/services/nicejobs/overview-progress"), async original => ({ ...await original(), ...reads }));
+const current = currentEarningsMonth("Asia/Kolkata");
+const next = followingCalendarMonth(current);
+const base = "/sites/jobs/gateway";
+function props(view: string, query: OverviewPageProps["query"]): OverviewPageProps {
+  return { base, view, realm: "jobs", userId: "participant", worker: true, query, context: {
+    navigation: { status: "AVAILABLE", data: { canReadOwnWallet: true } },
+    account: { target: 10000, targetCycles: [{ month: "2000-01", target: 2000 },{ month: current, target: 10000 },{ month: next, target: 15000 }],
+      timezone: "UTC", planTimezone: "Asia/Kolkata", journey: { plan: null } }
+  }} as unknown as OverviewPageProps;
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  reads.readMonthlyEarnings.mockResolvedValue({ earnedMinor: 0n, admissions: 0 });
+  reads.readParticipantIncentives.mockResolvedValue([]);
+  reads.readMonthlyActivity.mockResolvedValue({ trainingTotal: 0, trainingDone: 0, tasksTotal: 0, tasksDone: 0 });
+});
+it("keeps a recorded zero distinct from an unopened wallet and a failed read", async () => {
+  const review = props("monthly-review", { month: "2000-02" });
+  const zero = renderToStaticMarkup(await OverviewProgress(review));
+  expect(zero).toContain('role="progressbar"');
+  expect(zero).toContain("₹2,000"); // Historical target
+  expect(zero).not.toContain("₹10,000");
+  reads.readMonthlyEarnings.mockResolvedValueOnce({ earnedMinor: null, admissions: 2 });
+  const missing = renderToStaticMarkup(await OverviewProgress(review));
+  expect(missing).not.toContain('role="progressbar"');
+  expect(missing).toContain("no INR wallet");
+  reads.readMonthlyEarnings.mockRejectedValueOnce(new NiceJobsUnavailable());
+  const failure = renderToStaticMarkup(await OverviewProgress(review));
+  expect(failure).toContain("Retry monthly review");
+  expect(failure).toContain("view=monthly-review&amp;month=2000-02");
+  expect(failure).not.toContain('role="progressbar"');
+});
+it("schedules next month without using the current wallet or confusing the saved targets", async () => {
+  const html = renderToStaticMarkup(await ParticipantEarningPlan(props("vision", { planMonth: next, editTarget: "1" })));
+  expect(reads.readMonthlyEarnings).not.toHaveBeenCalled();
+  expect(html).toContain("₹15,000");
+  expect(html).toContain('name="targetMonth" value="' + next + '"');
+  expect(html).not.toContain('role="progressbar"');
+  expect(html).toContain('view=vision&amp;planMonth=' + current);
+});
+it("offers a retry for an unavailable policy source while retaining the selected plan", async () => {
+  reads.readParticipantIncentives.mockRejectedValueOnce(new NiceJobsUnavailable());
+  const html = renderToStaticMarkup(await ParticipantEarningPlan(props("vision", { planMonth: next })));
+  expect(html).toContain("Incentive policies could not be loaded.");
+  expect(html).toContain("view=vision&amp;planMonth=" + next);
+  expect(html).not.toContain("An estimate requires a published admission policy.");
+});
+it("honors the selected day when retrying and keeps adjacent navigation within the 30-day window", () => {
+  const calendar = (day: string) => renderToStaticMarkup(createElement(ActivityCalendar, {
+    base, query: {day}, now: new Date("2027-01-02T12:00:00Z"), timezone: "UTC", entries: [], unavailable: true
+  }));
+  const first = calendar("2026-12-04");
+  expect(first).not.toContain("Previous day");
+  expect(first).toContain("Next day");
+  expect(first).toContain("view=monthly-review&amp;month=2026-12");
+  expect(first).toMatch(/href="[^"]*day=2026-12-04"[^>]*>Retry activity/);
+  const last = calendar("2027-01-02");
+  expect(last).toContain("Previous day");
+  expect(last).not.toContain("Next day");
+});

@@ -2,12 +2,15 @@ import { employeeService } from "@server/services/nicejobs/employee";
 import { formatUserTime } from "@client/lib/timezone";
 import { nextPlanningStep } from "@server/services/nicejobs/journey-profile";
 import { readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
-import { ArrowLeft, ArrowRight, Flag, LockKeyhole } from "lucide-react";
-import { Link } from "@client/components/ui/navigation";
+import { ArrowLeft, ArrowRight, Flag } from "lucide-react";
+import { Anchor, Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Feedback } from "@client/components/ui/feedback";
 import { Progress } from "@client/components/ui/primitives";
 import { JourneyMapView } from "@client/app/app/nicejobs/journey-map-view";
+import { LevelSummary } from "./level-summary";
+import u from "@client/app/app/nicejobs/training-detail.module.css";
+import { JourneyHeading } from "./journey-heading";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { currentEarningsMonth, formatOverviewMoney, readMonthlyEarnings } from "@server/services/nicejobs/overview-progress";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
@@ -64,31 +67,47 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     {next && <section className={s.panel}><h2>Next unlock</h2><strong>{next.name}</strong><Unlock level={next}/>
       {selected?.id !== next.id && <Link href={levelLink(base, next)}>View requirements</Link>}</section>}
   </aside>;
-  if (map) return <section className={s.page}><header className={s.heading}><h1>My Opportunity Journey</h1><p>Choose a level to open your practical training jobs or see its unlock requirements.</p></header>
-    {error && <Feedback>Some journey records are unavailable. <Link href={link(base, "journey-map")}>Try again</Link></Feedback>}
-    <nav className={s.tabs} aria-label="Journey actions">
-      {active.status === "Completed"
-        ? <LinkButton color="primary" href={levelLink(base, active)}>Review {active.name}</LinkButton>
-        : <LinkButton color="primary" href={continueUrl(base, active, setupPath)}>Continue journey</LinkButton>}
-      <Link href={link(base, "missions")}>My missions</Link><Link href={link(base, "home")}>Back to Today</Link></nav>
+  if (map) return <section className={s.page}><JourneyHeading base={base} levelNumber={levels.indexOf(active) + 1} name={active.name} status={active.status}
+    actionHref={active.status === "Completed" ? levelLink(base, active) : continueUrl(base, active, setupPath)}
+    actionLabel={active.status === "Completed" ? "Review " + active.name : active.assignment ? "Open training jobs" : "Continue journey"}/>
+    {error && <Feedback>Some journey records are unavailable. <Anchor className={s.inlineAction} href={link(base, "journey-map", assignmentId ? { assignmentId } : {})}>Try again</Anchor></Feedback>}
     <div className={s.split}><JourneyMapView current={levels.indexOf(active)} milestones={levels.map(level => ({
       name: level.name, role: level.role, state: level.status, progress: level.progress, visualState: states[level.status], link: levelLink(base, level), openOnSelect: true,
       action: level.status === "Locked" ? "View requirements" : level.status === "Coming soon" ? "Preview chapter" : "Open level"
     }))}/>{summary}</div></section>;
-  if (!selected) return <Feedback>Choose a level from <Link href={link(base, "journey-map")}>My Journey</Link>.</Feedback>;
+  if (!selected) return <section className={s.page + " " + u.page}><h1>Level details</h1>
+    {error && <Feedback tone="warning">Level records could not be loaded. <Anchor href={link(base, "level-details",
+      Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string")))}>Retry level</Anchor></Feedback>}
+    <Link href={link(base, "journey-map")}>Choose a level from My Journey</Link></section>;
   const level = selected;
   const nextChapter = level.status === "Completed"
     ? levels.slice(levels.indexOf(level) + 1).find(chapter => chapter.status === "Available" || chapter.status === "Active")
     : undefined;
   const back = <Link className={s.back} href={link(base, "journey-map")}><ArrowLeft size={16}/> My Journey</Link>;
-  if (level.status === "Coming soon") return <section className={s.page}>{back}<div className={s.panel}><LockKeyhole size={26}/><span className={s.caption}>Level {levels.indexOf(level)+1} · Coming soon</span><h1>{level.name}</h1><p>{level.description}</p></div></section>;
+  const number = levels.indexOf(level) + 1;
+  if (level.status === "Coming soon") return <section className={s.page + " " + u.page}>{back}
+    <LevelSummary number={number} title={level.name} status={level.status} description={level.description}/></section>;
   const detail = level.training && level.status !== "Locked" ? await dashboardRead(() => onboardingService.detail(userId, level.training!.reference, true, typeof props.query.after === "string" ? props.query.after : undefined)) : null;
   const jobsAfter = typeof props.query.jobsAfter === "string" ? props.query.jobsAfter : undefined;
   const assignment = level.assignment;
   const jobs = assignment ? await dashboardRead(() => employeeService.work(userId, {
     workspaceId: assignment.id, view: "level", limit: 15, after: jobsAfter,
   })) : null;
-  return <section className={s.page}>{back}<header className={s.heading}><span className={s.caption}>Level {levels.indexOf(level)+1} · {level.status}</span><h1>{level.name}</h1><p>{level.role} · {level.description}</p></header>
+  let action: { href: string; label: string } | undefined;
+  if (level.status === "Completed") {
+    action = nextChapter ? { href: levelLink(base, nextChapter), label: "Continue to " + nextChapter.name }
+      : { href: link(base, "journey-map"), label: "Return to journey map" };
+  } else if (level.status !== "Locked") {
+    if (assignment) action = { href: "#level-small-jobs", label: "View training jobs" };
+    else if (level.id === "level-1" && setupPath) action = { href: setupPath, label: "Continue setup" };
+    else if (level.id !== "level-1" && (level.training || level.application || level.job)) {
+      action = { href: continueUrl(base, level, setupPath), label: level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity" };
+    }
+  }
+  return <section className={s.page + " " + u.page}>{back}
+    <LevelSummary number={number} title={level.name} status={level.status} description={[level.role, level.description].filter(Boolean).join(" · ")} progress={assignment ? undefined : level.progress}>
+      {action && <LinkButton className={s.primary} href={action.href}>{action.label}</LinkButton>}{level.status === "Completed" && level.training && <Link href={link(base, "my-onboarding", { reference: level.training.reference })}>Review training</Link>}
+    </LevelSummary>
     {error && <Feedback>Some progress records are temporarily unavailable.</Feedback>}
     <div className={s.split}><div className={s.stack}>
       {assignment && <section className={s.panel} id="level-small-jobs" aria-labelledby="small-jobs-heading">
@@ -108,10 +127,9 @@ export async function ParticipantLevels(props: OverviewPageProps) {
             {jobsAfter && <Link href={levelLink(base, level) + "#level-small-jobs"}>First jobs</Link>}
             {jobs.data.nextCursor && <Link href={link(base, "level-details", { ...levelParams(level), jobsAfter: jobs.data.nextCursor }) + "#level-small-jobs"}>More small jobs</Link>}
           </nav>
-        </> : <Feedback>Your assigned jobs could not be opened. <Link href={levelLink(base, level)}>Reload level</Link></Feedback>}
+        </> : <Feedback>Your assigned jobs could not be opened. <Anchor href={link(base, "level-details", { ...levelParams(level), ...(jobsAfter ? { jobsAfter } : {}) }) + "#level-small-jobs"}>Reload level</Anchor></Feedback>}
       </section>}
       {(!assignment || detail?.data || detail?.status === "UNAVAILABLE") && <section className={s.panel}><h2><Flag size={17}/> {level.status === "Locked" ? "Unlock requirements" : assignment ? "Supporting lessons" : "Level missions"}</h2>
-      {!assignment && level.progress !== undefined && <Progress value={level.progress} showValueLabel aria-label="Required level progress"/>}
       {level.id === "level-1" ? <ul className={d.rows}>{[["Create your account",true,link(base,"worker-profile")],["Complete your participant profile",profile,setupBase+"about-you"],
         ["Explore the opportunity ecosystem",!!account.journey.ecosystemComplete,setupBase+"next"],
         ["Set your monthly goal and daily time",target && !!account.journey.preferences,setupBase+"next-stage"],
@@ -122,15 +140,9 @@ export async function ParticipantLevels(props: OverviewPageProps) {
           <Link href={link(base,"mission-details",{ reference:detail.data!.reference,activity:activity.id })}><span><strong>{activity.title}</strong><small>{activity.required ? "Required" : "Optional"} · {activity.phase.toLowerCase()}</small></span>
             <span>{activity.complete ? "Completed" : activity.actionable ? "Available" : activity.lockReason || activity.status.replaceAll("_"," ")}</span></Link></li>)}</ul>
           {detail.data.nextCursor && <Link href={link(base,"level-details",{...levelParams(level),after:detail.data.nextCursor})}>More missions</Link>}</>}
-        {detail?.status === "UNAVAILABLE" && <Feedback>Assigned learning could not be loaded. <Link href={levelLink(base,level)}>Reload level</Link></Feedback>}
-        {!detail?.data && !assignment && <p>{level.application ? "Open your application to review the current assignment and its next step." : "Review the published opportunity and its requirements before applying."}</p>}
-        {!assignment && level.status !== "Completed" && <LinkButton href={continueUrl(base,level,setupPath)}>{level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity"}</LinkButton>}</>}
+        {detail?.status === "UNAVAILABLE" && <Feedback>Assigned learning could not be loaded. <Anchor href={link(base, "level-details", { ...levelParams(level), ...(typeof props.query.after === "string" ? { after: props.query.after } : {}) })}>Reload level</Anchor></Feedback>}
+        {!detail?.data && detail?.status !== "UNAVAILABLE" && !assignment && <p>{level.application ? "Open your application to review the current assignment and its next step." : "Review the published opportunity and its requirements before applying."}</p>}
+        </>}
       </section>}
-      {level.status === "Completed" && <nav className={s.tabs} aria-label="After completing this level">
-        {nextChapter
-          ? <LinkButton color="primary" href={levelLink(base, nextChapter)}>Continue to {nextChapter.name}</LinkButton>
-          : <LinkButton color="primary" href={link(base, "journey-map")}>Return to journey map</LinkButton>}
-        {level.training && <Link href={link(base, "my-onboarding", { reference: level.training.reference })}>Review training</Link>}
-      </nav>}
       </div>{summary}</div></section>;
 }

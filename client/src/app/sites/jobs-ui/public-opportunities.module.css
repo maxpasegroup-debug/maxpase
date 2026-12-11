@@ -1,0 +1,6 @@
+.page { min-height: 100svh; padding: var(--nj-space-4) max(var(--nj-space-4),calc((100% - 72rem)/2)); background: var(--nj-paper); color: var(--nj-ink); font-family: var(--nj-font); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--nj-space-3); padding-block-end: var(--nj-space-4); }
+.bar > a { display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary); font-weight: 650; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap: var(--nj-space-4); align-items: start; }
+.apply { display: inline-flex; align-items: center; min-height: var(--nj-target); align-self: start; gap: var(--nj-space-2); padding-inline: var(--nj-space-4); background: var(--nj-button); color: var(--nj-white); border-radius: var(--nj-control-radius); font-weight: 650; }
+.page a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }

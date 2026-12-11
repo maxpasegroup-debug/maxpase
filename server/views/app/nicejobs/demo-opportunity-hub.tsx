@@ -1,39 +1,45 @@
+import { BookOpen, BriefcaseBusiness, FolderOpen, GraduationCap, Users } from "lucide-react";
+import cards from "@client/app/app/nicejobs/explore-opportunities.module.css";
+import { browseContext, ExploreHeading, OpportunitySearch, opportunityHref, RoleListing } from "./opportunity-browse";
 import { opportunities, resources } from "@demo/catalog";
 import { derive } from "@demo/engine";
 import { incentivePolicy } from "@demo/policy";
-import { Form } from "@client/components/ui/form";
+import { DiscoveryFilters, DiscoveryPage } from "./discovery-layout";
+import { SearchGroup, SearchPage } from "./participant-search";
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
-import { TextField } from "@client/components/ui/form-fields";
-import { HiddenField } from "@client/components/ui/hidden-field";
-import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
-import { Button } from "@client/components/ui/primitives";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { ResourceShare } from "@client/app/app/nicejobs/resource-share";
 import { PbaDemoShare } from "./pba-demo";
 import type { DemoViewProps } from "./demo-finance";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 
-export function DemoOpportunities({state,base}:DemoViewProps) {
-  const data=derive(state);
-  return <section className={ui.page}><h1 className={ui.heading}>Opportunities</h1>
-    {opportunities.map(o=>{
-      const level=data.levels.find(l=>l.id===o.levelId)!;
-      const accepted=state.assignments.find(a=>a.opportunityId===o.id);
-      return <article key={o.id} className={ui.card}><p>{o.title} · Level {level.number} · {level.status}</p><h2>{o.role}</h2><p>{level.about}</p>
-        <p>{accepted?"Assignment accepted":"Review the level’s readiness missions before accepting the assignment."}</p><p>{incentivePolicy.name}</p>
-        <div className={ui.actions}>
-          {accepted && <LinkButton color="primary" href={base+"?view=level-details&level="+o.levelId+"#level-small-jobs"}>Open training jobs</LinkButton>}
-          <Link href={base+"?view=opportunity-details&level="+o.levelId}>View requirements</Link>
-        </div>
+export function DemoOpportunities({state,base,query}:DemoViewProps) {
+  const data = derive(state);
+  const { search = "" } = browseContext(query);
+  const matches = opportunities.filter(role => role.role.toLowerCase().includes(search.toLowerCase()));
+  return <section className={cards.explore}><ExploreHeading/><OpportunitySearch base={base} search={search}/>
+    <section aria-labelledby="demo-roles"><div className={cards.sectionHeading}><h2 id="demo-roles">{search ? "Matching roles" : "Published roles"}</h2><span>{matches.length}</span></div>
+    {matches.length === 0 && <p>No roles match this title. Try another search or clear the filter.</p>}
+    <div className={cards.list}>{matches.map(o => {
+      const level = data.levels.find(l => l.id === o.levelId)!;
+      const accepted = state.assignments.find(a => a.opportunityId === o.id);
+      const details = { level: o.levelId, ...(search ? { search } : {}) };
+      return <RoleListing key={o.id} title={o.role} brand={o.title} summary={level.about} icon={o.id === "aira" ? GraduationCap : Users}
+        status={"Level " + level.number + " · " + level.status} available={level.status !== "Locked"}
+        detailsHref={opportunityHref(base, "opportunity-details", details)}
+        trainingHref={accepted ? opportunityHref(base, "level-details", {level:o.levelId}) + "#level-small-jobs" : undefined}
+        facts={<><div><dt>Assignment</dt><dd>{accepted ? "Accepted" : "Review the level’s readiness missions before accepting the assignment."}</dd></div>
+          <div><dt>Incentives</dt><dd>{incentivePolicy.name}</dd></div></>}>
         <Disclosure title={`More about ${o.role}`}><div className={ui.actions}>
-          <Link href={base+"?view=opportunity-agreement&level="+o.levelId}>Review agreement</Link>
+          <Link href={opportunityHref(base, "opportunity-agreement", details)}>Review agreement</Link>
           <Link href={base+"?view=training-resources&topic="+o.id}>Training guides</Link>
           {accepted && <Link href={base+"?view=admission-tracker&opportunity="+o.id}>Open admission tracker</Link>}
           <Link href={base+"?view=share-resources&opportunity="+o.id}>Share resources</Link>
         </div></Disclosure>
-      </article>;
-    })}</section>;
+      </RoleListing>;
+    })}</div></section></section>;
 }
 
 const categories=["Program brief","FAQ","Message template","Training"];
@@ -50,16 +56,34 @@ export function DemoShareResources({query,base}:DemoViewProps) {
   const search=str("search").trim(),category=str("category"),opportunity=str("opportunity");
   const library=[...learnerMaterials,...resources.map(r=>({id:r.id,category:"Training",opportunity:r.topic,title:r.title,body:r.body.join("\n\n")}))];
   const matches=library.filter(r=>(!category||r.category===category)&&(!opportunity||r.opportunity===opportunity)&&(!search||(r.title+" "+r.body).toLowerCase().includes(search.toLowerCase())));
-  return <section className={ui.page}><header><h1 className={ui.heading}>Share &amp; Resources</h1><p>Practice with these fictional program materials. Live referral links require an authorized assignment.</p></header>
-    <Form action={base} method="get" className="nj-filters"><HiddenField name="view" value="share-resources"/>
-      <TextField type="search" name="search" label="Find resources" defaultValue={search} maxLength={120}/>
-      <ChoiceField name="category" label="Category" defaultValue={category} options={[{value:"",label:"All categories"},...categories.map(value=>({value,label:value}))]}/>
+  return <DiscoveryPage title="Share & Resources" context="Practise sharing programme information using fictional demo materials.">
+    <section className={ui.card}><h2>Resource library</h2>
+    <DiscoveryFilters base={base} view="share-resources" label="Find a resource" search={search}
+      key={JSON.stringify([search,category,opportunity])} clearHref={search || category || opportunity ? opportunityHref(base,"share-resources") : undefined}>
+    <ChoiceField name="category" label="Category" defaultValue={category} options={[{value:"",label:"All categories"},...categories.map(value=>({value,label:value}))]}/>
       <ChoiceField name="opportunity" label="Opportunity" defaultValue={opportunity} options={[{value:"",label:"All opportunities"},...opportunities.map(o=>({value:o.id,label:o.title}))]}/>
-      <Button type="submit">Search</Button>{(search || category || opportunity) && <Link href={base+"?view=share-resources"}>Clear filters</Link>}</Form>
+    </DiscoveryFilters>
     {matches.length > 0 && <p>{matches.length} {matches.length === 1 ? "resource" : "resources"}</p>}
-    {matches.map(r=><article className={ui.card} key={r.category + ":" + r.id}><p>{r.category}</p><h2>{r.title}</h2>
+    {!matches.length && <p>No resources match these filters.</p>}</section>
+    <div className={cards.list}>{matches.map(r=><article id={"material-"+r.id} className={ui.card} key={r.category + ":" + r.id}><p>{r.category}</p><h2>{r.title}</h2>
       {r.category==="Training"?<Link href={base+"?view=training-resources&resource="+r.id}>Open training</Link>:
-        <Disclosure title="Preview and share"><p>{r.body}</p><ResourceShare label="Share demo material" material={{title:r.title,text:r.body,url:null}}/></Disclosure>}</article>)}
-    {!matches.length && <p>No resources match these filters.</p>}
-    {(!opportunity || opportunity === "aira") && !category && !search && <PbaDemoShare/>}</section>;
+        <NativeDisclosure title="Preview and share"><p>{r.body}</p><ResourceShare label="Share demo material" material={{title:r.title,text:r.body,url:null}}/></NativeDisclosure>}</article>)}</div>
+    {(!opportunity || opportunity === "aira") && !category && !search && <PbaDemoShare/>}</DiscoveryPage>;
+}
+
+export function DemoSearch({state,base,query}:DemoViewProps) {
+  const search = typeof query.search === "string" ? query.search.trim() : "";
+  const term = search.toLowerCase();
+  const available = new Set(derive(state).missions.filter(m => m.status !== "Locked").flatMap(m => m.resourceIds));
+  return <SearchPage base={base} search={search}>{term.length > 0 && term.length <= 120 && <>
+    <SearchGroup title="Opportunities" icon={BriefcaseBusiness} status="AVAILABLE" empty="No published opportunities match."
+      rows={opportunities.filter(o => (o.role+" "+o.title).toLowerCase().includes(term)).map(o => ({id:o.id,title:o.role,description:o.title,
+        href:opportunityHref(base,"opportunity-details",{level:o.levelId})}))}/>
+    <SearchGroup title="My training" icon={BookOpen} status="AVAILABLE" empty="No assigned training matches."
+      rows={resources.filter(r => available.has(r.id) && (r.title+" "+r.body.join(" ")).toLowerCase().includes(term)).map(r=>({id:r.id,title:r.title,
+        href:opportunityHref(base,"training-resources",{topic:r.topic,resource:r.id})}))}/>
+    <SearchGroup title="My resources" icon={FolderOpen} status="AVAILABLE" empty="No resources match."
+      rows={learnerMaterials.filter(r => (r.title+" "+r.body).toLowerCase().includes(term)).map(r => ({id:r.id,title:r.title,description:r.category,
+        href:opportunityHref(base,"share-resources",{opportunity:r.opportunity,category:r.category})+"#material-"+r.id}))}/>
+  </>}</SearchPage>;
 }

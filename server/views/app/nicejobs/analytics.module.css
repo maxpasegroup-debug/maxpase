@@ -127,12 +127,12 @@
 .cellLabel { display: none; }
 @media screen {
   @container report (max-width: 42rem) {
-    .reports .panel .reportTable { display: block; width: 100%; min-width: 0; }
+    .page .panel .reportTable { display: block; width: 100%; min-width: 0; }
     .reportTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .reportTable tbody { display: grid; gap: var(--admin-space-2); padding: var(--admin-space-3); }
-    .reports .panel .reportTable tbody tr { display: block; padding: var(--admin-space-3); border: 1px solid var(--nj-line); border-radius: var(--admin-radius-sm); background: var(--nj-surface); }
-    .reports .panel .reportTable tbody th { display: block; padding: 0 0 var(--admin-space-2); color: var(--nj-ink); text-align: start; }
-    .reports .panel .reportTable tbody td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--admin-space-3); padding: var(--admin-space-2) 0; border: 0; text-align: start; }
+    .page .panel .reportTable tbody tr { display: block; padding: var(--admin-space-3); border: 1px solid var(--nj-line); border-radius: var(--admin-radius-sm); background: var(--nj-surface); }
+    .page .panel .reportTable tbody th { display: block; padding: 0 0 var(--admin-space-2); color: var(--nj-ink); text-align: start; }
+    .page .panel .reportTable tbody td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--admin-space-3); padding: var(--admin-space-2) 0; border: 0; text-align: start; }
     .reportTable :is(th, td, span) { overflow-wrap: anywhere; white-space: normal; }
     .cellLabel { display: block; color: var(--nj-muted); font-weight: 500; }
   }

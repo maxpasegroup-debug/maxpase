@@ -1,3 +1,4 @@
+import { PlanningHeading } from "./planning-summary";
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
 import { opportunities } from "@demo/catalog";
@@ -71,7 +72,7 @@ export function DemoAdmissions({ state, base, query, revision }: DemoViewProps) 
   const q=search.toLowerCase();
   const visible=rows.filter(r=>(!stage||r.status===stage)&&(!opportunity||r.enquiry.opportunityId===opportunity)&&
     (filter!=="active"||!r.closed)&&(filter!=="completed"||r.closed)&&(!q||[r.enquiry.learner,r.enquiry.id,r.enquiry.question,r.application?.id,r.proof?.id].some(t=>t?.toLowerCase().includes(q))));
-  return <section className={ui.page}><header><h1 className={ui.heading}>Admission Tracker</h1></header>
+  return <section className={ui.page}><PlanningHeading title="Admission Tracker" context="Find your demo enquiries and review their admission status."/>
     {cases.length > 0 && <nav className={ui.actions} aria-label="Admission actions"><Link href="#add-enquiry">Add enquiry</Link></nav>}
     <section className={ui.card}><Form action={base} method="get" role="search" className="nj-filters"><HiddenField name="view" value="admission-tracker"/>
       <TextField type="search" name="search" maxLength={100} label="Search name, question or reference" defaultValue={search}/>

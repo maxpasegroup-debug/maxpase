@@ -1,3 +1,4 @@
+import { ReportTable } from "./report-table";
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { Link } from "@client/components/ui/navigation";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
@@ -32,12 +33,17 @@ export async function ProgrammeManagement({ userId, base, realm, query, adminVie
         }))}/>
       </NativeDisclosure></div>}</section>}
     <section className={styles.panel}><h2>Opportunity versions</h2>
-      {page.rows.length ? <div className={styles.scroll} role="region" aria-label="Opportunity versions" tabIndex={0}><table><thead><tr><th>Opportunity and version</th><th>Journey requirement</th><th>Orientation lessons</th><th>Training activities</th><th>Manage</th></tr></thead>
-        <tbody>{page.rows.map(row => <tr key={row.id}><th scope="row">{row.title}<br/>{row.code} · v{row.number} · {row.status}</th>
-          <td>{row.journey?.title && <strong>{row.journey.title}<br/></strong>}{row.journey?.prerequisite ?
-          [row.journey.prerequisite.sourceCode, row.journey.prerequisite.requireReadiness && "Practical jobs or approved readiness", row.journey.prerequisite.verifiedAdmissions + " qualifying admissions"].filter(Boolean).join(" · ") : "Published application rules"}</td>
-          <td>{row.lessons}</td><td>{row.activities}</td><td><Link href={link(row.id, row.draft ? "#opportunity-setup" : "")}>View version</Link>
-            {row.draft && <><br/><Link href={link(row.id, "#training-setup")}>Training and missions</Link></>}</td></tr>)}</tbody></table></div> : <p>No opportunity versions are available in this scope.</p>}
+      {page.rows.length ? <ReportTable label="Opportunity versions"
+        columns={["Opportunity and version", "Journey requirement", "Orientation lessons", "Training activities", "Manage"]}
+        rows={page.rows.map(row => ({ key: row.id, cells: [
+          <>{row.title}<br/>{row.code} · v{row.number} · {row.status}</>,
+          <>{row.journey?.title && <strong>{row.journey.title}<br/></strong>}{row.journey?.prerequisite
+            ? [row.journey.prerequisite.sourceCode, row.journey.prerequisite.requireReadiness && "Practical jobs or approved readiness", row.journey.prerequisite.verifiedAdmissions + " qualifying admissions"].filter(Boolean).join(" · ")
+            : "Published application rules"}</>,
+          row.lessons, row.activities,
+          <><Link href={link(row.id, row.draft ? "#opportunity-setup" : "")}>View version</Link>
+            {row.draft && <><br/><Link href={link(row.id, "#training-setup")}>Training and missions</Link></>}</>,
+        ] }))}/> : <p>No opportunity versions are available in this scope.</p>}
       {page.next && <p><Link href={niceJobsControlHref(base, "programme-management", query) + "&after=" + encodeURIComponent(page.next)}>Next versions</Link></p>}
     </section></section>;
 }

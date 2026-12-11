@@ -1,3 +1,4 @@
+import planning from "@client/app/app/nicejobs/participant-planning.module.css";
 import financeLayout from "@client/app/app/nicejobs/enrollments.module.css";
 import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
 import { SupportRequests } from "./support-requests";
@@ -12,7 +13,7 @@ import { dashboardRead, participantDashboard } from "@server/services/nicejobs/p
 import type { employeeService } from "@server/services/nicejobs/employee";
 import { financeService } from "@server/services/nicejobs/finance";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
-import { DashboardState } from "./dashboard-home";
+import { ParticipantSearch } from "./participant-search";
 import { participantProgress } from "@server/services/nicejobs/journey-progress";
 import { JourneyPlan } from "./journey-plan";
 import { CandidateSpace } from "./candidate-space";
@@ -31,7 +32,6 @@ import { NotificationCenter } from "./notification-center";
 import { formatUserTime } from "@client/lib/timezone";
 import { OverviewJourney } from "./overview-journey";
 import { OverviewOpportunity } from "./overview-opportunity";
-import { knowledgeDetailHref } from "./participant-knowledge";
 import { ShareResources } from "./share-resources";
 import { OverviewProgress, ParticipantEarningPlan } from "./overview-progress";
 import { OverviewProfile } from "./overview-profile";
@@ -52,46 +52,43 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
   const earnings = (params: Props["query"]) => <ParticipantEarnings {...shared} query={params} worker={worker} navigation={context.navigation.data} language={language} />;
   const overview = { ...shared, view, context, worker };
   let content;
-  if (view === "progress-30") content = <ParticipantCalendar {...overview}/>;
+  if (view === "progress-30") content = <Suspense fallback={<WorkspaceSkeleton label="Loading 30-day progress"/>}><ParticipantCalendar {...overview}/></Suspense>;
   else if (["home", "overview", "journey-map", "level-details", "missions", "mission-details"].includes(view)) {
-    content = <OverviewJourney {...overview} view={view === "overview" ? "home" : view} />;
+    const label = view === "missions" ? "Loading your missions" : view === "journey-map" ? "Loading your journey" : view === "home" || view === "overview" ? "Loading Today" : "Loading your activity";
+    content = <Suspense key={view} fallback={<WorkspaceSkeleton label={label}/>}><OverviewJourney {...overview} view={view === "overview" ? "home" : view} /></Suspense>;
   } else if (["practice-room", "training-resources", "opportunity-details", "opportunity-agreement"].includes(view)) {
-    content = <OverviewOpportunity {...overview} />;
+    const label = view === "training-resources" ? "Loading your training" : view === "opportunity-agreement" ? "Loading your agreement" : "Loading the opportunity";
+    content = view === "practice-room" ? <OverviewOpportunity {...overview}/> : <Suspense key={view} fallback={<WorkspaceSkeleton label={label}/>}><OverviewOpportunity {...overview}/></Suspense>;
   } else if (["admission-tracker", "earnings-overview", "monthly-review"].includes(view)) {
-    content = <OverviewProgress {...overview} />;
-  } else if (view === "share-resources") content = <ShareResources {...overview}/>;
+    content = view === "monthly-review" ? <Suspense fallback={<WorkspaceSkeleton label="Loading monthly review"/>}><OverviewProgress {...overview}/></Suspense> : <OverviewProgress {...overview}/>;
+  } else if (view === "share-resources") content = <Suspense fallback={<WorkspaceSkeleton label="Loading resources"/>}><ShareResources {...overview}/></Suspense>;
   else if (view === "worker-help") content = <OverviewSupport {...overview} requests={<SupportRequests {...shared} after={typeof query.after === "string" ? query.after : undefined} caseId={typeof query.caseId === "string" ? query.caseId : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined}/>} />;
   else if (view === "job-space") content = <JobSpace {...shared} worker={worker} />;
   else if (view === "search") {
     const search = typeof query.search === "string" ? query.search : "";
-    const results = await participantDashboard.search(userId, worker, search);
-    content = <section className="nj-dashboard-search"><h1>Search</h1><p>{results ? `Results for “${search.trim()}”` : "Enter a search between 1 and 120 characters."}</p>{results && <>
-      <section><h2>Opportunities</h2>{!results.jobs.data?.records.length && <DashboardState result={results.jobs} empty="No published opportunities match." base={href("search")} />}{results.jobs.data?.records.map(r => <Link key={r.id} href={`${href("opportunities")}&versionId=${encodeURIComponent(r.id)}`}>{r.title}<small>{r.disclosure?.legalEmployer ?? r.company}</small></Link>)}{results.jobs.data?.nextCursor && <Link href={`${href("opportunities")}&search=${encodeURIComponent(search.trim())}`}>All matching opportunities</Link>}</section>
-      <section><h2>My training</h2>{!results.learning.data?.records.length && <DashboardState result={results.learning} empty="No assigned training matches." base={href("search")} />}{results.learning.data?.records.map(r => <Link key={r.id} href={`${href("my-onboarding")}&reference=${encodeURIComponent(r.reference)}`}>{r.title}<small>{r.status.replaceAll("_", " ")}</small></Link>)}{results.learning.data?.nextCursor && <Link href={`${href("my-onboarding")}&search=${encodeURIComponent(search.trim())}`}>All matching training</Link>}</section>
-      <section><h2>My resources</h2>{results.resources ? <>{!results.resources.data?.records.length && <DashboardState result={results.resources} empty="No authorized resources match." base={href("search")} />}{results.resources.data?.records.map(r => <Link key={r.id} href={knowledgeDetailHref(base, { view: "search", search }, r.id, "RESOURCE")}>{r.title}<small>{r.summary}</small></Link>)}{results.resources.data?.nextCursor && <Link href={`${href("worker-resources")}&search=${encodeURIComponent(search.trim())}`}>All matching resources</Link>}</> : <p>Work resources become available after authorized worker activation.</p>}</section>
-    </>}</section>;
+    content = <Suspense key={search} fallback={<WorkspaceSkeleton label="Searching your workspace"/>}><ParticipantSearch {...{base,userId,worker,search}}/></Suspense>;
   } else if (view === "notifications") {
     const read = query.read === "read" || query.read === "unread" ? query.read : undefined;
-    content = <NotificationCenter userId={userId} read={read} cursor={typeof query.cursor === "string" ? query.cursor : undefined}
-      href={href("notifications")} realm={realm} timezone={context.account.timezone} language={language} />;
+    content = <Suspense fallback={<WorkspaceSkeleton label="Loading notifications"/>}><NotificationCenter userId={userId} read={read} cursor={typeof query.cursor === "string" ? query.cursor : undefined}
+      href={href("notifications")} realm={realm} timezone={context.account.timezone} language={language} /></Suspense>;
   } else if (view === "worker-profile") {
     content = <Suspense key={view} fallback={<ProfileSkeleton />}><OverviewProfile {...overview} /></Suspense>;
   }
-  else if (view === "vision") content = <><ParticipantEarningPlan {...overview}/>{plan}</>;
+  else if (view === "vision") content = <div className={planning.page} id="monthly-plan"><Suspense fallback={<WorkspaceSkeleton label="Loading your earning plan"/>}><ParticipantEarningPlan {...overview}/>{plan}</Suspense></div>;
   else if (view === "worker-wallet") content = <Suspense fallback={<WorkspaceSkeleton label="Loading your wallet"/>}>{earnings(query)}</Suspense>;
   else if (view === "opportunities") content = <Suspense fallback={<ExploreLoading />}><ExploreOpportunities userId={userId} base={base} query={query} /></Suspense>;
   else if (view === "apply" || view === "my-applications") content = <ApplicationWorkspace {...shared}/>;
   else if (["worker-statement", "worker-incentive-detail", "worker-payouts"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading financial records"/>}><FinanceWorkspace {...shared}/></Suspense>;
-  else if (financeViews.includes(view)) content = <FinanceWorkspace {...shared} />;
+  else if (financeViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading financial records"/>}><FinanceWorkspace {...shared}/></Suspense>;
   else if (view === "my-onboarding") content = <Suspense fallback={<WorkspaceSkeleton label="Loading training records"/>}>{learn({ ...query, view })}</Suspense>;
   else if (view === "my-day" && !worker) content = learn({ ...query, view });
   else if (view === "lead-detail") content = <Suspense fallback={<WorkspaceSkeleton label="Loading lead details"/>}><LeadWorkspace {...shared} requireOwn /></Suspense>;
   else if (view === "knowledge-detail") content = <Suspense key={String(query.versionId)} fallback={<WorkspaceSkeleton label="Loading content"/>}><KnowledgeWorkspace {...shared}/></Suspense>;
   else if (!worker) content = <section><h1>Your workspace</h1><Feedback>{context.navigation.status === "UNAVAILABLE" ? "Worker access could not be verified. Try again before continuing." : "Work tools require an authorized active worker assignment. Offer acceptance and training alone do not grant work access."}</Feedback><Link href={href("home")}>My Workspace</Link><Link href={href("my-onboarding")}>My learning</Link></section>;
   else if (view === "worker-resources" || view === "worker-messages") content = <Suspense key={view} fallback={<WorkspaceSkeleton label={view === "worker-messages" ? "Loading messages" : "Loading resources"}/>}><KnowledgeWorkspace {...shared}/></Suspense>;
-  else if (knowledgeViews.includes(view)) content = <KnowledgeWorkspace {...shared} />;
+  else if (knowledgeViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading work instructions"/>}><KnowledgeWorkspace {...shared}/></Suspense>;
   else if (["worker-performance-detail","worker-performance-evidence","worker-pip"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading performance record"/>}><PerformanceWorkspace {...shared}/></Suspense>;
-  else if (performanceViews.includes(view)) content = <PerformanceWorkspace {...shared} />;
+  else if (performanceViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading performance records"/>}><PerformanceWorkspace {...shared}/></Suspense>;
   else if (["my-leads","my-followups"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your lead queue"/>}><LeadWorkspace {...shared}/></Suspense>;
   else if (leadViews.includes(view)) content = <LeadWorkspace {...shared} />;
   else if (["my-day", "my-work", "worker-reports"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your work"/>}><EmployeeWorkspace {...shared}/></Suspense>;

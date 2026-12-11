@@ -1,3 +1,4 @@
+import { ReportTable } from "./report-table";
 import { CalendarDays, ChevronDown, Clock3, Layers3, SlidersHorizontal } from "lucide-react";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { Form } from "@client/components/ui/form";
@@ -29,27 +30,6 @@ const drilldowns: Record<string, [string, string]> = {
 const rowKey = (row: AdminReportRow) => JSON.stringify([row.group, row.measure, row.opportunity, row.unit]);
 const displayPeriod = (row: AdminReportRow) => row.from ? row.from === row.to ? row.from : row.from + " – " + row.to : "As of " + row.to;
 const display = (row: AdminReportRow | undefined) => row ? row.value + (row.unit === "count" ? "" : " " + row.unit) : "—";
-
-function ReportTable({ label, columns, rows }: {
-  label: string;
-  columns: string[];
-  rows: { key: string; cells: string[] }[];
-}) {
-  return <div className={styles.scroll}>
-    <table className={styles.reportTable} aria-label={label} role="table">
-      <thead role="rowgroup"><tr role="row">{columns.map(column =>
-        <th key={column} scope="col" role="columnheader">{column}</th>
-      )}</tr></thead>
-      <tbody role="rowgroup">{rows.map(({ key, cells }) => <tr key={key} role="row">
-        <th scope="row" role="rowheader">{cells[0]}</th>
-        {cells.slice(1).map((value, index) => <td key={columns[index + 1]} role="cell">
-          <span className={styles.cellLabel} aria-hidden="true">{columns[index + 1]}</span>
-          <span>{value}</span>
-        </td>)}
-      </tr>)}</tbody>
-    </table>
-  </div>;
-}
 
 export async function AnalyticsWorkspace({ userId, base, query, views }: { userId: string; base: string; query: Query; views: string[] }) {
   const companyId = String(query.companyId), divisionId = typeof query.divisionId === "string" ? query.divisionId : undefined;

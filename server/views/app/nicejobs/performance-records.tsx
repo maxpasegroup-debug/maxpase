@@ -31,7 +31,7 @@ export function Fact({ name, children }: { name: string; children: ReactNode }) 
   return <div><dt>{name}</dt><dd>{children}</dd></div>;
 }
 export function RecordPage({ title, context, status, back, children, navigation }: {
-  title:string; context?: ReactNode; status?:string; back:ReactNode; children:ReactNode; navigation?:ReactNode;
+  title:string; context?: ReactNode; status?:string; back?:ReactNode; children:ReactNode; navigation?:ReactNode;
 }) {
   return <section className={[s.page,layout.surface,styles.page].join(" ")}>
     <header className={s.heading}>{back}<div className={styles.heading}><h1>{title}</h1>{status && <Badge value={status}/>}</div>{context && <p>{context}</p>}</header>

@@ -1,4 +1,5 @@
-import { BookOpen, ChevronRight, CircleHelp, Headset, Landmark, MessageCircle, MessagesSquare, Ticket, type LucideIcon } from "lucide-react";
+import { PlanningHeading } from "./planning-summary";
+import { BookOpen, ChevronRight, CircleHelp, Landmark, MessageCircle, MessagesSquare, Ticket, type LucideIcon } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Faq } from "@client/app/sites/jobs-ui/faq-item";
 import { jobsContact, signupQuestions } from "@client/app/sites/jobs-ui/landing-data";
@@ -29,9 +30,8 @@ export function OverviewSupport({ base, query, worker, realm, requests }: Pick<O
   const topic = availableTopics.find(item => item.key === query.topic);
   const answer = answers.find(item => item.key === query.question);
   return <div className={styles.page}>
-    <header><h1 className={styles.heading}>Support &amp; Help</h1></header>
+    <PlanningHeading title="Support & Help" context="Choose a topic or send the support team a request."/>
     <div className={accountStyles.helpBody}>
-      <div className={accountStyles.helpHeader}><span><Headset size={34} aria-hidden="true" /></span><h2>How can we help you?</h2></div>
       <nav aria-label="Support options" className={accountStyles.helpOptions}>
         {availableTopics.map(({key, title, description, icon: Icon}) => <Link key={key} href={help + "&topic=" + key + "#support-topic"} prefetch={false}
           className={accountStyles.helpOption} aria-current={topic?.key === key ? "page" : undefined}>
