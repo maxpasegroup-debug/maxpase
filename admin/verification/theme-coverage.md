@@ -2,6 +2,10 @@
 
 11 December 2026 · Participant, staff and public workspaces
 
+[Registration introduction, player and completion QA](registration-introduction-qa.md)
+
+[Participant and admin sign-in and staff activation QA](account-access-qa.md)
+
 [Latest workspace redesign, route matrix, test results and changed files](workspace-completion-qa.md)
 
 [My Earning Plan, 30-Day Progress and Monthly Review QA](participant-planning-qa.md) · [Opportunities, Opportunity Details and Opportunity Agreement QA](participant-opportunities-qa.md) · [Level Details, Mission Details and My Training QA](participant-training-qa.md) · [Today, My Journey and My Missions QA](participant-journey-qa.md)
@@ -75,10 +79,10 @@ Paths use the local /sites/jobs prefix. The bare homepage is excluded from redes
 | Path or state | Status | Implementation or remaining check |
 | --- | --- | --- |
 | `/sites/jobs` | Done | Scope check. The landing screen is excluded from redesign. |
-| `/sites/jobs/login` | Partial | Four widths checked in the browser. Complete credential-dependent validation, pending and success checks on a disposable account. [Entry](../../client/src/app/sites/%5Bsite%5D/%28landing%29/login/page.tsx) |
-| `/sites/jobs/activate` | Partial | Invalid link and email-invitation layouts, mismatched PIN validation, input retention and error recovery passed. The local staff fixture completed activation through the service. A fresh invited director’s mobile-code exchange remains unverified in the browser. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/login` | Done | Valid, incorrect, suspended and deactivated sign-in, submission feedback, keyboard order and four widths passed in Chrome. [Account access QA](account-access-qa.md) [Entry](../../client/src/app/sites/%5Bsite%5D/%28landing%29/login/page.tsx) |
+| `/sites/jobs/activate` | Done | Invalid link and email-invitation layouts, mismatched PIN validation, input retention and error recovery passed. The local staff fixture completed activation through the service. Browser checks passed for both invitation methods, including recovery after a failed mobile delivery and activation with the replacement code. [Account access QA](account-access-qa.md) [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/activate-pin` | Done | Legacy email sign-in, email code, restart, phone setup, PIN mismatch, visibility toggle and successful return to sign-in passed. Light and dark at four widths. [Browser checks and email test setup](account-recovery-qa.md) |
-| `/sites/jobs/admin` | Partial | Sign-in layout, mobile navigation, search dialog and authenticated director destinations passed. Granular permission and state combinations are tracked under staff destinations. [Workspace QA](workspace-completion-qa.md) |
+| `/sites/jobs/admin` | Partial | Sign-in layout, mobile navigation, search dialog and authenticated director destinations passed. A freshly activated administrator signed in and reached Overview. [Account access QA](account-access-qa.md) Granular permissions are tracked under staff destinations. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/aira/apply` | Done | Required fields, consent, invalid referral and the successful fictional application receipt passed. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/contact` | Done | The redirect points to the home contact section. [Workspace QA](workspace-completion-qa.md) |
 | `/sites/jobs/gateway` | Done | Signed-in and demo participant destinations use the themed shell. The named route checks appear in the participant inventory. [Workspace QA](workspace-completion-qa.md) |
@@ -88,7 +92,7 @@ Paths use the local /sites/jobs prefix. The bare homepage is excluded from redes
 | `/sites/jobs/reset-password` | Done | Code request, preserved input after an invalid code, successful PIN change and the reported service-outage alert passed. Light and dark at four widths. [Browser checks and email test setup](account-recovery-qa.md) |
 | `/sites/jobs/signup/about-you` | Done | Application profile, draft, answer review and post-approval profile submission. [Verification](application-onboarding-qa.md) |
 | `/sites/jobs/signup/complete` | Done | Document review, consent, two-minute approval, historical decisions and confirmation. [Verification](application-onboarding-qa.md) |
-| `/sites/jobs/signup/introduction` | Partial | Check relevant labels, validation, saved input, pending and completion states on phone and desktop. [Entry](../../client/src/app/sites/%5Bsite%5D/signup/introduction/page.tsx) |
+| `/sites/jobs/signup/introduction` | Done | Language selection, playback, retry, replay, partial and verified completion, and both paths to registration passed in Chrome. [Introduction QA](registration-introduction-qa.md) |
 | `/sites/jobs/signup/next` | Done | Opportunity introduction, role notices and keyboard continuation to goal setup. [Browser checks](earning-plan-qa.md) |
 | `/sites/jobs/signup/next-stage` | Done | Goal adjustment, required inputs, daily time validation, preserved answers after a failed save and edit after saving. [Browser checks](earning-plan-qa.md) |
 | `/sites/jobs/signup` | Done | Introduction handoff, validated name and mobile fields, Back navigation, consent, email signup and local PIN signup. [Registration UI and browser checks](registration-account-qa.md) |
@@ -257,7 +261,7 @@ The live navigation registry supplies the workspace names. Detail views inherit 
 | Control or behavior | Status | Remaining checks |
 | --- | --- | --- |
 | Buttons, inputs and labels | Partial | Finish sizing, focus, inline validation and pending states across the route families. |
-| Dropdowns and country selector | Partial | Check listbox keyboard interaction, portal colors, mobile placement and restoration of focus. |
+| Dropdowns and country selector | Partial | Introduction language selection, Escape, focus restoration and option target sizes passed. Other selectors remain open. [Introduction QA](registration-introduction-qa.md) |
 | Cards, badges and status indicators | Partial | Map each supported domain status to text, an optional icon and existing theme colors. |
 | Charts and tooltips | Partial | Check legends, gridlines, focus or text alternatives, amounts, dates and dark mode in the KPI and earnings charts. |
 | Date and month pickers | Partial | Check native date fields, report range filters and month selectors with keyboard and touch. |
@@ -414,20 +418,17 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | [WorkforceCommandForm · workforce-control-form L42](../../client/src/app/app/nicejobs/workforce-control-form.tsx#L42) | Partial | Form |
 | [AutomationScheduleForm · workforce-control-form L48](../../client/src/app/app/nicejobs/workforce-control-form.tsx#L48) | Partial | Form |
 | [JobsActivatePinForm · activate-pin-form L18](../../client/src/app/sites/%5Bsite%5D/activate-pin-form.tsx#L18) | Done | [Recovery and activation form checks](account-recovery-qa.md) |
-| [JobsDirectorActivationForm · jobs-director-form L22](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L22) | Partial | Form |
-| [JobsDirectorActivationForm · jobs-director-form L23](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L23) | Partial | Form |
-| [JobsDirectorActivationForm · jobs-director-form L24](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L24) | Partial | Form |
-| [JobsDirectorActivationForm · jobs-director-form L33](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx#L33) | Partial | Form |
+| [JobsDirectorActivationForm](../../client/src/app/sites/%5Bsite%5D/activate/jobs-director-form.tsx) | Done | Email verification, email-only activation, mobile activation and resend. [Account access QA](account-access-qa.md) |
 | [PbaIntakeForm · pba-form L50](../../client/src/app/sites/%5Bsite%5D/aira/apply/pba-form.tsx#L50) | Done | Form |
 | [JobsEmailAuthForm · email-auth-form L31](../../client/src/app/sites/%5Bsite%5D/email-auth-form.tsx#L31) | Done | [Recovery and activation form checks](account-recovery-qa.md) |
-| [JobsPhoneAuthForm · phone-auth-form L38](../../client/src/app/sites/%5Bsite%5D/phone-auth-form.tsx#L38) | Partial | [PIN reset checked](account-recovery-qa.md). Regular and admin sign-in share this form and have separate coverage. |
+| [JobsPhoneAuthForm · phone-auth-form L38](../../client/src/app/sites/%5Bsite%5D/phone-auth-form.tsx#L38) | Done | [PIN reset checked](account-recovery-qa.md). [Participant and admin sign-in checks](account-access-qa.md). |
 | [ApplicantPhoneSignupForm · phone-form L37](../../client/src/app/sites/%5Bsite%5D/signup/phone-form.tsx#L37) | Done | [Registration form checks](registration-account-qa.md) |
 | [ApplicantPhoneSignupForm · phone-form L60](../../client/src/app/sites/%5Bsite%5D/signup/phone-form.tsx#L60) | Done | [Registration form checks](registration-account-qa.md) |
 | [SignInAfterSignup · setup-pin-form L25](../../client/src/app/sites/%5Bsite%5D/signup/setup-pin/setup-pin-form.tsx#L25) | Done | [Registration form checks](registration-account-qa.md) |
 | [SetupPinForm · setup-pin-form L53](../../client/src/app/sites/%5Bsite%5D/signup/setup-pin/setup-pin-form.tsx#L53) | Done | [Registration form checks](registration-account-qa.md) |
 | [JobsVerificationForm · verify-email-form L85](../../client/src/app/sites/%5Bsite%5D/verify-email-form.tsx#L85) | Done | [Registration form checks](registration-account-qa.md) |
 | [JobsVerificationForm · verify-email-form L97](../../client/src/app/sites/%5Bsite%5D/verify-email-form.tsx#L97) | Done | [Registration form checks](registration-account-qa.md) |
-| [Introduction · start-now L269](../../client/src/app/sites/jobs-ui/start-now.tsx#L269) | Partial | Form |
+| [Introduction](../../client/src/app/sites/jobs-ui/start-now.tsx) | Done | The skip and continue actions opened signup from the expected player states. [Introduction QA](registration-introduction-qa.md) |
 | [ConfirmationForm · confirmation-form L42](../../client/src/components/ui/confirmation-form.tsx#L42) | Partial | Form |
 | [Form · form L11](../../client/src/components/ui/form.tsx#L11) | Partial | HeroForm |
 | [HistoryFilters · admin-history-filters L26](../../server/views/app/nicejobs/admin-history-filters.tsx#L26) | Done | Filter history |
@@ -496,7 +497,7 @@ This source index lists JSX form, table, modal, drawer and popup declarations an
 | 1 · Audit and coverage checklist | Done |
 | 2 · Admin shared controls and Mentor retirement | Done |
 | 2 · Shared control adoption outside admin | Partial |
-| 3 · Authentication and common pages | Partial · [Recovery](account-recovery-qa.md), [participant account setup](registration-account-qa.md) and [post-signup registration](application-onboarding-qa.md) passed with disposable accounts. Additional sign-in and director SMS states and manual assistive-technology checks remain. [Public, staff and native mail QA](workspace-completion-qa.md) |
+| 3 · Authentication and common pages | Partial · [Recovery](account-recovery-qa.md), [participant account setup](registration-account-qa.md) and [post-signup registration](application-onboarding-qa.md) passed with disposable accounts. See the [account access QA report](account-access-qa.md) for sign-in and director SMS coverage. Manual assistive-technology checks remain. [Public, staff and native mail QA](workspace-completion-qa.md) |
 | 4 · Job seeker and training | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |
 | 5 · Workforce and earnings | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |
 | 6 · Admin workflows | Done for the [listed redesign batches and route checks](workspace-completion-qa.md). Additional form states are tracked in the source index. |

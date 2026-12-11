@@ -5,6 +5,8 @@ import { createParticipantManagement } from "../services/nicejobs/participant-ma
 import { participantAccounts } from "../services/nicejobs/participant-account";
 import { ApplicantContactConflict, createApplicantAccess } from "../services/nicejobs/applicant-access";
 import { createJobsEmailAuth } from "../services/auth/jobs-email-auth";
+import { createAuthenticationService } from "../services/auth/service";
+import { createJobsRegistrationPin } from "../services/auth/jobs-pin-activation";
 import { approveDueRegistration, automaticApprovalStatus } from "../services/nicejobs/registration-approval";
 import { createRegistrationMail } from "../services/nicejobs/registration-email";
 
@@ -118,6 +120,9 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   await change("DELETE", (await readAccount()).updatedAt.toISOString());
   const deleted = await readAccount();
   assert.equal(deleted.status, "ARCHIVED");
+  assert.equal(await db.user.findUnique({ where: { email: contact.email } }), null);
+  assert.equal(await db.user.findUnique({ where: { jobsPhone: phone } }), null);
+  assert.equal(await db.person.findUnique({ where: { email: contact.email } }), null);
   await assert.rejects(change("REACTIVATE", deleted.updatedAt.toISOString()));
   const history = (await service.detail(directorId, draft.id, scope)).history;
   assert.deepEqual(history?.events.map(event => event.action), ["Deleted", "Reactivated", "Deactivated"]);
@@ -141,6 +146,27 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   const proof = await mail.beginRegistration(replacement.id);
   const verified = await mail.completeRegistration({ challengeId: proof.challengeId, code }, secret);
   assert.equal(verified.session.userId, replacement.id);
+  const pin = "830297";
+  await createJobsRegistrationPin(db)(replacement.id, verified.session.id, { pin, confirmPin: pin, acceptLegal: true });
+  const auth = createAuthenticationService(db);
+  const login = (value = pin) => auth.loginJobsPin({ country: contact.country, nationalNumber: contact.nationalNumber, pin: value }, secret);
+  const signedIn = await login();
+  assert.equal(signedIn?.session.userId, replacement.id);
+  const changeReplacement = async (action: string) => {
+    const current = await db.user.findUniqueOrThrow({ where: { id: replacement.id } });
+    return change(action, current.updatedAt.toISOString(), current.id);
+  };
+  await changeReplacement("DEACTIVATE");
+  assert.equal(await auth.validate(signedIn!.token, secret, "jobs"), null);
+  await assert.rejects(login(), /Your account is deactivated/);
+  assert.equal(await login("111111"), null);
+  assert.equal(await db.session.count({ where: { userId: replacement.id } }), 0);
+  await changeReplacement("REACTIVATE");
+  await db.user.update({ where: { id: replacement.id }, data: { status: "SUSPENDED" } });
+  await assert.rejects(login(), /Your account is suspended/);
+  assert.equal(await login("111111"), null);
+  await changeReplacement("REACTIVATE");
+  assert.equal((await login())?.session.userId, replacement.id);
   assert.equal((await readAccount()).status, "ARCHIVED");
   assert.equal(await db.session.count({ where: { userId: draft.id } }), 0);
   const overdue = new Date(Date.now() - 180_000);
@@ -152,7 +178,20 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   await createRegistrationMail(db, { NODE_ENV: "test", NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "fixture" },
     async () => { deliveries++; return Response.json({ id: "fixture" }); }).processOne(draft.id);
   assert.equal(deliveries, 0);
-  console.log("Verified suspended contact protection, fresh signup after deletion, concurrent retries, isolated verification and archived registration queues.");
+  console.log("Verified fresh signup and PIN sign-in after deletion, concurrent retries, isolated verification, deactivated and suspended sign-in messages, and reactivation.");
+
+  for (const [i, legacy] of ["archived applicant", "removed user"].entries()) {
+    const email = `legacy-deletion-${i}@example.invalid`, nationalNumber = `202555018${i}`;
+    const profile = await db.person.create({ data: { displayName: legacy, email, metadata: draftPerson.metadata } });
+    const old = await db.user.create({ data: { personId: profile.id, email, jobsPhone: "+1" + nationalNumber, status: "ARCHIVED" } });
+    await db.auditEvent.create({ data: { ...registration, organizationId: divisionId, entityId: old.id, actorPersonId: profile.id, actorUserId: old.id } });
+    if (legacy === "removed user") await db.user.delete({ where: { id: old.id } });
+    const fresh = await applicants.register({ email, nationalNumber, country: "US", displayName: "New participant", acknowledge: true });
+    assert.notEqual(fresh.userId, old.id);
+    assert.equal((await db.person.findUniqueOrThrow({ where: { id: profile.id } })).email, null);
+    assert.notEqual((await db.user.findUniqueOrThrow({ where: { id: fresh.userId } })).personId, profile.id);
+  }
+  console.log("Verified reuse of contacts from archived legacy applicants and retained profiles after user deletion.");
   await db.rolePermission.delete({ where: { roleId_permissionId: grantRow } });
   await grant("membership.read");
   const staff = await service.staff(directorId, { ...scope, search: "Director fixture" });

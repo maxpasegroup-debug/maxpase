@@ -20,8 +20,8 @@ export const welcomeAudioFilename = (intro: (typeof bundledIntroductions)[number
 export function bundledPublication(intro: (typeof bundledIntroductions)[number]) {
   return {
     languageCode: intro.languageCode, languageName: intro.languageName, title: intro.title,
-    publishedMediaType: intro.languageCode === "en" ? "VIDEO" as const : "AUDIO" as const,
-    publishedMediaFileId: intro.languageCode === "en" ? bundledVideoId : bundledAudioId(intro.languageCode, intro.revision),
+    publishedMediaType: "AUDIO" as const,
+    publishedMediaFileId: bundledAudioId(intro.languageCode, intro.revision),
     publishedThumbnailFileId: bundledCoverId, publishedDurationSeconds: intro.durationSeconds
   };
 }

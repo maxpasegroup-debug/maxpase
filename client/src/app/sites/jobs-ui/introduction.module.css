@@ -1,0 +1,104 @@
+.player { min-width: 0; color: var(--nj-ink); }
+.player :is(button, h3):focus-visible {
+  outline: 2px solid var(--nj-focus);
+  outline-offset: 2px;
+}
+.player video, .introCarousel {
+  display: block;
+  width: 100%;
+  border-radius: var(--nj-control-radius);
+  background: var(--nj-navy);
+}
+.header { display: grid; justify-items: start; gap: var(--nj-space-1); margin-bottom: var(--nj-space-4); }
+.header h3 { margin: 0; overflow-wrap: anywhere; }
+.header p, .lead, .catalogStatus { color: var(--nj-muted); }
+.header p { margin: 0; font-size: .875rem; }
+.lead { margin: 0 0 var(--nj-space-4); }
+.catalogStatus { display: flex; align-items: center; gap: var(--nj-space-2); margin-bottom: var(--nj-space-2); font-size: .875rem; }
+.catalogPlaceholder { width: var(--nj-target); height: var(--nj-space-2); border-radius: var(--nj-control-radius); }
+.player .languageTrigger { min-height: var(--nj-field-height); }
+.languageOption[role="option"] { min-height: var(--nj-target); }
+.player .back, .player .retry {
+  min-height: var(--nj-target);
+  padding-inline: var(--nj-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--nj-primary);
+  font-weight: 650;
+}
+.player .back { margin-inline-start: calc(-1 * var(--nj-space-2)); }
+.introCarousel { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 16/9; }
+.introSlide { object-fit: cover; }
+.introSlideMarkers {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  background: linear-gradient(transparent, var(--nj-navy));
+}
+.introSlideMarkers .introSlideDot {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--nj-target);
+  min-width: var(--nj-target);
+  height: var(--nj-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.introSlideDot::before {
+  content: "";
+  width: var(--nj-space-2);
+  height: var(--nj-space-2);
+  border: 1px solid var(--nj-navy);
+  border-radius: var(--nj-control-radius);
+  background: var(--nj-white);
+}
+.introSlideDot[aria-current="true"]::before { width: var(--nj-space-5); }
+.introSlideMarkers .introSlideDot:focus-visible { outline-color: var(--nj-white); outline-offset: -3px; }
+.progress { display: flex; align-items: center; gap: var(--nj-space-3); margin: var(--nj-space-4) 0 var(--nj-space-3); }
+.progress > span { white-space: nowrap; font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--nj-muted); }
+.playbackProgress, .bufferingTrack { flex: 1; min-width: 0; }
+.bufferingTrack { height: var(--nj-space-2); border-radius: var(--nj-control-radius); }
+.playbackControls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--nj-space-2); padding: 0; margin: 0; min-width: 0; border: 0; }
+.playbackControls button, .player .secondary, .player .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nj-space-2);
+  min-width: var(--nj-target);
+  min-height: var(--nj-target);
+  padding-inline: var(--nj-space-3);
+  border: 1px solid var(--nj-line);
+  border-radius: var(--nj-control-radius);
+  background: var(--nj-surface);
+  color: var(--nj-primary);
+  font-weight: 650;
+}
+.playbackControls svg { width: 18px; height: 18px; }
+.playbackControls button:is(:enabled:hover, [aria-pressed="true"]), .player .secondary:enabled:hover { background: var(--nj-tint); }
+.playbackControls .playToggle, .player .primary {
+  border-color: transparent;
+  background: var(--nj-button);
+  color: var(--nj-button-ink, var(--nj-white));
+}
+.playbackControls .playToggle:enabled:hover, .player .primary:enabled:hover { background: var(--nj-button-hover); }
+.player button:disabled { cursor: default; }
+.player .primary:disabled { color: var(--nj-muted); background: var(--nj-canvas); opacity: 1; }
+.actions {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: var(--nj-space-2);
+  border-top: 1px solid var(--nj-line);
+  margin-top: var(--nj-space-5);
+  padding-top: var(--nj-space-4);
+}
+.actions .primary { flex: 1 1 auto; }
+@media (max-width: 480px) {
+  .actions button { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bufferingTrack::before, .catalogPlaceholder::before { animation: none !important; }
+}

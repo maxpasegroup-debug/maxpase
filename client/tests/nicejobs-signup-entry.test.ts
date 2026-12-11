@@ -75,7 +75,9 @@ describe("registration and welcome introduction", () => {
     expect(page.props.current).toBe(1);
     const html = renderToString(page);
     expect(html).toMatch(/name="intent"[^>]*value="skip"|value="skip"[^>]*name="intent"/);
-    expect(html).toContain(">Skip<");
+    expect(html).toContain("Skip to registration");
+    expect(html).toContain("Introduction language");
+    expect(html).toContain("Loading recording details");
     expect(html).not.toContain(">Replay<");
     expect(html).toContain("Play introduction");
     for (const code of ["en", "ml", "ta", "hi", "kn"]) expect(html).toContain('value="' + code + '"');

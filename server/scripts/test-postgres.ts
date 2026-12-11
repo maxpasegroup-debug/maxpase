@@ -306,12 +306,12 @@ async function main() {
       assert.equal((await fetch(forms + "jobs-phone-login", {
         method: "POST", headers: { origin: "https://example.invalid" }, body: loginBody
       })).status, 403);
-      const introductions = await (await fetch(origin + "/intro-media")).json() as { items: { languageCode: string }[] };
+      const introductions = await (await fetch(origin + "/intro-media")).json() as { items: { languageCode: string; mediaType: string }[] };
       assert.deepEqual(introductions.items.map(item => item.languageCode).sort(), ["en", "hi", "kn", "ml", "ta"]);
       for (const { languageCode } of introductions.items) {
         const media = await fetch(origin + "/intro-media/" + languageCode + "/media", { headers: { Range: "bytes=0-127" } });
         assert.equal(media.status, 206);
-        assert.equal(media.headers.get("content-type"), languageCode === "en" ? "video/mp4" : "audio/mpeg");
+        assert.equal(media.headers.get("content-type"), "audio/mpeg");
         assert.equal((await media.arrayBuffer()).byteLength, 128);
       }
       const introEndpoint = origin + "/intro-session";
@@ -321,12 +321,13 @@ async function main() {
       assert.equal((await fetch(forms + "jobs-phone-login", { method: "POST", headers: { origin }, body: loginBody })).status, 404);
       let introductionCookie = "";
       for (const status of ["SKIPPED", "ENDED"]) {
-        const start = await fetch(introEndpoint, { method: "POST", headers: tokenHeaders, body: JSON.stringify({ languageCode: "kn" }) });
+        const languageCode = status === "ENDED" ? "en" : "kn";
+        const start = await fetch(introEndpoint, { method: "POST", headers: tokenHeaders, body: JSON.stringify({ languageCode }) });
         assert.equal(start.status, 200);
         const session = await start.json() as { durationSeconds: number; canSkip: boolean };
         const cookie = start.headers.getSetCookie()[0].split(";")[0];
         if (status === "ENDED") {
-          const playing = await prisma.niceJobsIntroPlaybackSession.findFirstOrThrow({ where: { languageCode: "kn" }, orderBy: { createdAt: "desc" } });
+          const playing = await prisma.niceJobsIntroPlaybackSession.findFirstOrThrow({ where: { languageCode }, orderBy: { createdAt: "desc" } });
           await prisma.niceJobsIntroPlaybackSession.update({ where: { id: playing.id }, data: { status: "PLAYING", creditedSeconds: session.durationSeconds - 4, lastPositionSeconds: session.durationSeconds - 4, lastHeartbeatAt: new Date(Date.now() - 4000) } });
         }
         const position = status === "SKIPPED" ? 0 : session.durationSeconds;
@@ -336,15 +337,22 @@ async function main() {
         assert.deepEqual(await finish.json(), { complete: true });
         introductionCookie = finish.headers.getSetCookie().find(value => value.startsWith("nicejobs_intro_complete="))!.split(";")[0];
         assert.ok(introductionCookie);
-        const saved = await prisma.niceJobsIntroPlaybackSession.findFirstOrThrow({ where: { languageCode: "kn" }, orderBy: { createdAt: "desc" } });
+        const saved = await prisma.niceJobsIntroPlaybackSession.findFirstOrThrow({ where: { languageCode }, orderBy: { createdAt: "desc" } });
         assert.equal(saved.status, status === "SKIPPED" ? "SKIPPED" : "COMPLETED");
       }
       const introduction = await prisma.niceJobsPortalIntroduction.findFirstOrThrow({ where: { languageCode: "en" } });
+      await prisma.niceJobsPortalIntroduction.update({ where: { id: introduction.id }, data: {
+        publishedMediaType: "VIDEO", publishedMediaFileId: "nicejobs:introduction:en:video:v1", publishedThumbnailFileId: null
+      } });
+      execFileSync("node_modules/.bin/tsx", ["models/prisma/seed.ts"], { stdio: "pipe" });
+      const refreshed = await (await fetch(origin + "/intro-media")).json() as typeof introductions;
+      assert.equal(refreshed.items.find(item => item.languageCode === "en")?.mediaType, "AUDIO");
+      assert.equal((await fetch(origin + "/intro-media/en/media")).headers.get("content-type"), "audio/mpeg");
       await prisma.niceJobsPortalIntroduction.update({ where: { id: introduction.id }, data: { publishedAt: null, publishedMediaFileId: "nicejobs:introduction:en:v1", publishedDurationSeconds: 14 } });
       execFileSync("node_modules/.bin/tsx", ["models/prisma/seed.ts"], { stdio: "pipe" });
       const migrated = await prisma.niceJobsPortalIntroduction.findUniqueOrThrow({ where: { id: introduction.id } });
       assert.equal(migrated.publishedDurationSeconds, 127);
-      assert.equal(migrated.publishedMediaFileId, "nicejobs:introduction:en:video:v1");
+      assert.equal(migrated.publishedMediaFileId, "nicejobs:introduction:en:v2");
       assert.equal((await fetch(origin + "/intro-media/en/media")).status, 404);
       const oldLogin = await fetch(origin + "/boss/login", { redirect: "manual" });
       assert.equal(oldLogin.status, 302);

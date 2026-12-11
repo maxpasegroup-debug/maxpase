@@ -3,6 +3,7 @@ import { redirect } from "@server/http/context";
 import { authenticationService } from "@server/services/auth/service";
 import { config } from "@server/config";
 import { requestPortal } from "@server/services/portals/request";
+import { JobsAccountRestricted } from "@server/services/auth/jobs-account-status";
 import { getRegistrationIdentity, requestJobsWorkspace, setPortalCookie, revokePortalSession } from "@server/services/portals/session";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { failureReason, safeDiagnostic } from "@server/services/security/diagnostics";
@@ -126,7 +127,7 @@ export async function jobsPhoneLoginAction(_state: PortalLoginState, form: FormD
       }
     }
   } catch (error) {
-    if (error instanceof RateLimitError) return { error: error.message };
+    if (error instanceof JobsAccountRestricted || error instanceof RateLimitError) return { error: error.message };
     const reason = failureReason(error, "authentication");
     safeDiagnostic("authentication_failed", undefined, { stage: "authentication", reason });
     return { error: "We couldn’t sign you in. Please try again in a few minutes." };

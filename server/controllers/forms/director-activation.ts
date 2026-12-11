@@ -1,20 +1,23 @@
 import { ZodError } from "zod";
 import { requestPortal } from "@server/services/portals/request";
-import { niceJobsDirectorInvite } from "@server/services/auth/nicejobs-director-invite";
+import { DirectorMobileDeliveryError, niceJobsDirectorInvite } from "@server/services/auth/nicejobs-director-invite";
 import { JobsSmsUnavailable } from "@server/services/auth/nicejobs-sms";
 import { AccessError } from "@server/services/authorization/engine";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
 
-export type JobsDirectorActivationState = { message?: string; error?: string; phoneChallengeId?: string; emailVerified?: boolean };
+export type JobsDirectorActivationState = { message?: string; error?: string; phoneChallengeId?: string | null; emailVerified?: boolean };
 export async function verifyJobsDirectorEmailAction(_state: JobsDirectorActivationState, form: FormData): Promise<JobsDirectorActivationState> {
   await requestPortal("jobs", true);
   try {
     const result = await niceJobsDirectorInvite.verifyEmail({ challengeId: String(form.get("challengeId") ?? ""), code: String(form.get("code") ?? "") });
     return { phoneChallengeId: result.challengeId, emailVerified: true, message: "Email verified. A mobile code was sent to the appointed number." };
   } catch (error) {
-    if (error instanceof AccessError || error instanceof RateLimitError) return { emailVerified: true, error: error.message };
-    if (error instanceof JobsSmsUnavailable) return { emailVerified: true, error: "Email is verified, but mobile code delivery is unavailable. Try resending the mobile code later." };
+    if (error instanceof DirectorMobileDeliveryError) {
+      return { emailVerified: true, error: error.cause instanceof RateLimitError || error.cause instanceof AccessError
+        ? error.cause.message : "Your email is verified. We couldn’t send a mobile code. Try again in a few minutes." };
+    }
+    if (error instanceof AccessError || error instanceof RateLimitError) return { error: error.message };
     if (error instanceof ZodError) return { error: "Enter the six-digit email code." };
     safeDiagnostic("authentication_failed");
     return { error: "Email verification is unavailable. Request a new appointment email if the code expired." };
@@ -27,7 +30,7 @@ export async function resendJobsDirectorMobileCodeAction(_state: JobsDirectorAct
     return { phoneChallengeId: result.challengeId, emailVerified: true, message: "A new mobile code was sent." };
   } catch (error) {
     if (error instanceof AccessError || error instanceof RateLimitError) return { emailVerified: true, error: error.message };
-    if (error instanceof JobsSmsUnavailable) return { emailVerified: true, error: "Mobile code delivery is not configured or available yet." };
+    if (error instanceof JobsSmsUnavailable) return { emailVerified: true, phoneChallengeId: null, error: "We couldn’t deliver a new mobile code. Try again in a few minutes." };
     if (error instanceof ZodError) return { error: "This appointment link is invalid or expired." };
     safeDiagnostic("authentication_failed");
     return { emailVerified: true, error: "Could not send a mobile code. Try again later." };

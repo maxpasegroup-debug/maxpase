@@ -131,7 +131,7 @@
 .stepActions .backButton[data-hover="true"] { background: var(--nj-line); }
 .stepActions .backButton:is(:focus-visible, [data-focus-visible="true"]) { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .pinPair { margin-bottom: 20px; }
-.switch, .supportLink { font-size: 14px; color: var(--muted); }
+.switch, .supportLink, .accountOptions, .pinWithAction a { font-size: 14px; color: var(--muted); }
 .switch { margin: 24px 0 0; text-align: center; }
 .switch a, .supportLink a { color: var(--nj-primary); font-weight: 650; }
 .switch a + a { margin-left: 10px; }
@@ -207,6 +207,32 @@
   color: var(--nj-primary); font-size: .9rem; font-weight: 650; text-decoration: none;
 }
 .verifyEmailButton:hover { background: var(--nj-tint); }
+
+.accountOptions, .accountOptions span {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--nj-space-2);
+}
+.pinWithAction { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pinWithAction label { grid-area: 1 / 1; }
+.pinWithAction a { grid-area: 1 / 2; }
+.pinWithAction .passwordInput { grid-area: 2 / 1 / 3 / -1; }
+.pinWithAction a, .accountOptions a {
+  display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary);
+  font-weight: 650; text-decoration: underline; text-underline-offset: .2em;
+}
+.accountOptions {
+  margin-block-start: var(--nj-space-6); padding-block-start: var(--nj-space-3);
+  border-block-start: 1px solid var(--nj-line); column-gap: var(--nj-space-5);
+  justify-content: space-between; color: var(--nj-muted);
+}
+.activationPins {
+  display: grid; gap: var(--nj-space-4); border-block-start: 1px solid var(--nj-line);
+  padding-block-start: var(--nj-space-5);
+}
+.page[data-admin-login] .secondaryAction[type="submit"] {
+  min-height: var(--nj-target); color: var(--nj-primary); background: var(--nj-surface);
+  border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); font-weight: 650;
+}
+.page[data-admin-login] .secondaryAction[type="submit"]:enabled:hover { background: var(--nj-tint); }
 
 .page[data-recovery] .brand,
 .page[data-recovery] .footer a {

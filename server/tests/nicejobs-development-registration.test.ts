@@ -5,6 +5,7 @@ import { RateLimitError } from "@server/services/security/rate-limit";
 import { applicantAccess, ApplicantContactConflict, applicantPermissionKeys, createApplicantAccess } from "@server/services/nicejobs/applicant-access";
 import { jobsPhoneLoginAction, jobsPhoneSignupAction, jobsPinResetAction, jobsVerifyEmailAction } from "@server/controllers/forms/portal";
 import { authenticationService } from "@server/services/auth/service";
+import { JobsAccountRestricted } from "@server/services/auth/jobs-account-status";
 import { jobsEmailAuth } from "@server/services/auth/jobs-email-auth";
 import { hasJobsRegistrationProof } from "@server/services/auth/jobs-registration-proof";
 import { createContext, requests } from "@server/http/context";
@@ -57,7 +58,7 @@ it("allows local PIN signup with an explicitly deleted account’s contacts", as
   const deleted = { id: "closed-account", status: "ARCHIVED" };
   db.user.findUnique.mockImplementation(({ where }) => where.status === "ACTIVE" ? null : deleted);
   db.person.findUnique.mockResolvedValue({ id: "old-person", users: [deleted] });
-  db.auditEvent.findMany.mockResolvedValue([{ entityId: deleted.id }]);
+  db.auditEvent.findMany.mockResolvedValue([{ action: "nicejobs.account.deleted", entityId: deleted.id }]);
   expect(await register(input, true)).toEqual({ userId: "user" });
   expect(db.user.create).toHaveBeenCalledOnce();
   expect(db.person.create).toHaveBeenCalledOnce();
@@ -70,7 +71,7 @@ it.each(["unrelated archive", "shared profile", "unlinked profile"])("protects s
   db.user.findUnique.mockResolvedValue(archived);
   db.person.findUnique.mockResolvedValue({ id: "person", users:
     kind === "shared profile" ? [archived, active] : kind === "unlinked profile" ? [] : [archived] });
-  if (kind !== "unrelated archive") db.auditEvent.findMany.mockResolvedValue([{ entityId: archived.id }]);
+  if (kind !== "unrelated archive") db.auditEvent.findMany.mockResolvedValue([{ action: "nicejobs.account.deleted", entityId: archived.id }]);
   await expect(register(input)).rejects.toThrow("contact details");
   expect(db.person.updateMany).not.toHaveBeenCalled();
   expect(db.user.updateMany).not.toHaveBeenCalled();
@@ -88,11 +89,15 @@ it("reports input errors separately from rejected credentials and database outag
   try {
     await requests.run(createContext(new Headers({ host: "localhost:3000", origin: "http://localhost:3000" })), async () => {
       expect((await jobsPhoneLoginAction({}, form)).error).toContain("don’t match");
+      for (const status of ["deactivated", "suspended"] as const) {
+        login.mockRejectedValueOnce(new JobsAccountRestricted(status));
+        expect((await jobsPhoneLoginAction({}, form)).error).toBe(`Your account is ${status}. Contact support for help.`);
+      }
       form.set("pin", "12");
       expect((await jobsPhoneLoginAction({}, form)).error).toContain("six-digit PIN");
       form.delete("country");
       expect((await jobsPhoneLoginAction({}, form)).error).toContain("Select your country");
-      expect(login).toHaveBeenCalledTimes(3);
+      expect(login).toHaveBeenCalledTimes(5);
       login.mockRejectedValueOnce(Object.assign(new Error("Cannot reach the PostgreSQL server"), { code: "P1001" }));
       expect((await jobsPhoneLoginAction({}, form)).error).toBe("We couldn’t sign you in. Please try again in a few minutes.");
     });

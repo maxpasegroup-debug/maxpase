@@ -1,4 +1,5 @@
 import type { Prisma, LifecycleStatus } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { accountActions, availableAccountActions } from "@client/lib/nicejobs-account-status";
 import { buildAuditEventData } from "@server/services/audit/audit-service";
@@ -26,9 +27,14 @@ export async function applyAccountChange(db: Prisma.TransactionClient, actor: Ac
   const changed = await db.user.updateMany({
     where: { id: account.id, status: account.status, updatedAt: account.updatedAt },
     data: { status: action.status, updatedAt: new Date(Math.max(Date.now(), account.updatedAt.getTime() + 1)),
-      ...(input.operation === "DELETE" && { jobsPinHash: null, passwordHash: null }) },
+      ...(input.operation === "DELETE" && { email: `deleted-${randomUUID()}@accounts.invalid`, jobsPhone: null,
+        jobsPinHash: null, passwordHash: null }) },
   });
   if (!changed.count) throw new NiceJobsError("This account has changed. Refresh the record before making another change.");
+  if (input.operation === "DELETE") {
+    await db.person.updateMany({ where: { users: { some: { id: account.id }, every: { id: account.id } } },
+      data: { email: null, phone: null } });
+  }
   await db.session.deleteMany({ where: { userId: account.id } });
   await db.emailAuthChallenge.updateMany({ where: { userId: account.id, status: { in: ["PENDING", "SENT"] } },
     data: { status: "CANCELLED" } });

@@ -2,7 +2,7 @@ import { prisma } from "@server/models/db";
 import { seedAiraCompany, seedAiraStructure } from "@server/services/domain/aira-seed";
 import { ensureNiceJobsStaffRoles } from "@server/services/nicejobs/staff-role-presets";
 import { workforcePermissions } from "@server/services/authorization/registry";
-import { bundledIntroductions, bundledAudioId, bundledPublication } from "@server/services/nicejobs/bundled-introductions";
+import { bundledIntroductions, bundledAudioId, bundledPublication, bundledVideoId } from "@server/services/nicejobs/bundled-introductions";
 
 async function main() {
   const aira = await seedAiraCompany(prisma);
@@ -16,16 +16,20 @@ async function main() {
     create: { name: "AIRA Labs", slug: "aira-labs", organizationId: aira.id }
   });
   for (const intro of bundledIntroductions) {
-    const { languageCode, durationSeconds, revision } = intro;
+    const { languageCode, revision } = intro;
+    const publication = bundledPublication(intro);
     await prisma.niceJobsPortalIntroduction.upsert({
       where: { companyId_languageCode: { companyId: aira.id, languageCode } },
       update: {},
-      create: { companyId: aira.id, ...bundledPublication(intro), publishedAt: new Date() }
+      create: { companyId: aira.id, ...publication, publishedAt: new Date() }
     });
     if (revision === 2) {
+      const previousFiles = [bundledAudioId(languageCode, 1)];
+      if (languageCode === "en") previousFiles.push(bundledVideoId);
       await prisma.niceJobsPortalIntroduction.updateMany({
-        where: { companyId: aira.id, languageCode, publishedMediaFileId: { in: languageCode === "en" ? [bundledAudioId(languageCode, 1), bundledAudioId(languageCode, 2)] : [bundledAudioId(languageCode, 1)] } },
-        data: { publishedMediaFileId: bundledPublication(intro).publishedMediaFileId, publishedMediaType: bundledPublication(intro).publishedMediaType, publishedDurationSeconds: durationSeconds }
+        where: { companyId: aira.id, languageCode, publishedMediaFileId: { in: previousFiles } },
+        data: { publishedMediaFileId: publication.publishedMediaFileId, publishedMediaType: publication.publishedMediaType,
+          publishedDurationSeconds: publication.publishedDurationSeconds, publishedThumbnailFileId: publication.publishedThumbnailFileId }
       });
     }
   }

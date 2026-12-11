@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { AccessError, createAccessContext } from "@server/services/authorization/engine";
 import { siteById, type PortalId } from "./sites";
+import { JobsAccountRestricted } from "../auth/jobs-account-status";
 
 export async function requirePortalAccess(db: Prisma.TransactionClient, userId: string, id: PortalId, _credentialSetup = false) {
   const site = siteById(id);
@@ -14,10 +15,12 @@ export async function requirePortalAccess(db: Prisma.TransactionClient, userId: 
   try { metadata = JSON.parse(account?.person?.metadata ?? "{}"); } catch { throw new AccessError("NICEJOBS account needs review"); }
   const directorAppointment = metadata?.identitySource === "HR_APPOINTMENT";
   const scope = { organizationId: division.id };
+  const appointment = directorAppointment && account?.personId ? await db.membership.findFirst({ where: { personId: account.personId, organizationId: division.id,
+    scopeKey: "hr-nicejobs-director", status: { in: ["ACTIVE", "SUSPENDED"] } }, select: { id: true, status: true } }) : null;
+  if (appointment?.status === "SUSPENDED") throw new JobsAccountRestricted("suspended");
   const ctx = await createAccessContext(userId, db, undefined, scope);
   await ctx.requireAccess("organization.read", scope);
   if (directorAppointment) {
-    const appointment = await db.membership.findFirst({ where: { personId: ctx.user!.personId!, organizationId: division.id, scopeKey: "hr-nicejobs-director", status: "ACTIVE" }, select: { id: true } });
     if (!appointment || !ctx.grants.some(g => g.membershipId === appointment.id && g.key === "nicejobs.command.read")) throw new AccessError("Active NICEJOBS Director appointment required");
   }
   return { displayName: account?.person?.displayName?.trim() || "My profile", directorAppointment, site, divisionId: division.id, companyId: division.parent.id, ctx };

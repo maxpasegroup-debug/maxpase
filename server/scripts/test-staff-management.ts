@@ -76,7 +76,7 @@ export async function checkStaffManagement(db: PrismaClient, directorId: string,
   await change((await view()).expected, "SUSPEND");
   assert.equal((await view()).status, "SUSPENDED");
   assert.equal(await db.session.count({ where: { userId: account.id } }), 0);
-  await assert.rejects(outcome);
+  await assert.rejects(outcome, /Your account is suspended/);
   assert(!(await effective()).allowed);
   await change((await view()).expected, "REACTIVATE");
   assert((await effective()).allowed && (await outcome()).directorAppointment);

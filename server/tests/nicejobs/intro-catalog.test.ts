@@ -40,7 +40,8 @@ it.each([true, false])("opens the five packaged recordings on a fresh catalog (c
   expect(items.map(item => item.languageCode).sort()).toEqual(["en", "hi", "kn", "ml", "ta"]);
   for (const item of items) {
     const media = await service.publicFile(item.languageCode, "media");
-    expect(media?.file.mime).toBe(item.languageCode === "en" ? "video/mp4" : "audio/mpeg");
+    expect(item.mediaType).toBe("AUDIO");
+    expect(media?.file.mime).toBe("audio/mpeg");
     expect(media?.bytes.length).toBeGreaterThan(0);
     const { introduction, durationSeconds } = await service.startSession(item.languageCode);
     expect({ ...introduction, durationSeconds }).toEqual(item);

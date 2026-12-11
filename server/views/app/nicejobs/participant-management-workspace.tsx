@@ -35,8 +35,10 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
       <h1>{participant.name}</h1><p>{participant.niceJobsId ?? "Participant ID pending"} · Registered {day(participant.registeredAt)} UTC</p>
       {account && <><h2>Account</h2><dl className="nj-data-list">
         {realm !== "jobs" && <div><dt>Status</dt><dd>{label(account.status)}</dd></div>}
-        <div><dt>Email</dt><dd>{account.email} · {account.emailVerifiedAt ? "Verified " + day(account.emailVerifiedAt) : "Unverified"}</dd></div>
-        <div><dt>Mobile</dt><dd>{account.jobsPhone ?? "Not recorded"} · {account.jobsPhoneVerifiedAt ? "Verified " + day(account.jobsPhoneVerifiedAt) : "Unverified"}</dd></div>
+        {account.status === "ARCHIVED" ? <div><dt>Sign-in details</dt><dd>Account closed</dd></div> : <>
+          <div><dt>Email</dt><dd>{account.email} · {account.emailVerifiedAt ? "Verified " + day(account.emailVerifiedAt) : "Unverified"}</dd></div>
+          <div><dt>Mobile</dt><dd>{account.jobsPhone ?? "Not recorded"} · {account.jobsPhoneVerifiedAt ? "Verified " + day(account.jobsPhoneVerifiedAt) : "Unverified"}</dd></div>
+        </>}
       </dl>{account.status === "ACTIVE" && <AdminNavLink href="/sites/jobs/reset-password">Participant PIN recovery</AdminNavLink>}</>}
       {realm === "jobs" && account && data.history && <AccountLifecyclePanel directory="participant" targetId={participantId} account={account}
         canManage={data.canManageAccount} history={data.history} historyHref={historyAfter => href(view, { participantId, historyAfter, setup, search, cursor: after })}/>}

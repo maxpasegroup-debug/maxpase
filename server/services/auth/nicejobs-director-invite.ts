@@ -19,6 +19,7 @@ const invitePurposeEmail = "JOBS_DIRECTOR_EMAIL";
 const invitePurposePhone = "JOBS_DIRECTOR_PHONE";
 const invitePurposeAdmin = "JOBS_ADMIN_EMAIL_ACTIVATION";
 const invitePurposes = [invitePurposeEmail, invitePurposePhone, invitePurposeAdmin];
+export class DirectorMobileDeliveryError extends Error {}
 const pepper = (env: Record<string, string | undefined>) => {
   const value = emailAuthSettings(env).NICEJOBS_OTP_SECRET;
   return value;
@@ -156,7 +157,8 @@ export function createNiceJobsDirectorInvite(client: PrismaClient = prisma, opti
       await operationalEvent(db, { actorUserId: user.id, actorPersonId: person.id, organizationId: membership.organizationId, action: "nicejobs.director_email_verified", entityType: "User", entityId: user.id, result: "SUCCESS", metadata: { challengeId: challenge.id } });
       return user.id;
     });
-    return sendPhoneCode(userId);
+    try { return await sendPhoneCode(userId); }
+    catch (cause) { throw new DirectorMobileDeliveryError("Email verified", { cause }); }
   }
 
   async function resendPhone(raw: unknown) {

@@ -7,7 +7,7 @@ import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, MailCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { jobsPinResetAction } from "@server/view-actions/ssr-function";
 import { signInWithPin, useAccountForm } from "../jobs-ui/account-submission";
 import { AccountLayout, type JobsAuthPaths } from "../jobs-ui/account-layout";
@@ -40,15 +40,16 @@ export function JobsPhoneAuthForm({ paths, reset = false, admin = false }: { pat
       else submit(event);
     }}>
       <fieldset disabled={pending}>
-        {verifying ? <><JobsCodeFields challengeId={state.challengeId!}/><PinField autoComplete="new-password" label="New six-digit PIN" onChange={setPin} /><PinField autoComplete="new-password" error={confirm && pin !== confirm ? "PINs do not match." : undefined} name="confirmPin" label="Confirm new PIN" onChange={setConfirm} /></> : reset ? <div className={styles.field}><label htmlFor="jobs-recovery-email">Registered email address</label><TextField id="jobs-recovery-email" name="email" type="email" maxLength={254} autoComplete="email" isRequired /></div> : <><PhoneField prefix="login" /><PinField /></>}
-        {!reset && <p className={styles.supportLink}><Link href={resetPath}>Forgot PIN?</Link></p>}
-        <SubmitButton color="primary" className={styles.button} pending={pending} pendingLabel="Please wait..." isDisabled={verifying && Boolean(confirm) && pin !== confirm} endContent={<ArrowRight size={18} />}>{reset ? verifying ? "Change PIN" : "Send recovery code" : "Sign in"}</SubmitButton>
+        {verifying ? <><JobsCodeFields challengeId={state.challengeId!}/><PinField autoComplete="new-password" label="New six-digit PIN" onChange={setPin} /><PinField autoComplete="new-password" error={confirm && pin !== confirm ? "PINs do not match." : undefined} name="confirmPin" label="Confirm new PIN" onChange={setConfirm} /></> : reset ? <div className={styles.field}><label htmlFor="jobs-recovery-email">Registered email address</label><TextField id="jobs-recovery-email" name="email" type="email" maxLength={254} autoComplete="email" isRequired /></div> : <><PhoneField prefix="login" /><PinField labelAction={<Link href={resetPath}>Forgot PIN?</Link>}/></>}
+        <SubmitButton color="primary" className={styles.button} pending={pending} pendingLabel={reset ? verifying ? "Changing PIN…" : "Sending code…" : "Signing in…"} isDisabled={verifying && Boolean(confirm) && pin !== confirm} endContent={<ArrowRight size={18} aria-hidden="true"/>}>{reset ? verifying ? "Change PIN" : "Send recovery code" : "Sign in"}</SubmitButton>
       </fieldset>
-      {state.error && <Feedback tone="danger">{state.error}</Feedback>}
+      {state.error && <div><Feedback tone="danger">{state.error}</Feedback>{!reset && <div className={styles.issueActions}><Link href={paths.home.replace(/\/$/, "") + "/contact"}>Contact support</Link></div>}</div>}
     </Form>}
     {reset ? <p className={styles.switch}><Link href={paths.login}>{state.complete ? "Sign in with your new PIN" : "Back to sign in"}</Link>{verifying && <Button type="button" variant="light" className={styles.restart} isDisabled={pending} onPress={() => {
       setPin(""); setConfirm(""); restart();
-    }}>Request a new code</Button>}</p> : !admin && <p className={styles.switch}>New to Nice Jobs? <Anchor href={paths.signup}>Create an account</Anchor></p>}
-    {!admin && !reset && <Anchor className={styles.verifyEmailButton} href={verifyPath}><MailCheck size={16} aria-hidden="true"/>Verify email</Anchor>}
+    }}>Request a new code</Button>}</p> : !admin && <nav className={styles.accountOptions} aria-label="Registration options">
+      <span>New to Nice Jobs? <Anchor href={paths.signup}>Create an account</Anchor></span>
+      <Anchor href={verifyPath}>Continue email verification</Anchor>
+    </nav>}
   </AccountLayout>;
 }

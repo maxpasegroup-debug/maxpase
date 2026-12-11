@@ -10,6 +10,7 @@ import { hasApplicantProfile } from "./journey-profile";
 import { createBossService } from "@server/services/group/boss-service";
 import { createNiceJobsDirectorInvite } from "@server/services/auth/nicejobs-director-invite";
 import { accountChange, accountHistory, applyAccountChange } from "./account-lifecycle";
+import { isJobsApplicant } from "../auth/account-realm";
 import { BOSS_EMAIL } from "@server/services/group/identity";
 
 const id = z.string().trim().min(1).max(200);
@@ -22,12 +23,6 @@ const result = z.object({
   id: z.string(), personId: z.string(), name: z.string(), niceJobsId: z.string().nullable(), registeredAt: z.string(), metadata: z.string().nullable(),
   status: z.enum(["ACTIVE", "INACTIVE", "SUSPENDED", "ARCHIVED"]),
 });
-function isParticipantIdentity(metadata: string | null) {
-  try {
-    const person = JSON.parse(metadata ?? "{}");
-    return person?.authenticationRealm === "jobs" && person.identitySource === "SELF_REGISTRATION";
-  } catch { return false; }
-}
 const acceptance = z.object({ termsVersion: z.string().min(1), privacyVersion: z.string().min(1), acceptedAt: z.iso.datetime({ offset: true }) });
 function personFacts(raw: string | null) {
   try {
@@ -102,7 +97,7 @@ export function createParticipantManagement(client: PrismaClient = prisma) {
 
   function mayManageAccount(scope: Awaited<ReturnType<typeof access>>, row: z.infer<typeof result>, email: string) {
     return scope.can("user.read", "user.update") && scope.personId !== row.personId &&
-      email !== BOSS_EMAIL && isParticipantIdentity(row.metadata);
+      email !== BOSS_EMAIL && isJobsApplicant(row.metadata);
   }
 
   async function changeAccount(userId: string, raw: unknown) {

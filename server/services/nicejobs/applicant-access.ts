@@ -6,6 +6,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { hashJobsPin } from "@server/services/auth/jobs-pin";
+import { isJobsApplicant } from "../auth/account-realm";
 import { jobsPhoneInput, jobsPinInput } from "@server/services/auth/jobs-phone";
 import { createSecurityLimiter, securityKey } from "@server/services/security/rate-limit";
 import { operationalEvent } from "@server/services/domain/operational-events";
@@ -73,7 +74,7 @@ async function registrationPermissions(db: Prisma.TransactionClient, prepare: bo
 
 export class ApplicantContactConflict extends NiceJobsError {
   constructor(readonly matchingUserId?: string) {
-    super("These contact details can’t be used for a new account. If you already registered, sign in with your mobile number and PIN.");
+    super("These contact details are already in use. Sign in with your PIN, or continue email verification if you haven’t finished signup.");
   }
 }
 
@@ -82,27 +83,42 @@ async function checkSignupContacts(db: Prisma.TransactionClient, email: string, 
   const [emailOwner, phoneOwner, person] = await Promise.all([
     db.user.findUnique({ where: { email }, select: owner }),
     db.user.findUnique({ where: { jobsPhone: phone }, select: owner }),
-    db.person.findUnique({ where: { email }, select: { id: true, users: { select: owner } } }),
+    db.person.findUnique({ where: { email }, select: { id: true, status: true, metadata: true, users: { select: owner } } }),
   ]);
   if (!emailOwner && !phoneOwner && !person) return;
   const conflict = new ApplicantContactConflict(emailOwner?.status === "ACTIVE" && emailOwner.id === phoneOwner?.id ? emailOwner.id : undefined);
   const owners = [...(person?.users ?? [])];
   if (emailOwner) owners.push(emailOwner);
   if (phoneOwner) owners.push(phoneOwner);
-  if (!reuseDeletedContacts || (person && !person.users.length) || owners.some(user => user.status !== "ARCHIVED")) throw conflict;
+  if (!reuseDeletedContacts || owners.some(user => user.status !== "ARCHIVED")) throw conflict;
 
-  // Generic archived records can belong to other products. Only an explicit NiceJobs deletion frees a contact.
+  // Older installations can have a deleted Jobs user with a retained person or no deletion event.
+  // The original signup event distinguishes those contacts from other products' directory records.
+  const registration = { action: "nicejobs.applicant.registered", entityType: "User", result: "SUCCESS" as const,
+    organization: { slug: airaCareerHub.slug } };
+  if (person && !person.users.length) {
+    if (person.status === "SUSPENDED" || person.status === "INACTIVE" || !isJobsApplicant(person.metadata)) throw conflict;
+    const removed = await db.auditEvent.findFirst({ where: { ...registration, actorPersonId: person.id,
+      actorUserId: null, entityId: { not: null } }, select: { entityId: true } });
+    if (!removed?.entityId || await db.user.findUnique({ where: { id: removed.entityId }, select: { id: true } })) throw conflict;
+  }
   const ids = [...new Set(owners.map(user => user.id))];
-  const deletions = await db.auditEvent.findMany({ where: { entityType: "User", entityId: { in: ids },
-    action: accountActions.DELETE.event, result: "SUCCESS" }, distinct: ["entityId"], select: { entityId: true } });
-  if (deletions.length !== ids.length) throw conflict;
+  if (ids.length) {
+    const events = await db.auditEvent.findMany({ where: { entityId: { in: ids }, OR: [
+      { entityType: "User", action: accountActions.DELETE.event, result: "SUCCESS" }, registration,
+    ] }, select: { action: true, entityId: true, actorUserId: true, actorPerson: { select: { metadata: true } } } });
+    const closed = new Set(events.filter(event => event.action === accountActions.DELETE.event ||
+      (event.actorUserId === event.entityId && isJobsApplicant(event.actorPerson?.metadata))).map(event => event.entityId));
+    if (ids.some(id => !closed.has(id))) throw conflict;
+  }
 
   // These writes commit with the fresh person and user. Foreign keys and historical records retain their original IDs.
   if (emailOwner) await db.user.updateMany({ where: { id: emailOwner.id, status: "ARCHIVED", email },
     data: { email: `deleted-${randomUUID()}@accounts.invalid` } });
   if (phoneOwner) await db.user.updateMany({ where: { id: phoneOwner.id, status: "ARCHIVED", jobsPhone: phone },
     data: { jobsPhone: null } });
-  if (person) await db.person.updateMany({ where: { id: person.id, email, users: { every: { id: { in: ids }, status: "ARCHIVED" } } },
+  if (person) await db.person.updateMany({ where: { id: person.id, email, users: person.users.length
+    ? { every: { id: { in: ids }, status: "ARCHIVED" } } : { none: {} } },
     data: { email: null } });
 }
 

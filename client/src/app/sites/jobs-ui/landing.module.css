@@ -207,7 +207,6 @@
   padding: max(20px, env(safe-area-inset-top)) clamp(20px, 5vw, 38px) max(32px, env(safe-area-inset-bottom));
   color: var(--ink);
 }
-.introDialogHeader { padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--nj-line); }
 .introDialog h1 { margin: 0; color: var(--ink); font-size: clamp(24px, 4vw, 33px); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .introAnimation {
   aspect-ratio: 1;
@@ -229,54 +228,9 @@
 .introAnimation canvas { display: block; width: 100%; height: 100%; opacity: 0; }
 .introAnimation[data-loaded="true"] { background-image: none; }
 .introAnimation[data-loaded="true"] canvas { opacity: 1; }
-.introLead, .videoHint, .introUnavailableMessage { margin: 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.55; }
-.languageTrigger { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); color: var(--nj-ink); font: inherit; cursor: pointer; }
-.introContinueRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--nj-line); padding-top: 16px; margin-top: 18px; }
-.introContinueRow > [role="status"] { flex: 1 1 150px; color: var(--muted); font-size: 14px; }
-.introContinue { display: flex; flex: 1 1 160px; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 11px; color: white; background: var(--nj-button); text-decoration: none; font-size: 15px; font-weight: 700; cursor: pointer; }
-.introContinue:disabled { background: var(--nj-canvas); color: var(--nj-muted); cursor: default; }
-.introContinue:hover:enabled, a.introContinue:hover { background: var(--nj-button-hover); }
-.introDialog :focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 2px; }
-.introBack { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; color: var(--nj-primary); background: transparent; font-size: 14px; font-weight: 650; cursor: pointer; }
-.introCompletionAction { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--nj-line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
-.introDialog video { display: block; width: 100%; max-height: 44svh; border-radius: 14px; background: #171220; }
-.introCarousel { position: relative; isolation: isolate; width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 15px; background: #181322; }
-.introSlide { object-fit: cover; }
-.introCarousel::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, rgba(17,11,29,.55)); pointer-events: none; }
-.introSlideMarkers { position: absolute; z-index: 1; bottom: 4px; inset-inline: 0; display: flex; justify-content: center; }
-.introSlideDot { display: grid; place-items: center; width: 26px; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
-.introSlideDot::before { content: ""; width: 6px; height: 6px; border-radius: 6px; background: rgb(255 255 255 / 70%); }
-.introSlideDot[aria-current="true"]::before { width: 18px; background: white; }
-.introSlideMarkers .introSlideDot:focus-visible { outline: 2px solid white; outline-offset: -2px; }
-.introProgress { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--muted); }
-.waveIcon { flex: none; color: var(--accent); }
-.waveIcon[data-playing="true"] path { transform-box: view-box; transform-origin: center; animation: waveBeat .76s ease-in-out infinite alternate; }
-.waveIcon[data-playing="true"] path:nth-child(2n) { animation-delay: -.32s; }
-.waveIcon[data-playing="true"] path:nth-child(3n) { animation-delay: -.55s; }
-@keyframes waveBeat { from { transform: scaleY(.43); } to { transform: scaleY(1.12); } }
-.introProgress span { white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
-.bufferingTrack { flex: 1; min-width: 0; height: 6px; border-radius: 8px; }
-@media (prefers-reduced-motion: reduce) { .bufferingTrack::before { animation: none !important; } }
-.playbackProgress { flex: 1; min-width: 0; }
-.playbackControls { display: flex; align-items: center; justify-content: space-evenly; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.playbackControls button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; color: var(--ink); background: transparent; cursor: pointer; }
-.playbackControls svg { width: 20px; height: 20px; }
-.playbackControls button:hover { background: var(--nj-tint); }
-.playbackControls [aria-pressed="true"] { color: var(--nj-primary); border-color: var(--nj-focus); background: var(--nj-tint); }
-.playbackControls .playToggle { width: 52px; height: 52px; background: var(--nj-button); color: white; }
-.playbackControls .playToggle:hover { background: var(--nj-button-hover); }
-.playbackControls :disabled { opacity: .58; cursor: default; }
-.videoError { padding: 10px 12px; border-radius: 8px; color: var(--nj-danger-ink); background: var(--nj-danger-surface); }
-.videoError :global(.nj-feedback-text) { color: var(--nj-danger-ink); }
-@media (prefers-reduced-motion: reduce) {
-  .waveIcon[data-playing="true"] path { animation: none; }
-}
-
-
 :global(.dark) .nav { background: var(--nj-surface); }
 :global(.dark) .navIndicator, :global(.dark) .headerActions > .primaryButton,
-:global(.dark) .heroBenefits li:first-child svg, :global(.dark) .benefitIcon,
-:global(.dark) .playbackControls button:hover {
+:global(.dark) .heroBenefits li:first-child svg, :global(.dark) .benefitIcon {
   background: var(--nj-tint); color: var(--nj-ink);
 }
 
@@ -290,6 +244,3 @@
 @media (max-width: 360px) {
   .brandMark { display: none; }
 }
-
-.workflowPlayer { min-width: 0; color: var(--ink); }
-.workflowPlayer video { width: 100%; height: auto; background: #17212e; }

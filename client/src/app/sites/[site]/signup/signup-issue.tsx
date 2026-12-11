@@ -15,6 +15,7 @@ export function SignupIssue({ state, paths, onEditDetails }: {
     <Feedback tone="danger" className={styles.issueMessage}>{state.error}</Feedback>
     {state.contactConflict && <div className={styles.issueActions}>
       <Link href={paths.login} scroll={false} replace>Sign in</Link>
+      <Link href={paths.login.replace(/\/login$/, "/verify-email")}>Continue email verification</Link>
       {onEditDetails && <Button type="button" onClick={onEditDetails}>Edit contact details</Button>}
       <Link href={paths.home + "#contact"}>Contact support</Link>
     </div>}

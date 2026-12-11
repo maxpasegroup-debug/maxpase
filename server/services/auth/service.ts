@@ -8,6 +8,7 @@ import { createSecurityLimiter, securityKey } from "@server/services/security/ra
 import type { JobsWorkspace } from "../portals/jobs-workspace";
 import { BOSS_EMAIL, validateBossConfiguration } from "@server/services/group/identity";
 import { requirePortalAccess } from "@server/services/portals/policy";
+import { JobsAccountRestricted, requireActivePinAccount } from "./jobs-account-status";
 import { siteById, type PortalId } from "@server/services/portals/sites";
 import { AccessError } from "@server/services/authorization/engine";
 import { developmentApplicant, developmentPinSignup } from "./development-signup";
@@ -42,6 +43,7 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
       // Serialize Jobs sign-in with account closure so no earlier login can leave a session behind.
       if (portal === "jobs") await db.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
       const user = await db.user.findUnique({ where: { id: userId }, include: { person: { select: { status: true, metadata: true } } } });
+      if (portal === "jobs" && proof && "kind" in proof) await requireActivePinAccount(db, user, proof.credentialHash);
       if (!user || user.status !== "ACTIVE" || user.person && user.person.status !== "ACTIVE" || passwordHash !== undefined && user.passwordHash !== passwordHash) throw new Error("Inactive account");
       const accountRealm = accountPortalRealm(user.person?.metadata);
       if (accountRealm === "brand" ? !!portal : accountRealm && portal !== accountRealm) throw new AccessError("Account realm unavailable");
@@ -120,12 +122,18 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     const candidate = checkLocalAccount ? localCandidate : await findCandidate();
     const dummy = await (dummyJobsHash ??= hashJobsPin("000000"));
     const valid = await verifyJobsPin(parsed.success ? parsed.data.pin : "000000", candidate?.jobsPinHash ?? dummy);
-    if (!valid || !candidate?.jobsPinHash || (!candidate.emailVerifiedAt && !developmentPinIdentity(candidate.id, candidate.person?.metadata)) || candidate.status !== "ACTIVE" || candidate.person?.status !== "ACTIVE" || accountPortalRealm(candidate.person?.metadata) !== "jobs") {
-      await client.auditEvent.create({ data: buildAuditEventData({ action: "auth.login", entityType: "User", result: "DENIED", metadata: { portal: "jobs", accountReference: securityKey("account", accountKey) } }) });
+    const deny = () => client.auditEvent.create({ data: buildAuditEventData({ action: "auth.login", entityType: "User", result: "DENIED", metadata: { portal: "jobs", accountReference: securityKey("account", accountKey) } }) });
+    if (!valid || !candidate?.jobsPinHash || accountPortalRealm(candidate.person?.metadata) !== "jobs") {
+      await deny();
       return null;
     }
     try { return await issue(candidate.id, secret, undefined, 8 * 3600000, "jobs", { kind: jobsPinProof, credentialHash: candidate.jobsPinHash }); }
-    catch (error) { if (error instanceof AccessError) return null; throw error; }
+    catch (error) {
+      if (!(error instanceof AccessError)) throw error;
+      await deny();
+      if (error instanceof JobsAccountRestricted) throw error;
+      return null;
+    }
   }
   async function payloadFor(token: string, secret: string, portal?: PortalId) {
     try { return (await jwtVerify(token, new TextEncoder().encode(secret), { issuer, audience: portal ? `${audience}:portal:${portal}` : audience, algorithms: ["HS256"], requiredClaims: ["sub", "iat", "exp", "sessionId"], currentDate: now() })).payload; } catch { return null; }

@@ -7,7 +7,7 @@ import type { JobsAuthPaths } from "./auth-shell";
 import styles from "./registration-workflow.module.css";
 
 export const registrationSteps = [
-  "Watch Introduction", "Register and Complete Application", "Review Participation Terms and Incentive Policy",
+  "Play introduction", "Register and Complete Application", "Review Participation Terms and Incentive Policy",
   "Explicitly Accept Terms", "Registration status", "Receive Confirmation Email", "Open your dashboard"
 ] as const;
 const WorkflowContext = createContext(false);

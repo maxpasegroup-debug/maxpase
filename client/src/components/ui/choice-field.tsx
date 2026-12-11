@@ -13,6 +13,7 @@ type ChoiceFieldProps = {
   "aria-label"?: string;
   name?: string;
   className?: string;
+  optionClassName?: string;
   placeholder?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -27,7 +28,7 @@ type ChoiceFieldProps = {
 const valueOf = (option: Choice) => option.value ?? option.label;
 
 export function ChoiceField({ options, label, name, value, defaultValue, onValueChange, multiple = false,
-  required, disabled, placeholder, open: controlledOpen, onOpenChange, className, "aria-label": ariaLabel }: ChoiceFieldProps) {
+  required, disabled, placeholder, open: controlledOpen, onOpenChange, className, optionClassName, "aria-label": ariaLabel }: ChoiceFieldProps) {
   const root = useRef<HTMLDivElement>(null);
   const restoreOptionFocus = useRef(Boolean(controlledOpen));
   const [localOpen, setLocalOpen] = useState(false);
@@ -92,7 +93,7 @@ export function ChoiceField({ options, label, name, value, defaultValue, onValue
       disabledKeys={choices.filter(option => option.disabled).map(valueOf)}
       classNames={{ trigger: ["nj-choice-trigger", className].filter(Boolean).join(" "), value: "nj-choice-value" }}
       popoverProps={{ portalContainer: portal, classNames: { content: "nj-choice-popover" } }}
-      listboxProps={{ itemClasses: { base: "nj-choice-option" } }}
+      listboxProps={{ itemClasses: { base: ["nj-choice-option", optionClassName].filter(Boolean).join(" ") } }}
       onSelectionChange={selection => {
         const values = choices.filter(option => !option.disabled && (selection === "all" || selection.has(valueOf(option) || emptyKey))).map(valueOf);
         const next = values[0] ?? "";
