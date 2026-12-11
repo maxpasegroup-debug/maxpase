@@ -117,7 +117,7 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
       <Link href={href(view, { search })} aria-current={!setup ? "page" : undefined}>All registrations</Link>
       <Link href={href(view, { setup: "incomplete", search })} aria-current={setup ? "page" : undefined}>Incomplete profiles</Link>
     </AdminTabNav>}
-    {searchForm}{data.records.length ? <DirectoryTable realm={realm} label={setup ? "Incomplete profiles" : "Registered participants"} className="nj-table" columns={columns}
+    {searchForm}{data.records.length ? <DirectoryTable realm={realm} showSortMenu label={setup ? "Incomplete profiles" : "Registered participants"} className="nj-table" columns={columns}
       rows={data.records.map(row => {
         const status = [
           ...(showAccountStatus && row.status ? [accountStatusLabels[row.status]] : []),

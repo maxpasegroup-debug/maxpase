@@ -26,6 +26,14 @@ describe("live participant journey",()=>{
     expect(rows.slice(3).every(l=>!l.code&&!l.job&&!l.training)).toBe(true);
     expect(buildParticipantLevels({...empty,jobs:[job("JOB-DCM","nidus",null)]})[2].status).toBe("Available");
   });
+  it("uses the assigned job at each level, keeps empty previews and follows the current published version", () => {
+    const custom = {...aira, id:"latest",code:"FIELD",title:"Field practice",disclosure:null};
+    const levels=buildParticipantLevels({...empty,jobs:[aira,nidus,custom],levelJobs:["FIELD",null,"JOB-DCM","JOB-001",null]});
+    expect(levels.map(level => level.code ?? null)).toEqual(["FIELD",null,"JOB-DCM","JOB-001",null]);
+    expect(levels[0]).toMatchObject({id:"level-1",name:"Field practice",status:"Available",job:{id:"latest"}});
+    expect(levels[1].status).toBe("Coming soon");
+    expect(levels[2].status).toBe("Locked");
+  });
   it("reads the lifetime prerequisite across published AIRA versions for this participant and company",async()=>{
     const readiness=vi.fn().mockResolvedValue({id:"approved-review"});
     const admissions=vi.fn().mockResolvedValue([]);

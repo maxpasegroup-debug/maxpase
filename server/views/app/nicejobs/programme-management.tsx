@@ -12,25 +12,25 @@ export async function ProgrammeManagement({ userId, base, realm, query, adminVie
   const companyId = typeof query.companyId === "string" ? query.companyId : undefined;
   const divisionId = typeof query.divisionId === "string" ? query.divisionId : undefined;
   const page = await niceJobsControlPanel.programmes(userId, {companyId, divisionId}, query.after);
-  const chapters = page.careerVisible ? await futureChapters.read(userId) : null;
+  const chapters = page.careerVisible ? await futureChapters.read(userId, true) : null;
   const link = (id: string, anchor: string) => niceJobsControlHref(base, "templates", query) + "&versionId=" + encodeURIComponent(id) + anchor;
   return <section className={styles.page}><header className={styles.heading}><div><h1>Journey and mission management</h1>
     <p>Manage each level’s small jobs, training and entry requirements.</p></div></header>
     {chapters && <section className={styles.panel}><h2>Participant chapters</h2>
       <ol className={styles.chapterList}>
-        <li><span>Level 1</span><strong>{chapters.welcome.title}</strong></li>
-        {page.opportunityChapters.map((chapter, index) => <li key={chapter.code}>
-          <span>Level {index + 2}</span><div><strong>{chapter.title}</strong><small>{chapter.role}</small></div>
-          <div className={styles.chapterActions}>{chapter.templateId && adminViews?.includes("active-workforce") && <Link href={niceJobsControlHref(base, "active-workforce", query)
-            + "&status=ACTIVE&jobId=" + encodeURIComponent(chapter.templateId)} aria-label={"Choose a participant for " + chapter.title}>Level participants</Link>}
-          {chapter.versionId ? <Link href={link(chapter.versionId, "&section=setup")} aria-label={"View version for " + chapter.title}>View version</Link> : <small>Awaiting publication in this scope</small>}</div>
-        </li>)}
-        {chapters.chapters.map((chapter, index) => <li key={index}><span>Level {index + 4}</span><strong>{chapter.title}</strong><small>Coming soon</small></li>)}
+        {[1,2,3,4,5].map(level => {
+          const code = chapters.levelJobs?.[level-1];
+          const job = chapters.levelJobs ? page.opportunityChapters.find(item => item.code === code) : page.opportunityChapters[level-2];
+          const title = level === 1 ? chapters.welcome.title : chapters.chapters[level-4]?.title ?? "Upcoming opportunity";
+          return <li key={level}><span>Level {level}</span>{job ? <><div><strong>{job.title}</strong><small>{job.role}</small></div>
+            <div className={styles.chapterActions}>{job.templateId && adminViews?.includes("active-workforce") && <Link href={niceJobsControlHref(base, "active-workforce", query)
+              + "&status=ACTIVE&jobId=" + encodeURIComponent(job.templateId)} aria-label={"Choose a participant for " + job.title}>Level participants</Link>}
+              {job.versionId ? <Link href={link(job.versionId, "&section=setup")} aria-label={"View version for " + job.title}>View version</Link> : <small>Awaiting publication in this scope</small>}</div></>
+            : <div><strong>{title}</strong>{level > 1 && <small>Coming soon</small>}</div>}</li>;
+        })}
       </ol>
       {chapters.canPublish && <div className={styles.chapterEditor}><NativeDisclosure title="Edit welcome and upcoming chapters">
-        <JourneyPublicationForm realm={realm} {...chapters} opportunityChapters={page.opportunityChapters.map(chapter => ({
-          title: chapter.title, href: chapter.versionId ? link(chapter.versionId, "&section=setup") : undefined,
-        }))}/>
+        <JourneyPublicationForm realm={realm} {...chapters}/>
       </NativeDisclosure></div>}</section>}
     <section className={styles.panel}><h2>Opportunity versions</h2>
       {page.rows.length ? <ReportTable label="Opportunity versions"

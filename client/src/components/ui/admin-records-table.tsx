@@ -23,10 +23,12 @@ export function AdminDirectoryFilters({ title, active, children }: { title: stri
   </>;
 }
 
-export function AdminRecordsTable({ label, columns, rows, className }: {
-  label: string; columns: string[]; rows: AdminRecordRow[]; className: string;
+export function AdminRecordsTable({ label, columns, rows, className, showSortMenu = false }: {
+  label: string; columns: string[]; rows: AdminRecordRow[]; className: string; showSortMenu?: boolean;
 }) {
   const [sort, setSort] = useState<Sort>();
+  const sortOptions = columns.map(label => ({ label, value: label }));
+  if (showSortMenu) sortOptions.unshift({ label: "Default order", value: "" });
   // Cursor pagination is performed by the server. Sort just the records on this page.
   const index = sort ? columns.indexOf(String(sort.column)) : -1;
   const ordered = index < 0 ? rows : [...rows].sort((a, b) => {
@@ -35,10 +37,12 @@ export function AdminRecordsTable({ label, columns, rows, className }: {
   });
   return <div className={styles.results}>
     <div className={styles.recordsCount}><span>{rows.length} {rows.length === 1 ? "record" : "records"} on this page</span>
-      {rows.length > 1 && <span className={styles.desktopSort}>Select a column to sort this page.</span>}
-      {rows.length > 1 && <div className={styles.mobileSort}>
-        <ChoiceField aria-label="Sort records by" placeholder="Sort by" options={columns.map(label => ({ label }))}
-          value={sort ? String(sort.column) : undefined} onValueChange={column => setSort({ column, direction: "ascending" })}/>
+      {rows.length > 1 && !showSortMenu && <span className={styles.desktopSort}>Select a column to sort this page.</span>}
+      {rows.length > 1 && <div className={showSortMenu ? styles.sortMenu : styles.mobileSort}>
+        <ChoiceField label={showSortMenu ? "Sort this page by" : undefined} aria-label={showSortMenu ? undefined : "Sort records by"}
+          placeholder={showSortMenu ? "Default order" : "Sort by"}
+          options={sortOptions}
+          value={sort ? String(sort.column) : ""} onValueChange={column => setSort(column ? { column, direction: "ascending" } : undefined)}/>
         {sort && <Button isIconOnly type="button" variant="bordered" aria-label={sort.direction === "ascending" ? "Sort descending" : "Sort ascending"}
           onPress={() => setSort({ ...sort, direction: sort.direction === "ascending" ? "descending" : "ascending" })}>
           {sort.direction === "ascending" ? <ArrowUpNarrowWide size={17}/> : <ArrowDownWideNarrow size={17}/>}

@@ -155,6 +155,17 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return db.niceJobsVersion.findUniqueOrThrow({ where: { id } });
     });
   }
+  async function editListing(userId: string, id: string, revision: number, raw: unknown) {
+    const data = input.versionInput.pick({title:true,description:true}).parse(raw);
+    return client.$transaction(async db => {
+      const b = await boundary(db,userId), v = await getVersion(db,b,id,"nicejobs.job.edit");
+      await getVersion(db,b,id,"nicejobs.job.read");
+      const changed = await db.niceJobsVersion.updateMany({where:{id, revision, status:"DRAFT", publishedAt:null, template:{status:{not:"ARCHIVED"}}},
+        data:{...submittedJobListing(data,v), revision:{increment:1}}});
+      if (!changed.count) throw new input.NiceJobsError("The draft changed. Reopen it before saving.");
+      await audit(db,b,"job.modified","NiceJobsVersion",id,v.areas[0].divisionId,{fromRevision:revision, toRevision:revision+1});
+    });
+  }
   async function savePosting(userId: string, raw: unknown) {
     const data = adminPostingInput.parse(raw);
     return client.$transaction(async db => {
@@ -222,12 +233,20 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
     await audit(db, b, "version.created", "NiceJobsVersion", next.id, b.company.id, { fromVersionId: v.id, number });
     return next;
   }
-  async function newVersion(userId: string, id: string, revision: number) {
+  async function newVersion(userId: string, id: string, revision: number, openForEditing = false) {
     return client.$transaction(async db => {
       const b = await boundary(db, userId), v = await getVersion(db, b, id, "nicejobs.job.edit");
-      await b.ctx.requireAccess("nicejobs.job.edit", { organizationId: b.company.id });
+      if (!openForEditing) await b.ctx.requireAccess("nicejobs.job.edit", { organizationId: b.company.id });
+      else await getVersion(db, b, id, "nicejobs.job.read");
       if (!v.publishedAt || v.template.status === "ARCHIVED") throw new input.NiceJobsError("A new version requires a published history");
-      if (await db.niceJobsVersion.findFirst({ where: { templateId: v.templateId, publishedAt: null } })) throw new input.NiceJobsError("This job already has an unpublished version");
+      const working = await db.niceJobsVersion.findFirst({ where: { templateId: v.templateId, publishedAt: null } });
+      if (working) {
+        if (!openForEditing) throw new input.NiceJobsError("This job already has an unpublished version");
+        await getVersion(db,b,working.id,"nicejobs.job.read");
+        await getVersion(db,b,working.id,"nicejobs.job.edit");
+        return working;
+      }
+      if (openForEditing && v.id !== v.template.publishedVersionId) throw new input.NiceJobsError("Open the current published version to start a new draft.");
       const lock = await db.niceJobsTemplate.updateMany({ where: { id: v.templateId, revision }, data: { revision: { increment: 1 } } });
       if (lock.count !== 1) throw new input.NiceJobsError("This job changed. Refresh before retrying");
       const last = await db.niceJobsVersion.findFirstOrThrow({ where: { templateId: v.templateId }, orderBy: { number: "desc" }, select: { number: true } });
@@ -420,23 +439,74 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
+  function launchConfiguration(job: ReturnType<typeof initialOpportunities>[number]) {
+    return JSON.stringify(input.configuration.parse({ schemaVersion: 1, ...(job.code === "JOB-001" ? { pbaProposal: pbaStartingProposal } : {}), preOfferRequired: true, preOffer: null, opportunity: job.opportunity,
+          interview: { enabled: false, type: "ONLINE", duration: 30, evaluationRequired: false, questions: [] },
+          offer: { title: job.title + " engagement offer", content: {
+            expectations: job.description,
+            trainingRequirements: "Complete the approved orientation and ALTT activities. Submit the requested evidence and act on reviewer feedback.",
+            restLeave: "Agree your working times with your reviewer. Request an absence or deadline extension in your training workspace.",
+            exitConditions: "Contact the Director to request an exit or human review. Verified earnings and any outstanding settlement are reviewed under the accepted incentive policy.",
+            terms: "Registration and application are free. Incentives depend on verified outcomes and the published policy."
+          } }, application: { fields: [{ key: "motivation", label: "Why are you interested in this opportunity?", type: "TEXTAREA", phase: "SHORT", required: true }, { key: "availability", label: "What is your availability?", type: "TEXT", phase: "DETAILED", required: true }] } }));
+  }
+  async function launchDraftAreas(db: DB, b: Boundary, slugs: string[]) {
+    const editable = (id: string) => ["create", "edit", "read"].every(action => b.ctx.organizationIds("nicejobs.job." + action).includes(id));
+    const canonical = await db.organization.findMany({ where: { type: "DIVISION", parentId: b.company.id, slug: { in: slugs }, status: "ACTIVE" },
+      select: { id: true, name: true }, orderBy: { id: "asc" } });
+    if (canonical.length === slugs.length && canonical.every(area => editable(area.id))) return canonical;
+    const career = b.product.division!;
+    if (!editable(career.id) || !(await b.ctx.decide("nicejobs.staff.access.manage", { organizationId: career.id })).allowed) return [];
+    return db.organization.findMany({where:{id:career.id}, select:{id:true,name:true}});
+  }
+  async function createLaunchDraft(userId: string, code: string, selectedAreas: string[]) {
+    return client.$transaction(async db => {
+      const b = await boundary(db, userId);
+      const employer = await db.companyProfile.findUniqueOrThrow({ where: { organizationId: b.company.id } });
+      if (!employer.legalName) throw new input.NiceJobsError("Add a legal employer name before creating a launch job.");
+      const job = initialOpportunities(b.company.id, employer.legalName).find(role => role.code === code);
+      if (!job) throw new input.NiceJobsError("Choose a launch job.");
+      const divisions = await launchDraftAreas(db, b, job.slugs);
+      if (!divisions.length || selectedAreas.length !== divisions.length || !divisions.every(d => selectedAreas.includes(d.id))) throw new AccessError("Job setup scope changed");
+      // Serialize the first draft and retries before claiming this catalogue code.
+      await db.$queryRaw`SELECT id FROM "Organization" WHERE id = ${b.company.id} FOR UPDATE`;
+      const existing = await db.niceJobsTemplate.findUnique({ where: { companyId_code: {companyId:b.company.id, code} } });
+      if (existing && (existing.productId !== b.product.id || existing.status === "ARCHIVED")) throw new input.NiceJobsError("Reopen job setup to view the current job.");
+      if (existing) {
+        const latest = await db.niceJobsVersion.findFirst({where:{templateId:existing.id},orderBy:{number:"desc"}});
+        if (latest) {
+          await getVersion(db,b,latest.id,"nicejobs.job.read");
+          await getVersion(db,b,latest.id,"nicejobs.job.edit");
+          if (latest.status !== "DRAFT" || latest.publishedAt) throw new input.NiceJobsError("Reopen job setup to view the current version.");
+          return latest;
+        }
+      }
+      const template = existing ?? await db.niceJobsTemplate.create({data:{companyId:b.company.id, productId:b.product.id, code, visibility:"PUBLIC"}});
+      const draft = await db.niceJobsVersion.create({data:{templateId:template.id, number:1, title:job.title, description:job.description,
+        engagement:job.engagement, configuration:launchConfiguration(job), areas:{create:divisions.map(d => ({divisionId:d.id}))}}});
+      await audit(db,b,"opportunity.draft_configured","NiceJobsVersion",draft.id,b.company.id,{code, templateId:template.id, status:"DRAFT"});
+      return draft;
+    });
+  }
   async function launchSetup(userId: string) {
     return client.$transaction(async db => {
       const b = await boundary(db, userId);
       const readable = b.ctx.organizationIds("nicejobs.job.read");
       if (!readable.length) throw new AccessError("Access denied");
-      const codes = ["JOB-001", "JOB-DCM"] as const;
+      const definitions = initialOpportunities(b.company.id, "");
       const rows = [];
-      for (const code of codes) {
+      for (const {code, slugs} of definitions) {
         const template = await db.niceJobsTemplate.findUnique({ where: { companyId_code: { companyId: b.company.id, code } }, select: { id: true, productId: true } });
-        if (!template || template.productId !== b.product.id) { rows.push({ code, version: null, setup: null }); continue; }
+        if (!template || template.productId !== b.product.id) {
+          rows.push({ code, version: null, setup: null, canEdit: false, draftAreas: template ? [] : await launchDraftAreas(db,b,slugs) }); continue;
+        }
         const latest = await db.niceJobsVersion.findFirst({ where: { templateId: template.id }, orderBy: { number: "desc" }, include: versionInclude });
         if (!latest || !latest.areas.length || !latest.areas.every(area => readable.includes(area.divisionId))) {
-          rows.push({ code, version: null, setup: null }); continue;
+          rows.push({ code, version: null, setup: null, canEdit:false, draftAreas: latest ? [] : await launchDraftAreas(db,b,slugs) }); continue;
         }
         await areas(db, b, latest.areas.map(area => area.divisionId), "nicejobs.job.read");
         const setup = await programmeChecklist(db, b.company.id, latest);
-        rows.push({ code, version: latest, setup });
+        rows.push({ code, version: latest, setup, canEdit:latest.areas.every(a => b.ctx.organizationIds("nicejobs.job.edit").includes(a.divisionId)), draftAreas:[] });
       }
       return rows;
     });
@@ -469,15 +539,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         if (previous && opportunityProfile(previous.configuration)) { rows.push(previous); continue; }
         const legacyStub = previous?.title === "Academic Advisor \u2014 Junior" && previous.status === "DRAFT" && previous.revision === 0 && !previous.publishedAt && !previous.description && !previous.configuration && !previous.context;
         if (previous && !legacyStub && !previous.publishedAt) throw new input.NiceJobsError("An existing draft contains work. Review it before initializing this catalogue entry.");
-        const configuration = JSON.stringify(input.configuration.parse({ schemaVersion: 1, ...(job.code === "JOB-001" ? { pbaProposal: pbaStartingProposal } : {}), preOfferRequired: true, preOffer: null, opportunity: job.opportunity,
-          interview: { enabled: false, type: "ONLINE", duration: 30, evaluationRequired: false, questions: [] },
-          offer: { title: job.title + " engagement offer", content: {
-            expectations: job.description,
-            trainingRequirements: "Complete the approved orientation and ALTT activities. Submit the requested evidence and act on reviewer feedback.",
-            restLeave: "Agree your working times with your reviewer. Request an absence or deadline extension in your training workspace.",
-            exitConditions: "Contact the Director to request an exit or human review. Verified earnings and any outstanding settlement are reviewed under the accepted incentive policy.",
-            terms: "Registration and application are free. Incentives depend on verified outcomes and the published policy."
-          } }, application: { fields: [{ key: "motivation", label: "Why are you interested in this opportunity?", type: "TEXTAREA", phase: "SHORT", required: true }, { key: "availability", label: "What is your availability?", type: "TEXT", phase: "DETAILED", required: true }] } }));
+        const configuration = launchConfiguration(job);
         let row;
         if (legacyStub && previous && template) {
           await b.ctx.requireAccess("nicejobs.job.edit", { organizationId: b.company.id });
@@ -545,6 +607,6 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return records.filter(r=>files.some(f=>f.id===r.privateReference && f.organizationId===r.organizationId)).map(r=>({id:r.id,name:r.title+" / v"+r.number,type:r.resourceType!}));
     });
   }
-  return { create, savePosting, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
+  return { create, editListing, createLaunchDraft, savePosting, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
 }
 export const niceJobsService = createNiceJobsService();

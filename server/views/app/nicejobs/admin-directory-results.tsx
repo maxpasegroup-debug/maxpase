@@ -4,10 +4,10 @@ import { AdminRecordsTable, type AdminRecordRow } from "@client/components/ui/ad
 import styles from "@client/app/app/nicejobs/admin-management.module.css";
 import { RecordsTable } from "@client/components/ui/records-table";
 
-export function DirectoryTable({ realm, legacyRegion, ...table }: {
-  realm?: string; legacyRegion?: string; label: string; className: string; columns: string[]; rows: AdminRecordRow[];
+export function DirectoryTable({ realm, legacyRegion, showSortMenu, ...table }: {
+  realm?: string; legacyRegion?: string; showSortMenu?: boolean; label: string; className: string; columns: string[]; rows: AdminRecordRow[];
 }) {
-  if (realm === "jobs") return <AdminRecordsTable {...table}/>;
+  if (realm === "jobs") return <AdminRecordsTable {...table} showSortMenu={showSortMenu}/>;
   const records = <RecordsTable {...table} rows={table.rows.map(({ key, cells }) => ({ key, cells }))}/>;
   return legacyRegion
     ? <div className="nj-table-scroll" tabIndex={0} role="region" aria-label={legacyRegion}>{records}</div>

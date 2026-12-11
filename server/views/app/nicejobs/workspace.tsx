@@ -73,6 +73,8 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const requestedSection = value("section") ?? (value("managerSearch") ? "setup" : "overview");
     const section = requestedSection === "publication" || requestedSection === "setup" ? requestedSection : "overview";
     const canEditDraft = Boolean(v && detail?.capabilities.edit && !v.publishedAt && v.status === "DRAFT" && (!adminJobs || v.template.status !== "ARCHIVED"));
+    const scopedListingDraft = adminJobs && v && v.status === "DRAFT" && !v.publishedAt && v.template.status !== "ARCHIVED" &&
+      !canEditDraft && v.areas.every(area => options.postingEditIds.includes(area.divisionId));
     const showEditors = canEditDraft && (!adminJobs || section === "setup");
     const setupChoices = v && showEditors ? await service.opportunityOptions(userId, v.id, value("managerSearch") ?? "") : null;
     const trainingAccess = v && canEditDraft && (!adminJobs || section !== "overview") ? await onboardingService.configurationAccess(userId, v.id) : null;
@@ -111,13 +113,14 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       </>;
       const audience = !v.template.publishedVersionId && ["DRAFT", "REVIEW", "PENDING_VERIFICATION"].includes(v.template.status) && detail.capabilities.publish && <Disclosure title="Publication audience"><JobForm realm={realm} operation="job-visibility" id={v.id} revision={v.template.revision} label="Save audience" confirm><ChoiceField name="to" defaultValue={v.template.visibility} label="Audience"
       options={[{ value: "INTERNAL", label: "Internal" }, { value: "PUBLIC", label: "Public when published" }]} /><TextAreaField name="reason" isRequired maxLength={1000} label="Reason" /></JobForm></Disclosure>;
-      const canCreateVersion = v.publishedAt && v.template.status !== "ARCHIVED" && detail.capabilities.edit;
+      const canCreateVersion = v.publishedAt && v.template.status !== "ARCHIVED" && (adminJobs
+        ? v.template.publishedVersionId === v.id && v.areas.every(area => options.postingEditIds.includes(area.divisionId)) : detail.capabilities.edit);
       const canUnarchive = adminJobs && detail.capabilities.unarchive;
       const transitions = <>
           {canUnarchive && <Disclosure title="Unarchive job"><JobForm realm={realm} operation="unarchive" id={v.id} revision={v.template.revision} label="Unarchive and return to draft" confirm>
             <TextField name="reason" isRequired maxLength={1000} label="Reason"/>
           </JobForm></Disclosure>}
-          {canCreateVersion && <JobForm realm={realm} operation="version" id={v.id} revision={v.template.revision} label="Create new version" />}
+          {canCreateVersion && !adminJobs && <JobForm realm={realm} operation="version" id={v.id} revision={v.template.revision} label="Create new version" />}
           {publicationActions.map(([to, label, revision]) => {
             const actionLabel = adminJobs && to === "ARCHIVED" ? "Archive job" : adminJobs && to === "PAUSED" ? "Pause published job" :
               adminJobs && to === "PUBLISHED" ? (v.publishedAt ? "Resume publication" : "Publish job") : String(label);
@@ -129,10 +132,17 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       if (adminJobs) {
         const targets = canEditDraft ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []),
           ...(detail.capabilities.orientation ? ["orientation-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : [];
-        return <JobTemplateDetails detail={detail} section={section} canEdit={canEditDraft} backHref={href({})}
+        const restoreLabel = canUnarchive ? "Unarchive to edit" : publicationActions.some(([to]) => to === "DRAFT") ? "Return to draft to edit" : null;
+        const editAction = canCreateVersion
+          ? <JobForm realm={realm} operation="edit-published-job" id={v.id} revision={v.template.revision} label="Edit job in draft"/>
+          : restoreLabel && section !== "publication" && <Link href={href({versionId:v.id, section:"publication"}) + "#job-publication"}>{restoreLabel}</Link>;
+        return <JobTemplateDetails detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({})}
           sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor}) + (editor ? "#" + editor : "")}
           versionsHref={href({view:"templates", jobId:v.templateId, search:undefined, status:undefined, divisionId:undefined})}
-          editors={draftEditors} targets={targets} actions={Boolean(audience || canCreateVersion || canUnarchive || publicationActions.length) && <>{audience}{transitions}</>}/>;
+          editors={scopedListingDraft ? <JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">
+            <TextField name="title" label="Job title" defaultValue={v.title} maxLength={200} isRequired/>
+            <TextAreaField name="description" label="Job description" defaultValue={v.description ?? ""} maxLength={4000}/>
+          </JobForm> : draftEditors} targets={targets} actions={Boolean(audience || canUnarchive || publicationActions.length) && <>{audience}{transitions}</>}/>;
       }
       detailContent = <><Link href={href({ versionId: undefined })}>Back to job list</Link><dl className="nj-detail"><dt>Job</dt><dd>{v.template.code} / v{v.number}</dd><dt>Company</dt><dd>{v.template.company.name}</dd><dt>Business areas</dt><dd>{v.areas.map(a => a.division.name).join(" / ")}</dd><dt>Engagement</dt><dd>{v.engagement === "PART_TIME_INCENTIVE" ? "Part-time / incentive-based" : v.engagement.replaceAll("_", " ")}</dd><dt>Status</dt><dd>{v.publishedAt ? v.template.publishedVersionId !== v.id ? "Historical published version" : v.template.status : v.status}</dd><dt>Description</dt><dd>{v.description || "Not configured yet"}</dd></dl>
         <ProgrammeChecklist setup={detail.setup} status={v.publishedAt ? v.template.publishedVersionId !== v.id ? "HISTORICAL" : v.template.status : v.template.status === "ARCHIVED" ? "ARCHIVED" : v.status} targets={!v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []), ...(detail.capabilities.orientation ? ["orientation-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : []} />

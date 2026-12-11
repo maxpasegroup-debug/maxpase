@@ -27,14 +27,14 @@ const levelLink = (base: string, level: ParticipantLevel) => link(base, "level-d
 function Unlock({ level }: { level: ParticipantLevel }) {
   const rule = (level.job ?? level.application)?.disclosure?.journey?.prerequisite;
   if (!rule) return <p>{level.job?.disclosure?.eligibility ?? "Entry requirements will appear with the published opportunity."}</p>;
-  return <><p>Complete the following requirements in AIRA Startup Skool.</p><ul className={d.instructions}>
+  return <><p>Complete the following requirements for {rule.sourceCode}.</p><ul className={d.instructions}>
     {rule.requireReadiness && <li>Practical jobs or approved readiness · {level.access ? level.access.ready ? "Completed" : "Pending" : "Progress unavailable"}</li>}
     {rule.verifiedAdmissions > 0 && <li>Verified eligible admissions · {level.access ? level.access.verified + " of " + rule.verifiedAdmissions : "Progress unavailable"}</li>}
   </ul></>;
 }
 
 function continueUrl(base: string, level: ParticipantLevel, setupPath?:string) {
-  if (level.id === "level-1") return setupPath ?? link(base, "vision");
+  if (level.id === "level-1" && !level.code) return setupPath ?? link(base, "vision");
   if (level.assignment) return levelLink(base, level) + "#level-small-jobs";
   if (level.training) return link(base, "mission-details", { reference: level.training.reference });
   if (level.application) return link(base, "my-applications", { reference: level.application.reference });
@@ -78,6 +78,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   if (!selected) return <section className={s.page + " " + u.page}><h1>Level details</h1>
     {error && <Feedback tone="warning">Level records could not be loaded. <Anchor href={link(base, "level-details",
       Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string")))}>Retry level</Anchor></Feedback>}
+    {assignmentId && journey.assignments.some(row => row.id === assignmentId) && <Link href={link(base,"my-work",{workspaceId:assignmentId,workView:"level"})}>Open your assigned training jobs</Link>}
     <Link href={link(base, "journey-map")}>Choose a level from My Journey</Link></section>;
   const level = selected;
   const nextChapter = level.status === "Completed"
@@ -99,8 +100,8 @@ export async function ParticipantLevels(props: OverviewPageProps) {
       : { href: link(base, "journey-map"), label: "Return to journey map" };
   } else if (level.status !== "Locked") {
     if (assignment) action = { href: "#level-small-jobs", label: "View training jobs" };
-    else if (level.id === "level-1" && setupPath) action = { href: setupPath, label: "Continue setup" };
-    else if (level.id !== "level-1" && (level.training || level.application || level.job)) {
+    else if (level.id === "level-1" && !level.code && setupPath) action = { href: setupPath, label: "Continue setup" };
+    else if (level.training || level.application || level.job) {
       action = { href: continueUrl(base, level, setupPath), label: level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity" };
     }
   }
@@ -130,7 +131,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
         </> : <Feedback>Your assigned jobs could not be opened. <Anchor href={link(base, "level-details", { ...levelParams(level), ...(jobsAfter ? { jobsAfter } : {}) }) + "#level-small-jobs"}>Reload level</Anchor></Feedback>}
       </section>}
       {(!assignment || detail?.data || detail?.status === "UNAVAILABLE") && <section className={s.panel}><h2><Flag size={17}/> {level.status === "Locked" ? "Unlock requirements" : assignment ? "Supporting lessons" : "Level missions"}</h2>
-      {level.id === "level-1" ? <ul className={d.rows}>{[["Create your account",true,link(base,"worker-profile")],["Complete your participant profile",profile,setupBase+"about-you"],
+      {(level.id === "level-1" && !level.code) ? <ul className={d.rows}>{[["Create your account",true,link(base,"worker-profile")],["Complete your participant profile",profile,setupBase+"about-you"],
         ["Explore the opportunity ecosystem",!!account.journey.ecosystemComplete,setupBase+"next"],
         ["Set your monthly goal and daily time",target && !!account.journey.preferences,setupBase+"next-stage"],
         ["Review your personal earning plan",!!(account.journey.initialPlanComplete || account.journey.plan),setupBase+"target-complete"]].map(([label,done,path]) =>

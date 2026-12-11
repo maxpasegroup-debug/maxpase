@@ -33,6 +33,18 @@ describe("wallet, incentive detail, statement and payout screens",()=>{
     reads.wallet.mockResolvedValue(wallet);reads.explanation.mockResolvedValue(incentive);reads.statementDetail.mockResolvedValue(statement);
     reads.records.mockResolvedValue({records:[intent,receipt],nextCursor:"next-record",incentiveTotals:[]});reads.options.mockResolvedValue(options);
   });
+  it("shows a scoped wallet directory and distinguishes filtered results from unopened wallets", async () => {
+    const populated = await screen("finance-wallets",{search:"Test",divisionId:"division"});
+    expect(populated).toContain("Participant wallet balances");
+    expect(populated).toContain("View amounts");
+    expect(populated).toContain("walletId=w1");
+    expect(populated).toContain("cursor=next-wallet");
+    reads.list.mockResolvedValue({records:[],nextCursor:null});
+    expect(await screen("finance-wallets",{search:"missing"})).toContain("No matching wallets");
+    const empty = await screen("finance-wallets");
+    expect(empty).toContain("No wallets yet");
+    expect(empty).not.toContain("Participant wallet balances");
+  });
   it("leads each wallet with available funds and preserves three-decimal and large paid amounts",async()=>{
     const html=await screen("worker-wallet",{search:"Test worker",cursor:"wallet-page"});
     expect(html).toContain("KWD 4.500");expect(html).toContain("KWD 9007199254740.993");

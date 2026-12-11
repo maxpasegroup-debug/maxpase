@@ -41,6 +41,16 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         const prior = (await service.detail(userId, id)).version;
         await service.edit(userId, id, revision, { ...version, configuration: prior.configuration ? JSON.parse(prior.configuration) : null }); break;
       }
+      case "create-launch-draft":
+      case "edit-published-job":
+      case "edit-listing": {
+        if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
+        if (action === "edit-listing") await service.editListing(userId,id,revision,{title:version.title,description:version.description});
+        else if (action === "create-launch-draft") createdVersionId = (await service.createLaunchDraft(userId,id,form.getAll("divisionIds").map(String))).id;
+        else createdVersionId = (await service.newVersion(userId,id,revision,true)).id;
+        revalidatePath("/sites/jobs/admin"); revalidatePath("/admin");
+        break;
+      }
       case "version": await service.newVersion(userId, id, revision); break;
       case "unarchive": {
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open this action from the admin panel.");

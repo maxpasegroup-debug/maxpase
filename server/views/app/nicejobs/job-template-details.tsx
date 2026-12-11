@@ -66,9 +66,9 @@ function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail;
   </section>;
 }
 
-export function JobTemplateDetails({detail, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit}: {
+export function JobTemplateDetails({detail, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction}: {
   detail: Detail; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
-  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean;
+  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode;
 }) {
   const job = detail.version;
   const engagement = job.engagement === "NOT_CONFIRMED" ? "Pending confirmation" : job.engagement === "PART_TIME_INCENTIVE"
@@ -88,6 +88,7 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
           <h1>{job.title}</h1>
           <p className={styles.company}><Building2 size={15} aria-hidden="true"/>{job.template.company.name}</p>
         </div>
+        {editAction}
         {canEdit && section !== "setup" && <Anchor className={styles.edit} href={sectionHref("setup", "job-basics")}><PencilLine size={16}/> Edit draft</Anchor>}
       </div>
       <AdminTabNav aria-label="Job version sections" className={styles.nav}>{navigation.map(({key,label,Icon}) =>

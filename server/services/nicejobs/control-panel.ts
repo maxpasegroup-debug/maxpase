@@ -1,3 +1,4 @@
+import { readJourneyPublication } from "./future-chapters";
 import { launchOpportunities, launchRoleCodes } from "./in-house-opportunity";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
@@ -74,6 +75,9 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
       areas: { some: { divisionId: scope.divisionId }, every: { divisionId: { in: ids }, division: { status: "ACTIVE" } } },
     } satisfies Prisma.NiceJobsVersionWhereInput;
     const careerVisible = !!b.product.divisionId && ids.includes(b.product.divisionId);
+    const settings = careerVisible ? await client.niceJobsPortalSetting.findFirst({where:{id:"nice-jobs",companyId:b.company.id},select:{futureChapters:true}}) : null;
+    const assigned = readJourneyPublication(settings?.futureChapters).levelJobs;
+    const codes = assigned ? assigned.filter((code): code is string => !!code) : launchRoleCodes;
     const [records, published] = await Promise.all([
       client.niceJobsVersion.findMany({
         where: { ...scopeFilter, ...(cursor && { id: { gt: cursor } }) },
@@ -84,19 +88,24 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
         where: {
           ...scopeFilter,
           status: "PUBLISHED",
-          publishedFor: { is: { ...scopeFilter.template, code: { in: launchRoleCodes }, status: "PUBLISHED", visibility: "PUBLIC" } },
+          publishedFor: { is: { ...scopeFilter.template, code: { in: codes }, status: "PUBLISHED", visibility: "PUBLIC" } },
         },
         select: { id: true, templateId: true, configuration: true, title: true, template: { select: { code: true } } },
       }) : [],
     ]);
-    const opportunityChapters = launchOpportunities.map(template => {
+    const templates = assigned ? codes.map((code, index) => {
+      const launch = launchOpportunities.find(item => item.code === code);
+      const name = published.find(row => row.template.code === code)?.title ?? launch?.name ?? "Job opportunity";
+      return {code, name, role:launch?.role ?? name, order:index};
+    }) : launchOpportunities;
+    const opportunityChapters = templates.map(template => {
       const version = published.find(row => row.template.code === template.code);
       const definition = version ? opportunityProfile(version.configuration)?.journey : null;
       return {
         code: template.code,
         title: definition?.title ?? template.name,
         role: version?.title ?? template.role,
-        order: definition?.order ?? template.order,
+        order: assigned ? template.order : definition?.order ?? template.order,
         versionId: version?.id, ...(version && { templateId: version.templateId }),
       };
     }).sort((a, b) => a.order - b.order || a.code.localeCompare(b.code));

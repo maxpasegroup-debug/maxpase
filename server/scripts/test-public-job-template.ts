@@ -52,6 +52,18 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   assert.equal(internship.status, "PUBLISHED");
   assert.deepEqual((await applications.publicOpportunities({ kind: "all", code: internship.template.code })).records.map(row => row.id), [direct.id]);
 
+  const scopedRoleSetup = (await jobs.launchSetup(author.id)).find(role => role.code === "JOB-DCM")!;
+  assert.deepEqual(scopedRoleSetup.draftAreas.map(area => area.id), [divisionId]);
+  await assert.rejects(jobs.createLaunchDraft(candidate.id, "JOB-DCM", [divisionId]));
+  await assert.rejects(jobs.createLaunchDraft(author.id, "JOB-001", [divisionId]));
+  const launch = await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId]);
+  assert.equal((await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId])).id, launch.id);
+  await jobs.editListing(author.id, launch.id, launch.revision, {title:"Updated launch role", description:"Updated listing details"});
+  await assert.rejects(jobs.editListing(author.id, launch.id, launch.revision, {title:"Stale title"}));
+  assert.equal((await jobs.detail(author.id,launch.id)).version.configuration, launch.configuration);
+  const working = await jobs.newVersion(author.id, live.id, (await jobs.detail(author.id,live.id)).version.template.revision, true);
+  assert.equal((await jobs.newVersion(author.id, live.id, (await jobs.detail(author.id,live.id)).version.template.revision,true)).id, working.id);
+  assert.deepEqual(await postedIds(), [live.id]);
   const code = "BG-RUNNER";
   const basics = { title: "BG Runner", description: "Support day-to-day operations.", engagement: "FULL_TIME", divisionIds: [divisionId] };
   const draft = await jobs.create(editorId, { ...basics, code, visibility: "PUBLIC" });

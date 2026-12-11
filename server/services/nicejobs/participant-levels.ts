@@ -17,10 +17,10 @@ export type ParticipantLevel = {
   progress?: number; description: string;
 };
 
-export function buildParticipantLevels({ profile, target, orientation, jobs, applications, training, assignments = [], selectedAssignmentId, eligibility, welcome = defaultWelcome, future = defaultChapters }: {
+export function buildParticipantLevels({ profile, target, orientation, jobs, applications, training, assignments = [], selectedAssignmentId, eligibility, welcome = defaultWelcome, future = defaultChapters, levelJobs }: {
   profile: boolean; target: boolean; orientation: {ecosystem:boolean; plan:boolean}; jobs: Job[]; applications: Application[]; training: Training[];
   assignments?: Pick<ParticipantAssignment, "id" | "versionId" | "templateCode" | "total" | "completed">[];
-  selectedAssignmentId?: string; welcome?: typeof defaultWelcome; future?: FutureChapters;
+  selectedAssignmentId?: string; welcome?: typeof defaultWelcome; future?: FutureChapters; levelJobs?: (string | null)[];
   eligibility: ReadonlyMap<string, LevelEligibility | null>;
 }): ParticipantLevel[] {
   const orientationProgress = [true,profile,orientation.ecosystem,target,orientation.plan].filter(Boolean).length;
@@ -29,7 +29,13 @@ export function buildParticipantLevels({ profile, target, orientation, jobs, app
     progress: orientationProgress * 20,
     description: welcome.description
   }];
-  const chapters = launchOpportunities.map(template => {
+  const templates = levelJobs ? levelJobs.flatMap((code, index) => {
+    if (!code) return [];
+    const launch = launchOpportunities.find(role => role.code === code);
+    const title = jobs.find(job => job.code === code)?.title ?? applications.find(row => row.code === code)?.title;
+    return [{ code, name: launch?.name ?? title ?? "Job opportunity", role: title ?? launch?.role ?? "Participant", order: index }];
+  }) : launchOpportunities;
+  const chapters = templates.map(template => {
     const records = applications.filter(row => row.code === template.code).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     const selection = assignments.find(row => row.id === selectedAssignmentId && row.templateCode === template.code);
     const application = records.find(row => selection && row.versionId === selection.versionId) ?? records.find(row => row.status === "OFFER_ACCEPTED") ?? records.find(row => !["WITHDRAWN","REJECTED","CLOSED","OFFER_DECLINED"].includes(row.status));
@@ -37,7 +43,8 @@ export function buildParticipantLevels({ profile, target, orientation, jobs, app
     const enrollment = training.find(row => row.reference === application?.reference && row.status !== "CANCELLED");
     const definition = job?.disclosure?.journey ?? application?.disclosure?.journey;
     return { template, application, job, enrollment, definition, selection };
-  }).sort((a, b) => (a.definition?.order ?? a.template.order) - (b.definition?.order ?? b.template.order) || a.template.code.localeCompare(b.template.code));
+  });
+  if (!levelJobs) chapters.sort((a, b) => (a.definition?.order ?? a.template.order) - (b.definition?.order ?? b.template.order) || a.template.code.localeCompare(b.template.code));
   for (const entry of chapters) {
     const { template, application, job, enrollment, definition } = entry;
     const assignment = entry.selection ?? assignments.find(row => application?.versionId === row.versionId) ?? assignments.find(row => row.templateCode === template.code);
@@ -57,17 +64,21 @@ export function buildParticipantLevels({ profile, target, orientation, jobs, app
       + Number(enrollment.readinessStatus === "READY") + Math.min(admissionGoal, downstreamAccess?.verified ?? 0) : 0;
     const trainingProgress = required && (!admissionGoal || downstreamAccess) ? Math.round(100 * done / required) : undefined;
     const progress = assignment?.total || !enrollment ? workProgress : trainingProgress;
-    levels.push({
-      id: "level-" + (levels.length + 1), code: template.code, name: definition?.title ?? template.name,
+    const number = levelJobs ? levelJobs.indexOf(template.code) + 1 : levels.length + 1;
+    levels[number - 1] = {
+      id: "level-" + number, code: template.code, name: definition?.title ?? template.name,
       role: job?.title ?? application?.title ?? template.role, job, application, training: enrollment,
       assignment: assignment ? { id: assignment.id, total: assignment.total, completed: assignment.completed } : undefined,
       access,
       status: finished ? "Completed" : assigned || assignment ? "Active" : available ? "Available" : "Locked",
       progress: finished ? 100 : progress,
       description: job?.description ?? (assigned ? "Open this level to work on your assigned small jobs." : application ? "Review your application and its next step for this opportunity." : "Published details for this opportunity will appear here.")
-    });
+    };
   }
-  future.forEach((chapter, index) => levels.push({ id: "level-" + (4 + index), name: chapter.title, role: "Future chapter",
-    status: "Coming soon", description: chapter.description }));
+  for (const number of [2, 3, 4, 5]) {
+    const preview = future[number - 4];
+    levels[number - 1] ??= { id: "level-" + number, name: preview?.title ?? "Upcoming opportunity", role: "Future chapter",
+      status: "Coming soon", description: preview?.description ?? "A job will appear here when this level is configured." };
+  }
   return levels;
 }

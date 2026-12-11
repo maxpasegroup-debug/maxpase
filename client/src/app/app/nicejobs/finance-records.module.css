@@ -30,3 +30,17 @@
   .page .records tbody td { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.8fr); align-items: baseline; gap: var(--nj-space-2); padding: var(--nj-space-2) 0; border: 0; }
   .page .records tbody td::before { display: block; content: attr(data-label); color: var(--nj-muted); font-size: .875rem; }
 }
+
+.directoryPanel { min-width: 0; border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); background: var(--nj-surface); }
+.directoryPanel form { border: 0; border-radius: 0; box-shadow: none; padding-block-start: var(--nj-space-2); }
+.walletListHeading, .walletEmpty { border-top: 1px solid var(--nj-line); padding: var(--nj-space-5); }
+.walletListHeading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--nj-space-2); }
+.walletListHeading p, .walletEmpty p, .directory small { color: var(--nj-muted); }
+.walletEmpty { display: grid; justify-items: center; text-align: center; gap: var(--nj-space-2); padding-block: var(--nj-space-6); }
+.walletEmpty svg { box-sizing: content-box; padding: var(--nj-space-3); border-radius: var(--nj-control-radius); background: var(--nj-brand-soft); color: var(--nj-primary); }
+.directory summary { cursor: pointer; min-height: var(--nj-target); align-content: center; color: var(--nj-primary); }
+.directory summary:focus-visible { outline: 2px solid var(--nj-focus); }
+.walletAmounts { display: grid; gap: var(--nj-space-2); }
+.walletAmounts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--nj-space-2); }
+.walletAmounts dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.directoryPanel > nav { padding: var(--nj-space-3); }

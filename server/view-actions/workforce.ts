@@ -12,9 +12,9 @@ export async function niceJobsAction(...args: Parameters<typeof Controller.niceJ
     const { paths } = await requestPortal("jobs");
     redirect(paths.admin + "?" + new URLSearchParams({ view: state.postingStatus, savedJob: state.createdVersionId }));
   }
-  if (state.createdVersionId && form.get("operation") === "unarchive") {
+  if (state.createdVersionId && ["unarchive", "edit-published-job", "create-launch-draft"].includes(String(form.get("operation")))) {
     const { paths } = await requestPortal("jobs");
-    const query = new URLSearchParams({ view: "templates", versionId: state.createdVersionId, section: "setup" });
+    const query = new URLSearchParams({ view: "templates", versionId: state.createdVersionId, section: "setup", editor: "job-basics" });
     redirect(`${paths.admin}?${query}`);
   }
   if (state.createdVersionId && form.get("realm") === "jobs" && form.get("openDraft") === "1") {

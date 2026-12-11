@@ -153,9 +153,10 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
         {mobile && <Button isIconOnly variant="light" className={shell.iconButton} aria-label="Close sidebar" onPress={() => changeDrawer(false)}>
           <X size={19} aria-hidden="true"/></Button>}
       </div>
-      {!rail && <div className={shell.workspaceScope}>
-        <Building2 size={17} aria-hidden="true"/><div><strong>{company}</strong><small>{division}</small></div>
-      </div>}
+      <div className={shell.workspaceScope} data-rail={rail || undefined} title={rail ? company + " · " + division : undefined}>
+        <span className={shell.orgIcon}><Building2 size={18} aria-hidden="true"/></span>
+        <div className={rail ? "sr-only" : undefined}><strong>{company === "AIRA SKILL CITY PRIVATE LIMITED" ? "AIRA Skill City Private Limited" : company}</strong><small>{division}</small></div>
+      </div>
       <nav className={shell.navigation} aria-label="Admin workspaces" data-rail={rail || undefined}>
         {daily.length > 0 && <div className={shell.navGroup}>
           <h2 className={shell.navLabel}>Daily work</h2>

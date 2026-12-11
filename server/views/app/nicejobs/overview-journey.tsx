@@ -35,7 +35,7 @@ const wholeRupees = new Intl.NumberFormat("en-IN", { style: "currency", currency
 async function Today({ userId, context, base, worker }: OverviewPageProps) {
   const { account, navigation } = context;
   const [space, finance, pipeline] = await Promise.all([
-    readParticipantJourney(userId, account.journey, !!account.target, navigation.data?.training.own, false),
+    readParticipantJourney(userId, account.journey, !!account.target, navigation.data?.training.own),
     navigation.data?.canReadOwnWallet ? dashboardRead(() => readMonthlyEarnings(userId, currentEarningsMonth(account.planTimezone))) : null,
     worker ? dashboardRead(() => readTodayPipeline(userId)) : null
   ]);

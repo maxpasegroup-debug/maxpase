@@ -463,6 +463,7 @@
 .recordsCount {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: .125rem 1rem;
   margin: 0;
@@ -481,6 +482,10 @@
 .filterHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px 10px; }
 .filterHeading h2 { margin: 0; }
 .filterHeading > button, .cellLabel, .mobileSort { display: none; }
+.sortMenu { display: flex; align-items: end; gap: var(--nj-space-2); width: min(100%, 16rem); }
+.sortMenu > div { flex: 1; min-width: 0; }
+.sortMenu button { min-height: var(--admin-control-height, 44px); }
+.sortMenu > button { min-width: var(--admin-control-height, 44px); }
 .cellValue { min-width: 0; overflow-wrap: anywhere; }
 .tableViewport table { width: 100%; border-spacing: 0; border-collapse: collapse; font-size: .82rem; }
 .tableViewport table :is(td, th) { color: var(--nj-ink); border-bottom: 1px solid var(--nj-line); padding: 12px; text-align: start; vertical-align: middle; }

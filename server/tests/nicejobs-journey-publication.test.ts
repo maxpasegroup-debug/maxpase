@@ -12,11 +12,12 @@ vi.mock("@server/view-actions/ssr-function", () => ({ publishFutureChapters: vi.
 
 function fixture(allowed:boolean) {
   const requireAccess = vi.fn(async (key:string) => { if (key === "nicejobs.job.publish" && !allowed) throw new Error("Denied"); });
-  scope.mockResolvedValue({company:{id:"co"},product:{division:{id:"division"}},ctx:{requireAccess,decide:async () => ({allowed})}});
+  scope.mockResolvedValue({company:{id:"co"},product:{division:{id:"division"}},ctx:{requireAccess,organizationIds:()=>["division"],decide:async () => ({allowed})}});
   const settings = { findFirst:vi.fn().mockResolvedValue(null),findUnique:vi.fn().mockResolvedValue(null),updateMany:vi.fn().mockResolvedValue({count:1}),create:vi.fn() };
+  const versions = {findMany: vi.fn().mockResolvedValue([])};
   const audit = vi.fn();
-  const db = {$transaction:vi.fn(async fn => fn({niceJobsPortalSetting:settings,auditEvent:{create:audit}}))} as unknown as PrismaClient;
-  return {service:createFutureChapters(db),settings,audit,requireAccess};
+  const db = {$transaction:vi.fn(async fn => fn({niceJobsVersion:versions,niceJobsPortalSetting:settings,auditEvent:{create:audit}}))} as unknown as PrismaClient;
+  return {service:createFutureChapters(db),settings,audit,requireAccess,versions};
 }
 describe("future chapter publication",() => {
   it("shows all five levels and links published chapters even on an empty version history page", async () => {
@@ -28,7 +29,7 @@ describe("future chapter publication",() => {
       ],
     });
     vi.spyOn(futureChapters, "read").mockResolvedValueOnce({
-      welcome: defaultWelcome, chapters: defaultChapters, canPublish: false, expected: null,
+      welcome: defaultWelcome, chapters: defaultChapters, canPublish: false, expected: null, jobChoices: undefined, levelJobs: undefined,
     });
     const html = renderToStaticMarkup(await ProgrammeManagement({
       userId: "director", realm: "jobs", base: "/sites/jobs/admin", query: { companyId: "co", after: "last" },
@@ -43,6 +44,19 @@ describe("future chapter publication",() => {
     expect(await f.service.read("candidate")).toMatchObject({chapters:defaultChapters,canPublish:false});
     await expect(f.service.publish("candidate",{expected:null,chapters:defaultChapters})).rejects.toThrow("Denied");
     expect(f.settings.create).not.toHaveBeenCalled();
+  });
+  it("validates selectable jobs and saves all five level assignments atomically", async () => {
+    const f=fixture(true);
+    const config={expected:null, chapters:defaultChapters, levelJobs:["CUSTOM", null, null, null, null]};
+    await expect(f.service.publish("publisher", config)).rejects.toThrow("unavailable");
+    await expect(f.service.publish("publisher", {...config,levelJobs:["CUSTOM","CUSTOM",null,null,null]})).rejects.toThrow("different job");
+    expect(f.settings.create).not.toHaveBeenCalled();
+    f.versions.findMany.mockResolvedValue([{template:{code:"CUSTOM"},id:"v1",title:"Field work"}]);
+    await f.service.publish("publisher", config);
+    const saved = f.settings.create.mock.calls[0][0].data;
+    expect(JSON.parse(saved.futureChapters).levelJobs).toEqual(config.levelJobs);
+    f.settings.findFirst.mockResolvedValue({...saved,updatedAt:new Date()});
+    expect((await f.service.read("participant")).levelJobs).toEqual(config.levelJobs);
   });
   it("persists and audits only editorial fields and rejects a stale revision",async () => {
     const f=fixture(true), input={expected:null,chapters:defaultChapters};

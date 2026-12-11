@@ -30,6 +30,7 @@ export async function publishFutureChapters(_state: IntroVideoActionState, form:
     const session = form.get("realm") === "jobs" ? await getWorkspacePortalSession((await requestPortal("jobs",true)).site) : await getSession();
     if (!session) return {error:"Sign in with a publishing account."};
     await futureChapters.publish(session.userId, {expected:form.get("expected") || null,
+      ...(form.has("job1") && { levelJobs: [1,2,3,4,5].map(level => form.has("job"+level) ? form.get("job"+level) || null : undefined) }),
       ...(form.has("title1") && {welcome:{title:form.get("title1"),description:form.get("description1")}}),
       chapters:[4,5].map(level => ({title:form.get("title"+level),description:form.get("description"+level)}))});
     return {message:"Journey chapters published."};

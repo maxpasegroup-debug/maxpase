@@ -29,7 +29,7 @@ a.library { background: var(--nj-surface); border: 1px solid var(--nj-line); col
 .requirements summary, .requirements li { font-size: .88rem; }
 .requirements ul { padding-left: 1.25rem; list-style: disc; color: var(--nj-muted); }
 .requirements li + li { margin-top: 6px; }
-.cardFooter { padding: 14px clamp(18px, 2.4vw, 30px); border-top: 1px solid var(--nj-line); }
+.cardFooter { display: flex; align-items: center; flex-wrap: wrap; gap: var(--nj-space-2); padding: 14px clamp(18px, 2.4vw, 30px); border-top: 1px solid var(--nj-line); }
 a.action { background: var(--nj-button); color: var(--nj-button-ink, white); }
 a.action:hover { background: var(--nj-button-hover); }
 .related a { justify-content: flex-start; padding: 14px 18px; min-height: 52px; border: 1px solid var(--nj-line); border-radius: 12px; color: var(--nj-ink); background: var(--nj-surface); font-size: .91rem; font-weight: 600; }
