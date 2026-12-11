@@ -35,10 +35,10 @@ function fixture() {
       id: "role", status: "ACTIVE", principalType: "HUMAN", canonical: false, permissions: permissions.map(permission => ({ permission }))
     }) },
     niceJobsRegistration: { create: vi.fn() },
-    person: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "person" }) },
-    user: { findUnique: vi.fn(), create: vi.fn().mockResolvedValue({ id: "user" }) },
+    person: { findUnique: vi.fn(), updateMany: vi.fn(), create: vi.fn().mockResolvedValue({ id: "person" }) },
+    user: { findUnique: vi.fn(), updateMany: vi.fn(), create: vi.fn().mockResolvedValue({ id: "user" }) },
     membership: { create: vi.fn().mockResolvedValue({ id: "membership" }) },
-    auditEvent: { create: vi.fn().mockResolvedValue({ id: "audit" }) },
+    auditEvent: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockResolvedValue({ id: "audit" }) },
     operationalEvent: { create: vi.fn() }
   };
   const client = {
@@ -50,6 +50,32 @@ function fixture() {
 }
 
 afterEach(() => vi.unstubAllEnvs());
+
+it("allows local PIN signup with an explicitly deleted account’s contacts", async () => {
+  const { register, db } = fixture();
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/registration_test");
+  const deleted = { id: "closed-account", status: "ARCHIVED" };
+  db.user.findUnique.mockImplementation(({ where }) => where.status === "ACTIVE" ? null : deleted);
+  db.person.findUnique.mockResolvedValue({ id: "old-person", users: [deleted] });
+  db.auditEvent.findMany.mockResolvedValue([{ entityId: deleted.id }]);
+  expect(await register(input, true)).toEqual({ userId: "user" });
+  expect(db.user.create).toHaveBeenCalledOnce();
+  expect(db.person.create).toHaveBeenCalledOnce();
+});
+
+it.each(["unrelated archive", "shared profile", "unlinked profile"])("protects signup contacts held by a %s", async kind => {
+  const { register, db } = fixture();
+  const archived = { id: "archived", status: "ARCHIVED" };
+  const active = { id: "other-account", status: "ACTIVE" };
+  db.user.findUnique.mockResolvedValue(archived);
+  db.person.findUnique.mockResolvedValue({ id: "person", users:
+    kind === "shared profile" ? [archived, active] : kind === "unlinked profile" ? [] : [archived] });
+  if (kind !== "unrelated archive") db.auditEvent.findMany.mockResolvedValue([{ entityId: archived.id }]);
+  await expect(register(input)).rejects.toThrow("contact details");
+  expect(db.person.updateMany).not.toHaveBeenCalled();
+  expect(db.user.updateMany).not.toHaveBeenCalled();
+  expect(db.user.create).not.toHaveBeenCalled();
+});
 
 it("reports input errors separately from rejected credentials and database outages at sign-in", async () => {
   vi.stubEnv("NODE_ENV", "development");

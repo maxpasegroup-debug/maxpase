@@ -1,18 +1,19 @@
-import type { PrismaClient } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { niceJobsLoginUrl } from "../portals/sites";
 import { sendNiceJobsEmail } from "./resend-mail";
 
 const minute = 60_000;
+const deliverable = { status: "APPROVED", applicant: { status: { not: "ARCHIVED" } } } satisfies Prisma.NiceJobsRegistrationWhereInput;
 export function createRegistrationMail(client: PrismaClient = prisma, env = process.env, transport = fetch, clock = () => new Date()) {
   async function processOne(userId: string) {
     if (!env.RESEND_API_KEY || !z.email().safeParse(env.NICEJOBS_AUTH_FROM).success) return;
     const now = clock();
-    const row = await client.niceJobsRegistration.findUnique({ where: { userId } });
-    if (!row || row.status !== "APPROVED" || !row.emailRecipient || !row.emailNextAttemptAt || row.emailNextAttemptAt > now) return;
+    const row = await client.niceJobsRegistration.findUnique({ where: { userId, ...deliverable } });
+    if (!row || !row.emailRecipient || !row.emailNextAttemptAt || row.emailNextAttemptAt > now) return;
     const delivery = { userId, emailGeneration: row.emailGeneration, emailProviderId: row.emailProviderId };
-    const claimed = await client.niceJobsRegistration.updateMany({ where: { ...delivery, status: "APPROVED", emailNextAttemptAt: row.emailNextAttemptAt },
+    const claimed = await client.niceJobsRegistration.updateMany({ where: { ...delivery, ...deliverable, emailNextAttemptAt: row.emailNextAttemptAt },
       data: { ...(!row.emailProviderId && { emailStatus: "SENDING" }), emailNextAttemptAt: new Date(now.getTime() + minute), emailFirstAttemptAt: row.emailFirstAttemptAt ?? now } });
     if (!claimed.count) return;
     if (row.emailProviderId) {
@@ -52,7 +53,7 @@ export function createRegistrationMail(client: PrismaClient = prisma, env = proc
   }
   async function drain() {
     if (!env.RESEND_API_KEY || !env.NICEJOBS_AUTH_FROM) return;
-    const rows = await client.niceJobsRegistration.findMany({ where: { status: "APPROVED", emailNextAttemptAt: { lte: clock() } },
+    const rows = await client.niceJobsRegistration.findMany({ where: { ...deliverable, emailNextAttemptAt: { lte: clock() } },
       orderBy: { emailNextAttemptAt: "asc" }, take: 20, select: { userId: true } });
     for (const row of rows) await processOne(row.userId);
   }

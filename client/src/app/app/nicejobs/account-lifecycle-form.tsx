@@ -14,7 +14,7 @@ import { SubmitButton } from "@client/components/ui/submit-button";
 const confirmation = {
   DEACTIVATE: "End all sessions and block sign-in until this account is reactivated.",
   REACTIVATE: "Allow this user to sign in again with their existing access.",
-  DELETE: "Permanently close sign-in and end all sessions. Linked records and account history will be retained.",
+  DELETE: "Permanently close this account and end its sessions. The user can register again as a new participant with the same email and mobile number. Linked records and access history stay with the closed account.",
 };
 
 export function AccountLifecycleForm({ directory, targetId, expected, operation }: {

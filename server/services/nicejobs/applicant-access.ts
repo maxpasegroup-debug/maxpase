@@ -1,4 +1,6 @@
 import { plainText } from "@server/services/security/plain-text";
+import { randomUUID } from "node:crypto";
+import { accountActions } from "@client/lib/nicejobs-account-status";
 import type { RegistrationIntroduction } from "../auth/jobs-intro-proof";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -75,12 +77,33 @@ export class ApplicantContactConflict extends NiceJobsError {
   }
 }
 
-async function checkSignupContacts(db: Prisma.TransactionClient, email: string, phone: string) {
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, jobsPhone: true } });
-  if (user) throw new ApplicantContactConflict(user.jobsPhone === phone ? user.id : undefined);
-  const select = { id: true };
-  if (await db.user.findUnique({ where: { jobsPhone: phone }, select })
-      || await db.person.findUnique({ where: { email }, select })) throw new ApplicantContactConflict();
+async function checkSignupContacts(db: Prisma.TransactionClient, email: string, phone: string, reuseDeletedContacts = false) {
+  const owner = { id: true, status: true } as const;
+  const [emailOwner, phoneOwner, person] = await Promise.all([
+    db.user.findUnique({ where: { email }, select: owner }),
+    db.user.findUnique({ where: { jobsPhone: phone }, select: owner }),
+    db.person.findUnique({ where: { email }, select: { id: true, users: { select: owner } } }),
+  ]);
+  if (!emailOwner && !phoneOwner && !person) return;
+  const conflict = new ApplicantContactConflict(emailOwner?.status === "ACTIVE" && emailOwner.id === phoneOwner?.id ? emailOwner.id : undefined);
+  const owners = [...(person?.users ?? [])];
+  if (emailOwner) owners.push(emailOwner);
+  if (phoneOwner) owners.push(phoneOwner);
+  if (!reuseDeletedContacts || (person && !person.users.length) || owners.some(user => user.status !== "ARCHIVED")) throw conflict;
+
+  // Generic archived records can belong to other products. Only an explicit NiceJobs deletion frees a contact.
+  const ids = [...new Set(owners.map(user => user.id))];
+  const deletions = await db.auditEvent.findMany({ where: { entityType: "User", entityId: { in: ids },
+    action: accountActions.DELETE.event, result: "SUCCESS" }, distinct: ["entityId"], select: { entityId: true } });
+  if (deletions.length !== ids.length) throw conflict;
+
+  // These writes commit with the fresh person and user. Foreign keys and historical records retain their original IDs.
+  if (emailOwner) await db.user.updateMany({ where: { id: emailOwner.id, status: "ARCHIVED", email },
+    data: { email: `deleted-${randomUUID()}@accounts.invalid` } });
+  if (phoneOwner) await db.user.updateMany({ where: { id: phoneOwner.id, status: "ARCHIVED", jobsPhone: phone },
+    data: { jobsPhone: null } });
+  if (person) await db.person.updateMany({ where: { id: person.id, email, users: { every: { id: { in: ids }, status: "ARCHIVED" } } },
+    data: { email: null } });
 }
 
 export function createApplicantAccess(client: PrismaClient = prisma) {
@@ -93,7 +116,7 @@ export function createApplicantAccess(client: PrismaClient = prisma) {
     if (["boss@nicejobs.online", "boss@maxpase.com"].includes(data.email)) throw new ApplicantContactConflict();
     const phone = jobsPhoneInput.parse({ country: data.country, nationalNumber: data.nationalNumber });
     if (localPinSignup) {
-      const match = await client.user.findUnique({ where: { email: data.email, jobsPhone: phone }, select: { id: true } });
+      const match = await client.user.findUnique({ where: { email: data.email, jobsPhone: phone, status: "ACTIVE" }, select: { id: true } });
       if (match) throw new ApplicantContactConflict(match.id);
     }
     if (!testing) {
@@ -103,7 +126,7 @@ export function createApplicantAccess(client: PrismaClient = prisma) {
     const jobsPinHash = data.pin ? await hashJobsPin(data.pin) : null;
     const save = () => client.$transaction(async db => {
       const career = await registrationDivision(db, localPinSignup);
-      await checkSignupContacts(db, data.email, phone);
+      await checkSignupContacts(db, data.email, phone, true);
       const permissions = await registrationPermissions(db, localPinSignup);
       let role = await db.role.findUnique({ where: { organizationId_key: { organizationId: career.id, key: applicantRoleKey } }, include: { permissions: { include: { permission: { select: { key: true } } }, take: 5 } } });
       if (!role) role = await db.role.create({ data: { organizationId: career.id, key: applicantRoleKey, name: "Nice Jobs applicant", category: "APPLICANT", system: true, description: "Self-service application access in Career Hub only. No worker or management authority.", permissions: { create: permissions.map(permission => ({ permissionId: permission.id })) } }, include: { permissions: { include: { permission: { select: { key: true } } }, take: 5 } } });

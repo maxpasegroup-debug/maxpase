@@ -16,7 +16,8 @@ export function registrationApproval(email: string, now: Date) {
 }
 
 function due(now: Date) {
-  return { status: automaticApprovalStatus, updatedAt: { lte: new Date(now.getTime() - delayMs) } };
+  return { status: automaticApprovalStatus, applicant: { status: { not: "ARCHIVED" as const } },
+    updatedAt: { lte: new Date(now.getTime() - delayMs) } };
 }
 
 export async function approveDueRegistration(client: PrismaClient, userId: string, now = new Date()) {

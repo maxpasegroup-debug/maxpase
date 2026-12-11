@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { createParticipantManagement } from "../services/nicejobs/participant-management";
 import { participantAccounts } from "../services/nicejobs/participant-account";
+import { ApplicantContactConflict, createApplicantAccess } from "../services/nicejobs/applicant-access";
+import { createJobsEmailAuth } from "../services/auth/jobs-email-auth";
+import { approveDueRegistration, automaticApprovalStatus } from "../services/nicejobs/registration-approval";
+import { createRegistrationMail } from "../services/nicejobs/registration-email";
 
 export async function checkParticipantManagement(db: PrismaClient, directorId: string, roleId: string, divisionId: string, otherDivisionId: string) {
   const service = createParticipantManagement(db), scope = { divisionId };
@@ -13,9 +18,11 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
     { ...registration, entityId: directorId, organizationId: otherDivisionId },
     { ...registration, entityId: directorId, organizationId: divisionId, result: "FAILURE" },
   ] });
-  const draftPerson = await db.person.create({ data: { displayName: "Unsubmitted registration fixture",
+  const contact = { email: "unsubmitted@example.invalid", country: "US", nationalNumber: "2025550197" };
+  const phone = "+1" + contact.nationalNumber;
+  const draftPerson = await db.person.create({ data: { displayName: "Unsubmitted registration fixture", email: contact.email, phone,
     metadata: JSON.stringify({ authenticationRealm: "jobs", identitySource: "SELF_REGISTRATION" }) } });
-  const draft = await db.user.create({ data: { email: "unsubmitted@example.invalid", personId: draftPerson.id } });
+  const draft = await db.user.create({ data: { email: contact.email, jobsPhone: phone, personId: draftPerson.id } });
   await db.auditEvent.create({ data: { ...registration, entityId: draft.id, organizationId: divisionId } });
   const records = (await service.list(directorId, scope)).records;
   assert.ok(records.length >= 2);
@@ -90,7 +97,24 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   const deactivated = await readAccount();
   assert.equal(deactivated.status, "SUSPENDED");
   assert.equal(await db.session.count({ where: { userId: draft.id } }), 0);
+  const applicants = createApplicantAccess(db);
+  const signup = () => applicants.register({ ...contact, displayName: "Returning applicant", acknowledge: true }, false,
+    { introSessionId: null, introLanguage: null, introCompletedAt: null });
+  await assert.rejects(signup(), ApplicantContactConflict);
   await change("REACTIVATE", deactivated.updatedAt.toISOString());
+  const applicantRole = await db.role.findFirstOrThrow({ where: { key: "nicejobs-public-applicant", organizationId: divisionId } });
+  await db.membership.create({ data: { personId: draftPerson.id, organizationId: divisionId,
+    roles: { create: { roleId: applicantRole.id } } } });
+  const secret = randomBytes(48).toString("hex");
+  let mailTime = Date.now();
+  let code = "";
+  const mail = createJobsEmailAuth(db, {
+    env: { NICEJOBS_EMAIL_AUTH_ENABLED: "true", NICEJOBS_OTP_SECRET: secret, NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "local-test-provider" },
+    now: () => new Date(mailTime),
+    send: async message => { code = message.code; return "fixture-receipt"; },
+  });
+  const oldProof = await mail.beginRegistration(draft.id);
+  const oldCode = code;
   await change("DELETE", (await readAccount()).updatedAt.toISOString());
   const deleted = await readAccount();
   assert.equal(deleted.status, "ARCHIVED");
@@ -98,6 +122,37 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   const history = (await service.detail(directorId, draft.id, scope)).history;
   assert.deepEqual(history?.events.map(event => event.action), ["Deleted", "Reactivated", "Deactivated"]);
   assert.ok(history?.events.every(event => event.reason === "Participant account review" && event.actor));
+  const attemptsAfterDeletion = await Promise.allSettled([signup(), signup()]);
+  const successes = attemptsAfterDeletion.filter(result => result.status === "fulfilled");
+  assert.equal(successes.length, 1);
+  assert.ok(attemptsAfterDeletion.some(result => result.status === "rejected" && result.reason instanceof ApplicantContactConflict));
+  const replacement = await db.user.findUniqueOrThrow({ where: { id: successes[0].value.userId }, include: {
+    person: { include: { memberships: { include: { roles: { include: { role: true } } } } } }, niceJobsRegistration: true } });
+  assert.notEqual(replacement.id, draft.id);
+  assert.notEqual(replacement.personId, draftPerson.id);
+  assert.equal(replacement.email, contact.email);
+  assert.equal(replacement.jobsPhone, phone);
+  assert.equal(replacement.jobsPinHash, null);
+  assert.equal(replacement.emailVerifiedAt, null);
+  assert.equal(replacement.niceJobsRegistration?.status, "DRAFT");
+  assert.deepEqual(replacement.person?.memberships.flatMap(m => m.roles.map(r => r.role.key)), ["nicejobs-public-applicant"]);
+  await assert.rejects(mail.completeRegistration({ challengeId: oldProof.challengeId, code: oldCode }, secret));
+  mailTime += 60_000;
+  const proof = await mail.beginRegistration(replacement.id);
+  const verified = await mail.completeRegistration({ challengeId: proof.challengeId, code }, secret);
+  assert.equal(verified.session.userId, replacement.id);
+  assert.equal((await readAccount()).status, "ARCHIVED");
+  assert.equal(await db.session.count({ where: { userId: draft.id } }), 0);
+  const overdue = new Date(Date.now() - 180_000);
+  await db.niceJobsRegistration.create({ data: { divisionId, userId: draft.id, status: automaticApprovalStatus, updatedAt: overdue } });
+  assert.equal(await approveDueRegistration(db, draft.id), false);
+  await db.niceJobsRegistration.update({ where: { userId: draft.id }, data: {
+    status: "APPROVED", emailStatus: "QUEUED", emailRecipient: contact.email, emailNextAttemptAt: overdue } });
+  let deliveries = 0;
+  await createRegistrationMail(db, { NODE_ENV: "test", NICEJOBS_AUTH_FROM: "sender@example.invalid", RESEND_API_KEY: "fixture" },
+    async () => { deliveries++; return Response.json({ id: "fixture" }); }).processOne(draft.id);
+  assert.equal(deliveries, 0);
+  console.log("Verified suspended contact protection, fresh signup after deletion, concurrent retries, isolated verification and archived registration queues.");
   await db.rolePermission.delete({ where: { roleId_permissionId: grantRow } });
   await grant("membership.read");
   const staff = await service.staff(directorId, { ...scope, search: "Director fixture" });
