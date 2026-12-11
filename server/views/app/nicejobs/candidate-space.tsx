@@ -11,6 +11,7 @@ import { dailyMentor, participantNextStep, trainingSession } from "@server/servi
 import type { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import type { PersonalVision } from "@server/services/nicejobs/candidate-vision";
 import { participantLabels, participantPlanCopy } from "@client/lib/participant-language";
+import { durationInHours, hoursFromMinutes } from "@client/lib/daily-availability";
 import { ArrowRight, ArrowUpRight, BookOpenCheck, BriefcaseBusiness, CalendarDays, Clock3, Fingerprint, Flag, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { participantDashboard, type DashboardResult } from "@server/services/nicejobs/participant-dashboard";
 import { applicationStage } from "@client/lib/nicejobs-application-stage";
@@ -60,13 +61,13 @@ export async function CandidateSpace({ userId, base, name, worker = false, timez
     </CardBody>
     {!next.planning && session && <CardBody className={styles.session}>
       <h3>{session.title}</h3>{session.feedback && <p>Reviewer feedback · {session.feedback}</p>}
-      {session.lock ? <p>{session.lock}</p> : <ol>{session.steps.map(step => <li key={step.kind}><strong>{step.kind} · {step.minutes} min</strong><p>{step.text}</p></li>)}</ol>}
+      {session.lock ? <p>{session.lock}</p> : <ol>{session.steps.map(step => <li key={step.kind}><strong>{step.kind} · {planOnly ? durationInHours(step.minutes) : step.minutes + " min"}</strong><p>{step.text}</p></li>)}</ol>}
       {session.due && <small>Due {new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: training?.data?.today.timezone ?? timezone }).format(session.due)}</small>}
     </CardBody>}
     {planOnly && (target || preferences.vision?.dailyMinutes) && <CardBody className={styles.session}>
       <dl className={styles.facts}>
         {target && <div><dt><Flag size={16}/>{words.goal}</dt><dd>{target}</dd></div>}
-        {preferences.vision?.dailyMinutes && <div><dt><Clock3 size={16}/>{words.minutes}</dt><dd>{preferences.vision.dailyMinutes}</dd></div>}
+        {preferences.vision?.dailyMinutes && <div><dt><Clock3 size={16}/>{words.hours}</dt><dd>{hoursFromMinutes(preferences.vision.dailyMinutes)}</dd></div>}
       </dl>
     </CardBody>}
   </Card>;
@@ -80,7 +81,7 @@ export async function CandidateSpace({ userId, base, name, worker = false, timez
       <p className={styles.planIntro}>{preferences.vision?.outcome || copy.intro}</p>
       <dl className={styles.facts}>
         <div><dt><Flag size={16} />{words.goal}</dt><dd>{target ?? "—"}</dd></div>
-        <div><dt><Clock3 size={16} />{words.minutes}</dt><dd>{preferences.vision?.dailyMinutes ?? "—"}</dd></div>
+        <div><dt><Clock3 size={16} />{words.hours}</dt><dd>{hoursFromMinutes(preferences.vision?.dailyMinutes) || "—"}</dd></div>
       </dl>
     </CardBody>
   </Card>;

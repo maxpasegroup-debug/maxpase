@@ -1,3 +1,4 @@
+import { attachedPostingFile } from "./posting-resources";
 import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./admin-posting";
 import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
 import { PrismaClient, type Prisma } from "@prisma/client";
@@ -166,6 +167,15 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       await audit(db,b,"job.modified","NiceJobsVersion",id,v.areas[0].divisionId,{fromRevision:revision, toRevision:revision+1});
     });
   }
+  async function postingFile(userId: string, versionId: string, roleId: string, resourceId: string) {
+    return client.$transaction(async db => {
+      const b = await boundary(db, userId);
+      const version = await getVersion(db, b, versionId, "nicejobs.job.read");
+      if (version.areas.length !== 1) throw new AccessError("Job file unavailable");
+      const role = storedConfiguration(version.configuration)?.posting?.roles?.find(item => item.id === roleId);
+      return attachedPostingFile(db, b.company.id, version.areas[0].divisionId, role, resourceId);
+    });
+  }
   async function savePosting(userId: string, raw: unknown) {
     const data = adminPostingInput.parse(raw);
     return client.$transaction(async db => {
@@ -181,6 +191,27 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       }
       const listing = submittedJobListing({ title: data.title, description: data.description || null }, prior ?? undefined);
       const previous = storedConfiguration(prior?.configuration ?? null)?.posting;
+      if (data.terms.companyName && data.terms.companyName !== previous?.companyName)
+        data.terms.companyName = sanitizePlainText(data.terms.companyName);
+      for (const role of data.terms.roles) {
+        const original = previous?.roles?.find(item => item.id === role.id);
+        if (original?.title !== role.title) role.title = sanitizePlainText(role.title);
+        if (original?.incentive !== role.incentive) role.incentive = sanitizePlainText(role.incentive);
+        for (const resource of role.resources ?? []) {
+          if (original?.resources?.find(item => item.id === resource.id)?.title !== resource.title)
+            resource.title = sanitizePlainText(resource.title);
+          if (!resource.title) throw new input.NiceJobsError("Enter a title for each job resource.");
+        }
+      }
+      const attachments = data.terms.roles.flatMap(role => (role.resources ?? []).flatMap(resource =>
+        resource.kind === "file" ? [{ id: resource.fileId, postingRoleId: role.id }] : []));
+      if (attachments.length) {
+        const files = await db.niceJobsContentFile.findMany({ where: { companyId: b.company.id, organizationId: data.divisionId,
+          id: { in: attachments.map(file => file.id) } }, select: { id: true, postingRoleId: true } });
+        const fileRoles = new Map(files.map(file => [file.id, file.postingRoleId]));
+        if (attachments.some(file => fileRoles.get(file.id) !== file.postingRoleId))
+          throw new input.NiceJobsError("Upload each file for its job in the selected business area.");
+      }
       for (const field of ["compensation", "incentives", "location", "eligibility"] as const) {
         if (previous?.[field] !== data.terms[field]) data.terms[field] = sanitizePlainText(data.terms[field]);
       }
@@ -188,12 +219,14 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       if (data.intent === "publish") {
         await areas(db, b, [data.divisionId, ...(prior && prior.areas[0].divisionId !== data.divisionId ? [prior.areas[0].divisionId] : [])], "nicejobs.job.publish");
         const required = [
-          ["job description", listing.description], ["job type", data.engagement !== "NOT_CONFIRMED"],
+          ["company name", data.terms.companyName], ["company description", listing.description], ["job type", data.engagement !== "NOT_CONFIRMED"],
           ["work arrangement", data.terms.workArrangement !== "PENDING"], ["location", data.terms.location],
           ["pay", data.terms.compensation], ["qualifications", data.terms.eligibility],
         ] as const;
         const missing = required.filter(([, value]) => !value).map(([label]) => label);
         if (missing.length) throw new input.NiceJobsError("To publish, enter " + new Intl.ListFormat("en").format(missing) + ".");
+        if (data.terms.roles.some(role => !role.title || !role.incentive || !role.slots))
+          throw new input.NiceJobsError("Enter a job title, incentive and at least one vacancy slot for every job.");
         const employer = await db.companyProfile.findUniqueOrThrow({ where: { organizationId: b.company.id }, select: { legalName: true } });
         const division = await db.organization.findUniqueOrThrow({ where: { id: data.divisionId }, select: { name: true } });
         if (!employer.legalName) throw new input.NiceJobsError("Add the legal employer name in the company profile before publishing.");
@@ -607,6 +640,6 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return records.filter(r=>files.some(f=>f.id===r.privateReference && f.organizationId===r.organizationId)).map(r=>({id:r.id,name:r.title+" / v"+r.number,type:r.resourceType!}));
     });
   }
-  return { create, editListing, createLaunchDraft, savePosting, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
+  return { create, editListing, createLaunchDraft, savePosting, postingFile, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, launchSetup, seedKnown: seedInitialOpportunities, seedInitialOpportunities, opportunityOptions, people, visibility, trainingResources };
 }
 export const niceJobsService = createNiceJobsService();

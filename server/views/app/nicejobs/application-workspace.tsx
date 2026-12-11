@@ -1,3 +1,4 @@
+import { PostingRolePicker } from "./posting-role-picker";
 import { ApplicantDetail, ApplicantError, ApplicantLists } from "./applicant-applications";
 import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
@@ -25,6 +26,8 @@ import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disc
 import { preOfferService } from "@server/services/nicejobs/pre-offer";
 import { PreOfferForm } from "@client/app/app/nicejobs/pre-offer-form";
 import { recruitmentService } from "@server/services/nicejobs/recruitment";
+import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
+import { PostingMaterials } from "./posting-materials";
 import { CandidateJourney } from "@client/app/app/nicejobs/candidate-journey";
 
 export async function ApplicationWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
@@ -42,6 +45,8 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     const training = await onboardingService.navigation(userId);
     const filters = { ...(value("companyId") ? { companyId: value("companyId") } : {}), ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), ...(value("versionId") ? { versionId: value("versionId") } : {}), ...(value("status") ? { status: value("status") } : {}), ...(value("interviewFrom") ? { interviewFrom: value("interviewFrom") } : {}), ...(value("interviewTo") ? { interviewTo: value("interviewTo") } : {}), search: value("search") ?? "", ...(value("cursor") ? { after: value("cursor") } : {}) };
     const detail = value("reference") ? await service.detail(userId, value("reference")!, own, value("historyBefore") ? Number(value("historyBefore")) : undefined) : null;
+    const materials = detail?.status === "OFFER_ACCEPTED" && own ? (await service.jobResources(userId, detail.reference)).map(group =>
+      <PostingMaterials key={group.reference} {...group} base={base} access={{ jobApplication: group.reference }}/>) : [];
     const preOffer = detail ? await preOfferService.detail(userId, detail.reference, own) : null;
     const recruitment=detail?await recruitmentService.detail(userId,detail.reference,own,{...(value("interviewsAfter")?{interviewsAfter:value("interviewsAfter")}:{}),...(value("offersAfter")?{offersAfter:value("offersAfter")}:{}),...(value("interviewerSearch")?{interviewerSearch:value("interviewerSearch")}:{}),...(value("interviewersAfter")?{interviewersAfter:value("interviewersAfter")}: {})}) : null;
     const enrolled=detail && own && training.own?await onboardingService.enrollment(userId,detail.reference):null;
@@ -71,7 +76,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     if (applicant && !detail) return <ApplicantLists base={base} realm={realm} query={query} href={href} jobs={opportunities} applications={applications} navigation={links}/>;
     function record() {
       if (!detail) return null;
-      const profile = detail.applicant && <Disclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Minutes available each day" : key}</dt><dd>{value || "None provided"}</dd></div>)}</dl></Disclosure>;
+      const profile = detail.applicant && <Disclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Daily availability" : key}</dt><dd>{key === "minutes" ? dailyAvailabilityLabel(value) : value || "None provided"}</dd></div>)}</dl></Disclosure>;
       const earningGoal = own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>Set my monthly earning goal</Link>;
       const invitation = own && invited && <Feedback>Orientation invitation recorded. This is not an employment decision or an issued offer.</Feedback>;
       const trainingSection = detail.status === "OFFER_ACCEPTED" && own && training.own && <section><h2>Orientation &amp; OJT</h2><p>Your approved training enrollment is created automatically from the accepted offer.</p>{!enrolled && <OnboardingCommand realm={realm} own command={{ applicationReference: detail.reference, revision: detail.revision, operation: "ENROLL", idempotencyKey: randomUUID() }} label="Restore training enrollment" />}{enrolled && <p>Enrollment recorded / {enrolled.status.replaceAll("_"," ")} / Job version {enrolled.version}</p>}<Link href={href({ view: "my-onboarding", reference: detail.reference })}>Open My Onboarding</Link></section>;
@@ -86,7 +91,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       const recruitmentSection = <RecruitmentWorkspace initial={recruitment??undefined} userId={userId} reference={detail.reference} own={own} realm={realm} href={href} interviewsAfter={value("interviewsAfter")} offersAfter={value("offersAfter")} interviewerSearch={value("interviewerSearch")} interviewersAfter={value("interviewersAfter")} />;
       const profileLink = own && detail.canEdit && !detail.applicant && <Link className="button" href={((realm === "corporate" || base.startsWith("/sites/")) ? "/sites/jobs" : "") + "/signup/about-you?application=" + encodeURIComponent(detail.reference)}>Complete your application profile</Link>;
       const questionForm = own && detail.canEdit && detail.applicant && (!invited || preOffer?.passed && preOffer.accepted) && <CandidateApplicationForm key={detail.revision} realm={realm} reference={detail.reference} revision={detail.revision} form={detail.form} initial={detail.answers} stage={guided ? invited ? "detailed" : "short" : "all"} />;
-      const closedDraft = own && detail.status === "DRAFT" && !detail.canEdit && <p>This job version is no longer receiving applications. Your draft is preserved.</p>;
+      const closedDraft = own && detail.status === "DRAFT" && !detail.canEdit && <p>{detail.roleFull ? "All vacancy slots for this job are filled." : "This job version is no longer receiving applications."} Your draft is preserved.</p>;
       const withdrawal = own && detail.canWithdraw && <ApplicationCommand realm={realm} operation="WITHDRAW" reference={detail.reference} revision={detail.revision} label="Withdraw application" confirm />;
       const nextStep = enrolled
         ? enrolled.status === "CANCELLED" ? "Contact your manager about cancelled training" : "Open your recorded training enrollment"
@@ -102,7 +107,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
         const guidance = detail.status === "DRAFT" && !detail.canEdit ? "This opening is closed to new submissions."
           : invited && orientationDue ? preOffer.passed ? "Review and acknowledge the current policies." : "Complete your role orientation."
           : nextStep;
-        return <ApplicantDetail detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
+        return <ApplicantDetail materials={materials} detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
           nextStep={guidance} nextAction={nextAction}
           questions={questions && <section id="application-questions" tabIndex={-1} className={styles.panel}><h2>Application questions</h2>{questions}</section>}
           journey={journey} orientation={orientation} training={trainingSection} earningGoal={earningGoal}
@@ -111,6 +116,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       return <><Link href={href({ reference: undefined, cursor: undefined })}>Back to applications</Link><h2>{detail.title}</h2><dl className="nj-detail"><dt>Candidate</dt><dd>{detail.candidateName}</dd><dt>Company</dt><dd>{detail.company}</dd><dt>Division</dt><dd>{detail.division}</dd><dt>Submitted</dt><dd>{detail.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"} {detail.submittedAt && "UTC"}</dd><dt>Status</dt><dd>{detail.status.replaceAll("_", " ")}</dd><dt>Eligibility</dt><dd>{detail.eligibilityStatus.replaceAll("_", " ")}</dd><dt>Screening</dt><dd>{detail.screeningStatus.replaceAll("_", " ")}</dd><dt>Next step</dt><dd>{nextStep}</dd>{detail.candidateMessage && <><dt>Message</dt><dd>{detail.candidateMessage}</dd></>}</dl>
         {profile}
         {earningGoal}
+        {materials}
         {invitation}
         {trainingSection}
         {journey}
@@ -147,7 +153,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       options={[{ value: options.company.id, label: options.company.name }]} /><ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"
       options={[{ value: "", label: "All divisions" }, ...options.divisions.map(d => ({ value: d.id, label: d.name }))]} /><ChoiceField name="versionId" defaultValue={value("versionId") ?? ""} label="Job version"
       options={[{ value: "", label: "All job versions" }, ...options.versions.map(v => ({ value: v.id, label: `${v.title} / v${v.number}` }))]} /></>}{!own && <><TextField name="interviewFrom" type="date" defaultValue={value("interviewFrom")} label="Interview from (UTC)" /><TextField name="interviewTo" type="date" defaultValue={value("interviewTo")} label="Interview to (UTC)" /></>}<Button type="submit" color="primary" className="button">Filter</Button><Link href={href({ interviewFrom: undefined, interviewTo: undefined, status: undefined, search: undefined, versionId: undefined, cursor: undefined })}>Clear filters</Link></Form></AdminDirectoryFilters>
-        {opportunities && <div className="nj-application-list">{!opportunities.records.length && <p>No published jobs are receiving applications.</p>}{opportunities.records.map(job => <article key={job.id}><h2>{job.title}</h2><p>{job.engagement.replaceAll("_", " ")}</p><p>{job.description}</p><OpportunityDisclosure disclosure={job.disclosure} /><ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={href({ view: "my-applications", versionId: undefined, status: undefined, search: undefined, divisionId: undefined })}><ChoiceField name="divisionId" required label="Business division"
+        {opportunities && <div className="nj-application-list">{!opportunities.records.length && <p>No published jobs are receiving applications.</p>}{opportunities.records.map(job => <article key={job.id}><h2>{job.title}</h2><p>{job.engagement.replaceAll("_", " ")}</p><p>{job.description}</p><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure} /><ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={href({ view: "my-applications", versionId: undefined, status: undefined, search: undefined, divisionId: undefined })}><PostingRolePicker roles={job.roles}/><ChoiceField name="divisionId" required label="Business division"
       options={job.areas.map(a => ({ value: a.divisionId, label: a.division.name }))} /></ApplicationCommand></article>)}</div>}
         {applications && <div className="nj-application-list">{!applications.records.length && <p>{own ? "No applications match these filters." : "No applications in your authorized scope match these filters."}</p>}{applications.records.map(a => <article key={a.reference}><h2><Link href={href({ reference: a.reference, cursor: undefined })}>{a.applicationId ?? "Draft application"}</Link></h2><h3>{a.title}</h3>{"candidate" in a && <p>{String(a.candidate)}</p>}<p>{a.company} / {a.division}</p><p>{a.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"}</p><strong>{a.status.replaceAll("_", " ")}</strong><p>{a.nextStep}</p></article>)}</div>}
         {(opportunities?.nextCursor || applications?.nextCursor) && <Link className="button button-secondary" href={href({ cursor: opportunities?.nextCursor ?? applications?.nextCursor ?? undefined })}>Next page</Link>}

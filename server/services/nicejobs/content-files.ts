@@ -13,7 +13,7 @@ import { workerKnowledgeWhere } from "./knowledge-access";
 import { createOnboardingService } from "./onboarding";
 import { linkedTrainingResource } from "./training-resource";
 
-const uploadInput = z.object({ organizationId: z.string().min(1).max(120), idempotencyKey: z.string().uuid(), filename: z.string().min(1).max(180), mime: z.string().max(100) }).strict();
+const uploadInput = z.object({ organizationId: z.string().min(1).max(120), postingRoleId: z.uuid().optional(), idempotencyKey: z.string().uuid(), filename: z.string().min(1).max(180), mime: z.string().max(100) }).strict();
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 export function createContentFiles(client: PrismaClient = prisma, storage = r2ContentStorage()) {
   const employee = createEmployeeService(client).internal;
@@ -27,16 +27,25 @@ export function createContentFiles(client: PrismaClient = prisma, storage = r2Co
   async function authorizeIn(db: Prisma.TransactionClient, userId: string, organizationId: string, id: string, mediaType?: string, attach = true) {
     z.string().uuid().parse(id);
     const b = await authority(db, userId, organizationId, attach);
-    const file = await db.niceJobsContentFile.findFirst({ where: { id, companyId: b.company.id, organizationId } });
+    const file = await db.niceJobsContentFile.findFirst({ where: { id, companyId: b.company.id, organizationId, postingRoleId: null } });
     if (!file || mediaType && mediaType !== "CUSTOMER_MATERIAL" && file.mediaType !== mediaType) throw new AccessError("Uploaded file must belong to this scope and match the resource type");
     await storage.verify(file);
     return file;
   }
+  async function uploadAuthority(db: Prisma.TransactionClient, userId: string, organizationId: string, postingRoleId?: string) {
+    if (!postingRoleId) return authority(db, userId, organizationId);
+    const b = await employee.boundary(db, userId);
+    if (!b.ctx.nodes.some(node => node.id === organizationId && node.parentId === b.company.id && node.type === "DIVISION" && node.status === "ACTIVE"))
+      throw new AccessError("Job business area unavailable");
+    if (!(await b.ctx.decide("nicejobs.job.edit", { organizationId })).allowed)
+      await b.ctx.requireAccess("nicejobs.job.create", { organizationId });
+    return b;
+  }
   async function upload(userId: string, raw: unknown, bytes: Uint8Array) {
     const c = uploadInput.parse(raw);
-    await client.$transaction(db => authority(db, userId, c.organizationId));
+    await client.$transaction(db => uploadAuthority(db, userId, c.organizationId, c.postingRoleId));
     const validated = await validateContentFile(c.filename, c.mime, bytes), digest = hash(bytes);
-    const fingerprint = hash(JSON.stringify({ ...validated, organizationId: c.organizationId, digest }));
+    const fingerprint = hash(JSON.stringify({ ...validated, organizationId: c.organizationId, postingRoleId: c.postingRoleId, digest }));
     const findPrior = () => client.niceJobsContentFile.findUnique({ where: { uploaderUserId_idempotencyKey: { uploaderUserId: userId, idempotencyKey: c.idempotencyKey } } });
     async function reuse(file: NonNullable<Awaited<ReturnType<typeof findPrior>>>) {
       if (file.fingerprint !== fingerprint) throw new NiceJobsError("Upload retry does not match the original file");
@@ -49,13 +58,13 @@ export function createContentFiles(client: PrismaClient = prisma, storage = r2Co
     await storage.write(id, bytes);
     try {
       const file = await client.$transaction(async db => {
-        const b = await authority(db, userId, c.organizationId);
+        const b = await uploadAuthority(db, userId, c.organizationId, c.postingRoleId);
         await db.$queryRaw`SELECT id FROM "Organization" WHERE id = ${b.company.id} FOR UPDATE`;
         const existing = await db.niceJobsContentFile.findUnique({ where: { uploaderUserId_idempotencyKey: { uploaderUserId: userId, idempotencyKey: c.idempotencyKey } } });
         if (existing) return existing;
         const totals = await db.niceJobsContentFile.aggregate({ where: { companyId: b.company.id }, _sum: { bytes: true }, _count: true });
         if ((totals._sum.bytes ?? 0) + bytes.byteLength > 10 * 1024 ** 3 || totals._count >= 10000) throw new NiceJobsError("Content storage quota reached; contact the administrator");
-        const file = await db.niceJobsContentFile.create({ data: { id, companyId: b.company.id, organizationId: c.organizationId, uploaderUserId: userId, idempotencyKey: c.idempotencyKey, fingerprint, digest, ...validated } });
+        const file = await db.niceJobsContentFile.create({ data: { id, companyId: b.company.id, organizationId: c.organizationId, postingRoleId: c.postingRoleId, uploaderUserId: userId, idempotencyKey: c.idempotencyKey, fingerprint, digest, ...validated } });
         await operationalEvent(db, { actorUserId: userId, actorPersonId: b.personId, organizationId: c.organizationId, action: "nicejobs.content.uploaded", entityType: "NiceJobsContentFile", entityId: id, result: "SUCCESS", metadata: { bytes: file.bytes, mime: file.mime, digest } });
         return file;
       }, { timeout: 20000 });
@@ -119,6 +128,6 @@ export function createContentFiles(client: PrismaClient = prisma, storage = r2Co
     if (!file) throw new AccessError("Content unavailable");
     return { file, bytes: await readData(file) };
   }
-  return { upload, authorizeIn, authorizeDownload, download, publicIntroVideo, readStoredFile, storage, async preflight(userId: string, organizationId: string) { return client.$transaction(db => authority(db, userId, organizationId)); }, async authorize(userId: string, organizationId: string, id: string) { const file = await client.$transaction(db => authorizeIn(db, userId, organizationId, id)); return { privateHandle: file.id, mimeType: file.mime, filename: file.filename, mediaType: file.mediaType }; } };
+  return { upload, authorizeIn, authorizeDownload, download, publicIntroVideo, readStoredFile, storage, async preflight(userId: string, organizationId: string, postingRoleId?: string) { return client.$transaction(db => uploadAuthority(db, userId, organizationId, postingRoleId)); }, async authorize(userId: string, organizationId: string, id: string) { const file = await client.$transaction(db => authorizeIn(db, userId, organizationId, id)); return { privateHandle: file.id, mimeType: file.mime, filename: file.filename, mediaType: file.mediaType }; } };
 }
 export const contentFiles = createContentFiles();

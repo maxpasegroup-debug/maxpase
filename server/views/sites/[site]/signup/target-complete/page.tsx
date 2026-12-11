@@ -12,6 +12,7 @@ import { accountPreferences } from "@server/services/account/preferences";
 import { initialEarningPlan } from "@server/services/nicejobs/initial-earning-plan";
 import { completeInitialEarningPlanAction } from "@server/view-actions/ssr-function";
 import { JobsAuthShell } from "@client/app/sites/jobs-ui/auth-shell";
+import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import { JourneyPlan } from "@server/views/app/nicejobs/journey-plan";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
 import styles from "@client/app/sites/[site]/signup/earning-plan.module.css";
@@ -48,7 +49,7 @@ export default async function InitialEarningPlanPage({ params, searchParams }: {
       </> : <>
         <dl className={styles.metrics}>
           <div><dt>Monthly planning target</dt><dd>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(account.target)}</dd></div>
-          <div><dt>Daily time</dt><dd>{account.journey.preferences.minutes} min</dd></div>
+          <div><dt>Daily time</dt><dd>{dailyAvailabilityLabel(account.journey.preferences.minutes)}</dd></div>
         </dl>
         <div className={styles.group}><h2>Your reason</h2><p>{account.journey.preferences.reason}</p></div>
         <div className={styles.group}><h2>First steps</h2>

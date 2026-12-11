@@ -64,7 +64,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
         <header className={templateStyles.detailHeader}><AdminNavLink back href={href({})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting key={v.id} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
+        <AdminJobPosting base={base} key={v.id} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
@@ -136,7 +136,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
         const editAction = canCreateVersion
           ? <JobForm realm={realm} operation="edit-published-job" id={v.id} revision={v.template.revision} label="Edit job in draft"/>
           : restoreLabel && section !== "publication" && <Link href={href({versionId:v.id, section:"publication"}) + "#job-publication"}>{restoreLabel}</Link>;
-        return <JobTemplateDetails detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({})}
+        return <JobTemplateDetails base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({})}
           sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor}) + (editor ? "#" + editor : "")}
           versionsHref={href({view:"templates", jobId:v.templateId, search:undefined, status:undefined, divisionId:undefined})}
           editors={scopedListingDraft ? <JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">

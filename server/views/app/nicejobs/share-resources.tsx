@@ -6,6 +6,8 @@ import { Feedback } from "@client/components/ui/feedback";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
 import { ResourceShare } from "@client/app/app/nicejobs/resource-share";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
+import { PostingMaterials } from "./posting-materials";
+import { applicationService } from "@server/services/nicejobs/applications";
 import { knowledgeService } from "@server/services/nicejobs/knowledge";
 import { resourceKinds } from "@server/services/nicejobs/knowledge-input";
 import { linkUrl, referralService } from "@server/services/nicejobs/referrals";
@@ -19,7 +21,8 @@ export async function ShareResources({userId, base, query, realm}:OverviewPagePr
   const category=resourceKinds.find(r=>r===query.category);
   const cursor=typeof query.cursor==="string"?query.cursor.slice(0,120):undefined;
   const href=(fields:Record<string,string>={})=>base+"?"+new URLSearchParams({view:"share-resources",...fields});
-  const choices = await dashboardRead(() => referralService.assignments(userId));
+  const [choices, jobMaterials] = await Promise.all([dashboardRead(() => referralService.assignments(userId)),
+    dashboardRead(() => applicationService.jobResources(userId))]);
   const assignments = choices.data ?? [];
   const selected = typeof query.assignmentId === "string"
     ? assignments.find(row => row.id === query.assignmentId) : assignments[0];
@@ -33,6 +36,8 @@ export async function ShareResources({userId, base, query, realm}:OverviewPagePr
   const ref=referral?.data, url=ref?.available && ref.link ? linkUrl(ref.link.destination,ref.link.token):null;
   const retry = href({ ...filterFields, ...(cursor && { cursor }), ...(typeof query.assignmentId === "string" && {assignmentId:query.assignmentId}) });
   return <DiscoveryPage title="Share & Resources" context="Find materials for your assignment and share its approved referral link.">
+    {jobMaterials.data?.map(group => <div className={ui.card} key={group.reference}><PostingMaterials {...group} base={base} access={{jobApplication:group.reference}}/></div>)}
+    {jobMaterials.status === "UNAVAILABLE" && <Feedback tone="warning">Job resources could not be loaded. <Anchor href={retry}>Try again</Anchor></Feedback>}
     {choices.status === "UNAVAILABLE" && <Feedback tone="warning">Your assignments could not be loaded. <Anchor href={retry}>Try again</Anchor></Feedback>}
     {assignments.length > 1 && <nav className={styles.tabs} aria-label="Resource opportunity">{assignments.map(a =>
       <Link key={a.id} href={href({assignmentId:a.id, ...(search && {search}), ...(category && {category})})} aria-current={a.id===selected?.id ? "page" : undefined}>{a.title}</Link>)}</nav>}

@@ -2,6 +2,7 @@
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { TextAreaField, TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
+import { dailyHoursInput, hoursFromMinutes, minutesFromHours } from "@client/lib/daily-availability";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { Slider, Button } from "@client/components/ui/primitives";
@@ -17,6 +18,7 @@ const rupees = new Intl.NumberFormat("en-IN");
 export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetMonth }: { targetMonth?:string; initial: number | null; mode: "ONBOARDING" | "PROFILE"; reason?: string; minutes?: number }) {
   const [state, action, pending] = useActionState(saveMonthlyEarningTargetAction, initialState);
   const [amount, setAmount] = useState(initial?.toString() ?? "50000");
+  const [hours, setHours] = useState(() => hoursFromMinutes(minutes));
   const [chartOpen, setChartOpen] = useState(false);
   const reducedMotion = useReducedMotion();
   const chartId = useId();
@@ -81,11 +83,10 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
           defaultValue={reason} validate={value => value.trim() ? null : "Enter a reason for your earning goal."}/>
       </div>
       <div>
-        <label className={styles.label} id="target-minutes-label" htmlFor="target-minutes">Daily time commitment</label>
-        <TextField id="target-minutes" aria-labelledby="target-minutes-label" name="minutes" type="number" min={5} max={720} isRequired
-          defaultValue={minutes?.toString()}
-          endContent={<span className={styles.unit} aria-hidden="true">min / day</span>} aria-describedby="minutes-help"/>
-        <p id="minutes-help" className={styles.helper}>Choose 5 to 720 minutes.</p>
+        <label className={styles.label} id="target-hours-label" htmlFor="target-hours">Daily time commitment in hours</label>
+        <TextField id="target-hours" aria-labelledby="target-hours-label" {...dailyHoursInput} isRequired value={hours} onValueChange={setHours}
+          endContent={<span className={styles.unit} aria-hidden="true">hours / day</span>} />
+        <HiddenField name="minutes" value={minutesFromHours(hours)}/>
       </div>
     </div>}
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}

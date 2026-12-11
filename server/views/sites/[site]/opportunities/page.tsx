@@ -48,8 +48,8 @@ export default async function Opportunities({ params, searchParams }: { params: 
       {!page ? <Feedback tone="warning">Opportunities could not be loaded. <Link href={url(after)}>Try again</Link></Feedback>
         : page.records.length ? <div className={styles.jobs}>{page.records.map(job => <article key={job.id} className={ui.card}>
           <p>{job.code} · {job.engagement.replaceAll("_"," ").toLowerCase()}</p><h2>{job.title}</h2>
-          {job.disclosure?.legalEmployer && <strong>{job.disclosure.legalEmployer}</strong>}{job.description && <p>{job.description}</p>}
-          <NativeDisclosure title="Review opportunity terms"><OpportunityDisclosure disclosure={job.disclosure}/></NativeDisclosure>
+          {job.disclosure && <strong>{job.disclosure.posting?.companyName || job.disclosure.legalEmployer}</strong>}{job.description && <p>{job.description}</p>}
+          <NativeDisclosure title="Review opportunity terms"><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure}/></NativeDisclosure>
           <Link className={styles.apply} href={session ? paths.gateway+"?"+new URLSearchParams({view:"apply",versionId:job.id}) : paths.signup+"?"+new URLSearchParams({versionId:job.id})}>Apply now <ArrowRight size={16} aria-hidden="true"/></Link>
         </article>)}</div> : <section className={ui.card}><h2>{code || engagement!=="all" ? "No openings match these filters" : "No openings available"}</h2>
           <p>{code || engagement!=="all" ? "Try another job code or select all openings." : "Published jobs will appear here when applications open."}</p></section>}

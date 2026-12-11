@@ -18,7 +18,7 @@ it("links only actionable publication checks to their setup editor", () => {
       {key:"curriculum",title:"Curriculum",target:"training-setup",issues:[]},
     ]},
   };
-  const page = (targets: string[]) => renderToStaticMarkup(createElement(JobTemplateDetails,{
+  const page = (targets: string[]) => renderToStaticMarkup(createElement(JobTemplateDetails,{base:"/sites/jobs/admin",
     detail, section:"publication", backHref:"/gateway",versionsHref:"/gateway?jobId=job",
     sectionHref:(section,editor)=>"/gateway?section="+section+(editor ? "&editor="+editor+"#"+editor : ""),
     editors:null,actions:null,targets,canEdit:targets.length>0,

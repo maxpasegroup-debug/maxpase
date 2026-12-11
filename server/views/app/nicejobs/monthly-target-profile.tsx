@@ -2,6 +2,7 @@ import { ArrowRight, Target } from "lucide-react";
 import { Feedback } from "@client/components/ui/feedback";
 import { candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
 import { MonthlyTargetForm } from "@client/app/app/nicejobs/monthly-target-form";
+import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import { Link } from "@client/components/ui/navigation";
 import type { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import styles from "@client/app/app/nicejobs/participant-profile.module.css";
@@ -25,7 +26,7 @@ export async function MonthlyTargetProfile({ userId, journey, planHref }: {
     {form}
     {commitment && <dl className={styles.facts}>
       <div><dt>Why I want to earn</dt><dd>{commitment.reason}</dd></div>
-      <div><dt>Planned time</dt><dd>{commitment.minutes} min per day</dd></div>
+      <div><dt>Planned time</dt><dd>{dailyAvailabilityLabel(commitment.minutes)}</dd></div>
       {journey.plan && <div><dt>Planned opportunity</dt><dd>{journey.plan.title}</dd></div>}
     </dl>}
   </ProfileSetting>;

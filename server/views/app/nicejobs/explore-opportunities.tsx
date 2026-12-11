@@ -77,7 +77,7 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
           {[...page.records].sort((a, b) => Number(b.code === "JOB-001") - Number(a.code === "JOB-001")).map(job => {
             const status = statuses.get(job.id)!;
             const employer = job.disclosure?.legalEmployer ?? job.company;
-            const brand = job.disclosure?.brand || employer;
+            const brand = job.disclosure?.posting?.companyName || job.disclosure?.brand || employer;
             const Icon = job.code === "JOB-001" ? GraduationCap : job.code === "JOB-DCM" ? Users : BriefcaseBusiness;
             return <RoleListing key={job.id} title={job.title} brand={brand} icon={Icon} summary={job.description}
               status={status.eligibility} available={status.available} trainingHref={status.trainingHref}

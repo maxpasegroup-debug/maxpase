@@ -1,6 +1,8 @@
 "use client";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { Anchor } from "@client/components/ui/navigation";
+import { ChoiceField } from "@client/components/ui/choice-field";
+import { dailyAvailabilityLabel, dailyHoursInput, hoursFromMinutes, minutesFromHours } from "@client/lib/daily-availability";
 import { NativeCheckbox, TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
@@ -22,6 +24,17 @@ const labels: Record<AboutYou, string> = {
   OTHER: "Other"
 };
 
+const educationOptions = [
+  "Below Class 10",
+  "Class 10",
+  "Class 12",
+  "Diploma or ITI",
+  "Bachelor’s degree",
+  "Master’s degree",
+  "Doctorate",
+  "Other"
+].map(label => ({ label }));
+
 export function AboutYouForm({ initial, mode, options, base = "", saved, returnApplication, revision }: { initial: AboutYou | null; mode: "ONBOARDING" | "PROFILE" | "REGISTRATION"; revision?: number; options: readonly AboutYou[]; base?: string; returnApplication?: string; saved?: Partial<Record<"age" | "education" | "location" | "minutes" | "experience", string>> | ReturnType<typeof journeyProfile>["applicant"] }) {
   const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);
   const [selected, setSelected] = useState<AboutYou | "">(initial ?? "");
@@ -34,13 +47,25 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
     previousStep.current = step;
   }, [step]);
   const consentId = useId();
-  const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", minutes: String(saved?.minutes ?? ""), experience: saved?.experience ?? "", consent: "" });
+  const savedEducation = saved?.education;
+  const qualifications = savedEducation && !educationOptions.some(option => option.label === savedEducation)
+    ? [...educationOptions, { label: savedEducation }]
+    : educationOptions;
+  const [hours, setHours] = useState(() => hoursFromMinutes(saved?.minutes));
+  const minutes = minutesFromHours(hours);
+  const [answers, setAnswers] = useState({ age: String(saved?.age ?? ""), education: saved?.education ?? "", location: saved?.location ?? "", experience: saved?.experience ?? "", consent: "" });
   const update = (key: keyof typeof answers, value: string) => setAnswers(previous => ({ ...previous, [key]: value }));
   const onboarding = mode !== "PROFILE";
-  const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How much time can you set aside each day?", "Do you have relevant experience?", "Review your answers"];
+  const questions = [onboarding ? "What best describes you?" : "Your current situation", "How old are you?", "What is your education level?", "Where are you based?", "How many hours can you set aside each day?", "Do you have relevant experience?", "Review your answers"];
   const reviewStep = questions.length - 1;
   const last = !onboarding || step === reviewStep;
-  return <Form action={action} className={onboarding ? styles.form : `${styles.form} ${styles.profileForm}`} aria-busy={pending} onSubmit={event => {
+  return <Form action={action} className={onboarding ? styles.form : `${styles.form} ${styles.profileForm}`} aria-busy={pending} onResetCapture={event => {
+    // Saving a draft should keep the current answers in the form.
+    if (mode === "REGISTRATION") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }} onSubmit={event => {
     if (((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "draft") return;
     if (!last) {
       event.preventDefault();
@@ -56,6 +81,7 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
       <span>Application profile</span><span>Step {step + 1} of {questions.length}</span>
       <progress aria-label="Application profile step" value={step + 1} max={questions.length}/>
     </div>
+      <HiddenField name="minutes" value={minutes}/>
       {Object.entries(answers).map(([key, value]) => <HiddenField key={key} name={key} value={value}/>)}</>}
     <fieldset disabled={pending} key={step}>
       <legend ref={legend} tabIndex={-1}>{questions[step]}</legend>
@@ -64,16 +90,17 @@ export function AboutYouForm({ initial, mode, options, base = "", saved, returnA
         {options.map(option => <Radio key={option} value={option} className={styles.option}>{labels[option]}</Radio>)}
       </RadioGroup>}
       {step === 1 && <TextField label="Age in years" type="number" min={1} max={120} isRequired value={answers.age} onValueChange={v => update("age", v)}/>}
-      {step === 2 && <TextField label="Education or qualification" maxLength={160} isRequired value={answers.education} onValueChange={v => update("education", v)}/>}
+      {step === 2 && <ChoiceField label="Education or qualification" placeholder="Select your education level"
+        options={qualifications} required disabled={pending} value={answers.education} onValueChange={v => update("education", v)}/>}
       {step === 3 && <TextField label="City or district" maxLength={160} isRequired value={answers.location} onValueChange={v => update("location", v)}/>}
-      {step === 4 && <TextField label="Minutes each day" type="number" min={5} max={720} isRequired value={answers.minutes} onValueChange={v => update("minutes", v)}/>}
+      {step === 4 && <TextField label="Hours per day" {...dailyHoursInput} isRequired value={hours} onValueChange={setHours}/>}
       {step === 5 && <TextAreaField label="Experience (optional)" maxLength={800} value={answers.experience} onValueChange={v => update("experience", v)}/>}
       {step === 6 && <>
         <dl className={styles.summary}>
           {[
             ["Current situation", labels[selected as AboutYou]], ["Age", answers.age],
             ["Education", answers.education], ["Location", answers.location],
-            ["Daily availability", answers.minutes + " min/day"], ["Experience", answers.experience || "None provided"]
+            ["Daily availability", dailyAvailabilityLabel(minutes)], ["Experience", answers.experience || "None provided"]
           ].map(([label, value], index) => <div key={label}>
             <dt>{label}</dt><dd>{value}</dd>
             <dd className={styles.edit}><Button type="button" variant="light" aria-label={"Edit " + label.toLowerCase()}

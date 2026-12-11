@@ -9,7 +9,7 @@ import {
   ChevronRight, ClipboardList, FolderOpen, Flag, Menu, Route, UserRound, UsersRound, Wallet, X, type LucideIcon
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { DashboardHeaderTools, type NotificationPreview } from "./dashboard-header-tools";
 import styles from "./dashboard-sidebar.module.css";
 
@@ -35,7 +35,16 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openingProfile, startProfileNavigation] = useTransition();
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const mobile = window.matchMedia("(max-width: 900px)");
+    const closeOnDesktop = () => { if (!mobile.matches) setDrawerOpen(false); };
+    closeOnDesktop();
+    mobile.addEventListener("change", closeOnDesktop);
+    return () => mobile.removeEventListener("change", closeOnDesktop);
+  }, [drawerOpen]);
   const router = useRouter();
+  const today = view === "home" || view === "overview";
   const current = overviewSection(view);
   const parent = current === "opportunity-details" ? "opportunities" : current;
   const parentLabel = overviewLinks.find(link => link.key === parent)?.label;
@@ -59,22 +68,21 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
     </div>)}
   </nav>;
 
-  return <div className={`nj-dashboard nj-dashboard-unified ${styles.shell}`}>
+  return <div className={`nj-dashboard nj-dashboard-unified ${styles.shell}`} data-today={today || undefined}>
     <Anchor className="nj-dashboard-skip" href="#nicejobs-main">Skip to content</Anchor>
-    <aside className={styles.sidebar}>{brand}{navigation}</aside>
-    <div className={styles.workspace}>
+    <div className={styles.masthead}>
       {showProfileSkeleton ? <DashboardHeaderSkeleton /> : <header className={styles.topbar}>
         <div className={styles.location}>
           <Button type="button" isIconOnly variant="light" className={styles.menu} aria-label="Open dashboard menu"
             aria-expanded={drawerOpen} aria-haspopup="dialog" onPress={() => setDrawerOpen(true)}><Menu size={21} /></Button>
-          {parent && parent !== view && view !== "overview" ? <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+          {brand}
+          {!today && (parent && parent !== view ? <nav className={styles.breadcrumb} aria-label="Breadcrumb">
             <Link href={base + "?view=" + parent}>{parentLabel}</Link><ChevronRight size={14} aria-hidden="true"/>
             <span aria-current="page">{view === "opportunity-details" ? currentLabel : detailLabels[view] ?? "Details"}</span>
-          </nav> : <span>{currentLabel}</span>}
+          </nav> : <span>{currentLabel}</span>)}
         </div>
         <DashboardHeaderTools base={base} name={name} email={email} language={language} notifications={notifications} openProfile={openProfile} exitDemo={exitDemo} />
       </header>}
-      <main id="nicejobs-main" className={styles.content} tabIndex={-1}>{showProfileSkeleton ? <ProfileSkeleton /> : children}</main>
     </div>
     <nav aria-label="Quick navigation" className={styles.quickNav}>
       {overviewGroups[0].links.map(({ key }, index) => {
@@ -84,6 +92,7 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
         </Link>;
       })}
     </nav>
+    <main id="nicejobs-main" className={styles.content} tabIndex={-1}>{showProfileSkeleton ? <ProfileSkeleton /> : children}</main>
     <Drawer placement="left" isOpen={drawerOpen} onOpenChange={setDrawerOpen} hideCloseButton>
       <DrawerContent aria-label="Dashboard navigation" className={styles.drawer}>
         <div className={styles.drawerHead}>{brand}<Button type="button" isIconOnly variant="light" className={styles.close}

@@ -86,5 +86,11 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .restricted small { display: block; font-size: .76rem; line-height: 1.4; }
 
 .postingActions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.postingRole { min-width: 0; margin: 0 0 16px; padding: 12px; border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); }
+.postingRole legend { padding-inline: 4px; font-weight: 600; }
 .postingSelect { display: grid; align-content: start; gap: 6px; min-width: 0; color: var(--nj-ink); font-size: .875rem; font-weight: 500; }
 .postingSelect select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border, var(--nj-line)); border-radius: 9px; color: var(--nj-ink); background: var(--nj-surface); font: inherit; }
+.postingResources { display: grid; gap: .75rem; margin-block: 1rem; }
+.postingResources h4 { margin: 0; }
+.postingResource { display: grid; gap: .65rem; min-width: 0; padding: .75rem; border: 1px solid var(--nj-line); border-radius: .5rem; }
+.postingResource > button { justify-self: start; }

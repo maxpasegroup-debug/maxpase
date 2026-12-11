@@ -1,21 +1,24 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { Save, Send } from "lucide-react";
+import { Plus, Save, Send } from "lucide-react";
+import { Button } from "@client/components/ui/primitives";
+import type { PostingRole } from "@server/services/nicejobs/admin-posting";
 import { Form } from "@client/components/ui/form";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { NativeSelect, TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { Feedback } from "@client/components/ui/feedback";
 import { niceJobsAction } from "@server/view-actions/ssr-function";
+import { PostingResourceEditor } from "./posting-resource-editor";
 import styles from "./job-templates.module.css";
 
 type Values = {
   title: string; description: string; engagement: string; location: string; workArrangement: string;
-  eligibility: string; compensation: string; incentives: string;
+  eligibility: string; compensation: string; companyName: string;
 };
 const empty: Values = { title: "", description: "", engagement: "NOT_CONFIRMED", location: "", workArrangement: "PENDING",
-  eligibility: "", compensation: "", incentives: "" };
+  eligibility: "", compensation: "", companyName: "" };
 const types = [
   ["NOT_CONFIRMED", "Select a job type"], ["FULL_TIME", "Full-time"], ["PART_TIME", "Part-time"], ["CONTRACT", "Contract"],
   ["INTERNSHIP", "Internship"], ["PERFORMANCE_BASED", "Performance-based"], ["PART_TIME_INCENTIVE", "Part-time with incentives"],
@@ -32,17 +35,23 @@ function PostingSelect({ label, name, value, onValueChange, options, required }:
   </label>;
 }
 
-export function AdminJobPosting({ postingKey, divisions, selectedDivision, publishIds, initial, id, revision = 0 }: {
-  postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[];
-  initial?: Partial<Values>; id?: string; revision?: number;
+export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, initial, id, revision = 0 }: {
+  base: string; postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[];
+  initial?: Partial<Values> & { roles?: PostingRole[]; incentives?: string }; id?: string; revision?: number;
 }) {
   const [state, action, pending] = useActionState(niceJobsAction, {});
   const [values, setValues] = useState({ ...empty, ...initial });
+  const [roles, setRoles] = useState(() => (initial?.roles ?? [{
+    id: postingKey, title: initial?.title ?? "", incentive: initial?.incentives ?? "", slots: null
+  }]).map(role => ({ ...role, resources: role.resources ?? [], slots: String(role.slots ?? "") })));
+  const incompleteUpload = roles.some(role => role.resources.some(item => item.kind === "file" && !item.fileId));
+  const updateRole = (id: string, field: "title" | "incentive" | "slots", value: string) =>
+    setRoles(current => current.map(role => role.id === id ? { ...role, [field]: value } : role));
   const [division, setDivision] = useState(divisions.find(d => d.id === selectedDivision)?.id ?? (divisions.length === 1 ? divisions[0].id : ""));
   const field = (name: keyof Values) => ({ name, value: values[name], onValueChange: (value: string) => setValues(previous => ({ ...previous, [name]: value })) });
   return <div className={styles.editor}><Form className="nj-form" action={action} onSubmit={event => {
     event.preventDefault();
-    if (pending) return;
+    if (pending || incompleteUpload) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const form = new FormData(event.currentTarget, submitter);
     startTransition(() => action(form));
@@ -51,27 +60,47 @@ export function AdminJobPosting({ postingKey, divisions, selectedDivision, publi
     <HiddenField name="postingKey" value={postingKey}/><HiddenField name="revision" value={revision}/>
     {id && <HiddenField name="id" value={id}/>}
     <div className={styles.formFields}>
-      <section><div className={styles.fieldGrid}>
-        <TextField className={styles.full} label="Job title" isRequired maxLength={200} {...field("title")}/>
+      <section><h2>Company details</h2><div className={styles.fieldGrid}>
         {divisions.length === 1 ? <HiddenField name="divisionId" value={division}/> :
           <PostingSelect label="Business area" name="divisionId" required value={division} onValueChange={setDivision}
             options={[{ value: "", label: "Select a business area" }, ...divisions.map(d => ({ value: d.id, label: d.name }))]}/>}
+        <TextField label="Company" isRequired maxLength={200} {...field("companyName")}/>
+        <TextField label="Company title" isRequired maxLength={200} {...field("title")}/>
+        <TextAreaField className={styles.full} label="Company description" isRequired minRows={3} maxLength={4000} {...field("description")}/>
+      </div></section>
+      <section><h2>Jobs</h2>
+        {roles.map((role, index) => <fieldset className={styles.postingRole} key={role.id}>
+          <legend>Job {index + 1}</legend>
+          <HiddenField name="jobRoleId" value={role.id}/><HiddenField name="jobResources" value={JSON.stringify(role.resources)}/>
+          <div className={styles.fieldGrid}>
+            <TextField className={styles.full} name="jobTitle" label="Job title" isRequired maxLength={200} value={role.title} onValueChange={v => updateRole(role.id, "title", v)}/>
+            <TextField name="jobIncentive" label="Incentive" isRequired maxLength={4000} value={role.incentive} onValueChange={v => updateRole(role.id, "incentive", v)}/>
+            <TextField name="vacancySlots" label="Vacancy slots" isRequired type="number" min={1} max={2147483647} step={1} value={role.slots} onValueChange={v => updateRole(role.id, "slots", v)}/>
+          </div>
+          <PostingResourceEditor base={base} division={division} roleId={role.id} resources={role.resources}
+            onChange={update => setRoles(current => current.map(row => row.id === role.id ? { ...row, resources: update(row.resources) } : row))}/>
+          {roles.length > 1 && <Button type="button" variant="light" aria-label={`Remove job ${index + 1}`} onPress={() => setRoles(current => current.filter(item => item.id !== role.id))}>Remove job</Button>}
+        </fieldset>)}
+        <Button type="button" variant="bordered" isDisabled={roles.length >= 40} startContent={<Plus size={16}/>}
+          onPress={() => setRoles(current => [...current, { id: crypto.randomUUID(), title: "", incentive: "", slots: "", resources: [] }])}>Add another job</Button>
+      </section>
+      <section><h2>Employment details</h2><div className={styles.fieldGrid}>
+
         <PostingSelect label="Job type" options={types} {...field("engagement")}/>
         <PostingSelect label="Work arrangement" options={[{ value: "PENDING", label: "Select an arrangement" }, { value: "ONSITE", label: "On-site" },
           { value: "REMOTE", label: "Remote" }, { value: "HYBRID", label: "Hybrid" }]} {...field("workArrangement")}/>
         <TextField label="Location" placeholder="City or remote hiring region" maxLength={4000} {...field("location")}/>
         <TextField label="Pay" placeholder="Amount or range and pay period" maxLength={4000} {...field("compensation")}/>
-        <TextField label="Incentives (optional)" maxLength={4000} {...field("incentives")}/>
-        <TextAreaField className={styles.full} label="Job description" minRows={3} maxLength={4000} {...field("description")}/>
         <TextAreaField className={styles.full} label="Qualifications" placeholder="Who can apply?" minRows={2} maxLength={4000} {...field("eligibility")}/>
       </div></section>
+      {incompleteUpload && <small>Upload the selected files or remove their entries before saving.</small>}
       {state.error && <Feedback tone="danger">{state.error}</Feedback>}
       <div>
         <small>{divisions.length === 1 && <>{divisions[0].name}. </>}Drafts are private. Published jobs appear on the public job board with you as the reporting manager.</small>
         <div className={styles.postingActions}>
-          <SubmitButton name="intent" value="draft" variant="bordered" className={styles.secondary} pending={pending} startContent={<Save size={16}/>}>Save draft</SubmitButton>
+          <SubmitButton name="intent" value="draft" formNoValidate variant="bordered" className={styles.secondary} pending={pending} isDisabled={incompleteUpload} startContent={<Save size={16}/>}>Save draft</SubmitButton>
           {publishIds.length > 0 && <SubmitButton name="intent" value="publish" color="primary" className="button" pending={pending}
-            isDisabled={!publishIds.includes(division)} startContent={<Send size={16}/>}>Publish job</SubmitButton>}
+            isDisabled={incompleteUpload || !publishIds.includes(division)} startContent={<Send size={16}/>}>Publish job</SubmitButton>}
         </div>
       </div>
     </div>

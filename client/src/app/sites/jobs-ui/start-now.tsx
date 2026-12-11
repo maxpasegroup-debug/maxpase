@@ -94,7 +94,7 @@ export function Introduction({ base }: { base: string }) {
       return order(a.code) - order(b.code) || a.englishName.localeCompare(b.englishName);
     });
   const emptyCatalog = catalogState === "ready" && items.length === 0;
-  const continueToRegistration = ending === "verified" || emptyCatalog;
+  const showCompletionActions = panel === "ended" && ending !== "verifying";
   const selectedUnavailable = Boolean(selectedLanguage) && catalogState === "ready" && !items.some(item => item.languageCode === selectedLanguage);
   const report = useCallback((status: "PLAYING" | "PAUSED" | "ENDED" | "ABANDONED", position: number) => {
     const task = queue.current.then(async () => {
@@ -284,34 +284,27 @@ export function Introduction({ base }: { base: string }) {
         {active && ended && !loadingPlayer && <Feedback tone={ending === "verified" ? "success" : ending === "unverified" ? "danger" : "primary"}>
           {ending === "verifying" ? "Checking playback…"
             : ending === "verified" ? "Introduction complete. You can continue to registration."
-            : ending === "partial" ? "You listened to part of the introduction. Replay it or skip to registration."
-            : "Playback couldn’t be verified. Replay the introduction or skip to registration."}
+            : ending === "partial" ? "You played part of the introduction. You can continue to registration or replay it."
+            : "Playback couldn’t be verified. You can continue to registration or replay the introduction."}
         </Feedback>}
         {active && ended && !loadingPlayer && error && <Feedback tone="danger">{error}</Feedback>}
       </MotionPanel>
-      <Form aria-busy={leaving} action={acknowledge} onSubmit={() => {
-        currentMedia()?.pause();
-        if (starting.current) {
-          generation.current++;
-          starting.current.abort();
-          setLoadingPlayer(false);
-        }
-      }}>
+      {(panel === "languages" || showCompletionActions) && <Form aria-busy={leaving} action={acknowledge}>
         <HiddenField name="position" value={position} />
         {saved.error && <Feedback tone="danger">{saved.error}</Feedback>}
         <div className={styles.actions}>
-          {!loadingPlayer && !active && !emptyCatalog &&
+          {panel === "languages" && !emptyCatalog &&
             <Button color="primary" type="button" className={styles.primary} onPress={() => void continueToIntroduction()} isDisabled={leaving || !selectedLanguage || selectedUnavailable}>
               Play introduction <Play size={16} aria-hidden="true"/>
             </Button>}
           <Button type="submit" name="intent" value={ending === "verified" ? "continue" : "skip"} isDisabled={leaving}
             className={ended || emptyCatalog ? styles.primary : styles.secondary}
             endContent={<ArrowRight size={16} aria-hidden="true"/>}>
-            {leaving ? "Opening registration…" : continueToRegistration ? "Continue to registration" : "Skip to registration"}
+            {leaving ? "Opening registration…" : showCompletionActions || emptyCatalog ? "Continue to registration" : "Skip to registration"}
           </Button>
-          {!loadingPlayer && active && ended && <Button type="button" isDisabled={leaving || ending === "verifying"} className={styles.secondary}
+          {showCompletionActions && <Button type="button" isDisabled={leaving} className={styles.secondary}
             onPress={() => void continueToIntroduction()} startContent={<RotateCcw size={16} aria-hidden="true"/>}>Replay</Button>}
         </div>
-      </Form>
+      </Form>}
     </section>;
 }

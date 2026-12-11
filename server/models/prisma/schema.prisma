@@ -1052,6 +1052,7 @@ model User {
 
 model NiceJobsContentFile {
   id String @id @default(uuid())
+  postingRoleId String?
   companyId String
   organizationId String
   uploaderUserId String
@@ -2541,6 +2542,7 @@ model NiceJobsPipReview {
 }
 
 model NiceJobsApplication {
+  postingRoleId String?
   reviewRequestId String? @unique
   reviewNeedsMore Boolean @default(false)
   id String @id @default(cuid())
@@ -2574,6 +2576,7 @@ model NiceJobsApplication {
   @@index([companyId, divisionId, status, id])
   @@index([companyId, divisionId, id])
   @@index([companyId, versionId, status, id])
+  @@index([postingRoleId, status])
 }
 
 model NiceJobsApplicationHistory {

@@ -1,10 +1,10 @@
 import { READ_BUDGET } from "@server/services/domain/query-bounds";
 import { randomUUID } from "node:crypto";
-import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Headphones, Target, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, Headphones } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
-import { Progress } from "@client/components/ui/primitives";
 import { Feedback } from "@client/components/ui/feedback";
+import { TodayDashboard } from "./today-dashboard";
 import { ParticipantLevels } from "./participant-levels";
 import { StartLearning } from "@client/app/app/nicejobs/lesson-checkpoint";
 import { ContentPreview } from "@client/app/app/nicejobs/content-preview";
@@ -16,7 +16,7 @@ import { employeeService, localDay } from "@server/services/nicejobs/employee";
 import { readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
 import { dailyMentor, participantNextStep } from "@server/services/nicejobs/daily-mentor";
-import { currentEarningsMonth, formatOverviewMoney, readTodayPipeline, readMonthlyEarnings } from "@server/services/nicejobs/overview-progress";
+import { currentEarningsMonth, readTodayPipeline, readMonthlyEarnings } from "@server/services/nicejobs/overview-progress";
 import { readPublicIntroCatalog } from "@server/services/nicejobs/public-catalog";
 import u from "@client/app/app/nicejobs/training-detail.module.css";
 import { MissionActivity } from "./mission-activity";
@@ -30,7 +30,6 @@ function value(props: OverviewPageProps, key: string) {
   const item = props.query[key];
   return typeof item === "string" ? item : undefined;
 }
-const wholeRupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
 async function Today({ userId, context, base, worker }: OverviewPageProps) {
   const { account, navigation } = context;
@@ -48,53 +47,23 @@ async function Today({ userId, context, base, worker }: OverviewPageProps) {
   const percentage = goalMinor && earned !== null ? Number(100n * earned / goalMinor) : null;
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: account.timezone, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const application = !next.planning && action.action === "apply"
+    ? space.applications.data?.records.find(row => row.reference === action.reference) : undefined;
+  const description = application?.status === "DRAFT" ? "Finish your answers and submit when you’re ready."
+    : application ? "Open your application to see its status and any steps waiting for you." : next.description;
   return <TodayDashboard base={base} name={account.name} greeting={greeting}
+    date={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: account.timezone }).format(new Date())}
+    levels={space.error ? [] : space.levels.map(level => ({ name: level.name, state: level.status,
+      href: href(base, "level-details", { level: level.id, ...(level.assignment && { assignmentId: level.assignment.id }) }) }))}
     intro={space.error ? "Level progress is temporarily unavailable." : "Level " + (space.levels.indexOf(space.active)+1) + " · " + space.active.name}
     active={worker ? pipeline?.data?.activeCount : navigation.status === "AVAILABLE" ? 0 : undefined}
     pipeline={pipeline?.data?.pipeline ? pipeline.data.pipeline.open + " open enquiries of " + pipeline.data.pipeline.total + " · " + pipeline.data.pipeline.roles.join(" and ")
       : pipeline?.status === "UNAVAILABLE" ? "Admission pipeline temporarily unavailable" : undefined}
     progress={workProgress && workProgress.total > 0 ? Math.floor(100 * workProgress.completed / workProgress.total) : undefined}
     target={target} earned={earned} remaining={remaining} percentage={percentage}
-    admissionLabel={finance?.data ? finance.data.admissions + " verified admissions" : finance?.status === "UNAVAILABLE" ? "Temporarily unavailable" : "No earnings available"}
-    title={next.title} description={next.description} button={next.button} missionHref={next.href} retry={action.action === "retry" && !next.planning}/>;
-}
-
-export function TodayDashboard({ base, name, greeting, intro, target, earned, remaining, percentage, admissionLabel, title, description, button, missionHref, active, pipeline, progress, retry = false }: {
-  base: string; name: string; greeting: string; intro: string; target: number | null; earned: bigint | null; remaining: bigint | null;
-  active?: number; pipeline?: string; progress?: number; percentage: number | null; admissionLabel: string; title: string; description: string; button: string; missionHref: string; retry?: boolean;
-}) {
-  const shortcuts = [
-    { name: "Training", view: "training-resources", Icon: GraduationCap }, { name: "Admission Tracker", view: "admission-tracker", Icon: UsersRound },
-    { name: "Resources", view: "share-resources", Icon: FolderOpen }
-  ];
-  return <div className={s.page}>
-    <header className={s.welcome}>
-      <h1>{greeting}, {name.trim().split(/\s+/)[0]}</h1>
-      <p>{intro} <Link className={s.inlineAction} href={href(base, "journey-map")}>View journey <ArrowRight size={14} aria-hidden="true"/></Link></p>
-    </header>
-    <section className={s.panel} aria-labelledby="today-mission">
-      <div className={s.panelHeading}><span className={s.sectionLabel}><Target size={18} aria-hidden="true"/>Today’s mission</span>
-        <Link href={href(base, "missions")}>My missions <ArrowRight size={14} aria-hidden="true"/></Link></div>
-      <div className={s.missionLead}><span className={s.roleIcon}><BriefcaseBusiness size={28} aria-hidden="true"/></span>
-        <div><h2 id="today-mission">{retry ? "Mission temporarily unavailable" : title}</h2><p>{description}</p></div>
-        {retry ? <Anchor className={s.primary} href={missionHref}>{button}</Anchor>
-          : <LinkButton className={s.primary} href={missionHref} endContent={<ArrowRight size={16} aria-hidden="true"/>} prefetch={false}>{button}</LinkButton>}</div>
-      {progress != null && <Progress label="Mission progress" size="sm" value={progress} showValueLabel/>}
-    </section>
-    <section aria-label="Monthly earnings goal" className={s.stats}>
-      <div className={s.goal}><p>Monthly goal</p>{target ? <strong>{wholeRupees.format(target)}</strong> : <Link className={s.inlineAction} href={href(base, "worker-profile") + "#nicejobs-monthly-target"}>Set your goal <ArrowUpRight size={16}/></Link>}
-        {percentage !== null && <Progress size="sm" label="Goal reached" value={Math.max(0, Math.min(percentage, 100))} valueLabel={percentage + "%"} showValueLabel/>}</div>
-      <div className={s.stat}><span>Earnings so far</span><strong>{earned === null ? "—" : formatOverviewMoney(earned)}</strong>
-        <small>{admissionLabel}</small><Link className={s.inlineAction} href={href(base, "earnings-overview")}>View earnings <ArrowRight size={14} aria-hidden="true"/></Link></div>
-      <div className={s.stat}><span>Remaining to goal</span><strong>{remaining === null ? "—" : formatOverviewMoney(remaining)}</strong><small>{!target ? "Set a monthly goal to track progress." : earned === null ? "Awaiting earnings data" : "This month"}</small></div>
-    </section>
-    <section className={s.stack} aria-labelledby="workspace-shortcuts"><div className={s.panelHeading}><h2 id="workspace-shortcuts">Your workspace</h2>
-      <Link href={href(base, "opportunities")}>{active == null ? "Opportunities" : active + " active " + (active === 1 ? "opportunity" : "opportunities")} <ArrowRight size={14}/></Link></div>
-    <nav className={s.shortcuts} aria-label="Today’s shortcuts">{shortcuts.map(({ name, view, Icon }) =>
-      <LinkButton variant="flat" className={s.shortcut} key={name} href={href(base, view, {})} prefetch={false}><span><Icon size={23}/></span>{name}</LinkButton>)}</nav>
-      {pipeline && <Link className={s.inlineAction} href={href(base, "admission-tracker")}>{pipeline} <ArrowRight size={14}/></Link>}
-    </section>
-  </div>;
+    admissionLabel={finance?.data ? finance.data.admissions + (finance.data.admissions === 1 ? " verified admission" : " verified admissions") : undefined}
+    earningsUnavailable={finance?.status === "UNAVAILABLE"}
+    title={next.title} description={description} button={application?.status === "DRAFT" ? "Continue application" : next.button} missionHref={next.href} retry={action.action === "retry" && !next.planning}/>;
 }
 
 type Training = Awaited<ReturnType<typeof onboardingService.detail>>;

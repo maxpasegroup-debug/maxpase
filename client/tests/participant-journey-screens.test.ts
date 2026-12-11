@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { MissionList, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
-import { OverviewJourney, TodayDashboard } from "@server/views/app/nicejobs/overview-journey";
+import { TodayDashboard } from "@server/views/app/nicejobs/today-dashboard";
+import { OverviewJourney } from "@server/views/app/nicejobs/overview-journey";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const filters = vi.hoisted(() => new URLSearchParams());
@@ -40,7 +41,9 @@ it("only shows monthly goal progress when earnings are known, including a verifi
     earned: null, remaining: null, percentage: null, admissionLabel: "Temporarily unavailable", title: "Open training",
     description: "Continue your level.", button: "Continue", missionHref: base + "?view=journey-map" };
   const unavailable = renderToStaticMarkup(createElement(TodayDashboard, props));
-  expect(unavailable).toContain("Awaiting earnings data");
+  expect(unavailable).toContain("Your progress will appear when earnings are posted.");
+  expect(unavailable).toContain("?view=vision");
+  expect(unavailable).toContain("?view=my-applications");
   expect(unavailable).not.toContain("Goal reached");
   const zero = renderToStaticMarkup(createElement(TodayDashboard, { ...props, earned: 0n, remaining: 1000000n, percentage: 0 }));
   expect(zero).toContain("Goal reached");

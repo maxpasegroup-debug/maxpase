@@ -26,7 +26,17 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
       case "invite-appointed-director": await participantManagement.invite(userId, id); return { success: "Activation email sent to the appointed Director." };
       case "admin-posting": {
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
-        const terms = Object.fromEntries(["location", "workArrangement", "eligibility", "compensation", "incentives"].map(key => [key, form.get(key)]));
+        const titles = form.getAll("jobTitle"), incentives = form.getAll("jobIncentive"), slots = form.getAll("vacancySlots");
+        const materials = form.getAll("jobResources").map(value => {
+          try { return JSON.parse(String(value)); } catch { throw new NiceJobsError("Check the files and links for each job."); }
+        });
+        if (materials.length && materials.length !== titles.length) throw new NiceJobsError("Check the resources for each job.");
+        const roles = form.getAll("jobRoleId").map((roleId, index) => ({
+          id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
+          resources: materials[index],
+        }));
+        const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
+          companyName: form.get("companyName"), roles, incentives: "" };
         const result = await service.savePosting(userId, { intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
           revision, title: version.title, description: version.description ?? "", engagement: version.engagement, divisionId: form.get("divisionId"), terms });
         for (const path of ["/sites/jobs/admin", "/admin", "/sites/jobs/opportunities", "/opportunities", "/sites/jobs/gateway"]) revalidatePath(path);
@@ -100,6 +110,8 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
   } catch (e) {
     if (e instanceof NiceJobsError) return { error: e.message };
     if (e instanceof AccessError) return { error: "You do not have permission for this operation." };
+    if (e instanceof ZodError && e.issues.some(issue => issue.path.includes("resources")))
+      return { error: "Give each resource a title and an HTTPS link or an uploaded file." };
     if (e instanceof ZodError) return { error: "Check the required fields and business areas." };
     return { error: "The change could not be saved. Refresh and retry. Reference: " + safeDiagnostic("operation_failed") };
   }

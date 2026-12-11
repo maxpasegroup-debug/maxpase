@@ -1,3 +1,4 @@
+import { PostingRolePicker } from "./posting-role-picker";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, FileText, ListChecks, MapPin, Search } from "lucide-react";
 import type { applicationService } from "@server/services/nicejobs/applications";
@@ -58,15 +59,16 @@ function ApplicationCard({ row, url }: { row: Application; url: string }) {
 function OpeningCard({ job, base, realm }: { job: Job; base: string; realm: string }) {
   return <article className={cards.job}>
     <div className={cards.cardTop}>
-      <div className={cards.brand}><span className={cards.brandIcon}><BriefcaseBusiness size={18} aria-hidden="true"/></span>{job.disclosure?.brand || job.company}</div>
+      <div className={cards.brand}><span className={cards.brandIcon}><BriefcaseBusiness size={18} aria-hidden="true"/></span>{job.disclosure?.posting?.companyName || job.disclosure?.brand || job.company}</div>
       <span className={cards.eligibility}>{label(job.engagement)}</span>
     </div>
     <h3>{job.title}</h3>
     {job.disclosure?.location && <p className={styles.location}><MapPin size={15} aria-hidden="true"/>{job.disclosure.location}</p>}
     {job.description && <p className={styles.description}>{job.description}</p>}
-    <Disclosure title="Opportunity terms"><OpportunityDisclosure disclosure={job.disclosure}/></Disclosure>
+    <Disclosure title="Opportunity terms"><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure}/></Disclosure>
     <div className={styles.start}>
       <ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={base}>
+        <PostingRolePicker roles={job.roles}/>
         <ChoiceField name="divisionId" required label="Business division" options={job.areas.map(area => ({ value: area.divisionId, label: area.division.name }))}/>
       </ApplicationCommand>
     </div>
@@ -121,8 +123,8 @@ export function ApplicantLists({ base, realm, query, href, jobs, applications, n
   </div>;
 }
 
-export function ApplicantDetail({ detail, back, nextStep, nextAction, questions, journey, profile, orientation, recruitment, appeal, withdrawal, training, earningGoal, invitation, navigation }: {
-  detail: Detail; back: string; nextStep: string; nextAction?: { href: string; label: string }; navigation: ReactNode; questions: ReactNode; journey: ReactNode; profile: ReactNode;
+export function ApplicantDetail({ detail, materials, back, nextStep, nextAction, questions, journey, profile, orientation, recruitment, appeal, withdrawal, training, earningGoal, invitation, navigation }: {
+  detail: Detail; materials?: ReactNode; back: string; nextStep: string; nextAction?: { href: string; label: string }; navigation: ReactNode; questions: ReactNode; journey: ReactNode; profile: ReactNode;
   orientation: ReactNode; recruitment: ReactNode; appeal: ReactNode; withdrawal: ReactNode; training: ReactNode; earningGoal: ReactNode; invitation: ReactNode;
 }) {
   const draft = detail.status === "DRAFT";
@@ -140,6 +142,7 @@ export function ApplicantDetail({ detail, back, nextStep, nextAction, questions,
     {invitation}
     <div className={styles.columns}>
       <div className={styles.main}>
+        {materials}
         {draft && questions}
         {!draft && journey && <div className={styles.panel}>{journey}</div>}
         {orientation && <div id="application-orientation" tabIndex={-1} className={styles.panel}>{orientation}</div>}

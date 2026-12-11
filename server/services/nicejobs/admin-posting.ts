@@ -1,9 +1,29 @@
 import { z } from "zod";
+import { isHttpsResource } from "@server/services/security/urls";
 import { isPublicInHouseOpportunity } from "./in-house-opportunity";
 import { opportunityConfiguration } from "./opportunity-configuration";
 import { requiresProgramme } from "./programme-configuration";
 
+const resourceFields = { id: z.uuid(), title: z.string().trim().min(1).max(200),
+  category: z.enum(["Resource", "Training material", "Marketing material"]) };
+export const postingResource = z.discriminatedUnion("kind", [
+  z.object({ ...resourceFields, kind: z.literal("link"), url: z.url().max(2000).refine(isHttpsResource) }).strict(),
+  z.object({ ...resourceFields, kind: z.literal("file"), fileId: z.uuid() }).strict(),
+]);
+export type PostingResource = z.infer<typeof postingResource>;
+export const postingRole = z.object({
+  id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
+  slots: z.number().int().positive().max(2147483647).nullable(),
+  resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
+}).strict();
+export type PostingRole = z.infer<typeof postingRole>;
+export function publicPostingRole({ id, title, incentive, slots }: PostingRole) {
+  return { id, title, incentive, slots };
+}
+
 export const postingTerms = z.object({
+  companyName: z.string().trim().max(200).optional(),
+  roles: z.array(postingRole).min(1).max(40).refine(rows => new Set(rows.map(row => row.id)).size === rows.length).optional(),
   location: z.string().trim().max(4000),
   workArrangement: z.enum(["PENDING", "REMOTE", "ONSITE", "HYBRID"]),
   compensation: z.string().trim().max(4000),
@@ -20,7 +40,7 @@ export const adminPostingInput = z.object({
   description: z.string().trim().max(4000),
   engagement: z.enum(["NOT_CONFIRMED", "FULL_TIME", "PART_TIME", "CONTRACT", "INTERNSHIP", "PERFORMANCE_BASED", "PART_TIME_INCENTIVE"]),
   divisionId: z.string().min(1).max(200),
-  terms: postingTerms,
+  terms: postingTerms.required({ companyName: true, roles: true }),
 }).strict();
 
 type PostingVersion = {
@@ -43,12 +63,13 @@ export function canUsePostingEditor(v: PostingVersion) {
 export function postingDisclosure(data: z.infer<typeof adminPostingInput>, company: { id: string; legalName: string },
   division: string, manager: { id: string; displayName: string }) {
   const terms = data.terms;
+  const incentives = terms.roles.length === 1 ? terms.roles[0].incentive : "See the incentive listed for each job.";
   return opportunityConfiguration.parse({
-    legalEmployer: { organizationId: company.id, legalName: company.legalName, label: company.legalName, status: "CONFIRMED", evidence: "Company profile " + company.id },
+    legalEmployer: { organizationId: company.id, legalName: company.legalName, label: terms.companyName || company.legalName, status: "CONFIRMED", evidence: "Company profile " + company.id },
     divisionLabel: division, divisionStatus: "CONFIRMED",
     employmentType: data.engagement === "CONTRACT" ? "CONTRACTOR" : data.engagement === "INTERNSHIP" ? "INTERN" : "EMPLOYEE",
     eligibility: terms.eligibility, compensation: { status: "CONFIRMED", text: terms.compensation },
-    incentives: terms.incentives ? { status: "CONFIRMED", text: terms.incentives } : { status: "NOT_APPLICABLE" },
+    incentives: incentives ? { status: "CONFIRMED", text: incentives } : { status: "NOT_APPLICABLE" },
     location: { status: "CONFIRMED", text: terms.location }, workArrangement: terms.workArrangement,
     reportingManager: { personId: manager.id, roleLabel: manager.displayName },
   });

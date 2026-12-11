@@ -1,0 +1,85 @@
+.page {
+  display: grid;
+  grid-template: "welcome goal" auto "mission mission" auto "journey journey" auto "tools tools" auto / minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: clamp(14px, 1.7vw, 24px);
+  max-width: 1280px;
+  margin: 0 auto;
+  color: var(--nj-ink);
+}
+.page :where(h1,h2,p,ol,dl,dd) { margin: 0; }
+.page :where(section,header,li,nav) { min-width: 0; }
+.page a { color: inherit; text-decoration: none; }
+.page a:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
+.page h2 { font-size: clamp(1.08rem, 1.5vw, 1.3rem); font-weight: 680; letter-spacing: -.025em; }
+.page h2 svg { flex: none; color: var(--nj-primary); }
+.welcome, .goal, .mission, .journey { border-radius: 18px; }
+.welcome { grid-area: welcome; isolation: isolate; position: relative; display: flex; align-items: center; overflow: hidden; min-height: 214px; color: white; background: #173249; }
+.welcome img { z-index: -2; object-fit: cover; object-position: 62% 45%; }
+.welcome::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #102a3ef7 2%, #102a3ee6 33%, #102a3e85 72%, #102a3e29); }
+.welcomeCopy { display: grid; justify-items: start; gap: 14px; padding: clamp(20px, 2.6vw, 36px); max-width: 94%; }
+.date, .sectionHead, .sectionHead h2, .kicker, .textLink, .applicationLink, .primary, .goalFoot, .amountLine { display: flex; align-items: center; gap: 8px; }
+.welcome .date { color: #f0f4f8; font-size: .83rem; }
+.welcome h1 { max-width: 18ch; font-size: clamp(1.85rem, 3.4vw, 3.2rem); line-height: 1.03; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
+.salutation { display: inline-block; max-width: 100%; }
+.welcome .applicationLink { min-height: 40px; padding: 7px 12px; border: 1px solid #ffffff73; border-radius: 8px; color: white; background: #102a3eaf; font-size: .84rem; font-weight: 600; }
+.applicationLink:hover { background: #102a3e; }
+.goal, .mission, .journey { border: 1px solid var(--nj-line); padding: clamp(18px, 2vw, 27px); background: var(--nj-surface); }
+.sectionHead, .amountLine, .goalFoot { justify-content: space-between; }
+.sectionHead { gap: 8px 16px; flex-wrap: wrap; }
+.page .textLink { min-height: 32px; width: fit-content; flex-shrink: 0; color: var(--nj-primary); font-size: .86rem; font-weight: 650; }
+.page .textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.goal { grid-area: goal; display: grid; align-content: center; gap: 8px; }
+.amountLine { min-height: 46px; }
+.amountLine > strong { font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.12; font-weight: 700; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.ring { display: grid; flex: none; place-items: center; width: 50px; height: 50px; border-radius: 50%; }
+.ring span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--nj-surface); font-size: .78rem; font-weight: 650; }
+.metrics { display: flex; flex-wrap: wrap; gap: 8px 30px; }
+.metrics dt, .goalFoot small { color: var(--nj-muted); font-size: .8rem; }
+.metrics dd { margin-top: 2px; font-variant-numeric: tabular-nums; font-weight: 660; }
+.goalNote, .missionBody p, .sectionHead p:not(.kicker) { color: var(--nj-muted); font-size: .94rem; line-height: 1.45; }
+.goalFoot { flex-wrap: wrap; padding-top: 5px; border-top: 1px solid var(--nj-line); }
+.mission { grid-area: mission; display: grid; gap: 6px; border-left: 4px solid var(--nj-primary); }
+.kicker { color: var(--nj-primary); font-size: .89rem; font-weight: 670; }
+.missionBody { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px 25px; }
+.missionBody h2 { font-size: clamp(1.36rem, 2.25vw, 2rem); line-height: 1.22; text-wrap: balance; overflow-wrap: anywhere; }
+.missionBody p { margin-top: 5px; }
+.page .primary { justify-content: center; max-width: 100%; min-height: 46px; padding: 10px 19px; border-radius: 10px; background: var(--nj-button); color: var(--nj-button-ink, white); font-size: .94rem; font-weight: 670; }
+.page .primary:hover { background: var(--nj-button-hover); }
+.journey { grid-area: journey; }
+.sectionHead p:not(.kicker) { margin-top: 5px; font-size: .83rem; }
+.levels { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.2rem),1fr)); list-style: none; margin-top: 15px; padding: 0; gap: 10px; }
+.levels a { position: relative; display: grid; align-content: start; justify-items: start; gap: 4px; height: 100%; padding: 4px; border-radius: 6px; }
+.marker, .toolIcon { display: inline-grid; place-items: center; flex: none; }
+.marker { width: 27px; height: 27px; margin-bottom: 3px; border-radius: 50%; color: var(--nj-muted); background: var(--nj-paper); border: 1px solid var(--nj-line); }
+.levels li:not(:last-child) a::after { position: absolute; content: ""; top: 17px; left: 38px; right: 0; height: 1px; background: var(--nj-line); }
+.levels a[data-state="Active"] .marker, .levels a[data-state="Available"] .marker { color: var(--nj-primary); background: var(--nj-tint); border-color: var(--nj-primary); }
+.levels a[data-state="Completed"] .marker { color: var(--nj-success-ink); background: var(--nj-success-surface); }
+.levels strong { font-size: .9rem; line-height: 1.3; overflow-wrap: anywhere; }
+.levels small, .tiles small { font-size: .79rem; line-height: 1.4; color: var(--nj-muted); }
+.levels a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.tools { grid-area: tools; display: grid; gap: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
+.tiles a { display: grid; align-content: start; justify-items: start; gap: 4px; min-height: 90px; padding: 14px; border: 1px solid var(--nj-line); border-radius: 13px; background: var(--nj-surface); overflow-wrap: anywhere; }
+.tiles a:hover { background: var(--nj-tint); border-color: var(--nj-focus); }
+.toolIcon { color: var(--nj-primary); margin-bottom: 4px; }
+.tiles strong { font-size: .95rem; }
+@media (max-width: 1050px) {
+  .tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.2rem),1fr)); }
+}
+@media (max-width: 840px) {
+  .page { grid-template: "welcome" auto "mission" auto "goal" auto "journey" auto "tools" auto / minmax(0,1fr); }
+  .welcome { min-height: 182px; }
+  .welcomeCopy { max-width: 78%; }
+  .levels { grid-auto-flow: column; grid-auto-columns: minmax(8rem,1fr); grid-template-columns: none; overflow-x: auto; padding: 4px 3px 8px; scroll-snap-type: x proximity; }
+  .levels li { scroll-snap-align: start; }
+}
+@media (max-width: 540px) {
+  .welcomeCopy { max-width: 100%; padding: 20px; gap: 12px; }
+  .welcome h1 { max-width: 14ch; }
+  .missionBody { grid-template-columns: 1fr; }
+  .missionBody .primary { width: 100%; }
+  .tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tiles a { min-height: 0; }
+  .tiles a:last-child:nth-child(odd) { grid-column: 1/-1; grid-template-columns: auto 1fr; column-gap: 12px; }
+  .tiles a:last-child:nth-child(odd) .toolIcon { grid-row: span 2; align-self: center; margin: 0; }
+}

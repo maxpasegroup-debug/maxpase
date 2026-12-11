@@ -35,7 +35,7 @@ const answers = { age: 24, education: "Graduate", location: "Kozhikode", minutes
 
 it("requires playback or an explicit skip before acknowledging the introduction", async () => {
   const result = await requests.run(createContext(new Headers()), acknowledgeWelcomeIntroduction);
-  expect(result.error).toMatch(/choose Skip/);
+  expect(result.error).toMatch(/Return to the language selection/);
   expect(db.person.updateMany).not.toHaveBeenCalled();
 });
 it("reads existing application answers without carrying over their language preference", () => {

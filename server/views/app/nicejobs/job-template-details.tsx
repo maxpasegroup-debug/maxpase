@@ -1,9 +1,11 @@
+import { PostingMaterials } from "./posting-materials";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import type { ReactNode } from "react";
 import { ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
-import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
+import { storedConfiguration } from "@server/services/nicejobs/programme-checklist";
+import { OpportunityDisclosure, PostingJobs } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { candidateDisclosure } from "@server/services/nicejobs/applications";
 import { configurationSections } from "@server/services/nicejobs/input";
 import type { niceJobsService } from "@server/services/nicejobs/service";
@@ -66,11 +68,13 @@ function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail;
   </section>;
 }
 
-export function JobTemplateDetails({detail, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction}: {
-  detail: Detail; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
+export function JobTemplateDetails({detail, base, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction}: {
+  detail: Detail; base: string; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
   editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode;
 }) {
   const job = detail.version;
+  const posting = storedConfiguration(job.configuration)?.posting;
+  const disclosure = candidateDisclosure(job.configuration);
   const engagement = job.engagement === "NOT_CONFIRMED" ? "Pending confirmation" : job.engagement === "PART_TIME_INCENTIVE"
     ? "Part-time / incentive-based" : job.engagement.toLowerCase().replaceAll("_", " ").replace(/^./, c => c.toUpperCase());
   const history = [
@@ -86,7 +90,7 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
         <div className={styles.titleBlock}>
           <div className={styles.meta}><span>{job.template.code}</span><span>Version {job.number}</span><TemplateStatus job={job}/></div>
           <h1>{job.title}</h1>
-          <p className={styles.company}><Building2 size={15} aria-hidden="true"/>{job.template.company.name}</p>
+          <p className={styles.company}><Building2 size={15} aria-hidden="true"/>{posting?.companyName || job.template.company.name}</p>
         </div>
         {editAction}
         {canEdit && section !== "setup" && <Anchor className={styles.edit} href={sectionHref("setup", "job-basics")}><PencilLine size={16}/> Edit draft</Anchor>}
@@ -105,7 +109,9 @@ export function JobTemplateDetails({detail, section, backHref, versionsHref, sec
               {job.context && <div><dt>Department or context</dt><dd>{job.context}</dd></div>}
             </dl>
           </section>
-          <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}><OpportunityDisclosure disclosure={candidateDisclosure(job.configuration)}/></div></section>
+          {posting?.roles?.filter(role => role.resources?.length).map(role => <div key={role.id} className={styles.card}>
+            <PostingMaterials title={role.title} resources={role.resources!} base={base} access={{jobVersion:job.id, role:role.id}}/></div>)}
+          <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}>{!disclosure && posting?.roles && <PostingJobs companyName={posting.companyName} roles={posting.roles}/>}<OpportunityDisclosure disclosure={disclosure}/></div></section>
         </>}
         {section === "setup" && <>
           {editors && <section className={styles.card} id="job-setup"><h2><PencilLine/>Draft settings</h2><div className={styles.editors}>{editors}</div></section>}

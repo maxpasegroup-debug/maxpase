@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Upload, RotateCcw, X } from "lucide-react";
 
 type Uploaded = { id: string; filename: string; mime: string; mediaType: string; bytes: number };
-export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, onSelected, accept, label = "Video, audio, PDF or image", legend = "Upload private file", successMessage = "File uploaded. Save the resource draft to attach it." }: { realm: string; base: string; organizationId: string; onUpload: (file: Uploaded) => void; onBusy: (busy: boolean) => void; onSelected?: (file: File | null) => void; accept?: string; label?: string; legend?: string; successMessage?: string }) {
+export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, onSelected, accept, postingRoleId, label = "Video, audio, PDF or image", legend = "Upload private file", successMessage = "File uploaded. Save the resource draft to attach it." }: { realm: string; base: string; organizationId: string; onUpload: (file: Uploaded) => void; onBusy?: (busy: boolean) => void; postingRoleId?: string; onSelected?: (file: File | null) => void; accept?: string; label?: string; legend?: string; successMessage?: string }) {
   const csrf = useCsrf();
   const xhr = useRef<XMLHttpRequest | null>(null), key = useRef<string>(""), [file, setFile] = useState<File | null>(null), [status, setStatus] = useState("IDLE"), [progress, setProgress] = useState(0), [error, setError] = useState("");
   useEffect(() => () => { xhr.current?.abort(); }, []);
@@ -21,11 +21,12 @@ export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, o
     const url = realm === "jobs" ? base.replace(/\/gateway$/, "") + "/content/upload" : "/api/nicejobs/content/upload";
     request.open("POST", url); request.timeout = CONTENT_UPLOAD_TIMEOUT_MS + 30000;
     request.setRequestHeader("x-csrf-token", csrf);
+    if (postingRoleId) request.setRequestHeader("x-posting-role", postingRoleId);
     request.setRequestHeader("Content-Type", file.type || "application/octet-stream"); request.setRequestHeader("x-file-name", encodeURIComponent(file.name)); request.setRequestHeader("x-organization-id", organizationId); request.setRequestHeader("x-upload-key", key.current);
-    setError(""); setProgress(0); setStatus("UPLOADING"); onBusy(true);
-    const fail = (message: string) => { setError(message); setStatus("FAILED"); onBusy(false); };
+    setError(""); setProgress(0); setStatus("UPLOADING"); onBusy?.(true);
+    const fail = (message: string) => { setError(message); setStatus("FAILED"); onBusy?.(false); };
     request.upload.onprogress = event => { if (event.lengthComputable) { const p = Math.round(event.loaded / event.total * 100); setProgress(p); if (p === 100) setStatus("VALIDATING"); } };
-    request.onload = () => { let result; try { result = JSON.parse(request.responseText); } catch { fail("Upload did not finish. Try again."); return; } if (request.status < 200 || request.status >= 300 || !result.id) { fail(result.error || "Upload failed. Try again."); return; } setStatus("SUCCEEDED"); onBusy(false); onUpload(result); };
+    request.onload = () => { let result; try { result = JSON.parse(request.responseText); } catch { fail("Upload did not finish. Try again."); return; } if (request.status < 200 || request.status >= 300 || !result.id) { fail(result.error || "Upload failed. Try again."); return; } setStatus("SUCCEEDED"); onBusy?.(false); onUpload(result); };
     request.onerror = () => fail("Connection lost. Retry the same upload."); request.ontimeout = () => fail("Upload timed out. Retry to check its result."); request.onabort = () => fail("Upload cancelled. You can retry.");
     request.send(file);
   }

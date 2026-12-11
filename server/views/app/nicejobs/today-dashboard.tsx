@@ -1,0 +1,81 @@
+import { ArrowRight, BookOpen, BriefcaseBusiness, CalendarDays, Check, ChevronRight, ClipboardList, Flag, FolderOpen, Headphones, LockKeyhole, Route, Target, UsersRound } from "lucide-react";
+import { Anchor, Link } from "@client/components/ui/navigation";
+import { Image } from "@client/components/ui/media";
+import { Progress } from "@client/components/ui/primitives";
+import { formatOverviewMoney } from "@server/services/nicejobs/overview-progress";
+import s from "@client/app/app/nicejobs/today-dashboard.module.css";
+
+type TodayProps = {
+  base: string; name: string; greeting: string; date?: string; intro: string;
+  levels?: { name: string; state: string; href: string }[];
+  target: number | null; earned: bigint | null; remaining: bigint | null; percentage: number | null;
+  admissionLabel?: string; earningsUnavailable?: boolean; active?: number; pipeline?: string;
+  title: string; description: string; button: string; missionHref: string; progress?: number; retry?: boolean;
+};
+
+const tools = [
+  { name: "Find a job", view: "opportunities", detail: "Open roles and incentives", Icon: BriefcaseBusiness },
+  { name: "Training", view: "training-resources", detail: "Lessons and assigned activities", Icon: BookOpen },
+  { name: "Job materials", view: "share-resources", detail: "Files and links for your role", Icon: FolderOpen },
+  { name: "Admissions", view: "admission-tracker", detail: "Enquiries and follow-ups", Icon: UsersRound },
+  { name: "Practice room", view: "practice-room", detail: "Rehearse a conversation", Icon: Headphones },
+];
+
+export function TodayDashboard({ base, name, greeting, date, intro, levels = [], target, earned, remaining, percentage,
+  admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry }: TodayProps) {
+  const href = (view: string) => base + "?" + new URLSearchParams({ view });
+  const firstName = name.trim().split(/\s+/)[0];
+  const reached = percentage !== null && earned !== null && target ? Math.max(0, Math.min(100, percentage)) : null;
+  return <div className={s.page}>
+    <header className={s.welcome}>
+      <Image src="/images/nicejobs-learn-together.webp" alt="" fill sizes="(max-width: 840px) 100vw, 46vw" preload/>
+      <div className={s.welcomeCopy}>
+        {date && <p className={s.date}><CalendarDays size={15} aria-hidden="true"/>{date}</p>}
+        <h1><span className={s.salutation}>{greeting}{firstName && ","}</span>{firstName && " " + firstName}</h1>
+        <Link className={s.applicationLink} href={href("my-applications")}><ClipboardList size={16} aria-hidden="true"/>My applications <ChevronRight size={16} aria-hidden="true"/></Link>
+      </div>
+    </header>
+
+    <section className={s.mission} aria-labelledby="today-mission">
+      <div className={s.sectionHead}><p className={s.kicker}><Flag size={16} aria-hidden="true"/>Your next step</p>
+        <Link className={s.textLink} href={href("missions")}>All missions <ChevronRight size={15} aria-hidden="true"/></Link></div>
+      <div className={s.missionBody}><div><h2 id="today-mission">{retry ? "Your next step couldn’t load" : title}</h2>{!retry && <p>{description}</p>}</div>
+        {retry ? <Anchor className={s.primary} href={missionHref}>{button}</Anchor>
+          : <Link className={s.primary} href={missionHref} prefetch={false}>{button}<ArrowRight size={17} aria-hidden="true"/></Link>}</div>
+      {progress != null && <Progress label="Mission progress" size="sm" value={progress} showValueLabel/>}
+    </section>
+
+    <section className={s.goal} aria-labelledby="today-goal">
+      <div className={s.sectionHead}><h2 id="today-goal"><Target size={18} aria-hidden="true"/>Monthly earning goal</h2>
+        <Link className={s.textLink} href={href("vision")}>{target ? "Earning plan" : "Set a goal"} <ChevronRight size={15} aria-hidden="true"/></Link></div>
+      <div className={s.amountLine}><strong>{target ? formatOverviewMoney(BigInt(target) * 100n) : "Choose your target"}</strong>
+        {reached !== null && <div className={s.ring} role="progressbar" aria-label="Goal reached" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={reached} aria-valuetext={percentage + "%"} style={{ backgroundImage: `conic-gradient(var(--nj-primary) ${reached}%, var(--nj-line) 0)` }}>
+          <span>{percentage}%</span></div>}</div>
+      {earned !== null ? <dl className={s.metrics}><div><dt>Earned this month</dt><dd>{formatOverviewMoney(earned)}</dd></div>
+        {remaining !== null && <div><dt>Left to reach your goal</dt><dd>{formatOverviewMoney(remaining)}</dd></div>}</dl>
+        : <p className={s.goalNote}>{earningsUnavailable ? "Your earnings couldn’t load." : target ? "Your progress will appear when earnings are posted." : "Set the amount you’d like to work towards this month."}</p>}
+      <div className={s.goalFoot}>{admissionLabel && <small>{admissionLabel}</small>}
+        <Link className={s.textLink} href={href("earnings-overview")}>View earnings <ArrowRight size={14} aria-hidden="true"/></Link></div>
+    </section>
+
+    <section className={s.journey} aria-labelledby="today-journey">
+      <div className={s.sectionHead}><div><h2 id="today-journey"><Route size={19} aria-hidden="true"/>Your opportunity journey</h2><p>{intro}</p></div>
+        <Link className={s.textLink} href={href("journey-map")}>View journey <ChevronRight size={15} aria-hidden="true"/></Link></div>
+      {!!levels.length && <ol className={s.levels}>{levels.map(level => {
+        const Icon = level.state === "Completed" ? Check : level.state === "Active" || level.state === "Available" ? Flag : LockKeyhole;
+        return <li key={level.href}><Link href={level.href} data-state={level.state}><span className={s.marker}><Icon size={16} aria-hidden="true"/></span>
+          <strong>{level.name}</strong><small>{level.state}</small></Link></li>;
+      })}</ol>}
+    </section>
+
+    <section className={s.tools} aria-labelledby="today-tools">
+      <div className={s.sectionHead}><h2 id="today-tools">Your workspace</h2>
+        {!!active && <Link className={s.textLink} href={href("opportunities")}>{active} active {active === 1 ? "opportunity" : "opportunities"} <ChevronRight size={15} aria-hidden="true"/></Link>}</div>
+      <nav aria-label="Today’s shortcuts" className={s.tiles}>{tools.map(({ name, view, detail, Icon }) =>
+        <Link key={view} href={href(view)} prefetch={false}><span className={s.toolIcon}><Icon size={20} aria-hidden="true"/></span>
+          <strong>{name}</strong><small>{detail}</small></Link>)}</nav>
+      {pipeline && <Link className={s.textLink} href={href("admission-tracker")}>{pipeline} <ArrowRight size={14} aria-hidden="true"/></Link>}
+    </section>
+  </div>;
+}

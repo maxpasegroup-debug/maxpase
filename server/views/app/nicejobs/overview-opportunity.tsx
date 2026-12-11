@@ -71,7 +71,7 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
   const next = assignment ? trainingJobsHref(base, assignment.id, job.code) : hasOffer ? route("opportunity-agreement",{reference:application.reference, versionId:job.id, ...context}) : application ? route("my-applications",{reference:application.reference}) :
     own.status==="AVAILABLE" && (!terms || eligibility?.data?.eligible) ? route("apply",{versionId:job.id}) : null;
   return <section className={layout.page + " " + theme.page}>{back}
-    <OpportunityCard brand={disclosure?.brand ?? job.company} airaWordmark={job.code === "JOB-001"} title={job.title} description={job.description ?? ""}
+    <OpportunityCard brand={disclosure?.posting?.companyName || disclosure?.brand || job.company} airaWordmark={job.code === "JOB-001"} title={job.title} description={job.description ?? ""}
       badge={roleStatus && <span className={styles.status}>{roleStatus}</span>}>
       {next ? <LinkButton href={next} className={layout.button} color="primary" endContent={<ArrowRight size={16} aria-hidden="true"/>}>{assignment ? "Open training jobs" : hasOffer ? "Review agreement" : application ? "View my application" : "Start application"}</LinkButton> :
         <Feedback>{own.status !== "AVAILABLE" || eligibility && eligibility.status !== "AVAILABLE" ? <>Your eligibility or application status could not be checked. {retry}</> : "Complete the published prerequisites to apply."} <Link href={route("journey-map")}>View journey</Link></Feedback>}
@@ -80,10 +80,11 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
       {terms && <p>{terms.requireReadiness && (eligibility?.data?.ready ? "Prior training completed. " : eligibility?.data ? "Complete the prior level’s practical jobs or obtain readiness approval. " : "Prior training status unavailable. ")}
         {terms.verifiedAdmissions > 0 && (eligibility?.data ? eligibility.data.verified + " of " : "") + terms.verifiedAdmissions + " verified admissions required."}</p>}</section>
       <section><h2>Incentives</h2><p>{disclosure?.incentives ?? "See the published terms."}</p></section></div>
-    <Disclosure title="Full published terms"><OpportunityDisclosure disclosure={disclosure ?? null}/></Disclosure>
+    <Disclosure title="Full published terms"><OpportunityDisclosure roles={job.roles} disclosure={disclosure ?? null}/></Disclosure>
     <nav className={styles.choices} aria-label="Opportunity actions">
       {assignment && hasOffer && <Link href={route("opportunity-agreement",{reference:application.reference, versionId:job.id, ...context})}>Review agreement</Link>}
       {!assignment && hasOffer && application.status==="OFFER_ACCEPTED" && <Link href={route("job-space",{reference:application.reference,tab:"training"})}>Open assigned training</Link>}
+      {application && job.roles && job.roles.length > 1 && <Link href={route("apply", { versionId: job.id })}>Browse jobs in this posting</Link>}
       <Link href={route("share-resources",assignment ? {assignmentId:assignment.id} : {})}>Share resources</Link>
       <Link href={route("missions")}>Open my missions</Link>
       {assignment && <Link href={route("admission-tracker",{opportunity:assignment.id})}>Open admission tracker</Link>}

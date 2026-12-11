@@ -4,7 +4,7 @@ import { Form as HeroForm } from "@heroui/form";
 import type { ComponentProps } from "react";
 import { CsrfField } from "./csrf";
 
-export type FormProps = ComponentProps<typeof HeroForm> & Pick<ComponentProps<"form">, "hidden">;
+export type FormProps = ComponentProps<typeof HeroForm> & Pick<ComponentProps<"form">, "hidden" | "onResetCapture">;
 
 export function Form({ action, method, children, className, ...props }: FormProps) {
   const serverAction = typeof action === "function";

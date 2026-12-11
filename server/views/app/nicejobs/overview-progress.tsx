@@ -8,6 +8,7 @@ import { EarningsSummary } from "./earnings-summary";
 import { targetForCycle, planCalendarMonth, followingCalendarMonth } from "@server/services/nicejobs/monthly-target-history";
 import { formatMinor } from "@server/services/nicejobs/money";
 import { personalPlanSteps } from "@server/services/nicejobs/journey-profile";
+import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import { admissionEstimate } from "@server/services/nicejobs/initial-earning-plan";
 import { randomUUID } from "node:crypto";
 import { LeadCommand } from "@client/app/app/nicejobs/lead-form";
@@ -260,7 +261,7 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
         <Link href={pageLink(base,"earnings-overview",{month:current})+"#incentive-policy"}>View policy and calculations</Link>
       </section>
       <section className={ui.card}><h2>Suggested activity plan</h2>{context.account.journey.personalPlan && !context.account.journey.plan ?
-        <><p>{context.account.journey.personalPlan.minutes} minutes per day · {context.account.journey.personalPlan.reason}</p>
+        <><p>{dailyAvailabilityLabel(context.account.journey.personalPlan.minutes)} · {context.account.journey.personalPlan.reason}</p>
           <ol className={planning.steps}>{personalPlanSteps.map(step=><li key={step}>{step}</li>)}</ol></> :
         <p>{context.account.journey.plan?.daily?.[0]?.title ?? (props.worker ? "Review your assigned training and follow up on learners who agreed to be contacted." : personalPlanSteps[0])}</p>}
         <Link href={pageLink(base,"monthly-review",{month:current})}>Review {monthLabel(current)}</Link>

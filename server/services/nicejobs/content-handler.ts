@@ -67,12 +67,17 @@ export async function uploadContent(request: Request, portal: boolean) {
     if (!userId) return Response.json({ error: "Sign in required" }, { status: 401, headers: { "Cache-Control":"no-store" } });
     await consumeSecurityBudget(securityKey("content-upload", userId), 10, 300);
     const organizationId = z.string().min(1).max(120).parse(request.headers.get("x-organization-id"));
-    await contentFiles.preflight(userId, organizationId);
+    const jobHeader = request.headers.get("x-posting-role");
+    const postingRoleId = jobHeader === null ? undefined : z.uuid().parse(jobHeader);
+    if (postingRoleId) {
+      if (!portal || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel");
+      await contentFiles.preflight(userId, organizationId, postingRoleId);
+    } else await contentFiles.preflight(userId, organizationId);
     if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();
     if (uploadsInFlight >= 2) throw new RateLimitError();
     uploadsInFlight++; claimed = true;
     const bytes = await readUpload(request);
-    const file = await contentFiles.upload(userId, { organizationId, idempotencyKey: request.headers.get("x-upload-key"), filename: decodeURIComponent(request.headers.get("x-file-name") ?? ""), mime: request.headers.get("content-type") ?? "" }, bytes);
+    const file = await contentFiles.upload(userId, { organizationId, ...(postingRoleId && { postingRoleId }), idempotencyKey: request.headers.get("x-upload-key"), filename: decodeURIComponent(request.headers.get("x-file-name") ?? ""), mime: request.headers.get("content-type") ?? "" }, bytes);
     return Response.json({ id: file.id, filename: file.filename, mime: file.mime, mediaType: file.mediaType, bytes: file.bytes }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return failure(error); } finally { if (claimed) uploadsInFlight--; }
 }
@@ -85,7 +90,15 @@ export async function downloadContent(request: Request, versionId: string, porta
     const url = new URL(request.url), management = url.searchParams.get("management") === "true";
     const reference = url.searchParams.get("applicationReference") ?? undefined;
     const lessonId = url.searchParams.get("advisorLesson");
-    const file = portal && lessonId
+    const jobApplication = url.searchParams.get("jobApplication"), jobVersion = url.searchParams.get("jobVersion");
+    let file;
+    if (jobApplication !== null) {
+      file = await (await import("./applications")).applicationService.jobResourceFile(userId, jobApplication, versionId);
+    } else if (jobVersion !== null) {
+      if (!portal || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel");
+      file = await (await import("./service")).niceJobsService.postingFile(userId, z.string().min(1).max(200).parse(jobVersion),
+        z.uuid().parse(url.searchParams.get("role")), z.uuid().parse(versionId));
+    } else file = portal && lessonId
       ? await (await import("./advisor-training")).advisorTraining.attachment(userId, lessonId, versionId, await requestJobsWorkspace() === "admin")
       : await contentFiles.authorizeDownload(userId, versionId, management, reference);
     if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();

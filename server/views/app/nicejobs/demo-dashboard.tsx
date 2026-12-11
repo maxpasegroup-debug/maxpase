@@ -13,7 +13,7 @@ import { readDemoSession } from "@server/services/demo/storage";
 import { exitDemoAction } from "@server/view-actions/ssr-function";
 import { derive } from "@demo/engine";
 import { participant, opportunities } from "@demo/catalog";
-import { TodayDashboard } from "./overview-journey";
+import { TodayDashboard } from "./today-dashboard";
 import { OverviewSupport } from "./overview-support";
 import { DemoJourney } from "./demo-journey";
 import { DemoAdmissions, DemoEarnings, DemoPlan, type DemoViewProps } from "./demo-finance";
@@ -30,6 +30,8 @@ function DemoToday({ state, base }: DemoViewProps) {
   const next = recommendedMission(data);
   const route = next ? "?view=mission-details&mission=" + next.id : "?view=missions";
   return <TodayDashboard base={base} name={demoProfile(state).name} greeting="Welcome back"
+    date={new Intl.DateTimeFormat("en-IN", { dateStyle:"full", timeZone:"Asia/Kolkata" }).format(new Date(state.clock))}
+    levels={data.levels.map(level => ({ name:level.title, state:level.status, href:base+"?"+new URLSearchParams({view:"level-details",level:level.id}) }))}
     intro={"Level " + currentLevel + " · " + (opportunities.find(o => o.levelId === "level-" + currentLevel)?.title ?? "Participant orientation")}
     target={monthly.target} earned={BigInt(monthly.earned) * 100n} remaining={BigInt(Math.max(0, monthly.target - monthly.earned)) * 100n}
     percentage={Math.min(100, Math.floor(monthly.earned * 100 / monthly.target))} admissionLabel={monthly.verifiedAdmissions + " verified admission" + (monthly.verifiedAdmissions === 1 ? "" : "s") + " this month"}

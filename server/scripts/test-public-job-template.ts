@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { createContentFiles } from "../services/nicejobs/content-files";
+import { openTestBucket } from "./test-r2-bucket";
 import type { PrismaClient } from "@prisma/client";
 import { createApplicationService } from "../services/nicejobs/applications";
 import { createNiceJobsService } from "../services/nicejobs/service";
@@ -22,7 +24,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
 
   const postingKey = randomUUID();
   const posting = { intent: "draft", postingKey, revision: 0, title: "Single-page job", divisionId, engagement: "FULL_TIME", description: "",
-    terms: { workArrangement: "REMOTE", location: "India", eligibility: "Experience supporting applicants", compensation: "INR 30,000 per month", incentives: "" } };
+    terms: { companyName: "Campus careers", roles: [{ id: randomUUID(), title: "Coordinator", incentive: "500 per admission", slots: 3 }],
+      workArrangement: "REMOTE", location: "India", eligibility: "Experience supporting applicants", compensation: "INR 30,000 per month", incentives: "" } };
   const postedCode = "POST-" + postingKey.replaceAll("-", "").slice(0, 16).toUpperCase();
   const postedIds = async () => (await applications.publicOpportunities({ kind: "jobs", code: postedCode })).records.map(row => row.id);
   await assert.rejects(jobs.savePosting(candidate.id, posting));
@@ -37,7 +40,7 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   assert.deepEqual(await postedIds(), []);
   const live = await jobs.savePosting(editorId, { ...editedPosting, revision: editedPosting.revision + 1, intent: "publish" });
   assert.deepEqual(await postedIds(), [live.id]);
-  assert.ok((await applications.create(candidate.id, { versionId: live.id, divisionId })).reference);
+  assert.ok((await applications.create(candidate.id, { versionId: live.id, divisionId, postingRoleId: posting.terms.roles[0].id })).reference);
   assert.equal(await db.auditEvent.count({ where: { entityId: live.id, action: { in: ["nicejobs.job.approved", "nicejobs.job.pending_verification"] } } }), 0);
   const scopedRole = await db.role.create({ data: { organizationId: divisionId, name: "Posting author", key: "posting-author-test",
     permissions: { create: permissions(["nicejobs.job.create", "nicejobs.job.edit", "nicejobs.job.read"]) } } });
@@ -51,6 +54,83 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   const internship = (await jobs.detail(editorId, direct.id)).version;
   assert.equal(internship.status, "PUBLISHED");
   assert.deepEqual((await applications.publicOpportunities({ kind: "all", code: internship.template.code })).records.map(row => row.id), [direct.id]);
+
+  const secondCandidate = await db.user.create({ data: { email: "other-posting@example.invalid", person: { create: {
+    displayName: "Second applicant", metadata: JSON.stringify({ niceJobsApplicant: { age: 25, education: "Graduate", location: "Pune", minutes: 60, experience: "", consent: "accepted" } }),
+    memberships: { create: { organizationId: divisionId, roles: { create: { roleId: candidateRole.id } } } },
+  } } } });
+  const { storage, close } = await openTestBucket();
+  const files = createContentFiles(db, storage);
+  let uploadedFile: string | undefined;
+  try {
+    const advisorId = randomUUID(), tutorId = randomUUID();
+    const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+    const upload = { organizationId: divisionId, postingRoleId: advisorId, idempotencyKey: randomUUID(), filename: "guide.pdf", mime: "application/pdf" };
+    await assert.rejects(files.upload(candidate.id, upload, pdf));
+    const file = await files.upload(editorId, upload, pdf);
+    uploadedFile = file.id;
+    const guide = { kind: "file", id: randomUUID(), fileId: file.id, title: "Advisor brochure", category: "Marketing material" };
+    const tutorLink = { kind: "link", id: randomUUID(), title: "Tutor handbook", category: "Training material", url: "https://example.org/tutors" };
+    const roles = [
+      { id: advisorId, title: "Advisor", incentive: "500 per admission", slots: 1, resources: [guide] },
+      { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, resources: [tutorLink] },
+    ];
+    const companyPosting = { ...posting, postingKey: randomUUID(), title: "Campus hiring", description: "Education services",
+      terms: { ...posting.terms, companyName: "Campus team", roles } };
+    await assert.rejects(jobs.savePosting(editorId, { ...companyPosting, terms: { ...companyPosting.terms,
+      roles: [{ ...roles[1], resources: [guide] }] } }), /Upload each file/);
+    const companyDraft = await jobs.savePosting(editorId, companyPosting);
+    const savedCompanyDraft = await jobs.detail(editorId, companyDraft.id);
+    assert.deepEqual(JSON.parse(savedCompanyDraft.version.configuration!).posting.roles, roles);
+    const opening = await jobs.savePosting(editorId, { ...companyPosting, id: companyDraft.id, revision: savedCompanyDraft.version.revision, intent: "publish" });
+    const available = async () => (await applications.opportunities(candidate.id, { versionId: opening.id })).records[0];
+    assert.equal((await available()).disclosure?.posting?.companyName, "Campus team");
+    assert.equal((await jobs.postingFile(editorId, opening.id, advisorId, guide.id)).id, file.id);
+    const publicRecord = (await applications.publicOpportunities({ kind: "all", code: savedCompanyDraft.version.template.code })).records[0];
+    for (const record of [publicRecord, await available()]) {
+      assert.ok(record);
+      assert.ok(!JSON.stringify(record).includes(tutorLink.url) && !JSON.stringify(record).includes(file.id));
+    }
+    const apply = (userId: string, roleId: string) => applications.create(userId, { versionId: opening.id, divisionId, postingRoleId: roleId });
+    const submit = (userId: string, application: {reference: string; revision: number}) =>
+      applications.mutate(userId, { reference: application.reference, revision: application.revision, action: "SUBMIT", acceptApplicationTerms: true });
+    const applicants = [candidate.id, secondCandidate.id];
+    const drafts = await Promise.all(applicants.map(id => apply(id, roles[0].id)));
+    assert.deepEqual((await available()).roles?.map(role => role.remaining), [1, 1]);
+    const submissions = await Promise.allSettled(applicants.map((id, index) => submit(id, drafts[index])));
+    assert.equal(submissions.filter(result => result.status === "fulfilled").length, 1);
+    const loser = submissions.findIndex(result => result.status === "rejected" && /slots.*filled/.test(result.reason.message));
+    assert.notEqual(loser, -1);
+    await assert.rejects(apply(applicants[loser], roles[0].id), /slots.*filled/);
+    assert.equal((await applications.detail(applicants[loser], drafts[loser].reference, true)).canEdit, false);
+    assert.deepEqual((await available()).roles?.map(role => role.remaining), [0, 1]);
+    const otherRole = await apply(applicants[loser], roles[1].id);
+    const filled = await submit(applicants[loser], otherRole);
+    assert.equal(await available(), undefined);
+    await applications.mutate(applicants[loser], { reference: filled.reference, revision: filled.revision, action: "WITHDRAW" });
+    assert.deepEqual((await available()).roles?.map(role => role.remaining), [0, 1]);
+    const winner = 1 - loser, acceptedRef = drafts[winner].reference;
+    assert.deepEqual(await applications.jobResources(applicants[winner], acceptedRef), []);
+    await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
+    const accepted = await db.niceJobsApplication.update({ where: { reference: acceptedRef }, data: { status: "OFFER_ACCEPTED" } });
+    await db.niceJobsOffer.create({ data: { applicationId: accepted.id, activeKey: accepted.id, number: 1, status: "ACCEPTED", acceptedAt: new Date(), createdByUserId: editorId, snapshot: "{}" } });
+    assert.deepEqual((await applications.jobResources(applicants[winner])).flatMap(group => group.resources.map(item => item.title)), [guide.title]);
+    const allowedFile = await applications.jobResourceFile(applicants[winner], acceptedRef, guide.id);
+    assert.deepEqual(Buffer.from(await (await storage.serve(allowedFile, new Headers(), null)).arrayBuffer()), pdf);
+    await assert.rejects(applications.jobResourceFile(applicants[loser], acceptedRef, guide.id));
+    await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, tutorLink.id));
+    const publishedPosting = (await jobs.detail(editorId, opening.id)).version;
+    const nextDraft = await jobs.newVersion(editorId, opening.id, publishedPosting.template.revision, true);
+    const republished = await jobs.savePosting(editorId, { ...companyPosting, id: nextDraft.id, revision: nextDraft.revision,
+      terms: { ...companyPosting.terms, roles: [{ ...roles[0], title: "Senior advisor", slots: 2, resources: [{ ...tutorLink, id: randomUUID(), title: "New advisor guide", url: "https://example.org/advisors" }] }, roles[1]] }, intent: "publish" });
+    const nextOpening = (await applications.opportunities(candidate.id, { versionId: republished.id })).records[0];
+    assert.deepEqual(nextOpening.roles?.map(role => [role.title, role.remaining]), [["Senior advisor", 1], ["Tutor", 1]]);
+    await assert.rejects(applications.create(applicants[winner], { versionId: republished.id, divisionId, postingRoleId: advisorId }), /already have a submitted application/);
+    assert.deepEqual((await applications.jobResources(applicants[winner], acceptedRef))[0].resources.map(item => item.title), ["New advisor guide"]);
+    await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
+  } finally {
+    try { if (uploadedFile) await storage.rollback(uploadedFile); } finally { await close(); }
+  }
 
   const scopedRoleSetup = (await jobs.launchSetup(author.id)).find(role => role.code === "JOB-DCM")!;
   assert.deepEqual(scopedRoleSetup.draftAreas.map(area => area.id), [divisionId]);

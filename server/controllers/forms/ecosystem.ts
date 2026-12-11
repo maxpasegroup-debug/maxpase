@@ -17,11 +17,11 @@ export async function acknowledgeWelcomeIntroduction(form?: FormData) {
     try {
       await skipJobsIntroduction(Number.isFinite(position) ? Math.max(0, Math.min(position, 1800)) : 0);
     } catch {
-      return { error: "Could not save your choice. Please try Skip again." };
+      return { error: "Could not save your choice. Please try again." };
     }
   }
   const introduction = await readJobsIntroCompletion();
-  if (!introduction) return { error: "Play the introduction or choose Skip to continue." };
+  if (!introduction) return { error: "Your introduction session is unavailable. Return to the language selection and try again." };
   const session = (await getRegistrationIdentity(site))?.session;
   if (!session) redirect(paths.signup);
   try {

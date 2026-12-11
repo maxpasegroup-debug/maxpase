@@ -51,6 +51,12 @@ it("schedules next month without using the current wallet or confusing the saved
   expect(html).not.toContain('role="progressbar"');
   expect(html).toContain('view=vision&amp;planMonth=' + current);
 });
+it("shows the saved daily commitment in hours on My Earning Plan", async () => {
+  const plan = props("vision", {});
+  plan.context.account.journey.personalPlan = { version: 1, target: 10000, reason: "Pay for classes", minutes: 90, confirmedAt: "2026-12-01T00:00:00Z" };
+  const html = renderToStaticMarkup(await ParticipantEarningPlan(plan));
+  expect(html).toContain("1.5 hours per day · Pay for classes");
+});
 it("offers a retry for an unavailable policy source while retaining the selected plan", async () => {
   reads.readParticipantIncentives.mockRejectedValueOnce(new NiceJobsUnavailable());
   const html = renderToStaticMarkup(await ParticipantEarningPlan(props("vision", { planMonth: next })));

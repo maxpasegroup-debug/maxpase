@@ -11,6 +11,7 @@ import { TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { Button } from "@client/components/ui/primitives";
 import { Feedback } from "@client/components/ui/feedback";
 import { RegistrationAction } from "@client/app/app/nicejobs/registration-action";
+import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import styles from "@client/app/app/nicejobs/registration.module.css";
 import { directoryStatuses, registrationDirectory } from "@server/services/nicejobs/registration-directory";
 import { registrationPolicies } from "@server/services/nicejobs/registration-documents";
@@ -40,7 +41,7 @@ async function ApplicationDetail({ actor, candidate, page, href }: { actor: stri
       ["Introduction", !r ? "Awaiting introduction" : r.introCompletedAt ? date(r.introCompletedAt) + " · " + r.introLanguage : "Skipped"]]}/></section>
     <section><h2>Application details</h2>{r?.submittedAt ? <Facts items={[["Submitted", date(r.submittedAt)], ["Name at submission", answers.name],
       ["Contact at submission", [answers.email, answers.phone].filter(Boolean).join(" · ")], ["Current situation", label(answers.aboutYou || "")],
-      ["Age", answers.age], ["Education", answers.education], ["Location", answers.location], ["Daily availability", answers.minutes + " minutes"],
+      ["Age", answers.age], ["Education", answers.education], ["Location", answers.location], ["Daily availability", dailyAvailabilityLabel(answers.minutes)],
       ["Experience", answers.experience || "None provided"]]}/> : <p>Application awaiting submission.</p>}</section>
     <section><h2>Policy acceptance</h2>{r?.documents.length ? r.documents.map(d => <NativeDisclosure key={d.key} className={styles.document} title={d.title + " · " + d.version + " · " + (d.acceptedAt ? "Accepted" : "Awaiting acceptance")}>
       <Facts items={[["Presented", date(d.presentedAt)], ["Reviewed", date(d.reviewedAt)], ["Accepted", date(d.acceptedAt)]]}/>
