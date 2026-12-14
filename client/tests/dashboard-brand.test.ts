@@ -26,12 +26,14 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? "";
   const switches = header.match(/<input\b[^>]*role="switch"[^>]*>/g) ?? [];
   expect(switches).toHaveLength(1);
-  expect(switches[0]).toContain('aria-label="Dark mode"');
-  expect(switches[0].includes('checked=""')).toBe(mode === "dark");
+  const [themeSwitch = ""] = switches;
+  expect(themeSwitch).toContain('aria-label="Dark mode"');
+  expect(themeSwitch.includes('checked=""')).toBe(mode === "dark");
   const bell = header.indexOf('aria-label="Notifications"');
+  const switchPosition = header.indexOf(themeSwitch);
   expect(bell).toBeGreaterThan(-1);
-  expect(bell).toBeLessThan(header.indexOf(switches[0]));
-  expect(header.indexOf(switches[0])).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
+  expect(bell).toBeLessThan(switchPosition);
+  expect(switchPosition).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
 });
 
 it("opens common admin tasks directly and adapts the work area picker to a restricted role", () => {
