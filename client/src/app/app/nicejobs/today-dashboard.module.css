@@ -68,7 +68,7 @@
   grid-area: welcome;
   container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 38%;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(8px, 1vw, 16px);
   padding: clamp(16px, 2vw, 30px);
@@ -77,7 +77,17 @@
   background: linear-gradient(115deg, #142c41, #25465b);
 }
 .welcomeCopy { min-width: 0; display: grid; justify-items: start; gap: 14px; }
-.studyGroup { display: block; width: 100%; height: auto; max-height: 210px; object-fit: contain; }
+.welcomeArt {
+  display: block;
+  place-self: end;
+  width: min(100%, 18rem);
+  height: auto;
+}
+/* The sidebar and goal panel can narrow this card even on a wide screen. */
+@container (max-width: 22rem) {
+  .welcomeCopy, .welcomeArt { grid-column: 1 / -1; }
+  .welcomeArt { justify-self: center; width: min(100%, 12rem); }
+}
 .date, .sectionHead, .sectionHead h2, .kicker, .textLink, .applicationLink, .primary, .goalFoot, .amountLine { display: flex; align-items: center; gap: 8px; }
 .welcome .date { color: #f0f4f8; font-size: .83rem; }
 .welcome h1 { max-width: 100%; font-size: clamp(1.65rem, 6.4cqi, 2.75rem); line-height: 1.06; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -202,7 +212,6 @@
   .welcome { min-height: 182px; }
 }
 @media (max-width: 540px) {
-  .welcome { grid-template-columns: minmax(0, 1fr) 33%; }
   .welcomeCopy { gap: 12px; }
   .missionBody { grid-template-columns: 1fr; }
   .missionBody .primary { width: 100%; }

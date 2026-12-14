@@ -33,7 +33,8 @@ export function TodayDashboard({ base, name, greeting, date, intro, applications
         <h1><span className={s.salutation}>{greeting}{firstName && ","}</span>{firstName && " " + firstName}</h1>
         <Link className={s.applicationLink} href={href("my-applications")}><ClipboardList size={16} aria-hidden="true"/>{applicationsLabel} <ChevronRight size={16} aria-hidden="true"/></Link>
       </div>
-      <Image className={s.studyGroup} src="/images/nicejobs-study-group.svg" alt="" width={504} height={426} preload/>
+      <Image className={s.welcomeArt} src="/images/nicejobs-design-team.webp" alt="" width={960} height={547}
+        sizes="(max-width: 480px) 12rem, (max-width: 840px) min(43vw, 18rem), min(23vw, 18rem)" preload/>
     </header>
 
     <section className={s.mission} aria-labelledby="today-mission">
