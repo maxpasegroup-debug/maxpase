@@ -70,7 +70,7 @@
 .detail .action { min-height: var(--nj-target); display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; font-weight: 650; color: var(--nj-primary); }
 .list { list-style: none; padding: 0 clamp(14px, 2vw, 24px) 10px; }
 .list li { border-top: 1px solid var(--nj-line); }
-.list li > :is(a,div) { display: flex; align-items: center; gap: 12px; min-height: 64px; padding-block: 10px; color: var(--nj-ink); }
+.list li > a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding-block: 10px; color: var(--nj-ink); }
 .listNumber { flex: none; display: grid; place-items: center; font-size: .85rem; font-weight: 660; }
 .listText { display: grid; flex: 1; }
 .listText span { color: var(--nj-muted); font-size: .8rem; }

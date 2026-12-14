@@ -34,6 +34,17 @@ describe("live participant journey",()=>{
     expect(levels[1].status).toBe("Coming soon");
     expect(levels[2].status).toBe("Locked");
   });
+  it("places jobs at their required completion count and keeps unrestricted and full jobs off the milestone list", () => {
+    const role = (id: string, minimumCompletedLevels: number, remaining: number) => ({
+      id, title: id, incentive: "", slots: 2, minimumCompletedLevels, remaining, completedLevels: 1,
+    });
+    const job = { ...aira, roles: [role("open", 0, 1), role("mentor", 2, 1), role("full", 2, 0), role("advanced", 5, 1)] };
+    const levels = buildParticipantLevels({ ...empty, jobs: [job] });
+    expect(levels.map(level => level.openings?.map(opening => opening.role.id) ?? []))
+      .toEqual([[], ["mentor"], [], [], ["advanced"]]);
+    expect(buildParticipantLevels({ ...empty, jobs: [{ ...job, roles: [role("locked", 2, 1)] }] })[1].status).toBe("Locked");
+    expect(buildParticipantLevels({ ...empty, jobs: [{ ...job, roles: [role("available", 1, 1)] }] })[1].status).toBe("Available");
+  });
   it("reads the lifetime prerequisite across published AIRA versions for this participant and company",async()=>{
     const readiness=vi.fn().mockResolvedValue({id:"approved-review"});
     const admissions=vi.fn().mockResolvedValue([]);

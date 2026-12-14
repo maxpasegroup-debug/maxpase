@@ -17,7 +17,7 @@ import type { DemoViewProps } from "./demo-finance";
 import { PbaAdvisorIntake } from "./pba-demo";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 
-function trackerHref(base: string, extra: Record<string, string> = {}) {
+export function trackerHref(base: string, extra: Record<string, string> = {}) {
   return base + "?" + new URLSearchParams({view:"admission-tracker", ...extra});
 }
 

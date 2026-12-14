@@ -71,7 +71,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
           <Anchor key={view} href={href({view, status: undefined})} aria-current={mode === view ? "page" : undefined}>{label}</Anchor>)}
       </AdminTabNav>
-      <AdminDirectoryFilters title="Find job postings" active={Boolean(search || status || selectedDivision)}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
+      <AdminDirectoryFilters title="Find job postings" active={filtered}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
         <WorkspaceReturnFields query={query}/><HiddenField name="view" value={mode}/><HiddenField name="companyId" value={options.companyId}/>
         {typeof query.jobId === "string" && <HiddenField name="jobId" value={query.jobId}/>}
         <TextField className={styles.search} label="Search jobs" name="search" type="search" maxLength={200} defaultValue={search} placeholder="Job title or code" startContent={<Search size={16} aria-hidden="true"/>}/>
@@ -94,7 +94,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
           </Anchor>
         </li>)}
       </ul> : <div className={styles.empty}><FolderOpen size={28}/><h2>{!options.readJobs ? "Job list unavailable" : filtered ? "No matching jobs" : mode === "published" ? "No published jobs yet" : mode === "drafts" ? "No drafts yet" : "No job postings yet"}</h2>
-        {filtered ? <Anchor href={clearHref}>Clear filters</Anchor> : canPost && <Anchor href={newHref}>Post a job</Anchor>}
+        {filtered && <p>Change your search or clear the filters above.</p>}
       </div>}
       {jobs?.nextCursor && <div className={styles.pagination}><Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15}/></Anchor></div>}
     </section>

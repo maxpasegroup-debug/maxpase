@@ -102,3 +102,24 @@ it("uses the application title for an older offer and only accepts a current iss
     expect(await render("opportunity-agreement", { reference: application.reference })).not.toContain("Accept &amp; Continue");
   }
 });
+
+it("shows each job’s level requirement and only links eligible jobs with open slots to the application form", async () => {
+  const roles = [
+    { id: "open", title: "General assistant", remaining: 1, minimumCompletedLevels: 0 },
+    { id: "eligible", title: "Coordinator", remaining: 1, minimumCompletedLevels: 1, completedLevels: 1 },
+    { id: "locked", title: "Mentor", remaining: 1, minimumCompletedLevels: 2, completedLevels: 1 },
+    { id: "full", title: "Tutor", remaining: 0, minimumCompletedLevels: 0 },
+  ];
+  reads.opportunities.mockResolvedValue({ records: [{ ...job, roles }], nextCursor: null });
+  const html = await render("opportunities", {});
+  expect(html).toContain("Open to all participants");
+  expect(html).toContain("Requires 2 completed levels");
+  expect(html).toContain("You’ve completed 1");
+  expect(html).toContain("postingRoleId=open");
+  expect(html).toContain("postingRoleId=eligible");
+  expect(html).not.toMatch(/postingRoleId=(locked|full)/);
+  reads.opportunities.mockResolvedValue({ records: [{ ...job, roles: [roles[2]] }], nextCursor: null });
+  const detail = await render("opportunity-details", { versionId: job.id });
+  expect(detail).toContain("Requires 2 completed levels");
+  expect(detail).not.toContain("Start application");
+});

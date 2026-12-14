@@ -24,10 +24,14 @@
 .meta { font-size: .875rem; }
 .meta strong { padding: var(--nj-space-1) var(--nj-space-2); border-radius: var(--nj-radius-xs); color: var(--nj-muted); background: var(--nj-paper); }
 .meta strong[data-unread] { color: var(--nj-primary); background: var(--nj-tint); }
-.notice { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--nj-space-3); padding-block: var(--nj-space-4); scroll-margin-top: 5rem; }
+.notice { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--nj-space-3); padding-block: var(--nj-space-4); scroll-margin-top: 5rem; }
 .notice + .notice { border-top: 1px solid var(--nj-line); }
 .notice:target { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .notice > div:first-child { display: grid; gap: var(--nj-space-2); }
+.notice .noticeLink { position: static; min-height: 0; color: var(--nj-primary); font: inherit; }
+.noticeLink::after { content: ""; position: absolute; inset: 0; }
+.noticeLink:hover, .noticeLink:focus-visible { text-decoration: underline; }
+.notice .actions { position: relative; justify-self: start; }
 .page .actions a, .page a[href]:only-child:not(.result) { font-weight: 600; }
 @container (max-width: 36rem) {
   .filters > :not(input,[hidden]), .filters > :not(input,[hidden]):not(:last-child) { flex: 1 1 100%; }

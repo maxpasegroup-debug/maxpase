@@ -47,7 +47,7 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
   const href = (next: string) => `${base}?view=${next}`;
   const preferences = { vision: context.account.vision, target: context.account.target, minutes: context.account.journey?.preferences?.minutes, journey: context.account.journey };
   const space = { ...guidance, userId, base, worker, language, preferences };
-  const plan = <>{context.account.journey?.plan && <JourneyPlan plan={context.account.journey.plan}/>}<CandidateVision language={language} vision={preferences.vision} realm={realm}><Suspense fallback={<ResponseSkeleton label={participantLabels(language).mentor} />}><CandidateSpace {...space} planOnly /></Suspense></CandidateVision>{worker && <GoalsPanel userId={userId} realm={realm} base={base} />}</>;
+  const plan = <>{context.account.journey?.plan && <JourneyPlan plan={context.account.journey.plan}/>}<CandidateVision language={language} vision={preferences.vision} realm={realm}><Suspense fallback={<ResponseSkeleton label={participantLabels(language).mentor} />}><CandidateSpace {...space} /></Suspense></CandidateVision>{worker && <GoalsPanel userId={userId} realm={realm} base={base} />}</>;
   const learn = (params: Props["query"]) => <OnboardingWorkspace {...shared} navigation={context.navigation.data?.training} language={language} query={params} />;
   const earnings = (params: Props["query"]) => <ParticipantEarnings {...shared} query={params} worker={worker} navigation={context.navigation.data} language={language} />;
   const overview = { ...shared, view, context, worker };
@@ -70,7 +70,7 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
   } else if (view === "notifications") {
     const read = query.read === "read" || query.read === "unread" ? query.read : undefined;
     content = <Suspense fallback={<WorkspaceSkeleton label="Loading notifications"/>}><NotificationCenter userId={userId} read={read} cursor={typeof query.cursor === "string" ? query.cursor : undefined}
-      href={href("notifications")} realm={realm} timezone={context.account.timezone} language={language} /></Suspense>;
+      base={base} realm={realm} timezone={context.account.timezone} language={language} /></Suspense>;
   } else if (view === "worker-profile") {
     content = <Suspense key={view} fallback={<ProfileSkeleton />}><OverviewProfile {...overview} /></Suspense>;
   }
@@ -78,25 +78,20 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
   else if (view === "worker-wallet") content = <Suspense fallback={<WorkspaceSkeleton label="Loading your wallet"/>}>{earnings(query)}</Suspense>;
   else if (view === "opportunities") content = <Suspense fallback={<ExploreLoading />}><ExploreOpportunities userId={userId} base={base} query={query} /></Suspense>;
   else if (view === "apply" || view === "my-applications") content = <ApplicationWorkspace {...shared}/>;
-  else if (["worker-statement", "worker-incentive-detail", "worker-payouts"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading financial records"/>}><FinanceWorkspace {...shared}/></Suspense>;
   else if (financeViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading financial records"/>}><FinanceWorkspace {...shared}/></Suspense>;
   else if (view === "my-onboarding") content = <Suspense fallback={<WorkspaceSkeleton label="Loading training records"/>}>{learn({ ...query, view })}</Suspense>;
   else if (view === "my-day" && !worker) content = learn({ ...query, view });
   else if (view === "lead-detail") content = <Suspense fallback={<WorkspaceSkeleton label="Loading lead details"/>}><LeadWorkspace {...shared} requireOwn /></Suspense>;
   else if (view === "knowledge-detail") content = <Suspense key={String(query.versionId)} fallback={<WorkspaceSkeleton label="Loading content"/>}><KnowledgeWorkspace {...shared}/></Suspense>;
   else if (!worker) content = <section><h1>Your workspace</h1><Feedback>{context.navigation.status === "UNAVAILABLE" ? "Worker access could not be verified. Try again before continuing." : "Work tools require an authorized active worker assignment. Offer acceptance and training alone do not grant work access."}</Feedback><Link href={href("home")}>My Workspace</Link><Link href={href("my-onboarding")}>My learning</Link></section>;
-  else if (view === "worker-resources" || view === "worker-messages") content = <Suspense key={view} fallback={<WorkspaceSkeleton label={view === "worker-messages" ? "Loading messages" : "Loading resources"}/>}><KnowledgeWorkspace {...shared}/></Suspense>;
-  else if (knowledgeViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading work instructions"/>}><KnowledgeWorkspace {...shared}/></Suspense>;
-  else if (["worker-performance-detail","worker-performance-evidence","worker-pip"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading performance record"/>}><PerformanceWorkspace {...shared}/></Suspense>;
+  else if (knowledgeViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label={view === "worker-messages" ? "Loading messages" : view === "worker-resources" ? "Loading resources" : "Loading work instructions"}/>}><KnowledgeWorkspace {...shared}/></Suspense>;
   else if (performanceViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading performance records"/>}><PerformanceWorkspace {...shared}/></Suspense>;
-  else if (["my-leads","my-followups"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your lead queue"/>}><LeadWorkspace {...shared}/></Suspense>;
-  else if (leadViews.includes(view)) content = <LeadWorkspace {...shared} />;
-  else if (["my-day", "my-work", "worker-reports"].includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your work"/>}><EmployeeWorkspace {...shared}/></Suspense>;
-  else content = <EmployeeWorkspace {...shared} />;
+  else if (leadViews.includes(view)) content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your lead queue"/>}><LeadWorkspace {...shared}/></Suspense>;
+  else content = <Suspense key={view} fallback={<WorkspaceSkeleton label="Loading your work"/>}><EmployeeWorkspace {...shared}/></Suspense>;
   return <DashboardShell homeHref={homeHref} language={language} base={base} view={view} name={context.account.name} email={context.account.email} notifications={{
     status: context.notifications.status, count: context.notifications.data?.length ?? 0,
     items: (context.notifications.data ?? []).slice(0, 3).map(row => ({
-      id: String(row.id), title: String(row.title ?? ""), message: String(row.message ?? ""),
+      id: String(row.id), title: String(row.title ?? ""), message: String(row.message ?? ""), href: row.destination && base + row.destination,
       date: row.createdAt instanceof Date ? formatUserTime(row.createdAt, context.account.timezone) : ""
     }))
   }}>{content}</DashboardShell>;

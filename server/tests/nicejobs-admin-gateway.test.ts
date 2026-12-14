@@ -37,6 +37,20 @@ it("retires the admin Mentor workspace and sends retired participant links home"
   }
 });
 
+it("returns retired admission verification bookmarks to the admin overview", async () => {
+  session.mockResolvedValue(admin);
+  expect(niceJobsControlGroup("admissions")).toBeNull();
+  for (const view of ["applications", "finance-exceptions"]) {
+    expect(niceJobsControlGroup(view)).toBe("admissions");
+  }
+  await expect(Gateway(props({ view: "admissions" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=admissions;"),
+  });
+  await expect(AdminEntry(props({ view: "admissions", section: "intake" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin;"),
+  });
+});
+
 it("keeps legacy admin links and their filters in one console", async () => {
   await expect(Gateway(props({ view: "drafts", companyId: "company", compose: "new" }))).rejects.toMatchObject({
     digest: expect.stringContaining("/sites/jobs/admin?view=drafts&companyId=company&compose=new")

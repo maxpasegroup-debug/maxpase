@@ -79,9 +79,9 @@ function MilestoneList({ milestones, current }: { milestones: Milestone[]; curre
   return <ol className={s.list}>{milestones.map((item, i) => {
     const content = <><span className={s.listNumber} aria-label={`Level ${i + 1}`}>{i + 1}</span>
       <span className={s.listText}><strong>{item.name}</strong><span>{item.role}{item.role !== item.state && ` · ${item.state}`}{item.visualState === "active" && item.progress !== undefined && ` · ${item.progress}% complete`}</span></span>
-      {item.link && <ArrowUpRight size={16} aria-hidden="true"/>}</>;
-    return <li key={item.link ?? i} aria-current={i === current ? "step" : undefined}>
-      {item.link ? <Link href={item.link} prefetch={false}>{content}</Link> : <div>{content}</div>}
+      <ArrowUpRight size={16} aria-hidden="true"/></>;
+    return <li key={item.link} aria-current={i === current ? "step" : undefined}>
+      <Link href={item.link} prefetch={false}>{content}</Link>
     </li>;
   })}</ol>;
 }
@@ -113,7 +113,7 @@ export function JourneyMapView({ milestones, current }: { milestones: Milestone[
           <span className={s.eyebrow}>Level {selected + 1}{selected === current && " · Your current level"}</span>
           <h3>{item.name}</h3><p>{item.role}{item.role !== item.state && ` · ${item.state}`}{item.visualState === "active" && item.progress !== undefined && ` · ${item.progress}% complete`}</p>
         </div>
-        {item.link && <Link href={item.link} prefetch={false} className={s.action}>{item.action}<ArrowUpRight size={15}/></Link>}
+        <Link href={item.link} prefetch={false} className={s.action}>{item.action}<ArrowUpRight size={15}/></Link>
         </div>
       </div>
     </> : <MilestoneList milestones={milestones} current={current}/>}

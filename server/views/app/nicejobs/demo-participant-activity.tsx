@@ -12,6 +12,7 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import type { TimelineEntry } from "@client/lib/participant-calendar";
 import { NotificationInbox, NotificationRecord, notificationHref } from "./notification-center";
+import { trackerHref } from "./demo-admissions";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { ActivityCalendar } from "./participant-calendar";
 import type { DemoViewProps } from "./demo-finance";
@@ -108,10 +109,9 @@ export function DemoNotices({ state, revision, base, query }: DemoViewProps) {
   const seen = new Set(state.experience?.readNotices);
   const rows = [...state.admissions].reverse().filter(item => !read || seen.has(item.id) === (read === "read"));
   return <NotificationInbox href={href} read={read}>
-    {rows.length ? rows.map(a => <NotificationRecord key={a.id} id={a.id} read={seen.has(a.id)}
+    {rows.length ? rows.map(a => <NotificationRecord key={a.id} id={a.id} read={seen.has(a.id)} href={trackerHref(base,{admissionId:a.id})}
       title={a.learner + " · " + (a.reversal ? "Verification reversed" : a.status === "verified" ? "Admission verified" : "Awaiting verification")}
       date={(a.reversal?.at ?? a.verifiedAt ?? a.submittedAt).slice(0,10)}>
-      <Link href={base + "?view=admission-tracker&admissionId=" + encodeURIComponent(a.id)}>View admission</Link>
       <Command revision={revision} href={notificationHref(href,read)} command={{type:"notice-read",id:a.id,read:!seen.has(a.id)}}
         label={seen.has(a.id) ? "Mark unread" : "Mark read"}/>
     </NotificationRecord>) : <p>{read === "unread" ? "No unread notifications." : read === "read" ? "No read notifications." : "No admission updates yet."}

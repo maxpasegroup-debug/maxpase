@@ -62,3 +62,16 @@ it("preserves mission filters on retry and withholds progress when the workspace
   expect(html).not.toContain("Current streak");
   expect(html).not.toContain("self-guided practice");
 });
+
+it("shows each workspace shortcut once and keeps its counts when missions are up to date", () => {
+  const html = renderToStaticMarkup(createElement(TodayDashboard, {
+    base, name: "Participant", greeting: "Welcome", intro: "Level 2", target: null,
+    earned: null, remaining: null, percentage: null, title: "Up to date", description: "",
+    missionHref: base + "?view=missions", button: "View missions", active: 2, pipeline: "3 open enquiries",
+  }));
+  for (const view of ["missions", "opportunities", "admission-tracker", "progress-30"]) {
+    expect(html.split('href="' + base + '?view=' + view + '"')).toHaveLength(2);
+  }
+  expect(html).toContain("2 active opportunities");
+  expect(html).toContain("3 open enquiries");
+});

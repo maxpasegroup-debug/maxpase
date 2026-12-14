@@ -81,3 +81,9 @@
   .filters:has([aria-label="Area"]):not(:has(.clear)) { grid-template-columns: minmax(0, 1fr) auto; }
   .filters:has([aria-label="Area"]):not(:has(.clear)) .field:first-of-type { grid-column: 1 / -1; }
 }
+
+.postingAccess { list-style: none; margin: 12px 0; padding: 0; }
+.postingAccess li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; border-top: 1px solid var(--nj-line); }
+.postingAccess li > div { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.postingAccess small { color: var(--nj-muted); }
+.postingAccess a { flex: none; padding: 6px 0; font-weight: 650; color: var(--nj-primary); }

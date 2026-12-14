@@ -71,7 +71,7 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
   return <>
     <Button ref={trigger} type="button" variant="light" aria-label="Search admin workspaces" aria-haspopup="dialog" aria-expanded={open}
       aria-keyshortcuts="Meta+k Control+k" className={styles.searchTrigger} onPress={() => changeOpen(true)}>
-      <Search size={16} aria-hidden="true"/><span>{finder ? "Search pages or records…" : "Search workspaces…"}</span><kbd aria-hidden="true">{shortcut}</kbd>
+      <Search size={16} aria-hidden="true"/><span>Search admin</span><kbd aria-hidden="true">{shortcut}</kbd>
     </Button>
     <Modal isOpen={open} onOpenChange={changeOpen} placement="center" scrollBehavior="inside" classNames={{base:`${theme} ${styles.searchPanel}`}}>
       <ModalContent aria-label="Search admin workspaces">

@@ -1,10 +1,10 @@
 "use client";
 
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, type TableProps } from "@heroui/table";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, SlidersHorizontal } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { ChoiceField } from "./choice-field";
 import { Button } from "./primitives";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import styles from "@client/app/app/nicejobs/admin-management.module.css";
 
 export type AdminRecordRow = { key: string; cells: ReactNode[]; sortValues: string[] };
@@ -12,15 +12,13 @@ type Sort = NonNullable<TableProps["sortDescriptor"]>;
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 export function AdminDirectoryFilters({ title, active, children }: { title: string; active: boolean; children: ReactNode }) {
-  const id = useId();
-  const [expanded, setExpanded] = useState(active);
-  return <>
-    <div className={styles.filterHeading}><h2>{title}</h2>
-      <Button type="button" size="sm" variant="bordered" aria-controls={id} aria-expanded={expanded}
-        onPress={() => setExpanded(!expanded)}><SlidersHorizontal size={15} aria-hidden="true"/>{active ? "Filters applied" : "Filters"}</Button>
-    </div>
-    <div id={id} className={styles.filterBody} data-expanded={expanded}>{children}</div>
-  </>;
+  return <details className={styles.filterPanel} data-directory-filters="" key={String(active)} open={active}>
+    <summary className={styles.filterHeading}>
+      <SlidersHorizontal size={17} aria-hidden="true"/><span>{title}</span>
+      {active && <small>Filters applied</small>}<ChevronDown size={17} aria-hidden="true"/>
+    </summary>
+    <div className={styles.filterBody}>{children}</div>
+  </details>;
 }
 
 export function AdminRecordsTable({ label, columns, rows, className, showSortMenu = false }: {

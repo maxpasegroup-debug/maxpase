@@ -32,7 +32,7 @@ it("requires the existing admin for manual intake and records the original refer
     token.mockReturnValueOnce(false);
     expect(await submitPbaDemo(null, "admin", {}, form)).toHaveProperty("error");
     expect(save).not.toHaveBeenCalled();
-    await expect(submitPbaDemo(null, "admin", {}, form)).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=admissions&pbaEntry=manual") });
+    await expect(submitPbaDemo(null, "admin", {}, form)).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin;") });
     expect(await submitPbaDemo(null, "admin", {}, form)).toHaveProperty("error");
     expect(store.list().rows).toMatchObject([{ enteredBy: "existing-admin", referral: "DEMO-ADVISOR-001" }]);
   } finally { db.close(); }

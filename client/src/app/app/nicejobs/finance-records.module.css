@@ -44,3 +44,44 @@
 .walletAmounts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--nj-space-2); }
 .walletAmounts dd { font-weight: 650; font-variant-numeric: tabular-nums; }
 .directoryPanel > nav { padding: var(--nj-space-3); }
+
+.pageHeading {
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+  gap: 16px 24px; padding-bottom: 6px;
+}
+.pageHeading > div { flex: 1 1 24rem; min-width: 0; }
+.pageHeading p { max-width: 64ch; color: var(--nj-muted); }
+.page .createPolicy {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px; min-height: 44px; border-radius: var(--nj-control-radius);
+  color: var(--nj-button-ink, white); background: var(--nj-button);
+  font-size: .9rem; font-weight: 650; text-decoration: none;
+}
+.page .createPolicy:hover { background: var(--nj-button-hover); text-decoration: none; }
+.policyLibrary {
+  display: grid; min-width: 0; border: 1px solid var(--nj-line);
+  border-radius: var(--nj-surface-radius); background: var(--nj-surface);
+  padding: clamp(16px, 2.2vw, 28px); gap: 16px;
+}
+.policyLibrary > header { display: flex; align-items: center; gap: 9px; }
+.policyLibrary > header svg { color: var(--nj-primary); }
+.policyLibrary > details { background: var(--nj-paper); }
+.policyLibrary > article { box-shadow: none; }
+.policyEmpty {
+  display: grid; justify-items: center; align-content: center; text-align: center;
+  min-height: 13rem; padding: 22px 12px; gap: 8px;
+}
+.policyEmpty > svg {
+  box-sizing: content-box; padding: 12px; margin-bottom: 4px; border-radius: 14px;
+  background: var(--nj-brand-soft); color: var(--nj-primary);
+}
+.policyEmpty p { max-width: 44ch; color: var(--nj-muted); }
+.backLink { justify-self: start; }
+.editor { display: grid; gap: 16px; min-width: 0; }
+.editor form { display: grid; gap: 18px; width: 100%; max-width: none; margin: 0; }
+.editor fieldset { min-width: 0; }
+@container (max-width: 34rem) {
+  .pageHeading { align-items: flex-start; }
+  .policyEmpty { min-height: 10rem; }
+}
+.filterActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; grid-column: 1 / -1; }

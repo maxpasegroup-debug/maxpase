@@ -4,13 +4,13 @@ import { ApplicationWorkspace } from "@server/views/app/nicejobs/application-wor
 import { AccessError } from "@server/services/authorization/engine";
 
 const data = vi.hoisted(() => ({
-  navigation: vi.fn(), opportunities: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(),
+  navigation: vi.fn(), opportunities: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(), preOffer: vi.fn(),
 }));
 vi.mock("@server/services/nicejobs/applications", () => ({ applicationService: data }));
 vi.mock("@server/services/nicejobs/onboarding", () => ({
   onboardingService: { navigation: async () => ({ own: false, reviews: false, manage: false }) },
 }));
-vi.mock("@server/services/nicejobs/pre-offer", () => ({ preOfferService: { detail: async () => null } }));
+vi.mock("@server/services/nicejobs/pre-offer", () => ({ preOfferService: { detail: data.preOffer } }));
 vi.mock("@server/services/nicejobs/recruitment", () => ({ recruitmentService: { detail: async () => ({ interviewRequired: false }) } }));
 vi.mock("@server/views/app/nicejobs/recruitment-workspace", () => ({ RecruitmentWorkspace: () => "Interview records" }));
 vi.mock("@server/view-actions/ssr-function", () => ({ applicationAction: vi.fn() }));
@@ -35,6 +35,7 @@ describe("applicant screens", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     data.navigation.mockResolvedValue({ own: true });
+    data.preOffer.mockResolvedValue(null);
     data.list.mockResolvedValue({ records: [], nextCursor: null });
     data.opportunities.mockResolvedValue({ records: [], nextCursor: null });
   });
@@ -72,6 +73,40 @@ describe("applicant screens", () => {
     expect(html.indexOf("Your application journey")).toBeLessThan(html.indexOf("Withdraw application"));
     expect(html).toContain("status=SUBMITTED&amp;cursor=page2");
     expect(html).not.toContain("Save draft");
+  });
+  it("opens the invited applicant’s current task ahead of the timeline and keeps old notification links usable", async () => {
+    data.detail.mockResolvedValue({ ...record("ORIENTATION_INVITED", true), guided: true, submittedAt: null,
+      eligibilityStatus: "NOT_CONFIGURED", screeningStatus: "NOT_CONFIGURED" });
+    const orientation = { revision: 1, fingerprint: "fixture", passed: false, accepted: false, actionable: true,
+      form: { fields: [{key: "consent", type: "BOOLEAN", label: "Would you ask for consent?", required: true}] }, policies: [], videoUrl: "/orientation.mp4", videoTitle: "Role introduction",
+      videoVersion: "1", attempts: 0, maxAttempts: 3 };
+    data.preOffer.mockResolvedValue(orientation);
+    const query = { view: "my-applications", reference: "record" };
+    const invited = await render(query);
+    expect(invited).toContain('<section id="application-orientation" tabindex="-1"');
+    expect(invited).toContain('aria-label="Orientation progress"');
+    expect(invited).toContain("Continue to questions");
+    expect(invited).toContain("Watch to the end to unlock the questions.");
+    expect(invited).toMatch(/<div hidden=""><form[^]*?Orientation questions[^]*?role="radiogroup"/);
+    expect(invited).toContain("Submit orientation check");
+    expect(invited.indexOf("<video")).toBeLessThan(invited.indexOf("Application details"));
+    expect(invited.indexOf("<video")).toBeLessThan(invited.indexOf("Application timeline"));
+    expect(invited.indexOf("<strong>Role orientation</strong>")).toBeLessThan(invited.indexOf("<strong>Detailed application</strong>"));
+    expect(invited).not.toContain("Go to orientation");
+    expect(invited).not.toContain("<dt>Eligibility</dt>");
+    data.preOffer.mockResolvedValue({ ...orientation, attempts: 3 });
+    const exhausted = await render(query);
+    expect(exhausted).toContain("used all 3 attempts");
+    expect(exhausted).not.toContain("Continue to questions");
+    data.preOffer.mockResolvedValue({ ...orientation, passed: true, accepted: false });
+    const policies = await render(query);
+    expect(policies).toContain("Agree to policies");
+    expect(policies).not.toContain("Submit orientation check");
+    data.preOffer.mockResolvedValue({ ...orientation, passed: true, accepted: true });
+    const acknowledged = await render(query);
+    expect(acknowledged).toContain('<section id="application-questions" tabindex="-1"');
+    expect(acknowledged).toContain('id="application-orientation" tabindex="-1"');
+    expect(acknowledged).toContain("Replay orientation video");
   });
   it("distinguishes a first-time empty list from an unsuccessful search", async () => {
     expect(await render({ view: "my-applications" })).toContain("No applications yet");

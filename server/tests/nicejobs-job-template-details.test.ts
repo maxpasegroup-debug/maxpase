@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
 import { JobTemplateDetails } from "@server/views/app/nicejobs/job-template-details";
 
 vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn()}));
@@ -29,4 +30,19 @@ it("links only actionable publication checks to their setup editor", () => {
   expect(editable).toContain("Select a manager");
   expect(editable).toContain("<progress");
   expect(page([])).not.toContain("Review settings");
+});
+
+it("restores the application requirement separately for each job in an admin draft", () => {
+  const html = renderToStaticMarkup(createElement(AdminJobPosting, {
+    base: "/sites/jobs/admin", postingKey: "draft", divisions: [{ id: "area", name: "Campus" }], publishIds: ["area"],
+    initial: { roles: [
+      { id: "one", title: "Assistant", slots: 1, incentive: "Per session" },
+      { id: "two", title: "Mentor", slots: 2, incentive: "Per session", minimumCompletedLevels: 3 },
+    ] },
+  }));
+  const choices = [...html.matchAll(/<select[^>]*name="minimumCompletedLevels"[^>]*>([\s\S]*?)<\/select>/g)].map(match => match[1]);
+  expect(choices).toHaveLength(2);
+  expect(choices[0]).toMatch(/<option value="0" selected="">Open to all participants/);
+  expect(choices[1]).toMatch(/<option value="3" selected="">Requires 3 completed levels/);
+  expect(choices[0]).toContain("Requires 5 completed levels");
 });

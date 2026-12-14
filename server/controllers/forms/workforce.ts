@@ -27,13 +27,16 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
       case "admin-posting": {
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
         const titles = form.getAll("jobTitle"), incentives = form.getAll("jobIncentive"), slots = form.getAll("vacancySlots");
+        const minimums = form.getAll("minimumCompletedLevels");
+        if (minimums.length && (minimums.length !== titles.length || minimums.some(value => !/^\d+$/.test(String(value)))))
+          throw new NiceJobsError("Choose who can apply for each job.");
         const materials = form.getAll("jobResources").map(value => {
           try { return JSON.parse(String(value)); } catch { throw new NiceJobsError("Check the files and links for each job."); }
         });
         if (materials.length && materials.length !== titles.length) throw new NiceJobsError("Check the resources for each job.");
         const roles = form.getAll("jobRoleId").map((roleId, index) => ({
           id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
-          resources: materials[index],
+          minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],
         }));
         const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
           companyName: form.get("companyName"), roles, incentives: "" };

@@ -1,11 +1,13 @@
-.track { position: relative; max-width: 100%; min-width: 0; }
-.track .marker { position: absolute; inset: 0 auto auto 0; height: 3px; z-index: 1; border-radius: 3px; background: var(--nj-primary, #265df5); pointer-events: none; }
-.track .marker[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .marker { transition: transform 220ms cubic-bezier(.2,.8,.2,1), width 220ms cubic-bezier(.2,.8,.2,1); }
+.track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  max-width: 100%;
 }
-@media (max-width: 56rem) {
-  nav.track[class] { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
-  nav.track[class] > a { flex: none; min-height: 44px; white-space: nowrap; }
+.track a { min-height: 44px; max-width: 100%; }
+.track a[aria-current]:not([aria-current="false"]) {
+  text-decoration: underline;
+  text-underline-offset: .3em;
 }
-@media (forced-colors: active) { .track .marker { background: Highlight; } }

@@ -1,3 +1,54 @@
+/* From Uiverse.io by SteveBloX - https://uiverse.io/SteveBloX/dangerous-warthog-85
+   MIT License, Copyright (c) SteveBloX (SteveBloX) */
+.levels > li:nth-child(5n + 1) {
+  --card-fill: light-dark(#e1f3eb, #1c3631);
+  --card-accent: light-dark(#20694f, #92dfbf);
+}
+.levels > li:nth-child(5n + 2) {
+  --card-fill: light-dark(#e3eefb, #21354b);
+  --card-accent: light-dark(#265e93, #a4d2ff);
+}
+.levels > li:nth-child(5n + 3) {
+  --card-fill: light-dark(#efe8fa, #322c46);
+  --card-accent: light-dark(#624599, #d4bdff);
+}
+.levels > li:nth-child(5n + 4) {
+  --card-fill: light-dark(#faf0dc, #3b3023);
+  --card-accent: light-dark(#7c4c14, #f5ca87);
+}
+.levels > li:nth-child(5n) {
+  --card-fill: light-dark(#fae8ef, #3e2a34);
+  --card-accent: light-dark(#8a3b60, #f0acc8);
+}
+.journey .levels .journeyCard {
+  box-sizing: border-box;
+  width: 190px;
+  max-width: 100%;
+  min-height: 254px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--card-fill);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 36%, var(--card-fill));
+  border-radius: 17px;
+  box-shadow: var(--nj-shadow);
+  color: var(--nj-ink);
+  text-align: center;
+  font-weight: bolder;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.5s, border-color 0.2s;
+}
+.levels .journeyCard:hover { border-color: var(--card-accent); transform: scale(1.05); opacity: 1; }
+.levels .journeyCard:active { transform: scale(0.95) rotateZ(1.7deg); opacity: 1; }
+.levels .journeyCard:focus-visible { outline: 3px solid var(--card-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .journey .levels .journeyCard { transition: none; }
+  .levels .journeyCard:is(:hover, :active) { transform: none; }
+}
 .page {
   display: grid;
   grid-template: "welcome goal" auto "mission mission" auto "journey journey" auto "tools tools" auto / minmax(0, 1.12fr) minmax(0, 1fr);
@@ -13,13 +64,23 @@
 .page h2 { font-size: clamp(1.08rem, 1.5vw, 1.3rem); font-weight: 680; letter-spacing: -.025em; }
 .page h2 svg { flex: none; color: var(--nj-primary); }
 .welcome, .goal, .mission, .journey { border-radius: 18px; }
-.welcome { grid-area: welcome; isolation: isolate; position: relative; display: flex; align-items: center; overflow: hidden; min-height: 214px; color: white; background: #173249; }
-.welcome img { z-index: -2; object-fit: cover; object-position: 62% 45%; }
-.welcome::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #102a3ef7 2%, #102a3ee6 33%, #102a3e85 72%, #102a3e29); }
-.welcomeCopy { display: grid; justify-items: start; gap: 14px; padding: clamp(20px, 2.6vw, 36px); max-width: 94%; }
+.welcome {
+  grid-area: welcome;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38%;
+  align-items: center;
+  gap: clamp(8px, 1vw, 16px);
+  padding: clamp(16px, 2vw, 30px);
+  min-height: 214px;
+  color: white;
+  background: linear-gradient(115deg, #142c41, #25465b);
+}
+.welcomeCopy { min-width: 0; display: grid; justify-items: start; gap: 14px; }
+.studyGroup { display: block; width: 100%; height: auto; max-height: 210px; object-fit: contain; }
 .date, .sectionHead, .sectionHead h2, .kicker, .textLink, .applicationLink, .primary, .goalFoot, .amountLine { display: flex; align-items: center; gap: 8px; }
 .welcome .date { color: #f0f4f8; font-size: .83rem; }
-.welcome h1 { max-width: 18ch; font-size: clamp(1.85rem, 3.4vw, 3.2rem); line-height: 1.03; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
+.welcome h1 { max-width: 100%; font-size: clamp(1.65rem, 6.4cqi, 2.75rem); line-height: 1.06; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
 .salutation { display: inline-block; max-width: 100%; }
 .welcome .applicationLink { min-height: 40px; padding: 7px 12px; border: 1px solid #ffffff73; border-radius: 8px; color: white; background: #102a3eaf; font-size: .84rem; font-weight: 600; }
 .applicationLink:hover { background: #102a3e; }
@@ -47,39 +108,104 @@
 .page .primary:hover { background: var(--nj-button-hover); }
 .journey { grid-area: journey; }
 .sectionHead p:not(.kicker) { margin-top: 5px; font-size: .83rem; }
-.levels { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.2rem),1fr)); list-style: none; margin-top: 15px; padding: 0; gap: 10px; }
-.levels a { position: relative; display: grid; align-content: start; justify-items: start; gap: 4px; height: 100%; padding: 4px; border-radius: 6px; }
-.marker, .toolIcon { display: inline-grid; place-items: center; flex: none; }
-.marker { width: 27px; height: 27px; margin-bottom: 3px; border-radius: 50%; color: var(--nj-muted); background: var(--nj-paper); border: 1px solid var(--nj-line); }
-.levels li:not(:last-child) a::after { position: absolute; content: ""; top: 17px; left: 38px; right: 0; height: 1px; background: var(--nj-line); }
-.levels a[data-state="Active"] .marker, .levels a[data-state="Available"] .marker { color: var(--nj-primary); background: var(--nj-tint); border-color: var(--nj-primary); }
-.levels a[data-state="Completed"] .marker { color: var(--nj-success-ink); background: var(--nj-success-surface); }
-.levels strong { font-size: .9rem; line-height: 1.3; overflow-wrap: anywhere; }
-.levels small, .tiles small { font-size: .79rem; line-height: 1.4; color: var(--nj-muted); }
-.levels a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.levels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(190px, 100%);
+  justify-content: start;
+  gap: 18px;
+  list-style: none;
+  margin: 12px -8px -8px;
+  padding: 10px 8px 24px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 8px;
+}
+.levels li { display: grid; scroll-snap-align: start; }
+.marker {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--card-accent);
+  background: color-mix(in srgb, var(--card-accent) 14%, var(--card-fill));
+}
+.journeyCard:is([data-state="Active"], [data-state="Available"]) .marker { color: var(--card-fill); background: var(--card-accent); }
+.journeyCard strong { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.journeyCard small { color: var(--card-accent); font-size: .83rem; font-weight: 600; line-height: 1.4; }
 .tools { grid-area: tools; display: grid; gap: 12px; }
-.tiles { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; }
-.tiles a { display: grid; align-content: start; justify-items: start; gap: 4px; min-height: 90px; padding: 14px; border: 1px solid var(--nj-line); border-radius: 13px; background: var(--nj-surface); overflow-wrap: anywhere; }
-.tiles a:hover { background: var(--nj-tint); border-color: var(--nj-focus); }
-.toolIcon { color: var(--nj-primary); margin-bottom: 4px; }
-.tiles strong { font-size: .95rem; }
+/* From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/selfish-owl-57
+   MIT License, Copyright (c) gharsh11032000 (Harsh Gupta) */
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.toolCard {
+  --tool-surface: light-dark(#f2f2f2, var(--nj-surface));
+  display: grid;
+  align-items: stretch;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--nj-line);
+  border-radius: 10px;
+  background: var(--tool-surface);
+  overflow-wrap: anywhere;
+}
+.toolFace { display: grid; color: var(--nj-primary); }
+.toolFace svg { width: 24px; height: 24px; }
+.toolFace strong { display: none; }
+.toolContent { display: grid; align-content: start; gap: 8px; }
+.toolContent strong { font-size: 1rem; line-height: 1.2; }
+.toolContent small { color: var(--nj-muted); font-size: .875rem; line-height: 1.4; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .toolCard {
+    --tool-motion: .6s cubic-bezier(.175, .885, .32, 1.275);
+    position: relative;
+    align-content: stretch;
+    aspect-ratio: 3 / 2;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+    perspective: 1000px;
+    box-shadow: 0 0 0 5px light-dark(#ffffff80, #ffffff12);
+    transition: transform var(--tool-motion), box-shadow var(--tool-motion);
+  }
+  .toolFace, .toolContent { grid-area: 1 / 1; padding: clamp(12px, 1.4vw, 20px); }
+  .toolFace { place-content: center; justify-items: center; gap: 8px; text-align: center; transition: transform var(--tool-motion); }
+  .toolFace svg { width: 48px; height: 48px; }
+  .toolFace strong { display: block; color: var(--nj-ink); }
+  .toolContent {
+    gap: 10px;
+    background: var(--tool-surface);
+    transform: rotateX(-90deg);
+    transform-origin: bottom;
+    backface-visibility: hidden;
+    transition: transform var(--tool-motion);
+  }
+  .toolContent strong { font-size: clamp(1.125rem, 1.6vw, 1.5rem); }
+  .toolCard:is(:hover, :focus-visible) {
+    z-index: 1;
+    opacity: 1;
+    transform: scale(1.05);
+    box-shadow: 0 8px 16px light-dark(#172b4026, #ffffff26);
+  }
+  .toolCard:is(:hover, :focus-visible) .toolFace { transform: scale(0); }
+  .toolCard:is(:hover, :focus-visible) .toolContent { transform: rotateX(0deg); }
+}
 @media (max-width: 1050px) {
   .tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.2rem),1fr)); }
 }
 @media (max-width: 840px) {
   .page { grid-template: "welcome" auto "mission" auto "goal" auto "journey" auto "tools" auto / minmax(0,1fr); }
   .welcome { min-height: 182px; }
-  .welcomeCopy { max-width: 78%; }
-  .levels { grid-auto-flow: column; grid-auto-columns: minmax(8rem,1fr); grid-template-columns: none; overflow-x: auto; padding: 4px 3px 8px; scroll-snap-type: x proximity; }
-  .levels li { scroll-snap-align: start; }
 }
 @media (max-width: 540px) {
-  .welcomeCopy { max-width: 100%; padding: 20px; gap: 12px; }
-  .welcome h1 { max-width: 14ch; }
+  .welcome { grid-template-columns: minmax(0, 1fr) 33%; }
+  .welcomeCopy { gap: 12px; }
   .missionBody { grid-template-columns: 1fr; }
   .missionBody .primary { width: 100%; }
   .tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .tiles a { min-height: 0; }
-  .tiles a:last-child:nth-child(odd) { grid-column: 1/-1; grid-template-columns: auto 1fr; column-gap: 12px; }
-  .tiles a:last-child:nth-child(odd) .toolIcon { grid-row: span 2; align-self: center; margin: 0; }
+  .toolCard:last-child:nth-child(odd) { grid-column: 1/-1; aspect-ratio: auto; }
 }

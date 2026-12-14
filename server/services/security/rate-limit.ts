@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { prisma } from "@server/models/db";
 
@@ -36,7 +36,8 @@ export function createSecurityLimiter(
       );
     const expiresAt = new Date(windowStart.getTime() + windowSeconds * 1000);
 
-    const id = securityKey("window", key + "|" + windowStart.toISOString());
+    // Only the logical window key should conflict when requests arrive together.
+    const id = randomUUID();
     const [bucket] = await client.$queryRaw<{ count: number }[]>`
       WITH expired AS (
         SELECT id FROM "SecurityRateBucket" WHERE "expiresAt" <= ${time}

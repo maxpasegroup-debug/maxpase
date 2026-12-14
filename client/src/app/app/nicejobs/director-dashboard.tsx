@@ -1,15 +1,15 @@
 import { Anchor, Link } from "@client/components/ui/navigation";
-import { DirectorWorkspaceLink } from "./director-workspace-menu";
+import { AdminWorkspacePicker } from "./admin-workspace-picker";
+import { adminWorkAreas } from "@client/lib/admin-work-areas";
 import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, ChevronRight, FileBarChart2, Wallet } from "lucide-react";
-import { BriefcaseBusiness, CalendarDays, CircleDollarSign, PlayCircle, LibraryBig, GraduationCap, ClipboardCheck, RefreshCw, UsersRound, UserRoundPen, UserRoundPlus, ListChecks, BadgeCheck, MessagesSquare } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, CircleDollarSign, GraduationCap, RefreshCw, UsersRound, UserRoundPen, UserRoundPlus, BadgeCheck, MessagesSquare } from "lucide-react";
 import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities, type LaunchOpportunityCode } from "@server/services/nicejobs/in-house-opportunity";
 import { StatementDownload } from "@server/views/app/nicejobs/statement-download";
 import { adminReportCsv, dashboardReportRows } from "@server/services/nicejobs/admin-report";
 import { dashboardPeriod } from "@server/services/nicejobs/dashboard-period";
 import { ActivityChart, AssignmentGauge } from "./dashboard-overview-charts";
-import { DashboardActions } from "./dashboard-actions";
 import { DirectorWorkQueue, type WorkQueue } from "./director-work-queue";
 import { DashboardCalendar } from "./dashboard-calendar";
 import styles from "./director-dashboard.module.css";
@@ -97,18 +97,6 @@ function FinanceAttentionCard({ counts, queueHref }: {
   </details>;
 }
 
-const shortcuts = [
-  { view: "registration-review", label: "Review registrations", Icon: UserRoundPen, detail: "Applications and policy acceptance" },
-  { view: "admissions", label: "Verify admissions", Icon: ClipboardCheck, detail: "Referral and payment evidence" },
-  { view: "registered-participants", label: "Find a participant", Icon: UsersRound, detail: "Profiles and registration records" },
-  { view: "templates", label: "Manage job templates", Icon: BriefcaseBusiness, detail: "Draft and publish opportunities" },
-  { view: "content-management", label: "Manage content", Icon: LibraryBig, detail: "Learning materials and resources" },
-  { view: "training-management", label: "Manage training", Icon: GraduationCap, detail: "Lessons and readiness" },
-  { view: "intro-video", label: "Edit introduction media", Icon: PlayCircle, detail: "Welcome recordings" },
-  { view: "applications", label: "Review applications and offers", Icon: ClipboardCheck, detail: "Recruitment decisions" },
-  { view: "finance-policies", label: "Review incentive rules", Icon: Wallet, detail: "Policies and published versions" },
-] as const;
-
 function displayCount(data: Overview, key: string, availableNote?: string) {
   const metric = data.metrics.find(item => item.key === key);
   if (!metric) return { value: "—", note: "Not available" };
@@ -144,12 +132,8 @@ export { DirectorWorkspaceShell } from "./director-workspace-shell";
 
 export function DirectorDashboard({ groups, base, query, data, incompleteProfileCount = null, registrationReviews, division }: { groups: Group[]; base: string; query: Record<string, string | string[] | undefined>; data: Overview; incompleteProfileCount?: number | null; registrationReviews?: { pending: number; underReview: number } | null; division: string }) {
   const hasView = (view: string) => groups.some(group => group.entries.some(entry => entry.view === view));
-  const actionHref = (view: string) => {
-    const target = new URL(niceJobsControlHref(base, view, query), "https://nicejobs.local");
-    if (view === "content-management") target.searchParams.set("kind", "RESOURCE");
-    return target.pathname + target.search;
-  };
-  const { registration, activeParticipants, onboardingCompletions, enquiriesGenerated, approvedPayouts, financeAttention, incentiveLiabilities, pending, eligible, admissionTrend } = data.outcomes;
+  const actionHref = (view: string) => niceJobsControlHref(base, view, query);
+  const { registration, activeParticipants, onboardingCompletions, enquiriesGenerated, approvedPayouts, financeAttention, incentiveLiabilities, eligible, admissionTrend } = data.outcomes;
   const analytics = data.outcomes.analytics;
   const additionalRange = analytics.mission || analytics.liability ? analytics : null;
   const trendRange = registration ?? admissionTrend ?? additionalRange;
@@ -217,7 +201,6 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
         if (amount === null) return row.currency + " total unavailable";
         return dashboardMoney(amount, row.currency);
       }).join(" · ") || "No approved payout requests", action: "View payouts", href: filteredCardHref("finance-payouts", { approvedPayoutsAt: data.asOf.toISOString() }) }]),
-    ...(pending === null ? [] : [{ key: "pendingAdmissions", label: "Admissions pending verification", Icon: ListChecks, tone: "gold", value: numbers.format(pending), note: "Currently awaiting review", action: "Review admissions", href: filteredCardHref("admissions", { status: "PENDING_VERIFICATION", admissionQueue: "pending" }) }]),
     ...(eligible === null ? [] : [{ key: "eligibleAdmissions", label: "Verified eligible admissions", Icon: BadgeCheck, tone: "violet", value: numbers.format(eligible), note: "Currently eligible · All dates", action: "View admissions trend", href: admissionTrend ? "#verified-admissions-trend" : null }]),
   ];
   const reportPeriod = dashboardPeriod({ from: query.registrationFrom, to: query.registrationTo }, data.asOf);
@@ -227,7 +210,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
     reportHref.searchParams.set("registrationTo", reportPeriod.to);
   }
   if (data.opportunity) reportHref.searchParams.set("opportunity", data.opportunity);
-  const headlineKeys = ["registered", "activeParticipants", "opportunities", "pendingAdmissions"];
+  const headlineKeys = ["registered", "activeParticipants", "opportunities"];
   const allMetrics = [...metrics, ...opportunityMetrics];
   const featured = headlineKeys.flatMap(key => {
     const metric = allMetrics.find(item => item.key === key && item.value !== "—");
@@ -258,12 +241,9 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
   ].filter(item => item.count > 0).map(item => ({ id: "registration-" + item.status, title: item.title,
     detail: numbers.format(item.count) + (item.count === 1 ? " application" : " applications") + " · Career Hub",
     href: actionHref("registration-review") + "&status=" + item.status })) : [];
-  if (registrationReviews || reviewSources.some(source => source !== null) || data.appeals.length || pending !== null) {
+  if (registrationReviews || reviewSources.some(source => source !== null) || data.appeals.length) {
     queues.push({ key: "reviews", label: "Reviews", empty: "No reviews waiting", items: [
       ...registrations,
-      ...(pending && pending > 0 ? [{ id: "pending-admissions", title: "Admissions awaiting verification",
-        detail: numbers.format(pending) + (pending === 1 ? " admission" : " admissions") + " · " + opportunityName,
-        href: filteredCardHref("admissions", { status: "PENDING_VERIFICATION", admissionQueue: "pending" }) }] : []),
       ...data.appeals.map(item => ({ id: "appeal-" + item.reference, title: item.title, detail: "Appeal · " + (item.applicationId ?? item.reference),
         href: hasView("applications") ? actionHref("applications") + "&reference=" + encodeURIComponent(item.reference) : null })),
       ...reviewSources.flatMap((source, index) => (source ?? []).map(item => ({ id: index + "-" + item.id, title: item.title,
@@ -282,42 +262,38 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
         ? actionHref("worker-detail") + "&assignmentId=" + encodeURIComponent(task.niceJobsAssignmentId) : null,
     })) });
   }
-  const destinations = shortcuts.filter(item => hasView(item.view));
+  const areas = adminWorkAreas(groups, base, query);
   const today = data.asOf.toISOString().slice(0, 10);
   const updated = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(data.asOf);
   return <section className={styles.dashboard} aria-labelledby="executive-dashboard-title">
     <header className={styles.pageHeader}>
       <div>
         <p className={styles.dateline}><CalendarDays size={15} aria-hidden="true"/><time dateTime={today}>{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(data.asOf)}</time></p>
-        <h1 id="executive-dashboard-title">Operations overview</h1>
+        <h1 id="executive-dashboard-title">Admin overview</h1>
         <p className={styles.scopeLine}>{division} · Updated {updated} UTC</p>
       </div>
+      {queues.length > 0 && <Anchor href="#work-queue-title" className={styles.queueJump}>View work queue <ArrowRight size={16} aria-hidden="true"/></Anchor>}
+    </header>
+    <AdminWorkspacePicker areas={areas}/>
+    {(queues.length > 0 || featured.length > 0) && <div className={styles.workboard} data-paired={Boolean(queues.length && featured.length)}>
+      <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
+      {featured.length > 0 && <section className={styles.panel} aria-labelledby="admin-highlights-title">
+        <header className={styles.panelHeading}><h2 id="admin-highlights-title">At a glance</h2></header>
+        <MetricCards metrics={featured} label="Dashboard highlights" featured/>
+      </section>}
+    </div>}
+    <details className={styles.analyticsDisclosure} open={hasFilter || Boolean(data.opportunity) || undefined}>
+      <summary><FileBarChart2 size={19} aria-hidden="true"/><span>Reports and analytics</span><ChevronDown size={17} aria-hidden="true"/></summary>
+      <div className={styles.analyticsBody}>
       <div className={styles.pageActions}>
         <Anchor className={styles.refresh} href={dashboardHref(data.opportunity)} title="Refresh dashboard" aria-label="Refresh dashboard"><RefreshCw size={16} aria-hidden="true"/></Anchor>
         <StatementDownload filename={"nicejobs-dashboard-" + reportPeriod.from + "-" + reportPeriod.to + ".csv"}
           rows={adminReportCsv(data, dashboardReportRows(data, true), reportPeriod, data.opportunity)} label="Export CSV" />
         {hasView("admin-reports") && <Link className={styles.reportButton} prefetch={false} href={reportHref.pathname + reportHref.search}><FileBarChart2 size={16} aria-hidden="true"/>Open reports</Link>}
       </div>
-    </header>
-    {featured.length > 0 && <MetricCards metrics={featured} label="Dashboard highlights" featured/>}
-    {(queues.length > 0 || destinations.length > 0) && <div className={styles.workboard} data-paired={Boolean(queues.length && destinations.length)}>
-      <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
-      {destinations.length > 0 && <section className={styles.panel}><header className={styles.panelHeading}><h2>Quick links</h2>
-        {destinations.length > 4 && <DashboardActions>{destinations.slice(4).map(({ view, label, Icon }) =>
-          <DirectorWorkspaceLink key={view} entry={{view, href:actionHref(view)}}><Icon size={16} aria-hidden="true"/>{label}</DirectorWorkspaceLink>)}</DashboardActions>}</header>
-        <nav className={styles.workspaceTiles} aria-label="Workspace shortcuts">{destinations.slice(0, 4).map(({ view, label, detail, Icon }) =>
-          <DirectorWorkspaceLink key={view} entry={{view, href:actionHref(view)}}>
-            <span className={styles.tileIcon}><Icon size={18} aria-hidden="true"/></span>
-            <span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={15} aria-hidden="true"/>
-          </DirectorWorkspaceLink>)}</nav>
-      </section>}
-    </div>}
     {(activityChart || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && activityChart)}>
       {activityChart}{secondary}
     </div>}
-    <details className={styles.analyticsDisclosure} open={hasFilter || Boolean(data.opportunity) || undefined}>
-      <summary><FileBarChart2 size={19} aria-hidden="true"/><span>Detailed analytics</span><ChevronDown size={17} aria-hidden="true"/></summary>
-      <div className={styles.analyticsBody}>
     {calendar && <details className={styles.calendarDisclosure}><summary><CalendarDays size={17} aria-hidden="true"/>Browse reporting dates<ChevronDown size={16} aria-hidden="true"/></summary>{calendar}</details>}
     {trendRange && <DashboardTrends registration={registration} admissions={admissionTrend} additionalRange={additionalRange} today={today} base={base}
       resetHref={dashboardHref(data.opportunity, false)} opportunity={data.opportunity} hasFilter={hasFilter} companyId={data.companyId} divisionId={data.divisionId}

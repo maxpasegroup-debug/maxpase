@@ -1,10 +1,11 @@
+import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import type { candidateDisclosure } from "@server/services/nicejobs/applications";
 import type { PostingRole } from "@server/services/nicejobs/admin-posting";
 
 export function PostingJobs({ companyName, roles }: { companyName?: string; roles: (PostingRole & { remaining?: number })[] }) {
   return <section><h3>{companyName ? "Jobs at " + companyName : "Jobs"}</h3>
     <dl className="nj-detail">{roles.map(role => <div key={role.id}><dt>{role.title || "Untitled job"}</dt>
-      <dd>Incentive · {role.incentive || "Not set"}</dd><dd>Vacancy slots · {role.slots ?? "Not set"}
+      <dd>{levelRequirementLabel(role.minimumCompletedLevels)}</dd><dd>Incentive · {role.incentive || "Not set"}</dd><dd>Vacancy slots · {role.slots ?? "Not set"}
         {role.remaining !== undefined && (role.remaining === 0 ? " · Full" : ` · ${role.remaining} open`)}</dd></div>)}</dl>
   </section>;
 }

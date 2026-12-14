@@ -114,20 +114,6 @@ body {
 .nj-dashboard-unified .nj-dashboard-content {
   padding-top: clamp(18px, 3vw, 44px);
 }
-.nj-dashboard-welcome {
-  border-radius: 20px;
-  background: var(--nj-navy);
-}
-.nj-dashboard-welcome::after {
-  background: linear-gradient(
-    90deg,
-    #192939f7 5%,
-    #192939d9 41%,
-    transparent 85%
-  );
-}
-.nj-dashboard-action,
-.nj-dashboard-panel,
 .nj-office-admin-group,
 .nj-public-list article,
 .nj-public-empty,
@@ -138,9 +124,6 @@ body {
   border-radius: 16px;
   box-shadow: var(--nj-shadow);
   color: var(--nj-ink);
-}
-.nj-dashboard-action {
-  padding-bottom: 46px;
 }
 .nj-public-list {
   gap: 14px;
@@ -447,12 +430,7 @@ body {
   background: var(--nj-button);
   color: white;
 }
-.dark
-  :is(
-    .nj-dashboard-sidebar,
-    .nj-dashboard-opportunities article,
-    .nj-dashboard-candidate
-  ) {
+.dark :is(.nj-dashboard-sidebar, .nj-dashboard-candidate) {
   background: var(--nj-surface);
   color: var(--nj-ink);
 }
@@ -725,12 +703,12 @@ body {
 }
 
 /* Cards and panels: calm elevation, visible hover only on interactive surfaces. */
-:is(.nj-dashboard-action, .nj-dashboard-panel, .nj-director-section, .nj-director-panel, .nj-office-admin-card) {
+:is(.nj-director-section, .nj-director-panel, .nj-office-admin-card) {
   border-radius: var(--nj-radius-lg);
   box-shadow: var(--nj-card-shadow);
   transition: border-color var(--nj-quick), box-shadow var(--nj-quick), transform var(--nj-quick);
 }
-:is(.nj-dashboard-action, .nj-office-admin-card):is(:hover, :focus-within) {
+.nj-office-admin-card:is(:hover, :focus-within) {
   border-color: color-mix(in srgb, var(--nj-focus) 55%, var(--nj-line));
   box-shadow: var(--nj-card-shadow-hover);
 }

@@ -31,7 +31,7 @@ Open [Rahul’s local demo](http://127.0.0.1:3100/sites/jobs/gateway?demo=rahul)
 
 An assigned Academic Advisor can open **Share & Resources → Open the student form** to get their referral link, or **Admission Tracker → Enter a student application manually** to record a student who agreed to a call. Both routes appear under the same advisor’s recent PBA applications. Use fictional contact details. The default Rahul preset includes this assignment.
 
-The [sample student form](http://localhost:3000/sites/jobs/aira/apply?ref=DEMO-ADVISOR-001) also works on the normal local development server. Its signed-in admissions admin reviews entries under **Admission verification → PBA demo applications**. Verified enrollment and payment qualify a referred student for the sample ₹1,000 incentive, due by the 10th of the next month. Recording a full refund removes the incentive. This intake uses its own local SQLite records.
+The [sample student form](http://localhost:3000/sites/jobs/aira/apply?ref=DEMO-ADVISOR-001) also works on the normal local development server. Verified enrollment and payment qualify a referred student for the sample ₹1,000 incentive, due by the 10th of the next month. Recording a full refund removes the incentive. This intake uses its own local SQLite records.
 
 ### Journey scenario admissions
 

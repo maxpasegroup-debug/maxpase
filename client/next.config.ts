@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   // Keep client and server actions tied to the Railway build that served them.
   deploymentId: process.env.RAILWAY_DEPLOYMENT_ID ?? process.env.RAILWAY_GIT_COMMIT_SHA,
   experimental: {
+    // Keep development diagnostics with their server-rendered response on gateway view changes.
+    reactDebugChannel: false,
     cpus: 2,
     externalDir: true,
     // Leave room for the controller to detect oversize streams forwarded by the proxy.

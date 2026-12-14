@@ -1,3 +1,4 @@
+import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import type { Prisma } from "@prisma/client";
 import { NiceJobsError } from "./input";
 import { storedConfiguration } from "./programme-checklist";
@@ -18,7 +19,7 @@ export async function postingVacancies(db: Prisma.TransactionClient, version: Po
   return roles.map(role => ({ ...publicPostingRole(role), remaining: Math.max(0, (role.slots ?? 0) - (filled.get(role.id) ?? 0)) }));
 }
 
-export async function requirePostingVacancy(db: Prisma.TransactionClient, version: PostingVersion, candidateId: string, roleId?: string | null) {
+export async function requirePostingVacancy(db: Prisma.TransactionClient, version: PostingVersion, candidateId: string, roleId: string | null | undefined, completedLevels: () => Promise<number>) {
   const roles = storedConfiguration(version.configuration)?.posting?.roles;
   if (!roles) {
     if (roleId) throw new NiceJobsError("This job is unavailable in this posting.");
@@ -32,6 +33,8 @@ export async function requirePostingVacancy(db: Prisma.TransactionClient, versio
   const role = availability?.find(item => item.id === roleId);
   if (!role) throw new NiceJobsError("Choose a job from this posting.");
   if (role.remaining === 0) throw new NiceJobsError("All vacancy slots for this job are filled. Choose another job.");
+  if (role.minimumCompletedLevels && await completedLevels() < role.minimumCompletedLevels)
+    throw new NiceJobsError(levelRequirementLabel(role.minimumCompletedLevels) + ". Open My Journey to check your progress.");
   const existing = await db.niceJobsApplication.findFirst({ where: { candidateId, postingRoleId: role.id,
     area: { version: { templateId: version.templateId } }, submittedAt: { not: null }, status: { notIn: released } }, select: { id: true } });
   if (existing) throw new NiceJobsError("You already have a submitted application for this job.");

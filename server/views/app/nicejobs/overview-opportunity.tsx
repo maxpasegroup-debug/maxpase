@@ -1,3 +1,5 @@
+import { hasAvailableRole } from "@client/lib/job-level-requirement";
+import { PostingAccessList } from "@client/app/app/nicejobs/posting-access-list";
 import { PlanningHeading } from "./planning-summary";
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, Download, FilePenLine } from "lucide-react";
 import type { ReactNode } from "react";
@@ -69,7 +71,7 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
   const route = (view: string, fields: Record<string, string> = {}) => opportunityHref(base, view, fields);
   const terms = disclosure?.journey?.prerequisite;
   const next = assignment ? trainingJobsHref(base, assignment.id, job.code) : hasOffer ? route("opportunity-agreement",{reference:application.reference, versionId:job.id, ...context}) : application ? route("my-applications",{reference:application.reference}) :
-    own.status==="AVAILABLE" && (!terms || eligibility?.data?.eligible) ? route("apply",{versionId:job.id}) : null;
+    own.status==="AVAILABLE" && hasAvailableRole(job.roles) && (!terms || eligibility?.data?.eligible) ? route("apply",{versionId:job.id}) : null;
   return <section className={layout.page + " " + theme.page}>{back}
     <OpportunityCard brand={disclosure?.posting?.companyName || disclosure?.brand || job.company} airaWordmark={job.code === "JOB-001"} title={job.title} description={job.description ?? ""}
       badge={roleStatus && <span className={styles.status}>{roleStatus}</span>}>
@@ -77,6 +79,7 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
         <Feedback>{own.status !== "AVAILABLE" || eligibility && eligibility.status !== "AVAILABLE" ? <>Your eligibility or application status could not be checked. {retry}</> : "Complete the published prerequisites to apply."} <Link href={route("journey-map")}>View journey</Link></Feedback>}
     </OpportunityCard>
     <div className={styles.facts}><section><h2>Eligibility</h2><p>{disclosure?.eligibility ?? "See the published terms."}</p>
+      <PostingAccessList roles={job.roles}/>
       {terms && <p>{terms.requireReadiness && (eligibility?.data?.ready ? "Prior training completed. " : eligibility?.data ? "Complete the prior level’s practical jobs or obtain readiness approval. " : "Prior training status unavailable. ")}
         {terms.verifiedAdmissions > 0 && (eligibility?.data ? eligibility.data.verified + " of " : "") + terms.verifiedAdmissions + " verified admissions required."}</p>}</section>
       <section><h2>Incentives</h2><p>{disclosure?.incentives ?? "See the published terms."}</p></section></div>
@@ -84,7 +87,7 @@ async function OpportunityDetails({ base, query, userId }: OverviewPageProps) {
     <nav className={styles.choices} aria-label="Opportunity actions">
       {assignment && hasOffer && <Link href={route("opportunity-agreement",{reference:application.reference, versionId:job.id, ...context})}>Review agreement</Link>}
       {!assignment && hasOffer && application.status==="OFFER_ACCEPTED" && <Link href={route("job-space",{reference:application.reference,tab:"training"})}>Open assigned training</Link>}
-      {application && job.roles && job.roles.length > 1 && <Link href={route("apply", { versionId: job.id })}>Browse jobs in this posting</Link>}
+      {application && job.roles && job.roles.length > 1 && hasAvailableRole(job.roles) && <Link href={route("apply", { versionId: job.id })}>Browse jobs in this posting</Link>}
       <Link href={route("share-resources",assignment ? {assignmentId:assignment.id} : {})}>Share resources</Link>
       <Link href={route("missions")}>Open my missions</Link>
       {assignment && <Link href={route("admission-tracker",{opportunity:assignment.id})}>Open admission tracker</Link>}

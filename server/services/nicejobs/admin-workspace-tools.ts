@@ -47,17 +47,6 @@ export function createAdminWorkspaceTools(client: PrismaClient = prisma) {
             link: { view: "lead-detail", leadId: row.id, divisionId: row.divisionId, control: "boss" } });
         }
       }
-      const admissionIds = divisionsFor("nicejobs.finance.reconcile");
-      if (admissionIds.length) {
-        const rows = await db.niceJobsAdmission.findMany({ where: {
-          companyId: b.company.id, referral: { companyId: b.company.id, assignment: { divisionId: { in: admissionIds },
-            profile: { companyId: b.company.id }, version: { template: { companyId: b.company.id, productId: b.product.id } } } },
-          OR: [{ id: q.search }, { externalAdmissionId: text }, { externalApplicationId: text }, { eventReference: text }],
-        }, select: { id: true, externalAdmissionId: true, status: true, referral: { select: { assignment: { select: { divisionId: true } } } } },
-        orderBy: { id: "asc" }, take: 10 });
-        for (const row of rows) results.push({ id: row.id, kind: "Admission", title: row.externalAdmissionId,
-          description: row.status.replaceAll("_", " "), link: { view: "admissions", search: row.id, divisionId: row.referral.assignment.divisionId } });
-      }
       return results;
     });
   }

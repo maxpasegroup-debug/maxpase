@@ -66,19 +66,3 @@ export function participantSection(view: string) {
     return "worker-help";
   return "my-day";
 }
-
-export const participantViews = [
-  ...participantSections.map(([view]) => view),
-  "my-onboarding",
-  "worker-training",
-  "worker-profile",
-  "worker-sops",
-  "worker-messages",
-  "knowledge-detail",
-  "my-leads",
-  "my-followups",
-  "lead-detail",
-  "work-sops",
-  "worker-performance",
-  "worker-pip",
-];

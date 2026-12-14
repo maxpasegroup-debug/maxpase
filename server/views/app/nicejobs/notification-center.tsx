@@ -18,29 +18,31 @@ export function notificationHref(href: string, read?: string, cursor?: string) {
 }
 export function NotificationInbox({ href, read, language, children }: { href: string; read?: ReadFilter; language?: string; children: ReactNode }) {
   const copy = participantHeaderCopy(language);
-  return <DiscoveryPage title={copy.notifications} context="Read workspace updates and choose which ones to keep marked as unread.">
+  return <DiscoveryPage title={copy.notifications} context="Open an update to see the related item in your workspace.">
     <section className={ui.card}><nav className={styles.tabs} aria-label="Filter notifications">{[["",copy.all],["unread",copy.unread],["read",copy.read]].map(([value,label]) =>
       <Link prefetch={false} key={value} href={notificationHref(href,value)} aria-current={value === (read ?? "") ? "page" : undefined}>{label}</Link>)}</nav>
       <div>{children}</div></section></DiscoveryPage>;
 }
-export function NotificationRecord({ id, title, message, date, read, language, children }: {
-  id: string; title: string; message?: string; date?: string; read: boolean; language?: string; children: ReactNode;
+export function NotificationRecord({ id, title, message, date, read, language, href, children }: {
+  id: string; title: string; message?: string; date?: string; read: boolean; language?: string; href?: string; children: ReactNode;
 }) {
   const copy = participantHeaderCopy(language);
   return <article id={"notification-"+id} className={styles.notice}><div>
     <div className={styles.meta}><strong data-unread={!read || undefined}>{read ? copy.read : copy.unread}</strong>{date && <small>{date}</small>}</div>
-    <h2>{title}</h2>{message && <p>{message}</p>}</div><div className={styles.actions}>{children}</div></article>;
+    <h2>{href ? <Anchor className={styles.noticeLink} href={href}>{title}</Anchor> : title}</h2>
+    {message && <p>{message}</p>}</div><div className={styles.actions}>{children}</div></article>;
 }
 
-export async function NotificationCenter({ userId, href, read, cursor, realm, language, timezone }: {
-  userId: string; href: string; read?: ReadFilter; cursor?: string; realm: string; language: string; timezone: string;
+export async function NotificationCenter({ userId, base, read, cursor, realm, language, timezone }: {
+  userId: string; base: string; read?: ReadFilter; cursor?: string; realm: string; language: string; timezone: string;
 }) {
   const page = await participantDashboard.notificationPage(userId,read,cursor);
   const copy = participantHeaderCopy(language);
+  const href = base + "?view=notifications";
   return <NotificationInbox {...{href,read,language}}>
     {page.status === "UNAVAILABLE" ? <Feedback tone="warning">{copy.unavailable} <Anchor href={notificationHref(href,read,cursor)}>{participantLabels(language).retry}</Anchor></Feedback>
       : page.status === "UNAUTHORIZED" ? <p>{copy.locked}</p>
-      : page.data?.records.length ? page.data.records.map(item => <NotificationRecord key={item.id} id={item.id}
+      : page.data?.records.length ? page.data.records.map(item => <NotificationRecord key={item.id} id={item.id} href={item.destination ? base + item.destination : undefined}
         title={String(item.title ?? copy.notifications)} message={String(item.message ?? "")} read={!!item.readAt} language={language}
         date={item.createdAt instanceof Date ? formatUserTime(item.createdAt,timezone) : undefined}>
         <DashboardNotificationButton id={item.id} read={!!item.readAt} realm={realm} language={language}/></NotificationRecord>)

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { journeyLevelCount, levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { Plus, Save, Send } from "lucide-react";
 import { Button } from "@client/components/ui/primitives";
 import type { PostingRole } from "@server/services/nicejobs/admin-posting";
@@ -24,6 +25,10 @@ const types = [
   ["INTERNSHIP", "Internship"], ["PERFORMANCE_BASED", "Performance-based"], ["PART_TIME_INCENTIVE", "Part-time with incentives"],
 ].map(([value, label]) => ({ value, label }));
 
+const levelOptions = Array.from({ length: journeyLevelCount + 1 }, (_, minimum) => ({
+  value: String(minimum), label: levelRequirementLabel(minimum),
+}));
+
 function PostingSelect({ label, name, value, onValueChange, options, required }: {
   label: string; name: string; value: string; onValueChange: (value: string) => void;
   options: { value: string; label: string }[]; required?: boolean;
@@ -43,9 +48,9 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
   const [values, setValues] = useState({ ...empty, ...initial });
   const [roles, setRoles] = useState(() => (initial?.roles ?? [{
     id: postingKey, title: initial?.title ?? "", incentive: initial?.incentives ?? "", slots: null
-  }]).map(role => ({ ...role, resources: role.resources ?? [], slots: String(role.slots ?? "") })));
+  }]).map(role => ({ ...role, minimumCompletedLevels: String(role.minimumCompletedLevels ?? 0), resources: role.resources ?? [], slots: String(role.slots ?? "") })));
   const incompleteUpload = roles.some(role => role.resources.some(item => item.kind === "file" && !item.fileId));
-  const updateRole = (id: string, field: "title" | "incentive" | "slots", value: string) =>
+  const updateRole = (id: string, field: "title" | "incentive" | "slots" | "minimumCompletedLevels", value: string) =>
     setRoles(current => current.map(role => role.id === id ? { ...role, [field]: value } : role));
   const [division, setDivision] = useState(divisions.find(d => d.id === selectedDivision)?.id ?? (divisions.length === 1 ? divisions[0].id : ""));
   const field = (name: keyof Values) => ({ name, value: values[name], onValueChange: (value: string) => setValues(previous => ({ ...previous, [name]: value })) });
@@ -76,13 +81,15 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
             <TextField className={styles.full} name="jobTitle" label="Job title" isRequired maxLength={200} value={role.title} onValueChange={v => updateRole(role.id, "title", v)}/>
             <TextField name="jobIncentive" label="Incentive" isRequired maxLength={4000} value={role.incentive} onValueChange={v => updateRole(role.id, "incentive", v)}/>
             <TextField name="vacancySlots" label="Vacancy slots" isRequired type="number" min={1} max={2147483647} step={1} value={role.slots} onValueChange={v => updateRole(role.id, "slots", v)}/>
+            <PostingSelect label="Who can apply?" name="minimumCompletedLevels" value={role.minimumCompletedLevels} options={levelOptions}
+              onValueChange={value => updateRole(role.id, "minimumCompletedLevels", value)}/>
           </div>
           <PostingResourceEditor base={base} division={division} roleId={role.id} resources={role.resources}
             onChange={update => setRoles(current => current.map(row => row.id === role.id ? { ...row, resources: update(row.resources) } : row))}/>
           {roles.length > 1 && <Button type="button" variant="light" aria-label={`Remove job ${index + 1}`} onPress={() => setRoles(current => current.filter(item => item.id !== role.id))}>Remove job</Button>}
         </fieldset>)}
         <Button type="button" variant="bordered" isDisabled={roles.length >= 40} startContent={<Plus size={16}/>}
-          onPress={() => setRoles(current => [...current, { id: crypto.randomUUID(), title: "", incentive: "", slots: "", resources: [] }])}>Add another job</Button>
+          onPress={() => setRoles(current => [...current, { id: crypto.randomUUID(), title: "", incentive: "", slots: "", minimumCompletedLevels: "0", resources: [] }])}>Add another job</Button>
       </section>
       <section><h2>Employment details</h2><div className={styles.fieldGrid}>
 

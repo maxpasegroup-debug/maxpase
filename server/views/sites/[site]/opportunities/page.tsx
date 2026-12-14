@@ -1,3 +1,4 @@
+import { PostingAccessList } from "@client/app/app/nicejobs/posting-access-list";
 import { ProgrammeVacancies } from "@server/views/app/nicejobs/programme-vacancies";
 import { Feedback } from "@client/components/ui/feedback";
 import { Link } from "@client/components/ui/navigation";
@@ -49,8 +50,9 @@ export default async function Opportunities({ params, searchParams }: { params: 
         : page.records.length ? <div className={styles.jobs}>{page.records.map(job => <article key={job.id} className={ui.card}>
           <p>{job.code} · {job.engagement.replaceAll("_"," ").toLowerCase()}</p><h2>{job.title}</h2>
           {job.disclosure && <strong>{job.disclosure.posting?.companyName || job.disclosure.legalEmployer}</strong>}{job.description && <p>{job.description}</p>}
+          <PostingAccessList roles={job.roles}/>
           <NativeDisclosure title="Review opportunity terms"><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure}/></NativeDisclosure>
-          <Link className={styles.apply} href={session ? paths.gateway+"?"+new URLSearchParams({view:"apply",versionId:job.id}) : paths.signup+"?"+new URLSearchParams({versionId:job.id})}>Apply now <ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link className={styles.apply} href={session ? paths.gateway+"?"+new URLSearchParams({view:"apply",versionId:job.id}) : paths.signup+"?"+new URLSearchParams({versionId:job.id})}>{job.roles?.some(role => role.minimumCompletedLevels) ? "View application options" : "Apply now"} <ArrowRight size={16} aria-hidden="true"/></Link>
         </article>)}</div> : <section className={ui.card}><h2>{code || engagement!=="all" ? "No openings match these filters" : "No openings available"}</h2>
           <p>{code || engagement!=="all" ? "Try another job code or select all openings." : "Published jobs will appear here when applications open."}</p></section>}
       {(after || page?.nextCursor) && <nav aria-label="Opportunity pages" className={filters.actions}>{after && <Link href={url()}>First page</Link>}{page?.nextCursor && <Link href={url(page.nextCursor)}>More opportunities</Link>}</nav>}

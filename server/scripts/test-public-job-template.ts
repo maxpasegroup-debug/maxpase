@@ -55,6 +55,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   assert.equal(internship.status, "PUBLISHED");
   assert.deepEqual((await applications.publicOpportunities({ kind: "all", code: internship.template.code })).records.map(row => row.id), [direct.id]);
 
+  assert.deepEqual((await applications.opportunities(candidate.id, { versionId: internship.id })).records.map(row => row.id), [internship.id]);
+
   const secondCandidate = await db.user.create({ data: { email: "other-posting@example.invalid", person: { create: {
     displayName: "Second applicant", metadata: JSON.stringify({ niceJobsApplicant: { age: 25, education: "Graduate", location: "Pune", minutes: 60, experience: "", consent: "accepted" } }),
     memberships: { create: { organizationId: divisionId, roles: { create: { roleId: candidateRole.id } } } },
@@ -73,7 +75,7 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const tutorLink = { kind: "link", id: randomUUID(), title: "Tutor handbook", category: "Training material", url: "https://example.org/tutors" };
     const roles = [
       { id: advisorId, title: "Advisor", incentive: "500 per admission", slots: 1, resources: [guide] },
-      { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, resources: [tutorLink] },
+      { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, minimumCompletedLevels: 1, resources: [tutorLink] },
     ];
     const companyPosting = { ...posting, postingKey: randomUUID(), title: "Campus hiring", description: "Education services",
       terms: { ...posting.terms, companyName: "Campus team", roles } };
@@ -95,6 +97,9 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const submit = (userId: string, application: {reference: string; revision: number}) =>
       applications.mutate(userId, { reference: application.reference, revision: application.revision, action: "SUBMIT", acceptApplicationTerms: true });
     const applicants = [candidate.id, secondCandidate.id];
+    assert.equal(publicRecord.roles?.find(role => role.id === tutorId)?.minimumCompletedLevels, 1);
+    assert.equal((await available()).roles?.find(role => role.id === tutorId)?.completedLevels, 0);
+    await assert.rejects(apply(candidate.id, tutorId), /Requires 1 completed level/);
     const drafts = await Promise.all(applicants.map(id => apply(id, roles[0].id)));
     assert.deepEqual((await available()).roles?.map(role => role.remaining), [1, 1]);
     const submissions = await Promise.allSettled(applicants.map((id, index) => submit(id, drafts[index])));
@@ -104,7 +109,19 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     await assert.rejects(apply(applicants[loser], roles[0].id), /slots.*filled/);
     assert.equal((await applications.detail(applicants[loser], drafts[loser].reference, true)).canEdit, false);
     assert.deepEqual((await available()).roles?.map(role => role.remaining), [0, 1]);
+    const participant = await db.person.findFirstOrThrow({ where: { users: { some: { id: applicants[loser] } } } });
+    const completedSetup = JSON.stringify({ ...JSON.parse(participant.metadata!), niceJobsMonthlyEarningTarget: 5000,
+      niceJobsEarningPreferences: { reason: "Study", minutes: 60 },
+      niceJobsOnboarding: { opportunityEcosystemCompletedAt: new Date().toISOString(), initialEarningPlanCompletedAt: new Date().toISOString() } });
+    await db.person.update({ where: { id: participant.id }, data: { metadata: completedSetup } });
+    const eligible = (await applications.opportunities(applicants[loser], { versionId: opening.id })).records[0];
+    assert.equal(eligible.roles?.find(role => role.id === tutorId)?.completedLevels, 1);
+    await assert.rejects(apply(applicants[1 - loser], tutorId), /Requires 1 completed level/);
     const otherRole = await apply(applicants[loser], roles[1].id);
+    await db.person.update({ where: { id: participant.id }, data: { metadata: participant.metadata } });
+    assert.equal((await applications.detail(applicants[loser], otherRole.reference, true)).canEdit, false);
+    await assert.rejects(submit(applicants[loser], otherRole), /Requires 1 completed level/);
+    await db.person.update({ where: { id: participant.id }, data: { metadata: completedSetup } });
     const filled = await submit(applicants[loser], otherRole);
     assert.equal(await available(), undefined);
     await applications.mutate(applicants[loser], { reference: filled.reference, revision: filled.revision, action: "WITHDRAW" });

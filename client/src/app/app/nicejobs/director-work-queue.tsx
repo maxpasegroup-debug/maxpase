@@ -25,7 +25,7 @@ export function DirectorWorkQueue({ queues, fullHref }: { queues: WorkQueue[]; f
     </li>)}</ul>;
   }
   return <section className={styles.panel} aria-labelledby="work-queue-title">
-    <header className={styles.panelHeading}><h2 id="work-queue-title">Work queue</h2>
+    <header className={styles.panelHeading}><h2 id="work-queue-title" tabIndex={-1}>Work queue</h2>
       {fullHref && <Link href={fullHref}>Open queue <ArrowRight size={14} aria-hidden="true"/></Link>}</header>
     <div className={styles.queueFilters} role="group" aria-label="Work queue filters">
       {queues.map(item => <Button size="sm" variant="light" key={item.key} type="button" aria-pressed={queue.key === item.key}

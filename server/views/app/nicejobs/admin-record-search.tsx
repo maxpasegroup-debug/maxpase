@@ -9,7 +9,7 @@ import { historyHref, historyInput, type HistoryQuery } from "./admin-history-fi
 import { DirectoryEmpty } from "./admin-directory-results";
 import styles from "@client/app/app/nicejobs/admin-management.module.css";
 
-const titles: Record<string, string> = { Workforce: "Workforce assignments", Enquiry: "Enquiries", Admission: "Admissions" };
+const titles: Record<string, string> = { Workforce: "Workforce assignments", Enquiry: "Enquiries" };
 
 export async function AdminRecordSearch({ userId, base, query, realm }: { userId: string; base: string; query: HistoryQuery; realm?: string }) {
   const input = historyInput(query, []);
@@ -21,7 +21,7 @@ export async function AdminRecordSearch({ userId, base, query, realm }: { userId
   return <section className="nj-workspace nj-admin-directory"><h1>Search records</h1>
     <Form method="get" action={base} className="nj-filters"><HiddenField name="view" value="admin-search"/>
       {["companyId", "divisionId"].map(k => typeof input[k] === "string" && <HiddenField key={k} name={k} value={input[k]}/>)}
-      <TextField key={String(input.search ?? "")} type="search" name="search" label="Worker, opportunity title, enquiry or admission reference"
+      <TextField key={String(input.search ?? "")} type="search" name="search" label="Worker, opportunity title or enquiry"
         placeholder="Enter a name, title or reference" startContent={<Search size={16} aria-hidden="true"/>} maxLength={200} defaultValue={String(input.search ?? "")}/>
       <Button type="submit" color="primary">Search</Button>{searched && <Link href={historyHref(base, "admin-search", scope)}>Clear search</Link>}
     </Form>

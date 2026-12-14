@@ -15,6 +15,18 @@ import { PbaDemoShare } from "./pba-demo";
 import type { DemoViewProps } from "./demo-finance";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 
+export function DemoAssignments({ state, base }: DemoViewProps) {
+  const assigned = opportunities.filter(role => state.assignments.some(a => a.opportunityId === role.id));
+  return <DiscoveryPage title="My assignments" context="Roles you have accepted in this demo.">
+    <section className={ui.card}>
+      {assigned.length ? <ul>{assigned.map(role => <li key={role.id}>
+        <Link href={opportunityHref(base, "opportunity-agreement", { level: role.levelId })}>{role.role} · {role.title}</Link>
+      </li>)}</ul> : <p>You have no accepted assignments yet.</p>}
+      <Link href={opportunityHref(base, "opportunities")}>Explore opportunities</Link>
+    </section>
+  </DiscoveryPage>;
+}
+
 export function DemoOpportunities({state,base,query}:DemoViewProps) {
   const data = derive(state);
   const { search = "" } = browseContext(query);

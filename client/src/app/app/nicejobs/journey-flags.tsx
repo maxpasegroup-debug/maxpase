@@ -12,9 +12,8 @@ export type Milestone = {
   name: string;
   role: string;
   state: string;
-  link: string | null;
+  link: string;
   action: string;
-  openOnSelect?: boolean;
   visualState: JourneyFlagState;
   progress?: number;
 };
@@ -67,7 +66,7 @@ export function JourneyFlags({
         };
         return (
           <div
-            key={level.link ?? index}
+            key={level.link}
             className={s.anchor}
             data-state={level.visualState}
             data-level={index + 1}
@@ -76,14 +75,12 @@ export function JourneyFlags({
               {...props}
               type="button"
               aria-busy={busyLevel === index || undefined}
-              aria-pressed={level.openOnSelect ? undefined : index === selected}
               onPress={() => {
                 if (navigating || focusingLevel === index) return;
                 setFocusingLevel(index);
                 onFocusFlag(index, () => {
                   setFocusingLevel(null);
-                  const href = level.link;
-                  if (level.openOnSelect && href) startNavigation(() => router.push(href));
+                  startNavigation(() => router.push(level.link));
                 });
               }}
             >

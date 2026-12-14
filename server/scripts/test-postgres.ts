@@ -7,6 +7,22 @@ import { once } from "node:events";
 import pg from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import type { PrismaClient } from "@prisma/client";
+
+async function checkRateWindows(prisma: PrismaClient) {
+  const { createSecurityLimiter, RateLimitError } = await import("@server/services/security/rate-limit");
+  const fixed = new Date("2030-01-01T00:00:00Z");
+  const consume = createSecurityLimiter(prisma, () => fixed);
+  const migrated = await prisma.securityRateBucket.create({ data: { key: "imported-window", windowStart: fixed, expiresAt: new Date(fixed.getTime() + 60_000), count: 1 } });
+  await consume(migrated.key, 2, 60);
+  assert.equal((await prisma.securityRateBucket.findUniqueOrThrow({ where: { id: migrated.id } })).count, 2);
+  const attempts = await Promise.allSettled(Array.from({ length: 12 }, () => consume("parallel-test", 4, 3600)));
+  assert.equal(attempts.filter(r => r.status === "fulfilled").length, 4);
+  for (const result of attempts) {
+    if (result.status === "rejected") assert.ok(result.reason instanceof RateLimitError);
+  }
+  assert.equal((await prisma.securityRateBucket.findUniqueOrThrow({ where: { key_windowStart: { key: "parallel-test", windowStart: fixed } } })).count, attempts.length);
+}
 
 async function main() {
   const url = new URL(process.env.NICEJOBS_POSTGRES_URL ?? process.env.DATABASE_URL ?? "");
@@ -22,6 +38,11 @@ async function main() {
   const { prisma } = await import("@server/models/db");
   try {
     execFileSync(process.execPath, ["scripts/postgres-tool.mjs", "deploy"], { stdio: "pipe" });
+    if (process.argv.includes("--rate-limit")) {
+      await checkRateWindows(prisma);
+      console.log("Concurrent requests and existing rate windows passed.");
+      return;
+    }
     execFileSync("node_modules/.bin/tsx", ["models/prisma/seed.ts"], { stdio: "pipe" });
     delete process.env.RESEND_API_KEY; // All provider calls in this fixture use an injected transport.
     const foundation = await prisma.product.findFirstOrThrow({ where: { slug: "nice-jobs" }, include: { division: true } });
@@ -148,7 +169,7 @@ async function main() {
     const { authenticationService } = await import("@server/services/auth/service");
     const { applicationService } = await import("@server/services/nicejobs/applications");
     const { participantDashboard } = await import("@server/services/nicejobs/participant-dashboard");
-    const { createSecurityLimiter, securityKey } = await import("@server/services/security/rate-limit");
+    const { securityKey } = await import("@server/services/security/rate-limit");
     const { verifyDatabaseReadiness } = await import("@server/services/security/readiness");
     await verifyDatabaseReadiness(prisma);
     const secret = randomBytes(48).toString("hex");
@@ -750,13 +771,7 @@ async function main() {
     await prisma.hrAssignment.update({ where: { id: assignment.id }, data: { endDate: new Date(0) } });
     await assert.rejects(requirePortalAccess(prisma, director.id, "jobs"));
     await assert.rejects(employeeService.workforce(director.id), /Workforce scope unavailable/);
-    const consume = createSecurityLimiter(prisma);
-    const fixed = new Date("2030-01-01T00:00:00Z");
-    const migrated = await prisma.securityRateBucket.create({ data: { key: "imported-window", windowStart: fixed, expiresAt: new Date(fixed.getTime() + 60_000), count: 1 } });
-    await createSecurityLimiter(prisma, () => fixed)(migrated.key, 2, 60);
-    assert.equal((await prisma.securityRateBucket.findUniqueOrThrow({ where: { id: migrated.id } })).count, 2);
-    const attempts = await Promise.allSettled(Array.from({ length: 12 }, () => consume("parallel-test", 4, 3600)));
-    assert.equal(attempts.filter(r => r.status === "fulfilled").length, 4);
+    await checkRateWindows(prisma);
     const one = await prisma.person.create({ data: { displayName: "Optional uniqueness A", email: null } });
     const two = await prisma.person.create({ data: { displayName: "Optional uniqueness B" } });
     assert.equal(await prisma.person.count({ where: { email: null, id: { in: [one.id, two.id] } } }), 2);

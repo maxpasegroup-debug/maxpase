@@ -57,9 +57,8 @@ export async function submitPbaDemo(referral: string | null, method: PbaEntryMet
   });
   if (entry) {
     revalidatePath(dashboard);
-    const destination = method === "advisor" ? "admission-tracker" : "admissions";
-    const section = method === "advisor" ? "pba-entry" : "pba-demo";
-    redirect(dashboard + "?view=" + destination + "&pbaEntry=manual&pbaSaved=" + receipt + "#" + section);
+    if (method === "admin") redirect(dashboard);
+    redirect(dashboard + "?view=admission-tracker&pbaEntry=manual&pbaSaved=" + receipt + "#pba-entry");
   }
   redirect(pbaDemoPath + "?received=" + receipt);
 }

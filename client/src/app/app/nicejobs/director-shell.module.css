@@ -179,12 +179,14 @@
 }
 .shell:global(.nj-director-shell)[data-collapsed] { grid-template-columns: var(--admin-rail) minmax(0, 1fr); }
 .sidebar, .drawer {
-  --admin-nav-text: var(--nj-ink);
-  --admin-nav-muted: var(--nj-muted);
-  --admin-nav-line: var(--nj-line);
-  --admin-nav-hover: var(--nj-paper);
+  --admin-nav-text: #f1f5fe;
+  --admin-nav-muted: #b1c3da;
+  --admin-nav-line: #354660;
+  --admin-nav-hover: #293c57;
+  --admin-navigation-accent: #e3eeff;
+  --admin-nav-active: #344e73;
   display: flex; min-height: 0; min-width: 0; flex-direction: column;
-  color: var(--admin-nav-text); background: var(--admin-navigation-bg);
+  color: var(--admin-nav-text); background: #1c2c42;
 }
 .sidebar { position: sticky; top: 0; z-index: 21; height: 100dvh; align-self: start; border-inline-end: 1px solid var(--admin-nav-line); }
 .drawer { width: min(300px, calc(100% - 38px)); max-width: none; border-radius: 0 15px 15px 0; }
@@ -223,7 +225,7 @@
 .navigation details[open] > summary svg:last-child { transform: rotate(180deg); }
 .navigation .navRow:hover, .navEntries a:hover { color: var(--admin-nav-text); background: var(--admin-nav-hover); }
 .navigation [data-current] > details > summary, .navigation [data-current] > .navRow, .navigation .navRow[aria-current] {
-  color: var(--admin-navigation-accent); background: var(--nj-brand-soft); font-weight: 650;
+  color: var(--admin-navigation-accent); background: var(--admin-nav-active); font-weight: 650;
 }
 .navigation [data-current] .navRow > svg, .navigation .navRow[aria-current] > svg { color: var(--admin-navigation-accent); }
 .navEntries { display: grid; gap: 2px; border-inline-start: 1px solid var(--admin-nav-line); margin: 3px 0 8px 20px; padding-inline-start: 9px; }
@@ -252,15 +254,15 @@
 .sidebar .iconButton:hover, .drawer .iconButton:hover { color: var(--admin-nav-text); background: var(--admin-nav-hover); }
 .workspaceScope {
   display: flex; flex: none; align-items: center; gap: var(--nj-space-2); min-width: 0;
-  margin: var(--nj-space-3) var(--nj-space-2) var(--nj-space-1); padding: var(--nj-space-3) var(--nj-space-2);
-  border: 1px solid var(--admin-nav-line); border-radius: var(--admin-radius-sm); background: var(--nj-surface);
+  margin: 0 12px 12px; padding: 14px 4px 2px; border-top: 1px solid var(--admin-nav-line);
 }
-.orgIcon { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--admin-radius-sm); color: var(--nj-primary); background: var(--nj-brand-soft); }
+.sidebar .mark, .drawer .mark, .orgIcon { color: #e4edff; background: #344d6d; }
+.orgIcon { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: var(--admin-radius-sm); }
 .workspaceScope div { display: grid; gap: var(--nj-space-1); min-width: 0; }
 .workspaceScope strong, .workspaceScope small { overflow-wrap: anywhere; line-height: 1.3; }
 .workspaceScope strong { font-size: .875rem; font-weight: 650; color: var(--admin-nav-text); }
 .workspaceScope small { font-size: .75rem; color: var(--admin-nav-muted); }
-.workspaceScope[data-rail] { padding: var(--nj-space-1); margin-inline: auto; }
+.workspaceScope[data-rail] { padding: 10px 0 2px; margin-inline: auto; }
 .accountName { display: grid; min-width: 0; max-width: min(12vw, 10rem); gap: 2px; text-align: start; line-height: 1.2; }
 .accountName strong, .accountName small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .accountName strong { font-size: .83rem; font-weight: 650; }
@@ -279,6 +281,8 @@
 .crumb { display: flex; min-width: 0; align-items: center; gap: 9px; font-size: .84rem; }
 .crumb .crumbRoot { flex: none; color: var(--nj-muted); text-decoration: none; }
 .crumb .crumbParent { display: block; min-width: 0; color: var(--nj-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.crumbArea { display: inline-flex; align-items: center; gap: 9px; color: var(--nj-muted); white-space: nowrap; }
+@media (max-width: 70rem) { .crumb .crumbArea { display: none; } }
 .crumb a:hover { color: var(--nj-primary); text-decoration: underline; }
 .crumb svg { flex: none; color: var(--nj-muted); }
 .crumb [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 590; }
@@ -338,40 +342,7 @@
 .searchResults .recordLink { color: var(--nj-primary); background: var(--nj-brand-soft); margin: 12px 0 0; }
 .main { width: 100%; max-width: 1660px; margin-inline: auto; padding: clamp(21px, 2.3vw, 36px) var(--admin-pad) 42px; }
 .navigation :is(a,button,summary):focus-visible { outline-color: var(--admin-navigation-accent); }
-/* Limit glass to the signed-in shell and its portaled navigation. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media screen and (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
-    .shell:global(.nj-director-shell), .menuPanel, .searchPanel, .drawer {
-      --admin-glass-edge: light-dark(rgb(255 255 255 / 82%), rgb(178 207 249 / 23%));
-      --admin-glass-fill: linear-gradient(135deg,
-        light-dark(rgb(255 255 255 / 81%), rgb(48 68 97 / 81%)),
-        light-dark(rgb(250 253 255 / 54%), rgb(22 34 53 / 68%)));
-      --admin-glass-shadow: inset 0 1px light-dark(#fff9, #d8eaff12),
-        0 8px 24px -12px light-dark(#43578448, #02091985);
-      --admin-glass-chrome: color-mix(in srgb, var(--nj-surface) 82%, transparent);
-      --admin-frost: blur(18px) saturate(125%);
-      --text-secondary: light-dark(#4e6074, #c0cede);
-    }
-    .shell:global(.nj-director-shell) {
-      --admin-featured-fill: linear-gradient(120deg, #2147c4f5 4%, #3158caed 58%, #326aaae8);
-      background-image:
-        radial-gradient(ellipse 65rem 45rem at 8% 0, light-dark(#b4c8f6, #2e4166), transparent 78%),
-        radial-gradient(ellipse 53rem 41rem at 100% 16rem, light-dark(#a3dcd9, #1c5055), transparent 82%),
-        linear-gradient(125deg, light-dark(#e4eafa, #1c2941), light-dark(#d9edf2, #182c39) 55%, light-dark(#dadcf4, #292a41));
-    }
-    .sidebar, .drawer, .topbar, .menuPanel, .searchPanel {
-      background: var(--admin-glass-chrome);
-      border-color: var(--admin-glass-edge);
-    }
-    /* A filter on the sidebar would clip the collapsed rail's fixed tooltips. */
-    .drawer, .topbar, .menuPanel, .searchPanel {
-      -webkit-backdrop-filter: var(--admin-frost);
-      backdrop-filter: var(--admin-frost);
-    }
-    .topbar, .sidebar { box-shadow: var(--admin-glass-shadow); }
-    .workspaceScope { background: var(--admin-glass-fill); }
-  }
-}
+.sidebar :is(a,button,summary):focus-visible, .drawer :is(a,button,summary):focus-visible { --nj-focus: #bddbff; }
 .shell :focus-visible, .shell [data-focus-visible="true"], .menuPanel :focus-visible, .searchPanel :focus-visible, .drawer :focus-visible {
   outline: 2px solid var(--nj-focus); outline-offset: 2px;
 }
@@ -382,42 +353,34 @@
   .searchTrigger > span, .searchTrigger kbd { display: none; }
   .topStart { gap: 8px; }
 }
-/* Section switchers share a single scrollable row throughout the admin workspace. */
+/* Keep local views visible at every workspace width. */
 .main :global(#nicejobs-control-content) :is(
-  nav[data-admin-tabs], nav:not([class]):not([aria-label="Directory pages"]),
-  :global(.nj-workspace) > nav:not([aria-label="Directory pages"]),
-  nav[aria-label="Workforce control"], nav[aria-label="Content types"],
-  nav[aria-label="Filter admission leads"], nav[aria-label="Related workspaces"],
-  nav[aria-label="Training workspaces"], nav[aria-label="Launch job registries"]
+  nav[data-admin-tabs], :global(.nj-workspace) > nav:not([aria-label="Directory pages"]),
+  nav[aria-label="Workforce control"], nav[aria-label="Filter admission leads"],
+  nav[aria-label="Related workspaces"], nav[aria-label="Launch job registries"]
 ) {
-  display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; gap: var(--admin-space-1);
+  display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px;
   width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box;
-  margin-block: var(--admin-space-2) var(--admin-space-4); padding: var(--admin-space-1); border: 1px solid var(--admin-glass-edge, var(--nj-line)); border-radius: var(--admin-radius);
-  background: var(--admin-glass-fill, var(--nj-paper)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nj-surface) 62%, transparent);
-  overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: var(--admin-nav-line) transparent;
-  & > span:has(> a) { display: flex; flex: none; }
+  margin: 0; padding: 4px; border: 1px solid var(--nj-line); border-radius: var(--admin-radius);
+  background: var(--nj-surface); overflow: visible;
+  & > span:has(> a) { display: flex; max-width: 100%; }
   & a {
-    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px;
-    width: auto; min-width: var(--admin-control-height); min-height: var(--admin-control-height); margin: 0; padding: var(--admin-space-2) var(--admin-space-3);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 0; max-width: 100%; min-height: 44px; margin: 0; padding: 7px 12px;
     border: 1px solid transparent; border-radius: var(--admin-radius-sm); background: transparent; color: var(--nj-muted);
-    font-size: var(--admin-label-font); line-height: 1.3; font-weight: 600; white-space: nowrap; text-decoration: none;
+    font-size: var(--admin-label-font); line-height: 1.35; font-weight: 600; white-space: normal; text-align: start; text-decoration: none;
   }
-  &:has(> a:nth-of-type(7)) { gap: 2px; }
-  &:has(> a:nth-of-type(7)) a { gap: 4px; padding-inline: 6px; }
-  & a svg { width: 15px; height: 15px; flex: none; }
+  & a svg { width: 16px; height: 16px; flex: none; }
   & a:hover { background: var(--nj-tint); color: var(--nj-ink); }
-  & a[aria-current]:not([aria-current="false"]) { color: var(--nj-button-ink); background: var(--nj-button); font-weight: 660; }
+  & a[aria-current]:not([aria-current="false"]) { color: var(--nj-primary); background: var(--nj-brand-soft); border-color: currentColor; }
   & a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
-  & > span[aria-hidden="true"]:not([class*="marker"]) { display: none; }
-  @media (forced-colors: active) { & a[aria-current]:not([aria-current="false"]) { border-color: Highlight; text-decoration: underline; } }
+  & > span[aria-hidden="true"] { display: none; }
 }
-/* Section switchers sit a level above page tabs, so they read quieter than the pill row below. */
-.main :global(#nicejobs-control-content) nav[data-admin-tabs][data-section-tabs] {
-  gap: 2px; margin-block: 2px 16px; padding: 0; border: 0; border-bottom: 1px solid var(--nj-line);
-  border-radius: 0; background: transparent; box-shadow: none;
-  & a { padding: var(--admin-space-2) var(--admin-space-3); border-radius: 0; color: var(--nj-muted); }
-  & a:hover { background: color-mix(in srgb, var(--nj-primary) 7%, transparent); color: var(--nj-ink); }
-  & a[aria-current]:not([aria-current="false"]) { color: var(--nj-primary); background: transparent; font-weight: 650; }
+.main :global(#nicejobs-control-content) nav[data-admin-tabs]:has(+ details[data-directory-filters]) {
+  width: 100%; padding: 6px 12px; border: 0; border-radius: 0; border-bottom: 1px solid var(--nj-line);
+}
+.main :global(#nicejobs-control-content) nav[data-admin-tabs] + details[data-directory-filters] {
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--nj-line);
 }
 @media (min-width: 56.01rem) {
   .navigation { padding: 10px 10px 12px; }
@@ -443,9 +406,7 @@
   .crumb .crumbRoot, .crumb .crumbParent, .crumb > svg { display: none; }
 }
 @media (forced-colors: active) {
-  .navigation [data-current] .navRow, .navigation .navRow[aria-current], .navEntries a { color: var(--admin-nav-muted); }
-.navEntries a[aria-current] { color: var(--admin-navigation-accent); background: var(--admin-nav-hover); font-weight: 640; }
-.railMenu a[aria-current] { outline: 1px solid Highlight; }
+  .navigation [data-current] > details > summary, .navigation .navRow[aria-current], .navEntries a[aria-current], .railMenu a[aria-current] { outline: 1px solid Highlight; }
   .unread { border-color: Canvas; background: Highlight; forced-color-adjust: none; }
 }
 @keyframes workspaceEnter {
@@ -478,8 +439,5 @@
   min-height: var(--admin-control-height);
 }
 .main :global(#nicejobs-control-content) :is(a[href],button,summary) { min-width: var(--admin-control-height); }
-.main :global(#nicejobs-control-content) :where(p,li,td,h2,h3,article,footer) > a[href]:not(:has(div)) {
-  display: inline-flex; align-items: center;
-}
 .main :global(#nicejobs-control-content) summary { align-content: center; }
 .main :global(#nicejobs-control-content) button[data-slot="clear-button"] { flex: none; }

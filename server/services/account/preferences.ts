@@ -11,8 +11,8 @@ import { buildAuditEventData } from "@server/services/audit/audit-service";
 const input = z.object({ timezone: z.string().refine(isTimezone, "Choose a valid timezone") }).strict();
 export function defaultTimezone(email: string) { return email === BOSS_EMAIL ? "Asia/Kolkata" : "UTC"; }
 export function createAccountPreferences(db: PrismaClient = prisma) {
-  async function account(userId: string) {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, timezone: true, status: true, jobsPhone: true, emailVerifiedAt: true, person: { select: { niceJobsId: true, status: true, displayName: true, metadata: true } } } });
+  async function account(userId: string, reader: Pick<PrismaClient, "user"> = db) {
+    const user = await reader.user.findUnique({ where: { id: userId }, select: { id: true, email: true, timezone: true, status: true, jobsPhone: true, emailVerifiedAt: true, person: { select: { niceJobsId: true, status: true, displayName: true, metadata: true } } } });
     if (!user || user.status !== "ACTIVE" || user.person && user.person.status !== "ACTIVE") throw new Error("Account unavailable");
     let introductionLanguage = "en";
     const timezone = user.timezone && isTimezone(user.timezone) ? user.timezone : defaultTimezone(user.email);

@@ -20,7 +20,7 @@ const statement = {id:"stmt1",status:"APPROVED",approvedAt:instant,periodStart:i
 const intent = {id:"intent1",name:"Payout intent",status:"PROVIDER_NOT_CONFIGURED",amountMinor:"1250",currency:"KWD",walletId:"w1",statementId:"stmt1",detail:"Awaiting verified transfer evidence.",capabilities:["reconcile"]};
 const receipt = {...intent,id:"intent2",statementId:"stmt2",name:"Verified payment",status:"PAID",detail:"Payment verified on 2026-12-02"};
 const options = {assignments:[],wallets:[],policies:[],templates:[],divisions:[{id:"division",name:"Operations"}],capabilities:{division:["calculate","wallet.adjust"]}};
-const adminViews = ["finance-payouts","finance-statements","finance-wallets","finance-incentives"];
+const adminViews = ["performance","finance-policies","finance-payouts","finance-statements","finance-wallets","finance-incentives"];
 async function screen(view:string, changes:Record<string,string>={}) {
   const admin = view.startsWith("finance-");
   return renderToStaticMarkup(await FinanceWorkspace({userId:"viewer",base:admin?"/sites/jobs/admin":"/sites/jobs/gateway",realm:"jobs",adminViews:admin?adminViews:undefined,
@@ -32,6 +32,34 @@ describe("wallet, incentive detail, statement and payout screens",()=>{
     reads.list.mockResolvedValue({records:[summary],nextCursor:"next-wallet"});
     reads.wallet.mockResolvedValue(wallet);reads.explanation.mockResolvedValue(incentive);reads.statementDetail.mockResolvedValue(statement);
     reads.records.mockResolvedValue({records:[intent,receipt],nextCursor:"next-record",incentiveTotals:[]});reads.options.mockResolvedValue(options);
+  });
+  it("shows the policy library with scoped filters and a separate creation action", async () => {
+    reads.records.mockResolvedValue({records: [], nextCursor: null, incentiveTotals: []});
+    reads.options.mockResolvedValue({...options, capabilities:{division:["policy.manage"]}});
+    const html = await screen("finance-policies");
+    expect(html).toContain("<h1>Incentive rules</h1>");
+    expect(html).toContain("No incentive policies yet");
+    expect(html).toContain("compose=policy");
+    expect(html).not.toContain("Save draft policy");
+    expect(html).not.toContain('aria-label="Financial workspace"');
+    const filtered = await screen("finance-policies", {divisionId:"division", search:"referral"});
+    expect(filtered).toContain("No matching policies");
+    expect(filtered).toContain("Filters applied");
+    expect(filtered).toMatch(/href="[^"]*view=finance-policies&amp;companyId=org"[^>]*>Clear filters/);
+  });
+  it("gates policy creation and shows the framework prerequisite when needed", async () => {
+    expect(await screen("finance-policies", {compose:"policy"})).not.toContain("Create incentive policy");
+    reads.options.mockResolvedValue({...options, frameworks:[], capabilities:{division:["policy.manage"]}});
+    const empty = await screen("finance-policies", {compose:"policy"});
+    expect(empty).toContain("A published performance framework is required");
+    expect(empty).toContain("view=performance-frameworks");
+    expect(empty).not.toContain("Save draft policy");
+    reads.options.mockResolvedValue({...options, frameworks:[{id:"f1",name:"Published framework",divisionId:"division",metrics:[]}], points:[], capabilities:{division:["policy.manage"]}});
+    const editor = await screen("finance-policies", {compose:"policy", status:"DRAFT"});
+    expect(editor).toContain("Save draft policy");
+    expect(editor).toContain("Back to incentive rules");
+    expect(editor).toContain("status=DRAFT");
+    expect(editor).not.toContain("Policy library");
   });
   it("shows a scoped wallet directory and distinguishes filtered results from unopened wallets", async () => {
     const populated = await screen("finance-wallets",{search:"Test",divisionId:"division"});

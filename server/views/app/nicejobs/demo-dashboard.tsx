@@ -1,7 +1,8 @@
 import { demoWorkspaceLabel } from "@server/services/demo/workspace-label";
+import { trackerHref } from "./demo-admissions";
 import { DemoCalendar, DemoNotices, DemoProfileEditor, DemoSupportRequests } from "./demo-participant-activity";
 import { demoProfile, recommendedMission } from "@demo/participant-activity";
-import { DemoOpportunities, DemoSearch, DemoShareResources } from "./demo-opportunity-hub";
+import { DemoAssignments, DemoOpportunities, DemoSearch, DemoShareResources } from "./demo-opportunity-hub";
 import { cookies } from "@server/http/context";
 import { LaunchDemo, ScenarioControls } from "@admin/scenario-controls";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
@@ -29,7 +30,7 @@ function DemoToday({ state, base }: DemoViewProps) {
   const { monthly, currentLevel } = data;
   const next = recommendedMission(data);
   const route = next ? "?view=mission-details&mission=" + next.id : "?view=missions";
-  return <TodayDashboard base={base} name={demoProfile(state).name} greeting="Welcome back"
+  return <TodayDashboard base={base} name={demoProfile(state).name} greeting="Welcome back" applicationsLabel="My assignments"
     date={new Intl.DateTimeFormat("en-IN", { dateStyle:"full", timeZone:"Asia/Kolkata" }).format(new Date(state.clock))}
     levels={data.levels.map(level => ({ name:level.title, state:level.status, href:base+"?"+new URLSearchParams({view:"level-details",level:level.id}) }))}
     intro={"Level " + currentLevel + " · " + (opportunities.find(o => o.levelId === "level-" + currentLevel)?.title ?? "Participant orientation")}
@@ -50,7 +51,7 @@ function DemoProfile(props: DemoViewProps) {
       { label: "Notifications", href: props.base + "?view=notifications", Icon: Bell },
     ] },
     { title: "Workspace & support", items: [
-      { label: "My assignments", href: props.base + "?view=opportunity-agreement", Icon: FileCheck2 },
+      { label: "My assignments", href: props.base + "?view=my-applications", Icon: FileCheck2 },
       { label: "Support requests", href: props.base + "?view=worker-help&topic=request", Icon: CircleHelp },
     ] },
   ];
@@ -86,7 +87,7 @@ function content(props: DemoViewProps) {
     case "opportunities": return <DemoOpportunities {...props}/>;
     case "share-resources": return <DemoShareResources {...props}/>;
     case "progress-30": return <DemoCalendar {...props}/>;
-    case "my-applications": return <DemoJourney {...props} view="opportunity-agreement"/>;
+    case "my-applications": return <DemoAssignments {...props}/>;
     case "journey-map": case "level-details": case "missions": case "mission-details":
     case "training-resources": case "practice-room": case "opportunity-agreement": case "opportunity-details": return <DemoJourney {...props}/>;
     default: return <section className={ui.card}><h2>This view is outside Rahul’s demo</h2><Link href={props.base + "?view=journey-map"}>Return to My Journey</Link></section>;
@@ -111,7 +112,7 @@ export async function LocalDemoGateway({ query, base, homeHref }: { query: Query
   } catch { /* Ignore an expired or malformed notice. */ }
   const unread = state.admissions.filter(a => !state.experience?.readNotices?.includes(a.id)).reverse();
   return <DashboardShell base={base} homeHref={homeHref} language="en" name={demoProfile(state).name} email={participant.email} view={view} exitDemo={exitDemoAction}
-    notifications={{ status: "AVAILABLE", count: unread.length, items: unread.slice(0,3).map(a => ({id:a.id,title:"Admission update",message:a.learner+" · "+(a.reversal ? "reversed" : a.status),date:(a.reversal?.at ?? a.verifiedAt ?? a.submittedAt).slice(0,10)})) }}>
+    notifications={{ status: "AVAILABLE", count: unread.length, items: unread.slice(0,3).map(a => ({id:a.id,title:"Admission update",message:a.learner+" · "+(a.reversal ? "reversed" : a.status),date:(a.reversal?.at ?? a.verifiedAt ?? a.submittedAt).slice(0,10),href:trackerHref(base,{admissionId:a.id})})) }}>
     <ScenarioControls workspace={token ? demoWorkspaceLabel(token) : undefined} scenario={state.scenarioId} revision={revision} returnTo={base + "?" + params}/>
     {notice && <Feedback tone={notice.ok ? "success" : "warning"} className="mb-4">{notice.message}</Feedback>}
     {content({ state, revision, view, base, query })}

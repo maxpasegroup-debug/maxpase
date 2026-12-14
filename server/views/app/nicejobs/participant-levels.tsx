@@ -1,3 +1,4 @@
+import { canApplyToRole, levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { employeeService } from "@server/services/nicejobs/employee";
 import { formatUserTime } from "@client/lib/timezone";
 import { nextPlanningStep } from "@server/services/nicejobs/journey-profile";
@@ -26,6 +27,8 @@ const levelLink = (base: string, level: ParticipantLevel) => link(base, "level-d
 
 function Unlock({ level }: { level: ParticipantLevel }) {
   const rule = (level.job ?? level.application)?.disclosure?.journey?.prerequisite;
+  if (!rule && level.job?.roles?.length) return <ul className={d.instructions}>{level.job.roles.map(role =>
+    <li key={role.id}>{role.title} · {levelRequirementLabel(role.minimumCompletedLevels)}{role.remaining === 0 && " · Full"}</li>)}</ul>;
   if (!rule) return <p>{level.job?.disclosure?.eligibility ?? "Entry requirements will appear with the published opportunity."}</p>;
   return <><p>Complete the following requirements for {rule.sourceCode}.</p><ul className={d.instructions}>
     {rule.requireReadiness && <li>Practical jobs or approved readiness · {level.access ? level.access.ready ? "Completed" : "Pending" : "Progress unavailable"}</li>}
@@ -72,7 +75,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     actionLabel={active.status === "Completed" ? "Review " + active.name : active.assignment ? "Open training jobs" : "Continue journey"}/>
     {error && <Feedback>Some journey records are unavailable. <Anchor className={s.inlineAction} href={link(base, "journey-map", assignmentId ? { assignmentId } : {})}>Try again</Anchor></Feedback>}
     <div className={s.split}><JourneyMapView current={levels.indexOf(active)} milestones={levels.map(level => ({
-      name: level.name, role: level.role, state: level.status, progress: level.progress, visualState: states[level.status], link: levelLink(base, level), openOnSelect: true,
+      name: level.name, role: level.role, state: level.status, progress: level.progress, visualState: states[level.status], link: levelLink(base, level),
       action: level.status === "Locked" ? "View requirements" : level.status === "Coming soon" ? "Preview chapter" : "Open level"
     }))}/>{summary}</div></section>;
   if (!selected) return <section className={s.page + " " + u.page}><h1>Level details</h1>
@@ -86,8 +89,16 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     : undefined;
   const back = <Link className={s.back} href={link(base, "journey-map")}><ArrowLeft size={16}/> My Journey</Link>;
   const number = levels.indexOf(level) + 1;
+  const openings = level.openings?.length ? <section className={s.panel}><h2>Jobs at this milestone</h2>
+    <p>{levelRequirementLabel(number)}</p>
+    <ul className={d.rows}>{level.openings.map(({ versionId, company, role }) => {
+      const eligible = canApplyToRole(role);
+      const href = eligible ? link(base, "apply", { versionId, postingRoleId: role.id }) : link(base, "opportunity-details", { versionId });
+      return <li key={versionId + role.id}><Link href={href}><span><strong>{role.title}</strong><small>{company}</small></span>
+        <span>{eligible ? "Apply" : "View requirements"}</span><ArrowRight size={15} aria-hidden="true"/></Link></li>;
+    })}</ul></section> : null;
   if (level.status === "Coming soon") return <section className={s.page + " " + u.page}>{back}
-    <LevelSummary number={number} title={level.name} status={level.status} description={level.description}/></section>;
+    <LevelSummary number={number} title={level.name} status={level.status} description={level.description}/>{openings}</section>;
   const detail = level.training && level.status !== "Locked" ? await dashboardRead(() => onboardingService.detail(userId, level.training!.reference, true, typeof props.query.after === "string" ? props.query.after : undefined)) : null;
   const jobsAfter = typeof props.query.jobsAfter === "string" ? props.query.jobsAfter : undefined;
   const assignment = level.assignment;
@@ -111,6 +122,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     </LevelSummary>
     {error && <Feedback>Some progress records are temporarily unavailable.</Feedback>}
     <div className={s.split}><div className={s.stack}>
+      {openings}
       {assignment && <section className={s.panel} id="level-small-jobs" aria-labelledby="small-jobs-heading">
         <h2 className={s.withIcon} id="small-jobs-heading"><Flag size={17} aria-hidden="true"/>Practical training</h2>
         <p>Complete the small jobs assigned to you for this level.</p>

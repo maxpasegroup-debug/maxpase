@@ -95,7 +95,6 @@ export const niceJobsControlGroups = [
     label: "Admissions",
     entries: [
       ["applications", "Applications and offers", "nicejobs.application.read"],
-      ["admissions", "Admission verification", "nicejobs.finance.reconcile"],
       [
         "finance-exceptions",
         "Reconciliation exceptions",
@@ -138,19 +137,18 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "office-admin": "executive dashboard overview KPIs",
   "registered-participants": "participant management directory",
   "registration-review": "onboarding management registration review applications consent",
-  templates: "opportunity management publish job posting agreement",
+  templates: "opportunity management post publish job posting vacancies roles agreement",
   "programme-management": "journey level builder mission task builder small jobs unlock requirements",
   "active-workforce": "assign small job participant task manager",
   "training-management": "learning training management courses lessons quizzes live sessions",
   "monthly-activity-plans": "daily activities monthly plans recurring tasks",
   "lead-pool": "enquiry CRM management counselling follow-ups",
-  applications: "applications offers applicant management",
-  admissions: "admission management admission verification evidence",
+  applications: "admissions applications offers applicants review interviews recruitment",
   "finance-policies": "incentive policy management milestones",
   "finance-wallets": "earnings financial ledger wallet transactions balances",
   "finance-payouts": "payout management transfer reconciliation",
   "admin-reports": "analytics reports export CSV PDF",
-  "content-management": "content resource management approved materials",
+  "content-management": "content resource management approved materials upload files links",
   "admin-communications": "notifications communication participant messages",
   "participant-support-queue": "support dispute management tickets",
   "staff-access": "staff roles permissions management access",
@@ -160,7 +158,8 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
 
 export function matchesControlWorkspace(group: string, entry: { view: string; label: string }, search: string) {
   const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const terms = normalize([group, entry.label, entry.view, workspaceTerms[entry.view as SidebarView]].join(" "));
+  const originalGroup = niceJobsControlGroups.find(section => section.entries.some(([view]) => view === entry.view));
+  const terms = normalize([group, originalGroup?.label, entry.label, entry.view, workspaceTerms[entry.view as SidebarView]].join(" "));
   return normalize(search).split(" ").filter(word => word !== "and").every(word => terms.includes(word));
 }
 
@@ -208,7 +207,7 @@ export function isNiceJobsControlView(
   query: Record<string, string | string[] | undefined>,
 ) {
   // Send legacy staff bookmarks through the admin entry and its authorized landing page.
-  if (view === "mentor-control") return true;
+  if (view === "mentor-control" || view === "admissions") return true;
   if (view === "lead-detail") return query.control === "boss";
   if (view === "knowledge-detail") return query.management === "true";
   return niceJobsControlGroup(view) !== null;

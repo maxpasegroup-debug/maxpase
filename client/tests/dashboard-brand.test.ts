@@ -2,9 +2,12 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
+import { AppearanceProvider } from "@client/components/ui/appearance";
 import { DirectorWorkspaceShell } from "@client/app/app/nicejobs/director-dashboard";
 import { AdminThemeProvider } from "@client/app/app/nicejobs/admin-theme";
 import { AdminWorkspaceLoading } from "@client/app/app/nicejobs/admin-workspace-state";
+import { AdminWorkspacePicker } from "@client/app/app/nicejobs/admin-workspace-picker";
+import { adminWorkAreas } from "@client/lib/admin-work-areas";
 import { portalPaths, siteById } from "@server/services/portals/sites";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
@@ -13,6 +16,40 @@ vi.mock("@server/view-actions/ssr-function", () => ({ portalLogoutAction: vi.fn(
 function directorWorkspace(props: ComponentProps<typeof DirectorWorkspaceShell>, savedTheme?: string) {
   return createElement(AdminThemeProvider, { savedTheme, children: createElement(DirectorWorkspaceShell, props) });
 }
+
+it.each(["light", "dark"] as const)("renders the participant header switch in the saved %s mode", mode => {
+  const dashboard = createElement(DashboardShell, {
+    base: "/gateway", homeHref: "/", view: "home", name: "Alex", email: "alex@example.invalid",
+    notifications: { status: "AVAILABLE", count: 0, items: [] }, children: null,
+  });
+  const html = renderToStaticMarkup(createElement(AppearanceProvider, { initialPreference: mode, children: dashboard }));
+  const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? "";
+  const switches = header.match(/<input\b[^>]*role="switch"[^>]*>/g) ?? [];
+  expect(switches).toHaveLength(1);
+  expect(switches[0]).toContain('aria-label="Dark mode"');
+  expect(switches[0].includes('checked=""')).toBe(mode === "dark");
+  const bell = header.indexOf('aria-label="Notifications"');
+  expect(bell).toBeGreaterThan(-1);
+  expect(bell).toBeLessThan(header.indexOf(switches[0]));
+  expect(header.indexOf(switches[0])).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
+});
+
+it("opens common admin tasks directly and adapts the work area picker to a restricted role", () => {
+  const jobs = { key: "opportunities", label: "Opportunities", entries: [{ view: "templates", label: "Job postings" }] };
+  const finance = { key: "incentives", label: "Incentives", entries: [{ view: "finance-wallets", label: "Wallets" }] };
+  const render = (groups: typeof jobs[]) => renderToStaticMarkup(createElement(AdminWorkspacePicker, {
+    areas: adminWorkAreas(groups, "/admin", { divisionId: "local", cursor: "old" }),
+  }));
+  const both = render([jobs, finance]);
+  expect(both).toContain("Common tasks shortcuts");
+  expect(both).toContain('href="/admin?view=templates&amp;divisionId=local"');
+  expect(both).toContain('<option value="finance">Finance</option>');
+  expect(both).not.toContain("cursor=");
+  const limited = render([finance]);
+  expect(limited).toContain('href="/admin?view=finance-wallets&amp;divisionId=local"');
+  expect(limited).not.toMatch(/Job postings|<select/);
+  expect(render([])).toBe("");
+});
 
 it.each(["light", "dark"])("renders the admin loading state and dashboard in the saved %s theme before hydration", theme => {
   const loading = renderToStaticMarkup(createElement(AdminThemeProvider, { savedTheme: theme, children: createElement(AdminWorkspaceLoading) }));
@@ -65,7 +102,7 @@ it("renders the active section with only the destinations available in the curre
   }));
   const nav = html.match(/<nav\b[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1];
   const activeLink = nav?.match(/<a\b[^>]*aria-current="page"[^>]*>.*?<\/a>/)?.[0];
-  expect(activeLink?.replace(/<[^>]+>/g, "")).toBe("Incentives");
+  expect(activeLink?.replace(/<[^>]+>/g, "")).toBe("Wallets");
   expect(activeLink).toContain('href="/gateway?view=finance-wallets&amp;divisionId=career"');
   expect(nav).not.toContain("<details");
   expect(html).toContain('aria-label="Search admin workspaces"');
@@ -83,7 +120,7 @@ it("opens the section containing a detail view and marks its owning destination"
     ] }],
   }));
   const section = html.match(/<details\b[^>]*\bopen=""[^>]*>(.*?)<\/details>/)?.[1];
-  expect(section).toMatch(/<summary\b[^>]*>.*?Incentives.*?<\/summary>/);
+  expect(section).toMatch(/<summary\b[^>]*>.*?Finance.*?<\/summary>/);
   const selected = section?.match(/<a\b[^>]*aria-current="location"[^>]*>.*?<\/a>/)?.[0];
   expect(selected).toContain('href="/gateway?view=finance-statements"');
   expect(selected?.replace(/<[^>]+>/g, "")).toBe("Statements");

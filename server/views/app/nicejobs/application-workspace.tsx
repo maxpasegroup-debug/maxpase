@@ -1,5 +1,6 @@
+import { hasAvailableRole } from "@client/lib/job-level-requirement";
 import { PostingRolePicker } from "./posting-role-picker";
-import { ApplicantDetail, ApplicantError, ApplicantLists } from "./applicant-applications";
+import { ApplicantDetail, ApplicantError, ApplicantLists, type ApplicationTask } from "./applicant-applications";
 import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { HiddenField } from "@client/components/ui/hidden-field";
@@ -7,6 +8,7 @@ import { Form } from "@client/components/ui/form";
 import { TextAreaField, TextField } from "@client/components/ui/form-fields";
 import { Feedback } from "@client/components/ui/feedback";
 import { Disclosure } from "@client/components/ui/disclosure";
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { Button } from "@client/components/ui/primitives";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -60,7 +62,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     const links = <nav className={applicant ? styles.navigation : undefined} aria-label="Nice Jobs applications">
       {[
         ["opportunities", applicant ? "Explore opportunities" : "Available jobs", navigation.own && query.control !== "boss"],
-        ["my-applications", "My Applications", navigation.own && query.control !== "boss" && !(applicant && detail)],
+        ["my-applications", "My Applications", navigation.own && query.control !== "boss" && !(applicant && (detail || view === "my-applications"))],
         ["applications", "Applications", navigation.manage && query.control === "boss"],
         ["templates", "Job Templates", navigation.templates && query.control === "boss"],
       ].filter(([, , allowed]) => allowed).map(([key, name]) => <NavLink key={String(key)}
@@ -76,7 +78,8 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     if (applicant && !detail) return <ApplicantLists base={base} realm={realm} query={query} href={href} jobs={opportunities} applications={applications} navigation={links}/>;
     function record() {
       if (!detail) return null;
-      const profile = detail.applicant && <Disclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Daily availability" : key}</dt><dd>{key === "minutes" ? dailyAvailabilityLabel(value) : value || "None provided"}</dd></div>)}</dl></Disclosure>;
+      const ProfileDisclosure = applicant ? NativeDisclosure : Disclosure;
+      const profile = detail.applicant && <ProfileDisclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Daily availability" : key}</dt><dd>{key === "minutes" ? dailyAvailabilityLabel(value) : value || "None provided"}</dd></div>)}</dl></ProfileDisclosure>;
       const earningGoal = own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>Set my monthly earning goal</Link>;
       const invitation = own && invited && <Feedback>Orientation invitation recorded. This is not an employment decision or an issued offer.</Feedback>;
       const trainingSection = detail.status === "OFFER_ACCEPTED" && own && training.own && <section><h2>Orientation &amp; OJT</h2><p>Your approved training enrollment is created automatically from the accepted offer.</p>{!enrolled && <OnboardingCommand realm={realm} own command={{ applicationReference: detail.reference, revision: detail.revision, operation: "ENROLL", idempotencyKey: randomUUID() }} label="Restore training enrollment" />}{enrolled && <p>Enrollment recorded / {enrolled.status.replaceAll("_"," ")} / Job version {enrolled.version}</p>}<Link href={href({ view: "my-onboarding", reference: detail.reference })}>Open My Onboarding</Link></section>;
@@ -91,7 +94,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       const recruitmentSection = <RecruitmentWorkspace initial={recruitment??undefined} userId={userId} reference={detail.reference} own={own} realm={realm} href={href} interviewsAfter={value("interviewsAfter")} offersAfter={value("offersAfter")} interviewerSearch={value("interviewerSearch")} interviewersAfter={value("interviewersAfter")} />;
       const profileLink = own && detail.canEdit && !detail.applicant && <Link className="button" href={((realm === "corporate" || base.startsWith("/sites/")) ? "/sites/jobs" : "") + "/signup/about-you?application=" + encodeURIComponent(detail.reference)}>Complete your application profile</Link>;
       const questionForm = own && detail.canEdit && detail.applicant && (!invited || preOffer?.passed && preOffer.accepted) && <CandidateApplicationForm key={detail.revision} realm={realm} reference={detail.reference} revision={detail.revision} form={detail.form} initial={detail.answers} stage={guided ? invited ? "detailed" : "short" : "all"} />;
-      const closedDraft = own && detail.status === "DRAFT" && !detail.canEdit && <p>{detail.roleFull ? "All vacancy slots for this job are filled." : "This job version is no longer receiving applications."} Your draft is preserved.</p>;
+      const closedDraft = own && detail.status === "DRAFT" && !detail.canEdit && <p>{detail.roleFull ? "All vacancy slots for this job are filled." : detail.levelLock ? detail.levelLock + "." : "This job version is no longer receiving applications."} Your draft is preserved.</p>;
       const withdrawal = own && detail.canWithdraw && <ApplicationCommand realm={realm} operation="WITHDRAW" reference={detail.reference} revision={detail.revision} label="Withdraw application" confirm />;
       const nextStep = enrolled
         ? enrolled.status === "CANCELLED" ? "Contact your manager about cancelled training" : "Open your recorded training enrollment"
@@ -99,19 +102,20 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       if (applicant) {
         const orientationDue = orientation && preOffer?.actionable && !preOffer.accepted;
         const questions = profileLink || questionForm || closedDraft;
-        let nextAction: { href: string; label: string } | undefined;
-        if (profileLink || questionForm) nextAction = { href: "#application-questions", label: profileLink ? "Go to profile step" : "Go to questions" };
-        else if (orientationDue) nextAction = { href: "#application-orientation", label: preOffer.passed ? "Review policies" : "Go to orientation" };
-        else if (trainingSection && enrolled?.status !== "CANCELLED") nextAction = { href: "#application-training", label: "View enrollment" };
-        else if (detail.status === "INTERVIEW" || detail.status === "OFFER") nextAction = { href: "#application-recruitment", label: detail.status === "INTERVIEW" ? "View interview" : "View offer" };
-        const guidance = detail.status === "DRAFT" && !detail.canEdit ? "This opening is closed to new submissions."
-          : invited && orientationDue ? preOffer.passed ? "Review and acknowledge the current policies." : "Complete your role orientation."
+        let task: ApplicationTask | undefined;
+        if (profileLink || questionForm) task = "questions";
+        else if (orientationDue) task = "orientation";
+        else if (trainingSection && enrolled?.status !== "CANCELLED") task = "training";
+        else if (detail.status === "INTERVIEW" || detail.status === "OFFER") task = "recruitment";
+        const guidance = detail.status === "DRAFT" && !detail.canEdit ? detail.levelLock || "This opening is closed to new submissions."
+          : task === "questions" && profileLink ? "Complete your application profile"
+          : task === "orientation" && preOffer && !preOffer.passed && preOffer.attempts >= preOffer.maxAttempts ? "Orientation attempts used"
+          : task === "orientation" ? preOffer?.passed ? "Review the role policies" : "Role orientation"
           : nextStep;
         return <ApplicantDetail materials={materials} detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
-          nextStep={guidance} nextAction={nextAction}
-          questions={questions && <section id="application-questions" tabIndex={-1} className={styles.panel}><h2>Application questions</h2>{questions}</section>}
-          journey={journey} orientation={orientation} training={trainingSection} earningGoal={earningGoal}
-          profile={profile} invitation={invitation} recruitment={recruitmentSection} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
+          nextStep={guidance} task={task} questions={questions} journey={journey} orientation={orientation}
+          training={trainingSection} earningGoal={earningGoal} profile={profile}
+          recruitment={recruitmentSection} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
       }
       return <><Link href={href({ reference: undefined, cursor: undefined })}>Back to applications</Link><h2>{detail.title}</h2><dl className="nj-detail"><dt>Candidate</dt><dd>{detail.candidateName}</dd><dt>Company</dt><dd>{detail.company}</dd><dt>Division</dt><dd>{detail.division}</dd><dt>Submitted</dt><dd>{detail.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"} {detail.submittedAt && "UTC"}</dd><dt>Status</dt><dd>{detail.status.replaceAll("_", " ")}</dd><dt>Eligibility</dt><dd>{detail.eligibilityStatus.replaceAll("_", " ")}</dd><dt>Screening</dt><dd>{detail.screeningStatus.replaceAll("_", " ")}</dd><dt>Next step</dt><dd>{nextStep}</dd>{detail.candidateMessage && <><dt>Message</dt><dd>{detail.candidateMessage}</dd></>}</dl>
         {profile}
@@ -120,10 +124,10 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
         {invitation}
         {trainingSection}
         {journey}
-        {orientation}
+        {orientation && <div id="application-orientation" tabIndex={-1}>{orientation}</div>}
         {!own && preOffer && <p>Pre-offer orientation: {preOffer.passed ? "Passed" : "Pending"}. Policies: {preOffer.accepted ? "Acknowledged" : "Pending"}.</p>}
         {appeal}
-        {recruitmentSection}
+        {recruitmentSection && <div id="application-recruitment" tabIndex={-1}>{recruitmentSection}</div>}
         <section><h2>Opportunity terms</h2><OpportunityDisclosure disclosure={detail.disclosure} /></section>
         {profileLink}
         {questionForm}
@@ -153,8 +157,8 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       options={[{ value: options.company.id, label: options.company.name }]} /><ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"
       options={[{ value: "", label: "All divisions" }, ...options.divisions.map(d => ({ value: d.id, label: d.name }))]} /><ChoiceField name="versionId" defaultValue={value("versionId") ?? ""} label="Job version"
       options={[{ value: "", label: "All job versions" }, ...options.versions.map(v => ({ value: v.id, label: `${v.title} / v${v.number}` }))]} /></>}{!own && <><TextField name="interviewFrom" type="date" defaultValue={value("interviewFrom")} label="Interview from (UTC)" /><TextField name="interviewTo" type="date" defaultValue={value("interviewTo")} label="Interview to (UTC)" /></>}<Button type="submit" color="primary" className="button">Filter</Button><Link href={href({ interviewFrom: undefined, interviewTo: undefined, status: undefined, search: undefined, versionId: undefined, cursor: undefined })}>Clear filters</Link></Form></AdminDirectoryFilters>
-        {opportunities && <div className="nj-application-list">{!opportunities.records.length && <p>No published jobs are receiving applications.</p>}{opportunities.records.map(job => <article key={job.id}><h2>{job.title}</h2><p>{job.engagement.replaceAll("_", " ")}</p><p>{job.description}</p><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure} /><ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={href({ view: "my-applications", versionId: undefined, status: undefined, search: undefined, divisionId: undefined })}><PostingRolePicker roles={job.roles}/><ChoiceField name="divisionId" required label="Business division"
-      options={job.areas.map(a => ({ value: a.divisionId, label: a.division.name }))} /></ApplicationCommand></article>)}</div>}
+        {opportunities && <div className="nj-application-list">{!opportunities.records.length && <p>No published jobs are receiving applications.</p>}{opportunities.records.map(job => <article key={job.id}><h2>{job.title}</h2><p>{job.engagement.replaceAll("_", " ")}</p><p>{job.description}</p><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure} />{hasAvailableRole(job.roles) ? <ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={href({ view: "my-applications", versionId: undefined, status: undefined, search: undefined, divisionId: undefined })}><PostingRolePicker roles={job.roles} preferred={value("postingRoleId")}/><ChoiceField name="divisionId" required label="Business division"
+      options={job.areas.map(a => ({ value: a.divisionId, label: a.division.name }))} /></ApplicationCommand> : <Link href={base + "?view=journey-map"}>View my journey</Link>}</article>)}</div>}
         {applications && <div className="nj-application-list">{!applications.records.length && <p>{own ? "No applications match these filters." : "No applications in your authorized scope match these filters."}</p>}{applications.records.map(a => <article key={a.reference}><h2><Link href={href({ reference: a.reference, cursor: undefined })}>{a.applicationId ?? "Draft application"}</Link></h2><h3>{a.title}</h3>{"candidate" in a && <p>{String(a.candidate)}</p>}<p>{a.company} / {a.division}</p><p>{a.submittedAt?.toISOString().slice(0, 10) ?? "Not submitted"}</p><strong>{a.status.replaceAll("_", " ")}</strong><p>{a.nextStep}</p></article>)}</div>}
         {(opportunities?.nextCursor || applications?.nextCursor) && <Link className="button button-secondary" href={href({ cursor: opportunities?.nextCursor ?? applications?.nextCursor ?? undefined })}>Next page</Link>}
       </>}

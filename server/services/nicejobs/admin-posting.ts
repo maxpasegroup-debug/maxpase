@@ -1,3 +1,4 @@
+import { journeyLevelCount } from "@client/lib/job-level-requirement";
 import { z } from "zod";
 import { isHttpsResource } from "@server/services/security/urls";
 import { isPublicInHouseOpportunity } from "./in-house-opportunity";
@@ -14,11 +15,12 @@ export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({
   id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
   slots: z.number().int().positive().max(2147483647).nullable(),
+  minimumCompletedLevels: z.number().int().min(0).max(journeyLevelCount).optional(),
   resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
 }).strict();
 export type PostingRole = z.infer<typeof postingRole>;
-export function publicPostingRole({ id, title, incentive, slots }: PostingRole) {
-  return { id, title, incentive, slots };
+export function publicPostingRole({ id, title, incentive, slots, minimumCompletedLevels }: PostingRole) {
+  return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0 };
 }
 
 export const postingTerms = z.object({

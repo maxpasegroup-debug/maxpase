@@ -100,7 +100,8 @@ it("displays zero for an authorized empty cohort and omits outcomes outside the 
   expect(trainingHtml).toContain("Verified admissions trend");
   expect(trainingHtml).toContain("No eligible admissions in this date range.");
   expect(trainingHtml).toContain("View eligible admission counts");
-  expect(trainingHtml).toContain("Admissions pending verification</small><strong>3</strong>");
+  expect(trainingHtml).not.toContain("Admissions awaiting verification");
+  expect(trainingHtml).not.toContain("view=admissions");
   expect(trainingHtml).toContain("Verified eligible admissions</small><strong>0</strong>");
   expect(training.outcomes.comparison.map(p => [p.assignments, p.activePeople, p.pending, p.eligible])).toEqual([[null, null, 3, 0], [null, null, 3, 0]]);
   expect(trainingHtml).not.toMatch(/Active participants|Active Academic Advisors|Active Defence Career Mentors|People active in role/);

@@ -3,12 +3,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Bell, BookOpen, BriefcaseBusiness, Building2, ChartNoAxesCombined, ChevronDown, ChevronRight,
-  ClipboardCheck, Folders, LayoutDashboard, Menu, Moon, Search,
+  Inbox, Folders, LayoutDashboard, Menu, Moon,
   ShieldCheck, Star, Sun, UsersRound, Wallet, X,
 } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Button, Drawer, DrawerContent, Popover, PopoverContent, PopoverTrigger } from "@client/components/ui/primitives";
-import { niceJobsControlGroup, niceJobsControlHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
+import { niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
+import { adminWorkAreas, type AdminGroup } from "@client/lib/admin-work-areas";
 import { portalLogoutAction } from "@server/view-actions/ssr-function";
 import { DirectorAccountMenu, DirectorHelp, DirectorWorkspaceLink, DirectorWorkspaceMenu } from "./director-workspace-menu";
 import { useViewMotion } from "@client/components/ui/view-motion";
@@ -16,21 +17,18 @@ import { useAdminTheme } from "./admin-theme";
 import shell from "./director-shell.module.css";
 
 type Entry = { view: string; label: string };
-type Group = { key: string; label: string; entries: Entry[] };
 type Props = {
   homeHref: string; base: string; accountName?: string; accountEmail?: string; accountRole?: string; company: string; division: string;
-  groups: Group[]; activeView: string; preferenceScope?: string; query: Record<string, string | string[] | undefined>; children: ReactNode; hasUnreadNotifications?: boolean;
+  groups: AdminGroup[]; activeView: string; preferenceScope?: string; query: Record<string, string | string[] | undefined>; children: ReactNode; hasUnreadNotifications?: boolean;
 };
 type Destination = Entry & { href: string };
 type Theme = "light" | "dark";
 
 const icons: Record<string, typeof Building2> = {
-  office: LayoutDashboard, companies: Building2, programmes: BookOpen, resources: Folders, opportunities: BriefcaseBusiness,
-  incentives: Wallet, participants: UsersRound, admissions: ClipboardCheck, reports: ChartNoAxesCombined,
-  "admin-reports": ChartNoAxesCombined, "registration-review": UsersRound, "office-admin": LayoutDashboard, "admin-search": Search, "admin-notifications": Bell, "staff-access": ShieldCheck,
+  jobs: BriefcaseBusiness, people: UsersRound, learning: BookOpen, finance: Wallet,
+  reports: ChartNoAxesCombined, settings: ShieldCheck, "workforce-command": Inbox,
+  "registration-review": UsersRound, "office-admin": LayoutDashboard,
 };
-const dailyViews = ["office-admin", "registration-review", "admissions", "admin-reports"];
-const operationGroups = ["participants", "admissions", "opportunities", "incentives", "reports"];
 const mobileWidth = "(max-width: 56rem)";
 const sidebarPreference = "nicejobs.admin.sidebar";
 
@@ -68,11 +66,9 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   const sidebarId = useId(), drawerId = useId();
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const contentRef = useViewMotion<HTMLElement>(JSON.stringify([activeView, query]));
-  const activeGroup = niceJobsControlGroup(activeView);
   const selectedView = niceJobsSidebarView(activeView);
   const currentLocation = selectedView === activeView ? "page" : "location";
-  const items = groups.map(group => ({ ...group, label: group.key === "office" ? "Dashboard" : group.label,
-    entries: group.entries.map(entry => ({ ...entry, href: niceJobsControlHref(base, entry.view, query) })) }));
+  const items = adminWorkAreas(groups, base, query);
   const entries = items.flatMap(group => group.entries);
   const storageKey = preferenceScope ? "nicejobs.admin.pins." + preferenceScope : "";
   const [saved, setSaved] = useState<{ key: string; views: string[] }>({ key: "", views: [] });
@@ -91,14 +87,12 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [storageKey]);
-  const office = items.find(group => group.key === "office")?.entries ?? [];
-  const daily = dailyViews.flatMap(view => entries.filter(entry => entry.view === view && !pinnedViews.includes(view)));
-  const remaining = items.map(group => ({ ...group, entries: group.entries.filter(entry => !dailyViews.includes(entry.view) && !pinnedViews.includes(entry.view)) }))
-    .filter(group => group.entries.length > 0 && group.key !== "office");
-  const operations = operationGroups.flatMap(key => remaining.filter(group => group.key === key));
-  const configuration = remaining.filter(group => !operationGroups.includes(group.key));
-  const officeTools = office.filter(entry => !dailyViews.includes(entry.view) && !pinnedViews.includes(entry.view));
-  const currentEntry = entries.find(entry => entry.view === selectedView);
+  const unpinned = items.map(group => ({ ...group, entries: group.entries.filter(entry => !pinnedViews.includes(entry.view)) }))
+    .filter(group => group.entries.length > 0);
+  const daily = unpinned.find(group => group.key === "daily")?.entries ?? [];
+  const workspaces = unpinned.filter(group => group.key !== "daily");
+  const currentArea = items.find(group => group.entries.some(entry => entry.view === selectedView));
+  const currentEntry = currentArea?.entries.find(entry => entry.view === selectedView);
   const isPinned = currentEntry ? pinnedViews.includes(currentEntry.view) : false;
   function togglePin() {
     if (!currentEntry || !storageKey) return;
@@ -153,10 +147,6 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
         {mobile && <Button isIconOnly variant="light" className={shell.iconButton} aria-label="Close sidebar" onPress={() => changeDrawer(false)}>
           <X size={19} aria-hidden="true"/></Button>}
       </div>
-      <div className={shell.workspaceScope} data-rail={rail || undefined} title={rail ? company + " · " + division : undefined}>
-        <span className={shell.orgIcon}><Building2 size={18} aria-hidden="true"/></span>
-        <div className={rail ? "sr-only" : undefined}><strong>{company === "AIRA SKILL CITY PRIVATE LIMITED" ? "AIRA Skill City Private Limited" : company}</strong><small>{division}</small></div>
-      </div>
       <nav className={shell.navigation} aria-label="Admin workspaces" data-rail={rail || undefined}>
         {daily.length > 0 && <div className={shell.navGroup}>
           <h2 className={shell.navLabel}>Daily work</h2>
@@ -166,15 +156,14 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
           <h2 className={shell.navLabel}>Pinned pages</h2>
           {pinned.map(entry => <div key={entry.view}>{directLink(entry, entry.label, Star)}</div>)}
         </div>}
-        {[{ title: "Operations", groups: operations }, { title: "Setup & content", groups: configuration }].map(section =>
-          section.groups.length > 0 && <div key={section.title} className={shell.navGroup}>
-          <h2 className={shell.navLabel}>{section.title}</h2>
-          {section.groups.map(group => {
+        {workspaces.length > 0 && <div className={shell.navGroup}>
+          <h2 className={shell.navLabel}>Workspaces</h2>
+          {workspaces.map(group => {
             const Icon = icons[group.key] ?? Folders;
-            const isCurrent = group.key === activeGroup && group.entries.some(entry => entry.view === selectedView);
+            const isCurrent = group.entries.some(entry => entry.view === selectedView);
             const [first] = group.entries;
             return <div key={group.key} data-current={isCurrent || undefined}>
-              {group.entries.length === 1 ? directLink(first, items.find(item => item.key === group.key)?.entries.length === 1 ? group.label : first.label, Icon)
+              {group.entries.length === 1 ? directLink(first, first.label, Icon)
                 : rail ? <RailGroup label={group.label} entries={group.entries} Icon={Icon} selectedView={selectedView} currentLocation={currentLocation} theme={theme}/>
                 : <details key={isCurrent ? activeView : group.key} open={isCurrent}>
                   <summary className={shell.navRow}><Icon size={18} aria-hidden="true"/><span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></summary>
@@ -185,12 +174,12 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
                 </details>}
             </div>;
           })}
-        </div>)}
-        {officeTools.length > 0 && <div className={shell.navGroup}>
-          <h2 className={shell.navLabel}>Office tools</h2>
-          {officeTools.map(entry => <div key={entry.view}>{directLink(entry, entry.label, icons[entry.view] ?? Folders)}</div>)}
         </div>}
       </nav>
+      <div className={shell.workspaceScope} data-rail={rail || undefined} title={rail ? company + " · " + division : undefined}>
+        <span className={shell.orgIcon}><Building2 size={18} aria-hidden="true"/></span>
+        <div className={rail ? "sr-only" : undefined}><strong>{company === "AIRA SKILL CITY PRIVATE LIMITED" ? "AIRA Skill City Private Limited" : company}</strong><small>{division}</small></div>
+      </div>
       {mobile && <div className={shell.drawerTools}><DirectorHelp theme={theme}/>{themeButton()}</div>}
     </>;
   }
@@ -206,6 +195,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
           <nav className={shell.crumb} aria-label="Breadcrumb">
             {overview && activeView !== overview.view ? <Link className={shell.crumbRoot} href={overview.href} prefetch={false}>Admin</Link> : <span className={shell.crumbRoot}>Admin</span>}
             <ChevronRight size={13} aria-hidden="true"/>
+            {currentArea && currentArea.key !== "daily" && <span className={shell.crumbArea}>{currentArea.label}<ChevronRight size={13} aria-hidden="true"/></span>}
             {currentEntry && currentLocation === "location" ? <>
               <Link className={shell.crumbParent} href={currentEntry.href} prefetch={false}>{currentEntry.label}</Link>
               <ChevronRight size={13} aria-hidden="true"/><span aria-current="page">Record details</span>

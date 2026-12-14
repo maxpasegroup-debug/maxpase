@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { matchesControlWorkspace, niceJobsControlGroups, niceJobsControlGroup, niceJobsControlHref, isNiceJobsControlView, niceJobsControlRecordHref, resolveControlWorkspace } from "@client/lib/nicejobs-control-navigation";
 import { workforcePermissions } from "@server/services/authorization/registry";
+import { adminWorkAreas } from "@client/lib/admin-work-areas";
 import { automationProvenance } from "@server/services/nicejobs/automation-provenance";
 
 describe("Nice Jobs focused management navigation", () => {
+  it("puts each permitted workspace in one work area and preserves its scope", () => {
+    const groups = niceJobsControlGroups.map(group => ({ ...group, entries: group.entries.map(([view, label]) => ({ view, label })) }));
+    const areas = adminWorkAreas(groups, "/admin", { companyId: "company", divisionId: "division", cursor: "old" });
+    const destinations = areas.flatMap(area => area.entries);
+    expect(destinations.map(item => item.view).sort()).toEqual(groups.flatMap(group => group.entries.map(item => item.view)).sort());
+    expect(areas.find(area => area.key === "jobs")?.entries.map(entry => entry.view)).toContain("applications");
+    expect(areas.find(area => area.key === "learning")?.entries.map(entry => entry.view)).toContain("intro-video");
+    expect(destinations.find(item => item.view === "templates")?.href).toBe("/admin?view=templates&companyId=company&divisionId=division");
+    const limited = adminWorkAreas([{ key: "admissions", label: "Admissions", entries: [{ view: "applications", label: "Applications and offers" }] }], "/admin", {});
+    expect(limited.map(area => [area.key, area.entries.map(item => item.view)])).toEqual([["jobs", ["applications"]]]);
+    expect(matchesControlWorkspace(limited[0].label, limited[0].entries[0], "admissions")).toBe(true);
+  });
   it("finds the level builder and participant assignment by the words staff use", () => {
     const entries = niceJobsControlGroups.flatMap(group => group.entries.map(([view, label]) => ({ group: group.label, view, label })));
     const results = (query: string) => entries.filter(entry => matchesControlWorkspace(entry.group, entry, query)).map(entry => entry.view);
@@ -37,7 +50,7 @@ describe("Nice Jobs focused management navigation", () => {
     expect(niceJobsControlGroup("worker-detail")).toBe("participants");
     expect(niceJobsControlGroup("finance-incentive-detail")).toBe("incentives");
     expect(niceJobsControlGroup("automation-detail")).toBe("reports");
-    expect(niceJobsControlGroup("admissions")).toBe("admissions");
+    expect(niceJobsControlGroup("admissions")).toBeNull();
     expect(niceJobsControlGroup("job-setup")).toBe("opportunities");
     expect(niceJobsControlGroups.find(group => group.key === "opportunities")?.entries[0][0]).toBe("job-setup");
     for (const participant of ["my-day", "my-work", "worker-reports", "worker-wallet", "worker-resources", "worker-help", "my-onboarding", "my-applications"]) expect(niceJobsControlGroup(participant)).toBeNull();

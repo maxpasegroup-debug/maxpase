@@ -35,7 +35,6 @@ import { ParticipantManagementWorkspace } from "./participant-management-workspa
 import { participantManagement } from "@server/services/nicejobs/participant-management";
 import { AnalyticsWorkspace } from "./analytics-workspace";
 import { AdminAuditHistory } from "./admin-audit-history";
-import { AdmissionsReview } from "./admissions-review";
 import { IntroVideoSettings } from "@client/app/app/nicejobs/intro-video-settings";
 import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
 import { OfficeAdminDashboard } from "@client/app/app/nicejobs/office-admin-dashboard";
@@ -88,7 +87,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       : view === "programme-management" ? <ProgrammeManagement {...props}/>
       : view === "admin-communications" ? <KnowledgeWorkspace {...props} query={{ ...props.query, view: "admin-communications", management: "true", kind: "COMMUNICATION", ...(nav.divisionId && { organizationId: nav.divisionId }) }}/>
       : view === "admin-audit" ? <AdminAuditHistory {...props} />
-      : view === "admissions" ? <AdmissionsReview {...props} /> : view === "boss-system" ? <section className="nj-boss-system"><h1>System and launch readiness</h1>
+      : view === "boss-system" ? <section className="nj-boss-system"><h1>System and launch readiness</h1>
       <dl className="nj-detail"><div><dt>Scheduled processing</dt><dd>Not configured / explicit authorized processing only</dd></div><div><dt>External WhatsApp delivery</dt><dd>Not configured / provider contract and live verification required</dd></div><div><dt>Payout delivery</dt><dd>Not configured / payout intents are not transferred funds</dd></div><div><dt>Real participant pilot</dt><dd>Not verified / manager and participant sign-off required</dd></div></dl>
       <h2>Settings and audit</h2><nav aria-label="Available settings"><ul>{[
         ["intro-video", "Introduction media"], ["programme-management", "Journey and published missions"],

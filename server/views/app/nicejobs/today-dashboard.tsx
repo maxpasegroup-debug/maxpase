@@ -6,7 +6,7 @@ import { formatOverviewMoney } from "@server/services/nicejobs/overview-progress
 import s from "@client/app/app/nicejobs/today-dashboard.module.css";
 
 type TodayProps = {
-  base: string; name: string; greeting: string; date?: string; intro: string;
+  base: string; name: string; greeting: string; date?: string; intro: string; applicationsLabel?: string;
   levels?: { name: string; state: string; href: string }[];
   target: number | null; earned: bigint | null; remaining: bigint | null; percentage: number | null;
   admissionLabel?: string; earningsUnavailable?: boolean; active?: number; pipeline?: string;
@@ -21,24 +21,24 @@ const tools = [
   { name: "Practice room", view: "practice-room", detail: "Rehearse a conversation", Icon: Headphones },
 ];
 
-export function TodayDashboard({ base, name, greeting, date, intro, levels = [], target, earned, remaining, percentage,
+export function TodayDashboard({ base, name, greeting, date, intro, applicationsLabel = "My applications", levels = [], target, earned, remaining, percentage,
   admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry }: TodayProps) {
   const href = (view: string) => base + "?" + new URLSearchParams({ view });
   const firstName = name.trim().split(/\s+/)[0];
   const reached = percentage !== null && earned !== null && target ? Math.max(0, Math.min(100, percentage)) : null;
   return <div className={s.page}>
     <header className={s.welcome}>
-      <Image src="/images/nicejobs-learn-together.webp" alt="" fill sizes="(max-width: 840px) 100vw, 46vw" preload/>
       <div className={s.welcomeCopy}>
         {date && <p className={s.date}><CalendarDays size={15} aria-hidden="true"/>{date}</p>}
         <h1><span className={s.salutation}>{greeting}{firstName && ","}</span>{firstName && " " + firstName}</h1>
-        <Link className={s.applicationLink} href={href("my-applications")}><ClipboardList size={16} aria-hidden="true"/>My applications <ChevronRight size={16} aria-hidden="true"/></Link>
+        <Link className={s.applicationLink} href={href("my-applications")}><ClipboardList size={16} aria-hidden="true"/>{applicationsLabel} <ChevronRight size={16} aria-hidden="true"/></Link>
       </div>
+      <Image className={s.studyGroup} src="/images/nicejobs-study-group.svg" alt="" width={504} height={426} preload/>
     </header>
 
     <section className={s.mission} aria-labelledby="today-mission">
       <div className={s.sectionHead}><p className={s.kicker}><Flag size={16} aria-hidden="true"/>Your next step</p>
-        <Link className={s.textLink} href={href("missions")}>All missions <ChevronRight size={15} aria-hidden="true"/></Link></div>
+        {missionHref !== href("missions") && <Link className={s.textLink} href={href("missions")}>All missions <ChevronRight size={15} aria-hidden="true"/></Link>}</div>
       <div className={s.missionBody}><div><h2 id="today-mission">{retry ? "Your next step couldn’t load" : title}</h2>{!retry && <p>{description}</p>}</div>
         {retry ? <Anchor className={s.primary} href={missionHref}>{button}</Anchor>
           : <Link className={s.primary} href={missionHref} prefetch={false}>{button}<ArrowRight size={17} aria-hidden="true"/></Link>}</div>
@@ -64,18 +64,27 @@ export function TodayDashboard({ base, name, greeting, date, intro, levels = [],
         <Link className={s.textLink} href={href("journey-map")}>View journey <ChevronRight size={15} aria-hidden="true"/></Link></div>
       {!!levels.length && <ol className={s.levels}>{levels.map(level => {
         const Icon = level.state === "Completed" ? Check : level.state === "Active" || level.state === "Available" ? Flag : LockKeyhole;
-        return <li key={level.href}><Link href={level.href} data-state={level.state}><span className={s.marker}><Icon size={16} aria-hidden="true"/></span>
+        return <li key={level.href}><Link className={s.journeyCard} href={level.href} data-state={level.state}><span className={s.marker}><Icon size={24} aria-hidden="true"/></span>
           <strong>{level.name}</strong><small>{level.state}</small></Link></li>;
       })}</ol>}
     </section>
 
     <section className={s.tools} aria-labelledby="today-tools">
       <div className={s.sectionHead}><h2 id="today-tools">Your workspace</h2>
-        {!!active && <Link className={s.textLink} href={href("opportunities")}>{active} active {active === 1 ? "opportunity" : "opportunities"} <ChevronRight size={15} aria-hidden="true"/></Link>}</div>
-      <nav aria-label="Today’s shortcuts" className={s.tiles}>{tools.map(({ name, view, detail, Icon }) =>
-        <Link key={view} href={href(view)} prefetch={false}><span className={s.toolIcon}><Icon size={20} aria-hidden="true"/></span>
-          <strong>{name}</strong><small>{detail}</small></Link>)}</nav>
-      {pipeline && <Link className={s.textLink} href={href("admission-tracker")}>{pipeline} <ArrowRight size={14} aria-hidden="true"/></Link>}
+        <Link className={s.textLink} href={href("progress-30")}>30-day progress <ChevronRight size={15} aria-hidden="true"/></Link></div>
+      {/* From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/selfish-owl-57
+          MIT License, Copyright (c) gharsh11032000 (Harsh Gupta) */}
+      <nav aria-label="Today’s shortcuts" className={s.tiles}>
+        {tools.map(({ name, view, detail, Icon }) =>
+          <Link key={view} className={s.toolCard} href={href(view)} prefetch={false}>
+            <span className={s.toolFace} aria-hidden="true"><Icon size={48}/><strong>{name}</strong></span>
+            <span className={s.toolContent}>
+              <strong>{name}</strong>
+              <small>{view === "opportunities" && active ? active + (active === 1 ? " active opportunity" : " active opportunities")
+                : view === "admission-tracker" && pipeline ? pipeline : detail}</small>
+            </span>
+          </Link>)}
+      </nav>
     </section>
   </div>;
 }

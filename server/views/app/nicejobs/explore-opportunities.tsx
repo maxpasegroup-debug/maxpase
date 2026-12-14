@@ -1,3 +1,5 @@
+import { hasAvailableRole } from "@client/lib/job-level-requirement";
+import { PostingAccessList } from "@client/app/app/nicejobs/posting-access-list";
 import { Feedback } from "@client/components/ui/feedback";
 import { OpportunitiesSkeleton } from "@client/components/ui/loading-skeleton";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -57,8 +59,8 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
         : enrolled?.data?.status.replaceAll("_", " ").toLowerCase();
       const incentives = job.disclosure?.incentives;
       return [job.id, {
-        eligibility: eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : "Open for applications",
-        available: !eligibility || eligibility.data?.eligible === true,
+        eligibility: eligibility ? eligibility.data ? eligibility.data.eligible ? "Level requirements met" : "Level requirements pending" : "Eligibility unavailable" : hasAvailableRole(job.roles) ? "Open for applications" : "Level requirements pending",
+        available: hasAvailableRole(job.roles) && (!eligibility || eligibility.data?.eligible === true),
         application: assignment ? "Active assignment" : assignments.status === "UNAVAILABLE" ? "Assignment status unavailable" : app ? app.status.replaceAll("_", " ").toLowerCase() : applications.status === "UNAVAILABLE" ? "Unavailable" : "No application",
         training: training || (applications.status === "UNAVAILABLE" || enrolled?.status === "UNAVAILABLE" ? "Unavailable" : app?.status === "OFFER_ACCEPTED" ? "Awaiting enrollment" : "After offer acceptance"),
         trainingHref: assignment ? trainingJobsHref(base, assignment.id, assignment.templateCode) : null,
@@ -86,7 +88,9 @@ export async function ExploreOpportunities({ userId, base, query }: { userId: st
                 <div><dt>Application</dt><dd>{status.application}</dd></div>
                 <div><dt>Training</dt><dd>{status.training}</dd></div>
                 <div><dt>Incentives</dt><dd>{status.incentives}</dd></div>
-              </>}/>;
+              </>}>
+              <PostingAccessList roles={job.roles} applyHref={status.available ? roleId => opportunityHref(base, "apply", { versionId: job.id, postingRoleId: roleId }) : undefined}/>
+            </RoleListing>;
           })}
         </div>
       </section> : <ExploreState title={page.nextCursor ? "No jobs on this page" : search || divisionId ? "No matching jobs" : "No jobs are open right now"} message={page.nextCursor ? "Other published jobs may be on the next page." : search || divisionId ? "Try another job title or area." : "Approved jobs will appear here when applications open."} href={search || divisionId ? opportunityHref(base, "opportunities") : undefined} label="Show all jobs" />}

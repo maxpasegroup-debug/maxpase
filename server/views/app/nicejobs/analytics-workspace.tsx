@@ -21,7 +21,7 @@ const drilldowns: Record<string, [string, string]> = {
   "Level progression": ["programme-management", "Review journey requirements"],
   "Workforce and finance trends": ["office-admin", "Open dashboard trends"],
   Training: ["training-management", "Manage training"], Counselling: ["lead-pool", "Open lead pool"],
-  Workforce: ["active-workforce", "View workforce"], "Enquiries and admissions": ["admissions", "Review admissions"],
+  Workforce: ["active-workforce", "View workforce"],
   "Conversion funnel": ["lead-pool", "Open lead pool"], Finance: ["finance-wallets", "Review wallets"],
   "Paid incentives": ["finance-payouts", "Review payout requests"], Support: ["participant-support-queue", "Open support queue"],
   Operations: ["workforce-command", "Open operations queue"], Performance: ["performance", "Open performance reviews"],

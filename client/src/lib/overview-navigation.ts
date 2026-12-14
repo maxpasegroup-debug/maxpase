@@ -1,11 +1,12 @@
-export const overviewGroups = [
-  { title: "Workspace", links: [
-    { key: "home", label: "Today" },
-    { key: "journey-map", label: "My Journey" },
-    { key: "missions", label: "My Missions" },
-    { key: "earnings-overview", label: "My Earnings" },
-    { key: "worker-profile", label: "Profile & Support" },
-  ] },
+export const primaryLinks = [
+  { key: "home", label: "Today", shortLabel: "Today" },
+  { key: "journey-map", label: "My Journey", shortLabel: "Journey" },
+  { key: "missions", label: "My Missions", shortLabel: "Missions" },
+  { key: "earnings-overview", label: "My Earnings", shortLabel: "Earnings" },
+  { key: "worker-profile", label: "Profile & Support", shortLabel: "Profile" },
+] as const;
+
+export const secondaryGroups = [
   { title: "Learning and planning", links: [
     { key: "training-resources", label: "My Training" },
     { key: "vision", label: "My Earning Plan" },
@@ -13,30 +14,60 @@ export const overviewGroups = [
   ] },
   { title: "Opportunities", links: [
     { key: "opportunities", label: "Opportunities" },
-    { key: "opportunity-details", label: "Opportunity Details" },
     { key: "admission-tracker", label: "My Admissions" },
     { key: "share-resources", label: "Share & Resources" },
   ] },
 ] as const;
 
-export type OverviewView = typeof overviewGroups[number]["links"][number]["key"];
-export const overviewLinks = overviewGroups.flatMap<{ key: OverviewView; label: string }>(group => group.links);
+export type OverviewView = typeof primaryLinks[number]["key"] | typeof secondaryGroups[number]["links"][number]["key"];
+export const overviewLinks = [
+  ...primaryLinks,
+  ...secondaryGroups.flatMap<{ key: OverviewView; label: string }>(group => group.links),
+];
 
-const relatedSections: Partial<Record<string, OverviewView>> = {
-  "job-space": "opportunities", "work-sops": "share-resources", "worker-reports": "progress-30",
-  "worker-performance": "progress-30", "worker-performance-detail": "progress-30", "worker-performance-evidence": "progress-30",
-  "worker-pips": "progress-30", "worker-pip": "progress-30",
-  overview: "home", "level-details": "journey-map", "mission-details": "missions", "my-work": "missions", "my-day": "missions",
-  "worker-training": "training-resources", "my-onboarding": "training-resources", "worker-sops": "share-resources",
-  "worker-resources": "share-resources", "knowledge-detail": "share-resources", apply: "opportunity-details",
-  "my-applications": "opportunities", "opportunity-agreement": "opportunity-details", "practice-room": "training-resources",
-  "worker-wallet": "earnings-overview", "worker-payouts": "earnings-overview", "worker-statements": "earnings-overview",
-  "worker-statement": "earnings-overview", "monthly-review": "progress-30", "worker-incentives": "earnings-overview",
-  "worker-incentive-detail": "earnings-overview", "my-leads": "admission-tracker", "my-followups": "admission-tracker",
-  "lead-detail": "admission-tracker", "worker-messages": "worker-profile", "worker-help": "worker-profile", notifications: "worker-profile",
+const details: Partial<Record<string, readonly [OverviewView, string]>> = {
+  overview: ["home", "Today"],
+  "level-details": ["journey-map", "Level details"],
+  "mission-details": ["missions", "Mission details"],
+  "my-work": ["missions", "My work"],
+  "my-day": ["missions", "My day"],
+  "job-space": ["opportunities", "My assignment"],
+  "opportunity-details": ["opportunities", "Opportunity details"],
+  "opportunity-agreement": ["opportunities", "Agreement"],
+  apply: ["opportunities", "Application"],
+  "my-applications": ["opportunities", "My applications"],
+  "worker-training": ["training-resources", "Training"],
+  "my-onboarding": ["training-resources", "Training records"],
+  "practice-room": ["training-resources", "Practice room"],
+  "work-sops": ["share-resources", "Work instructions"],
+  "worker-sops": ["share-resources", "Work instructions"],
+  "worker-resources": ["share-resources", "Work resources"],
+  "knowledge-detail": ["share-resources", "Content details"],
+  "worker-reports": ["progress-30", "Work reports"],
+  "worker-performance": ["progress-30", "Performance"],
+  "worker-performance-detail": ["progress-30", "Performance record"],
+  "worker-performance-evidence": ["progress-30", "Performance evidence"],
+  "worker-pips": ["progress-30", "Improvement plans"],
+  "worker-pip": ["progress-30", "Improvement plan"],
+  "monthly-review": ["progress-30", "Monthly review"],
+  "worker-wallet": ["earnings-overview", "Wallet"],
+  "worker-payouts": ["earnings-overview", "Payouts"],
+  "worker-statements": ["earnings-overview", "Statements"],
+  "worker-statement": ["earnings-overview", "Statement"],
+  "worker-incentives": ["earnings-overview", "Incentives"],
+  "worker-incentive-detail": ["earnings-overview", "Incentive details"],
+  "my-leads": ["admission-tracker", "My leads"],
+  "my-followups": ["admission-tracker", "Follow-ups"],
+  "lead-detail": ["admission-tracker", "Enquiry"],
+  "worker-messages": ["worker-profile", "My messages"],
+  "worker-help": ["worker-profile", "Help"],
+  notifications: ["worker-profile", "Notifications"],
 };
 
+export function overviewDetail(view: string) {
+  return Object.hasOwn(details, view) ? details[view] : undefined;
+}
+
 export function overviewSection(view: string): OverviewView | undefined {
-  return overviewLinks.find(link => link.key === view)?.key
-    ?? (Object.hasOwn(relatedSections, view) ? relatedSections[view] : undefined);
+  return overviewDetail(view)?.[0] ?? overviewLinks.find(link => link.key === view)?.key;
 }

@@ -55,6 +55,12 @@
   .shell:not([data-today]) .topbar .brand { display: none; }
   .topbar .brand + :is(span,nav) { margin-left: 0; padding-left: 0; border-left: 0; }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .topbar .brand > span, .topbar .brand small { display: none; }
+}
+@media (max-width: 375px) {
+  .topbar { padding-inline: 8px; gap: 4px; }
+  .location { gap: 4px; }
+  .topbar .brand > span { display: grid; }
+  .topbar .brand strong { display: none; }
 }

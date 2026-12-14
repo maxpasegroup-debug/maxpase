@@ -56,7 +56,7 @@ it("queries only search sources authorized in the selected division", async () =
   const f = fixture({ "nicejobs.command.read": ["east", "west"], "nicejobs.finance.reconcile": ["east"],
     "person.read": ["west"], "nicejobs.workspace.read": ["west"] });
   await f.tools.search("viewer", { search: "Admissions", divisionId: "east" });
-  expect(f.niceJobsAdmission.findMany).toHaveBeenCalledOnce();
+  expect(f.niceJobsAdmission.findMany).not.toHaveBeenCalled();
   expect(f.niceJobsAssignment.findMany).not.toHaveBeenCalled();
   expect(f.niceJobsLead.findMany).not.toHaveBeenCalled();
   await expect(f.tools.search("viewer", { companyId: "other", search: "x" })).rejects.toThrow();

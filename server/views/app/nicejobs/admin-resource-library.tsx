@@ -139,13 +139,13 @@ export function AdminResourceLibrary({realm,base,kind,query,list,detail,choices}
         {kind==="RESOURCE"&&<ChoiceField name="resourceType" label="Resource type" options={options(resourceKinds)} defaultValue={get("resourceType")??""}/>}
         <ChoiceField name="priority" label="Priority" options={options(["LOW","NORMAL","HIGH","CRITICAL"])} defaultValue={get("priority")??""}/>
         <div className={styles.filterActions}><Checkbox name="required" value="true" defaultSelected={get("required")==="true"}>Acknowledgement required</Checkbox>
-          <Button type="submit" variant="bordered">Apply filters</Button>{filtered&&<Anchor href={listHref}>Clear</Anchor>}</div>
+          <Button type="submit" variant="bordered">Apply filters</Button>{filtered&&<Anchor href={listHref}>Clear filters</Anchor>}</div>
       </Form></AdminDirectoryFilters>
       {list?.records.length?<ul className={styles.rows}>{list.records.map(r=><li key={r.id}><Anchor className={styles.row} href={href(kind,{versionId:r.id})}>
         <span className={styles.fileIcon}><FileText size={19}/></span><span><strong>{r.title}</strong><small>{r.resourceType?label(r.resourceType)+" · ":""}{label(r.audience)} · v{r.number}</small>{r.summary&&<small>{r.summary}</small>}</span>
         <span className={styles.rowState}><Status value={r.status}/><small>{formatUserTime(r.updatedAt,list.timezone)}</small></span><ChevronRight size={16}/></Anchor></li>)}</ul>:
         <div className={styles.empty}><current.icon size={28}/><h2>{filtered?"No matching "+current.name.toLowerCase():"No "+current.name.toLowerCase()+" yet"}</h2>
-          {filtered?<Anchor href={listHref}>Clear filters</Anchor>:canCreate&&<Anchor href={createHref}>Create the first {current.singular}<ArrowRight size={15}/></Anchor>}</div>}
+          {filtered && <p>Change your search or clear the filters above.</p>}</div>}
       {list?.nextCursor&&<Anchor className={styles.next} href={href(kind,{...Object.fromEntries(filters.map(key=>[key,get(key)])),cursor:list.nextCursor})}>Next page<ArrowRight size={15}/></Anchor>}
     </div></section>;
 }

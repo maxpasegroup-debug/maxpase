@@ -7,9 +7,9 @@ import { operationsService } from "@server/services/domain/operations-service";
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsUnavailable } from "./input";
 import { failureReason, safeDiagnostic, type WorkspaceRead } from "@server/services/security/diagnostics";
-import { participantStage } from "@client/lib/nicejobs-dashboard";
 import { sortedResultPage } from "@server/services/domain/query-bounds";
 import { ownNiceJobsId } from "./participant-id";
+import { participantNotificationLinks } from "./participant-notifications";
 
 export type DashboardResult<T> = { status: "AVAILABLE"; data: T } | { status: "UNAUTHORIZED" | "UNAVAILABLE"; data: null };
 export async function dashboardRead<T>(read: () => Promise<T>, stage: WorkspaceRead = "workspace_read"): Promise<DashboardResult<T>> {
@@ -28,7 +28,8 @@ export function createParticipantDashboard(services: Omit<typeof dependencies, "
       const nav = navigation ?? await services.employee.navigation(userId);
       if (!nav.notificationOrganizationIds.length) throw new AccessError("Notification access unavailable");
       const rows = await services.operations.list(userId, "notifications", { read });
-      return rows.filter(row => nav.notificationOrganizationIds.includes(String(row.organizationId))) as (Record<string, unknown> & { id: string })[];
+      const visible = rows.filter(row => nav.notificationOrganizationIds.includes(String(row.organizationId))) as (Record<string, unknown> & { id: string })[];
+      return participantNotificationLinks(userId, visible);
     }, "workspace_notifications");
   }
   async function notificationPage(userId: string, read?: string, after?: string) {
@@ -43,21 +44,6 @@ export function createParticipantDashboard(services: Omit<typeof dependencies, "
     ]);
     const unread = navigation.data ? await notifications(userId, "unread", navigation.data) : { status: navigation.status === "UNAUTHORIZED" ? "UNAUTHORIZED" as const : "UNAVAILABLE" as const, data: null };
     return { account, navigation, notifications: unread };
-  }
-  async function home(userId: string, worker: boolean) {
-    const applications = await dashboardRead(() => services.applications.list(userId, true, { limit: 5 }));
-    const learning = await dashboardRead(() => services.onboarding.list(userId, true, { limit: 5 }), "workspace_training");
-    const opportunities = await dashboardRead(() => services.applications.opportunities(userId, { limit: 3 }));
-    const work = worker ? await dashboardRead(() => services.employee.day(userId)) : null;
-    const stage = participantStage(work?.status === "AVAILABLE", learning.data?.records.length ?? 0, applications.data?.records.some(a => ["APPROVED", "OFFER", "OFFER_ACCEPTED"].includes(a.status)) ?? false);
-    return { applications, learning, opportunities, work, stage };
-  }
-  async function candidateHome(userId: string) {
-    const [applications, opportunities] = await Promise.all([
-      dashboardRead(() => services.applications.list(userId, true, { limit: 3 })),
-      dashboardRead(() => services.applications.opportunities(userId, { limit: 3 }))
-    ]);
-    return { applications, opportunities };
   }
   async function candidateSpace(userId: string, known: { canLearn?: boolean; participantId?: string | null } = {}) {
     // Run the panel transactions sequentially to limit pool usage.
@@ -77,6 +63,6 @@ export function createParticipantDashboard(services: Omit<typeof dependencies, "
     const resources = worker ? await dashboardRead(() => services.knowledge.list(userId, { kind: "RESOURCE", management: false, search, limit: 10 })) : null;
     return { jobs, learning, resources };
   }
-  return { context, home, candidateHome, candidateSpace, search, notifications, notificationPage };
+  return { context, candidateSpace, search, notifications, notificationPage };
 }
 export const participantDashboard = createParticipantDashboard();

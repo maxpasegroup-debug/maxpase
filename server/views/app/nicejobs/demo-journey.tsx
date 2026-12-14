@@ -55,7 +55,7 @@ function Journey({ base, data }: JourneyProps) {
   const task = next?.tasks.find(t => t.status === "In Progress" || t.status === "Available");
   const flagStates = { Completed: "completed", Active: "active", Available: "available", Locked: "locked", "Coming Soon": "locked" } as const;
   const rows = data.levels.map(level => ({ name: level.title, role: level.role || "Future chapter", state: level.status, progress: level.progress, visualState: flagStates[level.status],
-    link: levelUrl(base, level.id), openOnSelect: true, action: level.status === "Coming Soon" ? "Preview chapter" : "Open level" }));
+    link: levelUrl(base, level.id), action: level.status === "Coming Soon" ? "Preview chapter" : "Open level" }));
   return <div className={s.page}><JourneyHeading base={base} levelNumber={current + 1} name={rows[current].name} status={rows[current].state}
     actionHref={next ? missionUrl(base,next.id,task?.id) : levelUrl(base,data.levels[current].id)}
     actionLabel={next ? "Continue journey" : "Review level"}/>
