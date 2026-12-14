@@ -5,6 +5,7 @@ import { AccessError } from "@server/services/authorization/engine";
 import { RateLimitError } from "@server/services/security/rate-limit";
 import { safeDiagnostic } from "@server/services/security/diagnostics";
 import { ZodError } from "zod";
+import { revalidatePath } from "@server/http/context";
 
 export type IntroVideoActionState = { message?: string; error?: string };
 export async function publishNiceJobsIntroVideo(_state: IntroVideoActionState, form: FormData): Promise<IntroVideoActionState> {
@@ -33,6 +34,7 @@ export async function publishFutureChapters(_state: IntroVideoActionState, form:
       ...(form.has("job1") && { levelJobs: [1,2,3,4,5].map(level => form.has("job"+level) ? form.get("job"+level) || null : undefined) }),
       ...(form.has("title1") && {welcome:{title:form.get("title1"),description:form.get("description1")}}),
       chapters:[4,5].map(level => ({title:form.get("title"+level),description:form.get("description"+level)}))});
+    for (const path of ["/sites/jobs/admin", "/sites/jobs/gateway", "/admin", "/app/nicejobs"]) revalidatePath(path);
     return {message:"Journey chapters published."};
   } catch (error) {
     if (error instanceof ZodError) return {error:"Enter a title and a short description for both previews."};

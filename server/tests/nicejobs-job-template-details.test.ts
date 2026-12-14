@@ -34,7 +34,8 @@ it("links only actionable publication checks to their setup editor", () => {
 
 it("restores the application requirement separately for each job in an admin draft", () => {
   const html = renderToStaticMarkup(createElement(AdminJobPosting, {
-    base: "/sites/jobs/admin", postingKey: "draft", divisions: [{ id: "area", name: "Campus" }], publishIds: ["area"],
+    base: "/sites/jobs/admin", postingKey: "draft", code: "CAMPUS", levelJobs: [null, "OTHER", null, "CAMPUS/two", null],
+    divisions: [{ id: "area", name: "Campus" }], publishIds: ["area"],
     initial: { roles: [
       { id: "one", title: "Assistant", slots: 1, incentive: "Per session" },
       { id: "two", title: "Mentor", slots: 2, incentive: "Per session", minimumCompletedLevels: 3 },
@@ -45,4 +46,9 @@ it("restores the application requirement separately for each job in an admin dra
   expect(choices[0]).toMatch(/<option value="0" selected="">Open to all participants/);
   expect(choices[1]).toMatch(/<option value="3" selected="">Requires 3 completed levels/);
   expect(choices[0]).toContain("Requires 5 completed levels");
+  const destinations = [...html.matchAll(/Post this job to<select[^>]*>([\s\S]*?)<\/select>/g)].map(match => match[1]);
+  expect(destinations).toHaveLength(2);
+  expect(destinations[0]).toContain('value="0" selected="">Missions');
+  expect(destinations[1]).toContain('value="4" selected="">Journey · Level 4');
+  expect(destinations[0]).toContain("Journey · Level 2 (occupied)");
 });

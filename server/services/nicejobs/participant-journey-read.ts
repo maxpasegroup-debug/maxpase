@@ -5,7 +5,8 @@ import { onboardingService } from "./onboarding";
 import { dashboardRead } from "./participant-dashboard";
 import { buildParticipantLevels } from "./participant-levels";
 import { readParticipantAssignments } from "./participant-assignments";
-import { futureChapters } from "./future-chapters";
+import { defaultLevelJobs, futureChapters } from "./future-chapters";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
 
 async function readPages<T extends { records: unknown[]; nextCursor: string | null }>(read: (after?: string) => Promise<T>) {
   const first = await read();
@@ -17,6 +18,29 @@ async function readPages<T extends { records: unknown[]; nextCursor: string | nu
     cursor = page.nextCursor;
   }
   return {...first, nextCursor:null};
+}
+
+function readPublishedParticipantJobs(userId: string, includeFilledRoles = false) {
+  return readPages(after => applicationService.opportunities(userId, { limit: 100, after }, includeFilledRoles));
+}
+
+type PublishedJob = Awaited<ReturnType<typeof readPublishedParticipantJobs>>["records"][number];
+export type MissionOpening = { versionId: string; title: string; company: string; role?: NonNullable<PublishedJob["roles"]>[number] };
+
+export function missionJobOpenings(jobs: PublishedJob[], levelJobs = defaultLevelJobs): MissionOpening[] {
+  const onJourney = new Set(levelJobs);
+  return jobs.flatMap<MissionOpening>(job => {
+    const posting = { versionId: job.id, title: job.title, company: job.disclosure?.posting?.companyName ?? job.company };
+    if (!job.roles) return onJourney.has(job.code) ? [] : [posting];
+    // Older maps stored only a posting code. Its first role occupies the level.
+    return job.roles.filter((role, index) => role.remaining > 0 && !(index === 0 && onJourney.has(job.code)) && !onJourney.has(journeyJobKey(job.code, role.id)))
+      .map(role => ({ ...posting, title: role.title, role }));
+  });
+}
+
+export async function readMissionJobs(userId: string) {
+  const [jobs, journey] = await Promise.all([readPublishedParticipantJobs(userId), futureChapters.read(userId)]);
+  return missionJobOpenings(jobs.records, journey.levelJobs);
 }
 
 export function readParticipantEnrollments(userId:string) {
@@ -38,7 +62,7 @@ export async function readTrainingMissions(userId:string, reference:string) {
 
 export async function readParticipantJourney(userId:string, profile:ReturnType<typeof journeyProfile>, target:boolean, canLearn:boolean|undefined, previews = true, selectedAssignmentId?: string) {
   const [published, applications, learning, teasers, assignments] = await Promise.all([
-    dashboardRead(() => readPages(after => applicationService.opportunities(userId, {limit:100, after}))),
+    dashboardRead(() => readPublishedParticipantJobs(userId, true)),
     dashboardRead(() => readPages(after => applicationService.list(userId,true,{limit:100,after})), "workspace_applications"),
     canLearn === false ? {status:"UNAUTHORIZED" as const,data:null} : dashboardRead(() => readParticipantEnrollments(userId), "workspace_training"),
     previews ? dashboardRead(() => futureChapters.read(userId)) : null,

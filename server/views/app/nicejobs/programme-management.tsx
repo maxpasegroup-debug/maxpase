@@ -20,7 +20,9 @@ export async function ProgrammeManagement({ userId, base, realm, query, adminVie
       <ol className={styles.chapterList}>
         {[1,2,3,4,5].map(level => {
           const code = chapters.levelJobs?.[level-1];
-          const job = chapters.levelJobs ? page.opportunityChapters.find(item => item.code === code) : page.opportunityChapters[level-2];
+          const choice = chapters.jobChoices?.find(item => item.key === code);
+          const job = choice ? {title: choice.title, role: choice.template.code, versionId: choice.id, templateId: page.opportunityChapters.find(item => item.code === choice.template.code)?.templateId}
+            : chapters.levelJobs ? page.opportunityChapters.find(item => item.code === code) : page.opportunityChapters[level-2];
           const title = level === 1 ? chapters.welcome.title : chapters.chapters[level-4]?.title ?? "Upcoming opportunity";
           return <li key={level}><span>Level {level}</span>{job ? <><div><strong>{job.title}</strong><small>{job.role}</small></div>
             <div className={styles.chapterActions}>{job.templateId && adminViews?.includes("active-workforce") && <Link href={niceJobsControlHref(base, "active-workforce", query)
@@ -29,7 +31,7 @@ export async function ProgrammeManagement({ userId, base, realm, query, adminVie
             : <div><strong>{title}</strong>{level > 1 && <small>Coming soon</small>}</div>}</li>;
         })}
       </ol>
-      {chapters.canPublish && <div className={styles.chapterEditor}><NativeDisclosure title="Edit welcome and upcoming chapters">
+      {chapters.canPublish && <div className={styles.chapterEditor}><NativeDisclosure title="Arrange journey levels">
         <JourneyPublicationForm realm={realm} {...chapters}/>
       </NativeDisclosure></div>}</section>}
     <section className={styles.panel}><h2>Opportunity versions</h2>

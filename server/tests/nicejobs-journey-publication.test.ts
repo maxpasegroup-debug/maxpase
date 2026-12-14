@@ -1,3 +1,4 @@
+import { moveJourneyJob } from "@client/lib/journey-job-placement";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PrismaClient } from "@prisma/client";
@@ -20,6 +21,15 @@ function fixture(allowed:boolean) {
   return {service:createFutureChapters(db),settings,audit,requireAccess,versions};
 }
 describe("future chapter publication",() => {
+  it("swaps occupied levels, moves into an empty level and releases a job to Missions", () => {
+    const initial = [null, "A/one", "A/two", null, null];
+    const swapped = moveJourneyJob(initial, 1, "A/two");
+    expect(swapped).toEqual([null, "A/two", "A/one", null, null]);
+    const moved = moveJourneyJob(swapped, 4, "A/one");
+    expect(moved).toEqual([null, "A/two", null, null, "A/one"]);
+    expect(moveJourneyJob(moved, 1, null)).toEqual([null, null, null, null, "A/one"]);
+    expect(initial).toEqual([null, "A/one", "A/two", null, null]);
+  });
   it("shows all five levels and links published chapters even on an empty version history page", async () => {
     vi.mocked(niceJobsControlPanel.programmes).mockResolvedValueOnce({
       careerVisible: true, next: null, rows: [],

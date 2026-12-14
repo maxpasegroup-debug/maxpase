@@ -45,7 +45,7 @@ function LaunchCard({ role: { code, version, setup, canEdit, draftAreas }, templ
   </article>;
 }
 
-export async function BossJobSetup({ userId, realm, templatesHref, companiesHref, productsHref }: { userId: string; realm: string; templatesHref: string; companiesHref?: string; productsHref?: string }) {
+export async function BossJobSetup({ userId, realm, templatesHref, companiesHref, productsHref, arrange }: { userId: string; realm: string; templatesHref: string; companiesHref?: string; productsHref?: string; arrange?: boolean }) {
   const [roles, previews] = await Promise.all([niceJobsService.launchSetup(userId), dashboardRead(() => futureChapters.read(userId, true))]);
   return <section className={styles.page} aria-labelledby="job-setup-heading">
     <header className={styles.heading}><div><h1 id="job-setup-heading">Launch job setup</h1><p>Prepare each role and review its publication requirements.</p></div>
@@ -55,7 +55,7 @@ export async function BossJobSetup({ userId, realm, templatesHref, companiesHref
       {companiesHref && <Anchor href={companiesHref}><Building2 size={20}/><span>Companies &amp; brands</span><ArrowRight size={16}/></Anchor>}
       {productsHref && <Anchor href={productsHref}><BookOpen size={20}/><span>Products, programmes &amp; vacancies</span><ArrowRight size={16}/></Anchor>}
     </nav>}
-    {previews.data?.canPublish && <NativeDisclosure title="Edit participant journey chapters">
+    {previews.data?.canPublish && <NativeDisclosure id="journey-levels" title="Arrange journey levels" defaultOpen={arrange}>
       <JourneyPublicationForm realm={realm} {...previews.data}/></NativeDisclosure>}
   </section>;
 }

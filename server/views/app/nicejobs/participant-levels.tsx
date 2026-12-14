@@ -1,4 +1,4 @@
-import { canApplyToRole, levelRequirementLabel } from "@client/lib/job-level-requirement";
+import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { employeeService } from "@server/services/nicejobs/employee";
 import { formatUserTime } from "@client/lib/timezone";
 import { nextPlanningStep } from "@server/services/nicejobs/journey-profile";
@@ -25,15 +25,42 @@ const link = (base: string, view: string, data: Record<string, string> = {}) => 
 const levelParams = (level: ParticipantLevel): Record<string, string> => level.assignment ? { level: level.id, assignmentId: level.assignment.id } : { level: level.id };
 const levelLink = (base: string, level: ParticipantLevel) => link(base, "level-details", levelParams(level));
 
-function Unlock({ level }: { level: ParticipantLevel }) {
+type RequirementAction = { href: string; label: string };
+
+function RequirementRow({ title, progress, action }: { title: string; progress: string; action: RequirementAction }) {
+  return <li><Link href={action.href}>
+    <span><strong>{title}</strong><small>{progress} · {action.label}</small></span>
+    <ArrowRight size={16} aria-hidden="true"/>
+  </Link></li>;
+}
+
+function entryAction(base: string, source: ParticipantLevel | undefined): RequirementAction {
+  if (source?.training) return { href: link(base, "my-onboarding", { reference: source.training.reference }), label: "Open training and readiness" };
+  if (source?.application) return { href: link(base, "my-applications", { reference: source.application.reference }), label: "View your application’s next step" };
+  if (source?.job) return { href: link(base, "opportunity-details", { versionId: source.job.id }), label: "View prerequisite opportunity" };
+  return { href: link(base, "opportunities"), label: "Browse opportunities" };
+}
+
+function Unlock({ base, level, journey }: { base: string; level: ParticipantLevel; journey: Awaited<ReturnType<typeof readParticipantJourney>> }) {
   const rule = (level.job ?? level.application)?.disclosure?.journey?.prerequisite;
   if (!rule && level.job?.roles?.length) return <ul className={d.instructions}>{level.job.roles.map(role =>
     <li key={role.id}>{role.title} · {levelRequirementLabel(role.minimumCompletedLevels)}{role.remaining === 0 && " · Full"}</li>)}</ul>;
   if (!rule) return <p>{level.job?.disclosure?.eligibility ?? "Entry requirements will appear with the published opportunity."}</p>;
-  return <><p>Complete the following requirements for {rule.sourceCode}.</p><ul className={d.instructions}>
-    {rule.requireReadiness && <li>Practical jobs or approved readiness · {level.access ? level.access.ready ? "Completed" : "Pending" : "Progress unavailable"}</li>}
-    {rule.verifiedAdmissions > 0 && <li>Verified eligible admissions · {level.access ? level.access.verified + " of " + rule.verifiedAdmissions : "Progress unavailable"}</li>}
-  </ul></>;
+  const source = journey.levels.find(chapter => chapter.code === rule.sourceCode);
+  const assignment = source?.assignment ?? journey.assignments.find(row => row.templateCode === rule.sourceCode);
+  const entry = entryAction(base, source);
+  const readiness = assignment && (assignment.total > 0 || !source?.training)
+    ? { href: source?.assignment ? levelLink(base, source) + "#level-small-jobs" : link(base, "my-work", { workspaceId: assignment.id, workView: "level" }), label: "Open practical jobs" }
+    : entry;
+  const admissions = assignment
+    ? { href: link(base, "admission-tracker", { opportunity: assignment.id }), label: "Open admission tracker" }
+    : entry;
+  return <><p>Complete the following requirements for {source?.name ?? rule.sourceCode}.</p><ul className={u.rows}>
+    {rule.requireReadiness && <RequirementRow title="Practical jobs or approved readiness"
+      progress={level.access ? level.access.ready ? "Completed" : "Pending" : "Progress unavailable"} action={readiness}/>}
+    {rule.verifiedAdmissions > 0 && <RequirementRow title="Verified eligible admissions"
+      progress={level.access ? level.access.verified + " of " + rule.verifiedAdmissions : "Progress unavailable"} action={admissions}/>}
+  </ul>{rule.verifiedAdmissions > 0 && !assignment && <p>Admission tracking opens when your assignment for this opportunity is active.</p>}</>;
 }
 
 function continueUrl(base: string, level: ParticipantLevel, setupPath?:string) {
@@ -41,6 +68,8 @@ function continueUrl(base: string, level: ParticipantLevel, setupPath?:string) {
   if (level.assignment) return levelLink(base, level) + "#level-small-jobs";
   if (level.training) return link(base, "mission-details", { reference: level.training.reference });
   if (level.application) return link(base, "my-applications", { reference: level.application.reference });
+  if (level.job && level.postingRoleId && level.status === "Available")
+    return link(base, "apply", { versionId: level.job.id, postingRoleId: level.postingRoleId });
   return level.job && level.status === "Available" ? link(base, "opportunity-details", { versionId: level.job.id }) : levelLink(base, level);
 }
 
@@ -67,7 +96,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     <div><dt>Verified earnings</dt><dd>{finance?.data?.earnedMinor != null ? formatOverviewMoney(finance.data.earnedMinor) : "Unavailable"}</dd></div>
     <div><dt>Verified admissions this month</dt><dd>{finance?.data?.admissions ?? "Unavailable"}</dd></div></dl>
     <Link href={link(base, "earnings-overview")}>View earnings</Link></section>
-    {next && <section className={s.panel}><h2>Next unlock</h2><strong>{next.name}</strong><Unlock level={next}/>
+    {next && <section className={s.panel}><h2>Next unlock</h2><strong>{next.name}</strong><Unlock base={base} level={next} journey={journey}/>
       {selected?.id !== next.id && <Link href={levelLink(base, next)}>View requirements</Link>}</section>}
   </aside>;
   if (map) return <section className={s.page}><JourneyHeading base={base} levelNumber={levels.indexOf(active) + 1} name={active.name} status={active.status}
@@ -89,16 +118,8 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     : undefined;
   const back = <Link className={s.back} href={link(base, "journey-map")}><ArrowLeft size={16}/> My Journey</Link>;
   const number = levels.indexOf(level) + 1;
-  const openings = level.openings?.length ? <section className={s.panel}><h2>Jobs at this milestone</h2>
-    <p>{levelRequirementLabel(number)}</p>
-    <ul className={d.rows}>{level.openings.map(({ versionId, company, role }) => {
-      const eligible = canApplyToRole(role);
-      const href = eligible ? link(base, "apply", { versionId, postingRoleId: role.id }) : link(base, "opportunity-details", { versionId });
-      return <li key={versionId + role.id}><Link href={href}><span><strong>{role.title}</strong><small>{company}</small></span>
-        <span>{eligible ? "Apply" : "View requirements"}</span><ArrowRight size={15} aria-hidden="true"/></Link></li>;
-    })}</ul></section> : null;
   if (level.status === "Coming soon") return <section className={s.page + " " + u.page}>{back}
-    <LevelSummary number={number} title={level.name} status={level.status} description={level.description}/>{openings}</section>;
+    <LevelSummary number={number} title={level.name} status={level.status} description={level.description}/></section>;
   const detail = level.training && level.status !== "Locked" ? await dashboardRead(() => onboardingService.detail(userId, level.training!.reference, true, typeof props.query.after === "string" ? props.query.after : undefined)) : null;
   const jobsAfter = typeof props.query.jobsAfter === "string" ? props.query.jobsAfter : undefined;
   const assignment = level.assignment;
@@ -109,11 +130,11 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   if (level.status === "Completed") {
     action = nextChapter ? { href: levelLink(base, nextChapter), label: "Continue to " + nextChapter.name }
       : { href: link(base, "journey-map"), label: "Return to journey map" };
-  } else if (level.status !== "Locked") {
+  } else if (level.status !== "Locked" || level.application) {
     if (assignment) action = { href: "#level-small-jobs", label: "View training jobs" };
     else if (level.id === "level-1" && !level.code && setupPath) action = { href: setupPath, label: "Continue setup" };
     else if (level.training || level.application || level.job) {
-      action = { href: continueUrl(base, level, setupPath), label: level.training ? "Open current mission" : level.application ? "Review application" : "Review opportunity" };
+      action = { href: continueUrl(base, level, setupPath), label: level.training ? "Open current mission" : level.application ? "Review application" : level.postingRoleId ? "Apply for this job" : "Review opportunity" };
     }
   }
   return <section className={s.page + " " + u.page}>{back}
@@ -122,7 +143,6 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     </LevelSummary>
     {error && <Feedback>Some progress records are temporarily unavailable.</Feedback>}
     <div className={s.split}><div className={s.stack}>
-      {openings}
       {assignment && <section className={s.panel} id="level-small-jobs" aria-labelledby="small-jobs-heading">
         <h2 className={s.withIcon} id="small-jobs-heading"><Flag size={17} aria-hidden="true"/>Practical training</h2>
         <p>Complete the small jobs assigned to you for this level.</p>
@@ -148,13 +168,15 @@ export async function ParticipantLevels(props: OverviewPageProps) {
         ["Set your monthly goal and daily time",target && !!account.journey.preferences,setupBase+"next-stage"],
         ["Review your personal earning plan",!!(account.journey.initialPlanComplete || account.journey.plan),setupBase+"target-complete"]].map(([label,done,path]) =>
         <li key={String(label)}><Link href={String(path)}><strong>{label}</strong><small>{done ? "Completed" : "Available"} · Required</small></Link></li>)}</ul> :
-        level.status === "Locked" ? <Unlock level={level}/> : <>
+        level.status === "Locked" ? <Unlock base={base} level={level} journey={journey}/> : <>
         {detail?.data && <><ul className={d.rows}>{detail.data.progress.map(activity => <li key={activity.id}>
           <Link href={link(base,"mission-details",{ reference:detail.data!.reference,activity:activity.id })}><span><strong>{activity.title}</strong><small>{activity.required ? "Required" : "Optional"} · {activity.phase.toLowerCase()}</small></span>
             <span>{activity.complete ? "Completed" : activity.actionable ? "Available" : activity.lockReason || activity.status.replaceAll("_"," ")}</span></Link></li>)}</ul>
           {detail.data.nextCursor && <Link href={link(base,"level-details",{...levelParams(level),after:detail.data.nextCursor})}>More missions</Link>}</>}
         {detail?.status === "UNAVAILABLE" && <Feedback>Assigned learning could not be loaded. <Anchor href={link(base, "level-details", { ...levelParams(level), ...(typeof props.query.after === "string" ? { after: props.query.after } : {}) })}>Reload level</Anchor></Feedback>}
-        {!detail?.data && detail?.status !== "UNAVAILABLE" && !assignment && <p>{level.application ? "Open your application to review the current assignment and its next step." : "Review the published opportunity and its requirements before applying."}</p>}
+        {!detail?.data && detail?.status !== "UNAVAILABLE" && !assignment && <p>{level.application ? "Open your application to review the current assignment and its next step."
+          : level.postingRoleId && level.job?.roles?.[0] ? levelRequirementLabel(level.job.roles[0].minimumCompletedLevels)
+          : "Review the published opportunity and its requirements before applying."}</p>}
         </>}
       </section>}
       </div>{summary}</div></section>;

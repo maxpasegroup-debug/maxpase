@@ -5,10 +5,17 @@ import { openTestBucket } from "./test-r2-bucket";
 import type { PrismaClient } from "@prisma/client";
 import { createApplicationService } from "../services/nicejobs/applications";
 import { createNiceJobsService } from "../services/nicejobs/service";
+import { createFutureChapters } from "../services/nicejobs/future-chapters";
+import { defaultLevelJobs, readJourneyPublication } from "../services/nicejobs/journey-publication";
+import { missionJobOpenings } from "../services/nicejobs/participant-journey-read";
 
 export async function checkPublicJobTemplate(db: PrismaClient, editorId: string, managerId: string, roleId: string, companyId: string, divisionId: string) {
   const jobs = createNiceJobsService(db);
   const applications = createApplicationService(db);
+  const placement = async () => {
+    const settings = await db.niceJobsPortalSetting.findFirst({where:{id:"nice-jobs", companyId}});
+    return readJourneyPublication(settings?.futureChapters).levelJobs ?? defaultLevelJobs;
+  };
   const jobPermissions = ["nicejobs.job.create", "nicejobs.job.edit", "nicejobs.job.publish", "nicejobs.job.pause", "nicejobs.job.archive"];
   const permissions = (keys: string[]) => keys.map(key => ({ permission: { connect: { key } } }));
   const companyRole = await db.role.create({ data: { organizationId: companyId, name: "Job editor", key: "job-editor-test", permissions: { create: permissions(jobPermissions) } } });
@@ -74,7 +81,7 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const guide = { kind: "file", id: randomUUID(), fileId: file.id, title: "Advisor brochure", category: "Marketing material" };
     const tutorLink = { kind: "link", id: randomUUID(), title: "Tutor handbook", category: "Training material", url: "https://example.org/tutors" };
     const roles = [
-      { id: advisorId, title: "Advisor", incentive: "500 per admission", slots: 1, resources: [guide] },
+      { id: advisorId, title: "Advisor", journeyLevel: 4, incentive: "500 per admission", slots: 1, resources: [guide] },
       { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, minimumCompletedLevels: 1, resources: [tutorLink] },
     ];
     const companyPosting = { ...posting, postingKey: randomUUID(), title: "Campus hiring", description: "Education services",
@@ -84,8 +91,27 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const companyDraft = await jobs.savePosting(editorId, companyPosting);
     const savedCompanyDraft = await jobs.detail(editorId, companyDraft.id);
     assert.deepEqual(JSON.parse(savedCompanyDraft.version.configuration!).posting.roles, roles);
+    assert.equal((await placement())[3], null, "Drafts do not reserve levels");
     const opening = await jobs.savePosting(editorId, { ...companyPosting, id: companyDraft.id, revision: savedCompanyDraft.version.revision, intent: "publish" });
     const available = async () => (await applications.opportunities(candidate.id, { versionId: opening.id })).records[0];
+    const advisorKey = savedCompanyDraft.version.template.code + "/" + advisorId;
+    assert.equal((await placement())[3], advisorKey);
+    assert.deepEqual(missionJobOpenings([await available()], await placement()).map(row => row.title), ["Tutor"]);
+    assert.ok(!JSON.parse((await jobs.detail(editorId, opening.id)).version.configuration!).posting.roles.some((role: {journeyLevel?: number}) => role.journeyLevel !== undefined));
+    const conflictingKey = randomUUID();
+    await assert.rejects(jobs.savePosting(editorId, { ...posting, intent:"publish", description:"Another opening", postingKey:conflictingKey,
+      terms:{...posting.terms, roles:[{...posting.terms.roles[0], journeyLevel:4}]} }), /already has a job/);
+    assert.equal(await db.niceJobsTemplate.count({where:{id:conflictingKey}}), 0);
+    assert.equal((await placement())[3], advisorKey);
+    const editor = createFutureChapters(db);
+    const publication = await editor.read(editorId, true);
+    const otherKey = postedCode + "/" + posting.terms.roles[0].id;
+    const moved = [...(await placement())];
+    moved[3] = otherKey;
+    moved[4] = advisorKey;
+    await editor.publish(editorId, {expected:publication.expected, chapters:publication.chapters, levelJobs:moved});
+    assert.deepEqual(await placement(), moved);
+    await assert.rejects(editor.publish(editorId, {expected:publication.expected, chapters:publication.chapters, levelJobs:defaultLevelJobs}), /Reload/);
     assert.equal((await available()).disclosure?.posting?.companyName, "Campus team");
     assert.equal((await jobs.postingFile(editorId, opening.id, advisorId, guide.id)).id, file.id);
     const publicRecord = (await applications.publicOpportunities({ kind: "all", code: savedCompanyDraft.version.template.code })).records[0];
@@ -139,7 +165,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const publishedPosting = (await jobs.detail(editorId, opening.id)).version;
     const nextDraft = await jobs.newVersion(editorId, opening.id, publishedPosting.template.revision, true);
     const republished = await jobs.savePosting(editorId, { ...companyPosting, id: nextDraft.id, revision: nextDraft.revision,
-      terms: { ...companyPosting.terms, roles: [{ ...roles[0], title: "Senior advisor", slots: 2, resources: [{ ...tutorLink, id: randomUUID(), title: "New advisor guide", url: "https://example.org/advisors" }] }, roles[1]] }, intent: "publish" });
+      terms: { ...companyPosting.terms, roles: [{ ...roles[0], journeyLevel:undefined, title: "Senior advisor", slots: 2, resources: [{ ...tutorLink, id: randomUUID(), title: "New advisor guide", url: "https://example.org/advisors" }] }, roles[1]] }, intent: "publish" });
+    assert.deepEqual(await placement(), moved, "Editing a job must preserve the latest published level order");
     const nextOpening = (await applications.opportunities(candidate.id, { versionId: republished.id })).records[0];
     assert.deepEqual(nextOpening.roles?.map(role => [role.title, role.remaining]), [["Senior advisor", 1], ["Tutor", 1]]);
     await assert.rejects(applications.create(applicants[winner], { versionId: republished.id, divisionId, postingRoleId: advisorId }), /already have a submitted application/);
@@ -189,7 +216,9 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   await change("PENDING_VERIFICATION", ready.revision);
   await change("APPROVED", ready.revision + 1);
   assert.deepEqual(await listing(), []);
-  await change("PUBLISHED", ready.revision + 2);
+  await jobs.changeJob(editorId, { id:draft.id, revision:ready.revision + 2, to:"PUBLISHED", reason:"Publish as a Journey job",
+    expectedJourney:await placement(), placementLevels:[1] }, true);
+  assert.equal((await placement())[0], code);
   assert.deepEqual(await listing(), [draft.id]);
   assert.deepEqual((await applications.opportunities(candidate.id, { versionId: draft.id })).records.map(row => row.id), [draft.id]);
   assert.ok((await applications.options(candidate.id, true, draft.id)).versions.some(v => v.id === draft.id));
@@ -203,7 +232,9 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   await assert.rejects(applications.options(candidate.id, true, newer.id));
   assert.deepEqual(await listing(), [draft.id]);
   await change("APPROVED", newer.revision, newer.id);
-  await change("PUBLISHED", newer.revision + 1, newer.id);
+  await jobs.changeJob(editorId, { id:newer.id, revision:newer.revision + 1, to:"PUBLISHED", reason:"Move the job to Missions",
+    expectedJourney:await placement(), placementLevels:[0] }, true);
+  assert.equal((await placement())[0], null);
   assert.deepEqual(await listing(), [newer.id]);
   await change("PAUSED", (await template()).revision, newer.id);
   assert.deepEqual(await listing(), []);
@@ -224,5 +255,5 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   await change("APPROVED", internal.revision, internal.id);
   await change("PUBLISHED", internal.revision + 1, internal.id);
   assert.deepEqual((await applications.publicOpportunities({ kind: "jobs", code: "INTERNAL-RUNNER" })).records, []);
-  console.log("Verified custom job publication, version visibility, candidate submission, and paused and internal postings.");
+  console.log("Verified public job publication, Journey and Missions placement, level changes and applications.");
 }

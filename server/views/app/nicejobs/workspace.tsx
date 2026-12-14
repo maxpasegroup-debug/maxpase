@@ -7,8 +7,9 @@ import { Archive, CirclePause, Send } from "lucide-react";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
-import { TextField, TextAreaField } from "@client/components/ui/form-fields";
+import { NativeSelect, TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { ChoiceField } from "@client/components/ui/choice-field";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
 import { Checkbox, Button } from "@client/components/ui/primitives";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { RecordsTable } from "@client/components/ui/records-table";
@@ -64,7 +65,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
         <header className={templateStyles.detailHeader}><AdminNavLink back href={href({})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting base={base} key={v.id} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
+        <AdminJobPosting base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
@@ -100,6 +101,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     if (v && detail) {
       const initial = (showEditors || !adminJobs) && v.configuration ? JSON.parse(v.configuration) : null;
       const openEditor = adminJobs ? value("editor") ?? (value("managerSearch") ? "opportunity-setup" : undefined) : undefined;
+      const config = storedConfiguration(v.configuration);
       const draftEditors = showEditors && <>
         {adminJobs && <Disclosure id="job-basics" defaultOpen={openEditor === "job-basics"} title="Edit job basics"><div className={templateStyles.editor}><JobForm realm={realm} operation="edit" id={v.id} revision={v.revision} label="Save job details">
           <JobDraftFields key={v.revision} divisions={options.divisions.map(({id, name}) => ({id, name}))} initial={{title:v.title, description:v.description, engagement:v.engagement, context:v.context, divisionIds:v.areas.map(area => area.divisionId)}}/>
@@ -124,7 +126,21 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
           {publicationActions.map(([to, label, revision]) => {
             const actionLabel = adminJobs && to === "ARCHIVED" ? "Archive job" : adminJobs && to === "PAUSED" ? "Pause published job" :
               adminJobs && to === "PUBLISHED" ? (v.publishedAt ? "Resume publication" : "Publish job") : String(label);
-            const form = <JobForm key={String(to)} realm={realm} operation="job-state" id={v.id} revision={Number(revision)} label={actionLabel} confirm><HiddenField name="to" value={String(to)} /><TextField name="reason" isRequired maxLength={1000} label="Reason" /></JobForm>;
+            const showDestinations = adminJobs && to === "PUBLISHED" && !v.publishedAt && v.template.visibility === "PUBLIC" && v.engagement !== "INDEPENDENT_PARTNER";
+            const form = <JobForm key={String(to)} realm={realm} operation="job-state" id={v.id} revision={Number(revision)} label={actionLabel} confirm>
+              <HiddenField name="to" value={String(to)}/>
+              {showDestinations && <>
+                {options.levelJobs.map((key, i) => <HiddenField key={i} name="expectedJourney" value={key ?? ""}/>)}
+                {(config?.posting?.roles ?? [{id: "", title: v.title, journeyLevel: undefined}]).map((role, index) => {
+                  const current = options.levelJobs.findIndex(key => key === journeyJobKey(v.template.code, role.id) || (index === 0 && key === v.template.code));
+                  return <label key={role.id}>Post {role.title} to<NativeSelect name="placementLevel" defaultValue={role.journeyLevel ?? current + 1}>
+                    <option value="0">Missions</option>
+                    {options.levelJobs.map((key, i) => <option key={i} value={i + 1} disabled={!!key && key.split("/")[0] !== v.template.code}>Journey · Level {i + 1}</option>)}
+                  </NativeSelect></label>;
+                })}
+              </>}
+              <TextField name="reason" isRequired maxLength={1000} label="Reason"/>
+            </JobForm>;
             const Icon = to === "ARCHIVED" ? Archive : to === "PAUSED" ? CirclePause : Send;
             return adminJobs ? <Disclosure key={String(to)} title={actionLabel} icon={<Icon size={17} aria-hidden="true"/>}>{to === "ARCHIVED" && <p>Archiving closes the job across all versions.</p>}{form}</Disclosure> : form;
           })}

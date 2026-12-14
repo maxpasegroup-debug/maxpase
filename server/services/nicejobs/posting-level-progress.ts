@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { accountPreferences } from "@server/services/account/preferences";
 import { QueryBudgetError, READ_BUDGET } from "@server/services/domain/query-bounds";
-import { defaultLevelJobs, readJourneyPublication } from "./future-chapters";
+import { defaultLevelJobs, readJourneyPublication } from "./journey-publication";
 import { participantAssignmentsIn } from "./participant-assignments";
 import { readLevelEligibility } from "./level-eligibility";
 import { opportunityProfile, type OpportunityConfiguration } from "./opportunity-configuration";
@@ -19,7 +19,7 @@ export async function readCompletedPostingLevels(db: Prisma.TransactionClient, s
     participantAssignmentsIn(db, scope.userId),
   ]);
   const { levelJobs } = readJourneyPublication(settings?.futureChapters);
-  const codes = (levelJobs ?? defaultLevelJobs).filter((code): code is string => !!code);
+  const codes = [...new Set((levelJobs ?? defaultLevelJobs).flatMap(key => key ? [key.split("/")[0]] : []))];
   const profile = account.journey;
   const welcome = !levelJobs?.[0] && welcomeProgress(!!profile.applicant, !!(account.target && profile.preferences),
     !!profile.ecosystemComplete, !!(profile.initialPlanComplete || profile.plan)) === 100 ? 1 : 0;
@@ -28,7 +28,7 @@ export async function readCompletedPostingLevels(db: Prisma.TransactionClient, s
     where: { candidateId: scope.personId, companyId: scope.companyId, status: { notIn: ["WITHDRAWN", "REJECTED", "CLOSED", "OFFER_DECLINED"] },
       area: { division: { parentId: scope.companyId, status: "ACTIVE" },
         version: { template: { companyId: scope.companyId, productId: scope.productId, code: { in: codes } } } } },
-    select: { id: true, versionId: true, reference: true, status: true, updatedAt: true,
+    select: { id: true, postingRoleId: true, versionId: true, reference: true, status: true, updatedAt: true,
       area: { select: { version: { select: { title: true, configuration: true, template: { select: { code: true } } } } } },
       onboarding: { select: { status: true, readinessStatus: true, plan: { select: { versionId: true } },
         offer: { select: { applicationId: true, status: true, acceptedAt: true } } } } },

@@ -13,7 +13,8 @@ import { OnboardingCommand } from "@client/app/app/nicejobs/onboarding-form";
 import { MissionBack, MissionList, PracticeDetail, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { employeeService, localDay } from "@server/services/nicejobs/employee";
-import { readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
+import { readMissionJobs, readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
+import { PostedJobList } from "./posted-job-list";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
 import { dailyMentor, participantNextStep } from "@server/services/nicejobs/daily-mentor";
 import { currentEarningsMonth, readTodayPipeline, readMonthlyEarnings } from "@server/services/nicejobs/overview-progress";
@@ -102,9 +103,18 @@ async function readMissions({ userId, worker, context, base }: OverviewPageProps
     unavailable: context.navigation.status === "UNAVAILABLE" || work?.status === "UNAVAILABLE" || enrollments?.status === "UNAVAILABLE" || trainingUnavailable };
 }
 async function Missions(props: OverviewPageProps) {
-  const { missions, unavailable, incomplete } = await readMissions(props);
+  const [{ missions, unavailable, incomplete }, openings] = await Promise.all([
+    readMissions(props),
+    props.realm === "jobs" && props.context.navigation.status === "AVAILABLE" ? dashboardRead(() => readMissionJobs(props.userId)) : null,
+  ]);
   const filters = Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return <div className={s.page}><header className={s.heading}><h1>My Missions</h1><p>Find your assigned work, training and items awaiting verification.</p></header>
+  return <div className={s.page}><header className={s.heading}><h1>My Missions</h1><p>Find jobs, continue your training and review your assigned work.</p></header>
+    {openings && openings.status !== "UNAUTHORIZED" && <section className={s.panel} aria-labelledby="mission-jobs"><h2 id="mission-jobs">Jobs in Missions</h2>
+      {openings.data?.length ? <PostedJobList base={props.base} openings={openings.data}/> : openings.status === "UNAVAILABLE"
+        ? <Feedback>Jobs could not be loaded. <Anchor href={href(props.base, "missions", filters)}>Retry jobs</Anchor></Feedback>
+        : <p>No jobs are currently posted to Missions.</p>}
+      <Link className={s.textLink} href={href(props.base, "opportunities")}>Explore all opportunities <ArrowRight size={15}/></Link>
+    </section>}
     {unavailable && <Feedback tone="warning">Some assigned missions could not be loaded. <Anchor className={s.inlineAction} href={href(props.base, "missions", filters)}>Retry mission list</Anchor></Feedback>}
     {(!unavailable || missions.length > 0) && <MissionList userId={props.userId} base={props.base} today={localDay(new Date(), props.context.account.timezone)} missions={missions}
       showPractice={!missions.length} tab={value(props, "tab") ?? "today"} truncated={incomplete} partial={unavailable}/>}</div>;
@@ -181,7 +191,7 @@ async function MissionDetails(props: OverviewPageProps) {
       media={starter === "learn" ? <IntroMedia base={base} language={context.account.introductionLanguage}/> : null}/>;
   }
   const retryParams = Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return <div className={s.page + " " + u.page}>{taskId && /^level-[23]$/.test(value(props, "level") ?? "") ? <Link className={s.back} href={href(base, "level-details", {
+  return <div className={s.page + " " + u.page}>{taskId && /^level-[1-5]$/.test(value(props, "level") ?? "") ? <Link className={s.back} href={href(base, "level-details", {
       level: value(props, "level")!, ...(value(props, "assignmentId") ? { assignmentId: value(props, "assignmentId")! } : {}), ...(value(props, "jobsAfter") ? { jobsAfter: value(props, "jobsAfter")! } : {}),
     }) + "#level-small-jobs"}>Back to level</Link> : <MissionBack base={base}/>}
     {content ?? <section className={s.panel}><h1>{taskId ? "Small job details" : "Mission details"}</h1>

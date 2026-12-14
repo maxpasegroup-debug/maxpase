@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { AccessError } from "@server/services/authorization/engine";
 import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
 import { OverviewJourney } from "@server/views/app/nicejobs/overview-journey";
+import { PostedJobList } from "@server/views/app/nicejobs/posted-job-list";
 import { TrainingLibrary } from "@server/views/app/nicejobs/overview-opportunity-training";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
@@ -15,6 +16,17 @@ vi.mock(import("@server/services/nicejobs/employee"), async original => {
 });
 
 const base = "/sites/jobs/gateway";
+it("opens the chosen Mission role and directs a locked participant to their Journey", () => {
+  const role = {id:"mentor",title:"Mentor",slots:1,remaining:1,completedLevels:1,minimumCompletedLevels:1,incentive:""};
+  const job = {versionId:"campus", company:"Campus", title:"Mentor", role};
+  const html = renderToStaticMarkup(createElement(PostedJobList, {base, openings:[job,
+    {...job,title:"Advisor",role:{...role,id:"advisor",minimumCompletedLevels:3}},
+    {versionId:"office",company:"Campus",title:"Coordinator"}]}));
+  expect(html).toContain("view=apply&amp;versionId=campus&amp;postingRoleId=mentor");
+  expect(html).toContain("Requires 3 completed levels");
+  expect(html).toContain('href="/sites/jobs/gateway?view=journey-map"');
+  expect(html).toContain("view=opportunity-details&amp;versionId=office");
+});
 async function mission() {
   const props = { base, userId: "worker", worker: true, realm: "jobs", view: "mission-details",
     context: { navigation: { status: "AVAILABLE" } }, query: { task: "job-1", level: "level-2", assignmentId: "assignment", jobsAfter: "page2" },

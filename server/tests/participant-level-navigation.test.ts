@@ -22,7 +22,7 @@ const nidus: ParticipantLevel = { ...complete, id: "level-3", name: "Nidus", sta
 const future: ParticipantLevel = { ...complete, id: "level-4", name: "Future chapter", status: "Coming soon" };
 
 async function page(levels: ParticipantLevel[], active: ParticipantLevel, selected?: ParticipantLevel) {
-  readJourney.mockResolvedValue({ levels, active, error: false });
+  readJourney.mockResolvedValue({ levels, active, assignments: [], error: false });
   const props = { base, userId: "learner", view: selected ? "level-details" : "journey-map", query: { level: selected?.id },
     context: { account: { journey: { applicant: {}, ecosystemComplete: true, preferences: { minutes: 30 }, initialPlanComplete: true }, target: 25000 },
       navigation: { data: null } },
@@ -34,6 +34,42 @@ function destination(html: string, label: string) {
   const anchor = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].find(match => match[2].replace(/<[^>]+>/g, "").trim() === label);
   return anchor?.[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
 }
+
+const prerequisiteLevel: ParticipantLevel = {
+  ...nidus, code: "JOB-DCM", status: "Locked", access: { ready: false, verified: 1, eligible: false },
+  job: { id: "published-nidus", disclosure: { journey: { prerequisite: {
+    sourceCode: "JOB-001", requireReadiness: true, verifiedAdmissions: 3,
+  } } } } as ParticipantLevel["job"],
+};
+
+function requirementLinks(html: string, title: string) {
+  return [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
+    .filter(match => match[2].includes("<strong>" + title + "</strong>"))
+    .map(match => match[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&"));
+}
+
+it("opens the prerequisite assignment's practical jobs and admission tracker from both unlock panels", async () => {
+  const source: ParticipantLevel = { ...aira, code: "JOB-001", assignment: { id: "advisor-placement", total: 3, completed: 1 } };
+  const html = await page([complete, source, prerequisiteLevel], source, prerequisiteLevel);
+  const practical = base + "?view=level-details&level=level-2&assignmentId=advisor-placement#level-small-jobs";
+  const admissions = base + "?view=admission-tracker&opportunity=advisor-placement";
+  expect(requirementLinks(html, "Practical jobs or approved readiness")).toEqual([practical, practical]);
+  expect(requirementLinks(html, "Verified eligible admissions")).toEqual([admissions, admissions]);
+  expect(html).toContain("1 of 3");
+});
+
+it("opens the prerequisite application before assignment and the readiness record after enrollment", async () => {
+  const source: ParticipantLevel = { ...aira, code: "JOB-001", training: undefined,
+    application: { reference: "advisor-application" } as ParticipantLevel["application"] };
+  const map = await page([complete, source, prerequisiteLevel], source);
+  const application = base + "?view=my-applications&reference=advisor-application";
+  expect(requirementLinks(map, "Practical jobs or approved readiness")).toEqual([application]);
+  expect(requirementLinks(map, "Verified eligible admissions")).toEqual([application]);
+  expect(map).toContain("Admission tracking opens when your assignment");
+  const enrolled = { ...source, training: aira.training };
+  const trainingMap = await page([complete, enrolled, prerequisiteLevel], enrolled);
+  expect(requirementLinks(trainingMap, "Practical jobs or approved readiness")).toEqual([base + "?view=my-onboarding&reference=aira-enrollment"]);
+});
 
 it("identifies the current level and opens its assigned small training jobs", async () => {
   const assigned: ParticipantLevel = { ...aira, status: "Active", assignment: { id: "placement", total: 3, completed: 1 } };

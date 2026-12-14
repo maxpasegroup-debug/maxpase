@@ -1,3 +1,4 @@
+import { defaultLevelJobs, publishPostingPlacement, readJourneyPublication } from "./journey-publication";
 import { attachedPostingFile } from "./posting-resources";
 import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./admin-posting";
 import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
@@ -195,6 +196,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         data.terms.companyName = sanitizePlainText(data.terms.companyName);
       for (const role of data.terms.roles) {
         const original = previous?.roles?.find(item => item.id === role.id);
+        if (original?.journeyLevel !== undefined && !Object.hasOwn(role, "journeyLevel")) role.journeyLevel = original.journeyLevel;
         if (original?.title !== role.title) role.title = sanitizePlainText(role.title);
         if (original?.incentive !== role.incentive) role.incentive = sanitizePlainText(role.incentive);
         for (const resource of role.resources ?? []) {
@@ -256,7 +258,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         await audit(db, b, "job.created", "NiceJobsTemplate", data.postingKey, data.divisionId, { versionId: version.id, number: 1, status: "DRAFT" });
         await audit(db, b, "version.created", "NiceJobsVersion", version.id, data.divisionId, { number: 1 });
       }
-      if (opportunity) await applyJobChange(db, b, { ...version, to: "PUBLISHED", reason: "Published from the admin posting form" }, true);
+      if (opportunity) await applyJobChange(db, b, { ...version, to: "PUBLISHED", reason: "Published from the admin posting form", expectedJourney: data.expectedJourney }, true);
       return { id: version.id, published: !!opportunity };
     });
   }
@@ -307,13 +309,15 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
     });
   }
   async function changeJob(userId: string, raw: unknown, adminWorkspace = false) {
-    const command = input.changeInput.parse(raw);
+    const command = input.jobChangeInput.parse(raw);
     return client.$transaction(async db => applyJobChange(db, await boundary(db, userId), command, adminWorkspace));
   }
-  async function applyJobChange(db: DB, b: Boundary, c: ReturnType<typeof input.changeInput.parse>, adminWorkspace: boolean) {
+  async function applyJobChange(db: DB, b: Boundary, c: ReturnType<typeof input.jobChangeInput.parse>, adminWorkspace: boolean) {
     const userId = b.ctx.user!.id;
     const key = "nicejobs.job." + ({ REVIEW: "edit", PENDING_VERIFICATION: "edit", APPROVED: "publish", DRAFT: "edit", PUBLISHED: "publish", PAUSED: "pause", ARCHIVED: "archive" }[c.to] ?? "invalid");
     const v = await getVersion(db, b, c.id, key), t = v.template;
+    if (c.placementLevels && (!adminWorkspace || t.visibility !== "PUBLIC" || v.engagement === "INDEPENDENT_PARTNER" || v.publishedAt || c.to !== "PUBLISHED"))
+      throw new input.NiceJobsError("Choose a destination when publishing a public job.");
     const scopedPosting = adminWorkspace && canUsePostingEditor(v) && !!storedConfiguration(v.configuration)?.posting;
     if (scopedPosting && ["PAUSED", "ARCHIVED"].includes(c.to) && await db.niceJobsVersionArea.count({
       where: { version: { templateId: t.id }, divisionId: { notIn: b.ctx.organizationIds(key) } },
@@ -364,6 +368,22 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       if (t.publishedVersionId) await getVersion(db, b, t.publishedVersionId, key);
       const result = await db.niceJobsTemplate.updateMany({ where: { id: t.id, revision: c.revision, status: t.status }, data: { status: c.to, revision: { increment: 1 } } });
       if (result.count !== 1) throw new input.NiceJobsError("This job changed. Refresh before retrying");
+    }
+    if (c.to === "PUBLISHED" && !v.publishedAt) {
+      const config = storedConfiguration(v.configuration);
+      const roles = config?.posting?.roles;
+      const destinations = roles ?? [{ id: "" }];
+      if (c.placementLevels && c.placementLevels.length !== destinations.length)
+        throw new input.NiceJobsError("Choose a destination for each job.");
+      if (roles || c.placementLevels) {
+        const placements = c.placementLevels ? destinations.map((role, i) => ({id: role.id, journeyLevel: c.placementLevels![i]})) : destinations;
+        await publishPostingPlacement(db, b.company.id, userId, t.code, placements, c.expectedJourney);
+      }
+      // New drafts pick up moves and swaps from the live map.
+      if (roles?.some(role => role.journeyLevel !== undefined)) {
+        for (const role of roles) delete role.journeyLevel;
+        await db.niceJobsVersion.update({ where: { id: v.id }, data: { configuration: JSON.stringify(config) } });
+      }
     }
     await audit(db, b, "job." + c.to.toLowerCase(), "NiceJobsVersion", v.id, b.company.id, {
       from: v.publishedAt ? t.status : v.status, to: c.to, reason: c.reason, ...(!v.publishedAt && { toRevision: v.revision + 1 }),
@@ -469,7 +489,10 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       if (!ids.length) throw new AccessError("Access denied");
       const divisions = await db.organization.findMany({ where: { id: { in: ids }, parentId: b.company.id, type: "DIVISION", status: "ACTIVE" }, select: { id: true, name: true, slug: true }, take: ids.length, orderBy: { name: "asc" } });
       const createIds = b.ctx.organizationIds("nicejobs.job.create"), canCreate = (await b.ctx.decide("nicejobs.job.create", { organizationId: b.company.id })).allowed && divisions.some(d => createIds.includes(d.id));
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      const setting = await db.niceJobsPortalSetting.findFirst({ where: { id: "nice-jobs", companyId: b.company.id }, select: { futureChapters: true } });
+      const levelJobs = readJourneyPublication(setting?.futureChapters).levelJobs ?? defaultLevelJobs;
+      const canArrangeJourney = (await b.ctx.decide("nicejobs.job.publish", { organizationId: b.product.division!.id })).allowed;
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, canArrangeJourney, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   function launchConfiguration(job: ReturnType<typeof initialOpportunities>[number]) {

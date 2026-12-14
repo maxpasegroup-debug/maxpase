@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { initialJourneyJobs, journeyJobKey } from "@client/lib/journey-job-placement";
 import { journeyLevelCount, levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { Plus, Save, Send } from "lucide-react";
 import { Button } from "@client/components/ui/primitives";
@@ -40,17 +41,20 @@ function PostingSelect({ label, name, value, onValueChange, options, required }:
   </label>;
 }
 
-export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, initial, id, revision = 0 }: {
+export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, initial, id, code, levelJobs = initialJourneyJobs, revision = 0 }: {
   base: string; postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[];
+  code?: string; levelJobs?: (string | null)[];
   initial?: Partial<Values> & { roles?: PostingRole[]; incentives?: string }; id?: string; revision?: number;
 }) {
   const [state, action, pending] = useActionState(niceJobsAction, {});
   const [values, setValues] = useState({ ...empty, ...initial });
+  const liveLevel = (roleId: string) => levelJobs.findIndex(key => code && (key === journeyJobKey(code, roleId) ||
+    (key === code && roleId === initial?.roles?.[0]?.id))) + 1;
   const [roles, setRoles] = useState(() => (initial?.roles ?? [{
     id: postingKey, title: initial?.title ?? "", incentive: initial?.incentives ?? "", slots: null
-  }]).map(role => ({ ...role, minimumCompletedLevels: String(role.minimumCompletedLevels ?? 0), resources: role.resources ?? [], slots: String(role.slots ?? "") })));
+  }]).map(role => ({ ...role, placement: String(role.journeyLevel ?? liveLevel(role.id)), minimumCompletedLevels: String(role.minimumCompletedLevels ?? 0), resources: role.resources ?? [], slots: String(role.slots ?? "") })));
   const incompleteUpload = roles.some(role => role.resources.some(item => item.kind === "file" && !item.fileId));
-  const updateRole = (id: string, field: "title" | "incentive" | "slots" | "minimumCompletedLevels", value: string) =>
+  const updateRole = (id: string, field: "placement" | "title" | "incentive" | "slots" | "minimumCompletedLevels", value: string) =>
     setRoles(current => current.map(role => role.id === id ? { ...role, [field]: value } : role));
   const [division, setDivision] = useState(divisions.find(d => d.id === selectedDivision)?.id ?? (divisions.length === 1 ? divisions[0].id : ""));
   const field = (name: keyof Values) => ({ name, value: values[name], onValueChange: (value: string) => setValues(previous => ({ ...previous, [name]: value })) });
@@ -63,6 +67,7 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
   }}>
     <HiddenField name="realm" value="jobs"/><HiddenField name="operation" value="admin-posting"/>
     <HiddenField name="postingKey" value={postingKey}/><HiddenField name="revision" value={revision}/>
+    {levelJobs.map((key, i) => <HiddenField key={i} name="expectedJourney" value={key ?? ""}/>)}
     {id && <HiddenField name="id" value={id}/>}
     <div className={styles.formFields}>
       <section><h2>Company details</h2><div className={styles.fieldGrid}>
@@ -81,6 +86,16 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
             <TextField className={styles.full} name="jobTitle" label="Job title" isRequired maxLength={200} value={role.title} onValueChange={v => updateRole(role.id, "title", v)}/>
             <TextField name="jobIncentive" label="Incentive" isRequired maxLength={4000} value={role.incentive} onValueChange={v => updateRole(role.id, "incentive", v)}/>
             <TextField name="vacancySlots" label="Vacancy slots" isRequired type="number" min={1} max={2147483647} step={1} value={role.slots} onValueChange={v => updateRole(role.id, "slots", v)}/>
+            <HiddenField name="journeyLevel" value={Number(role.placement) === liveLevel(role.id) ? "" : role.placement}/>
+            <label className={styles.postingSelect}>Post this job to
+              <NativeSelect value={role.placement} onChange={event => updateRole(role.id, "placement", event.target.value)}>
+                <option value="0">Missions</option>
+                {levelJobs.map((key, i) => {
+                  const occupied = !!key && key.split("/")[0] !== code || roles.some(other => other.id !== role.id && Number(other.placement) === i + 1);
+                  return <option key={i} value={i + 1} disabled={occupied}>Journey · Level {i + 1}{occupied ? " (occupied)" : ""}</option>;
+                })}
+              </NativeSelect>
+            </label>
             <PostingSelect label="Who can apply?" name="minimumCompletedLevels" value={role.minimumCompletedLevels} options={levelOptions}
               onValueChange={value => updateRole(role.id, "minimumCompletedLevels", value)}/>
           </div>
@@ -89,7 +104,7 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
           {roles.length > 1 && <Button type="button" variant="light" aria-label={`Remove job ${index + 1}`} onPress={() => setRoles(current => current.filter(item => item.id !== role.id))}>Remove job</Button>}
         </fieldset>)}
         <Button type="button" variant="bordered" isDisabled={roles.length >= 40} startContent={<Plus size={16}/>}
-          onPress={() => setRoles(current => [...current, { id: crypto.randomUUID(), title: "", incentive: "", slots: "", minimumCompletedLevels: "0", resources: [] }])}>Add another job</Button>
+          onPress={() => setRoles(current => [...current, { id: crypto.randomUUID(), title: "", placement: "0", incentive: "", slots: "", minimumCompletedLevels: "0", resources: [] }])}>Add another job</Button>
       </section>
       <section><h2>Employment details</h2><div className={styles.fieldGrid}>
 

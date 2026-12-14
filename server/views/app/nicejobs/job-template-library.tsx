@@ -53,12 +53,12 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
         <h1>Post a job</h1>
       </header>
-      <AdminJobPosting base={base} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
+      <AdminJobPosting base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>
     <header className={styles.libraryHeader}>
-      <div><h1>Job postings</h1></div>
+      <div><h1>Job postings</h1>{options.canArrangeJourney && <AdminNavLink href={href({ view: "job-setup", arrange: "1" }) + "#journey-levels"}>Arrange journey levels</AdminNavLink>}</div>
       {canPost ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Post a job</Anchor> : <div className={styles.restricted}>
         <span><LockKeyhole size={14}/> Draft creation restricted</span>
         <small>Requires posting access in a business area.</small>

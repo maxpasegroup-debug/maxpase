@@ -30,17 +30,21 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         const minimums = form.getAll("minimumCompletedLevels");
         if (minimums.length && (minimums.length !== titles.length || minimums.some(value => !/^\d+$/.test(String(value)))))
           throw new NiceJobsError("Choose who can apply for each job.");
+        const levels = form.getAll("journeyLevel");
+        if (levels.length && (levels.length !== titles.length || levels.some(level => !/^([0-5]?)$/.test(String(level)))))
+          throw new NiceJobsError("Choose a valid destination for each job.");
         const materials = form.getAll("jobResources").map(value => {
           try { return JSON.parse(String(value)); } catch { throw new NiceJobsError("Check the files and links for each job."); }
         });
         if (materials.length && materials.length !== titles.length) throw new NiceJobsError("Check the resources for each job.");
         const roles = form.getAll("jobRoleId").map((roleId, index) => ({
           id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
+          ...(levels.length && { journeyLevel: levels[index] === "" ? undefined : Number(levels[index]) }),
           minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],
         }));
         const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
           companyName: form.get("companyName"), roles, incentives: "" };
-        const result = await service.savePosting(userId, { intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
+        const result = await service.savePosting(userId, { expectedJourney: form.has("expectedJourney") ? form.getAll("expectedJourney").map(key => key || null) : undefined, intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
           revision, title: version.title, description: version.description ?? "", engagement: version.engagement, divisionId: form.get("divisionId"), terms });
         for (const path of ["/sites/jobs/admin", "/admin", "/sites/jobs/opportunities", "/opportunities", "/sites/jobs/gateway"]) revalidatePath(path);
         return { createdVersionId: result.id, postingStatus: result.published ? "published" : "drafts", success: result.published ? "Job published" : "Draft saved" };
@@ -71,7 +75,15 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         createdVersionId = draft.id;
         break;
       }
-      case "job-state": await service.changeJob(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }, form.get("realm") === "jobs" && await requestJobsWorkspace() === "admin"); break;
+      case "job-state": {
+        const selected = form.getAll("placementLevel");
+        if (selected.some(value => !/^[0-5]$/.test(String(value)))) throw new NiceJobsError("Choose a valid job destination.");
+        await service.changeJob(userId, { id, revision, to: form.get("to"), reason: form.get("reason"),
+          ...(selected.length > 0 && {placementLevels: selected.map(Number), expectedJourney: form.getAll("expectedJourney").map(key => key || null)}) },
+          form.get("realm") === "jobs" && await requestJobsWorkspace() === "admin");
+        revalidatePath("/sites/jobs/admin");
+        break;
+      }
       case "job-visibility": await service.visibility(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "seed": await service.seedKnown(userId); break;
       case "seed-opportunities": await service.seedInitialOpportunities(userId); break;

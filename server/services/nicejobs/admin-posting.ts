@@ -14,6 +14,8 @@ export const postingResource = z.discriminatedUnion("kind", [
 export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({
   id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
+  // Draft intent only. Published placement is owned by the five journey slots.
+  journeyLevel: z.number().int().min(0).max(journeyLevelCount).optional(),
   slots: z.number().int().positive().max(2147483647).nullable(),
   minimumCompletedLevels: z.number().int().min(0).max(journeyLevelCount).optional(),
   resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
@@ -35,6 +37,7 @@ export const postingTerms = z.object({
 
 export const adminPostingInput = z.object({
   intent: z.enum(["draft", "publish"]),
+  expectedJourney: z.array(z.string().max(77).nullable()).length(journeyLevelCount).optional(),
   postingKey: z.string().uuid(),
   id: z.string().min(1).max(200).optional(),
   revision: z.number().int().nonnegative(),

@@ -1,4 +1,4 @@
-import { postingTerms } from "./admin-posting";
+import { adminPostingInput, postingRole, postingTerms } from "./admin-posting";
 import { pbaProposal } from "./pba-proposal";
 import { z } from "zod";
 import { applicationConfiguration, eligibilityConfiguration, screeningConfiguration } from "./application-configuration";
@@ -36,5 +36,9 @@ export const createInput = versionInput.extend({ code: z.string().trim().regex(/
 export const listInput = z.object({ companyId: z.string().max(200).optional(), divisionId: z.string().max(200).optional(), jobId: z.string().max(200).optional(), status: z.enum(jobStates).optional(), assignmentStatus: z.enum(["PREPARED", "ACTIVE", "SUSPENDED", "ENDED"]).optional(), lifecycle: z.enum(workerStates).optional(), search: z.string().trim().max(200).default(""), after: z.string().max(200).optional(), limit: z.number().int().min(1).max(100).default(25) }).strict();
 export const assignInput = z.object({ personId: z.string().min(1).max(200), versionId: z.string().min(1).max(200), divisionId: z.string().min(1).max(200), managerId: z.string().min(1).max(200).nullable().default(null) }).strict();
 export const changeInput = z.object({ id: z.string().min(1).max(200), revision: z.number().int().min(0), to: z.string().max(40), reason: z.string().trim().min(1).max(1000) }).strict();
+export const jobChangeInput = changeInput.extend({
+  expectedJourney: adminPostingInput.shape.expectedJourney,
+  placementLevels: z.array(postingRole.shape.journeyLevel.unwrap()).min(1).max(40).optional(),
+});
 export class NiceJobsError extends Error {}
 export class NiceJobsUnavailable extends Error {}

@@ -2,9 +2,9 @@ import { launchOpportunities } from "./in-house-opportunity";
 import type { OpportunityConfiguration } from "./opportunity-configuration";
 import type { LevelEligibility } from "./level-eligibility";
 
-type ChapterRecord = { title: string; code: string; disclosure: { journey?: OpportunityConfiguration["journey"] } | null };
-type ChapterApplication = ChapterRecord & { versionId: string; updatedAt: Date; status: string; reference: string };
-type ChapterAssignment = { id: string; templateCode: string; versionId: string; completed: number; total: number };
+type ChapterRecord = { roles?: { id: string; title: string }[]; title: string; code: string; disclosure: { journey?: OpportunityConfiguration["journey"] } | null };
+type ChapterApplication = ChapterRecord & { postingRoleId?: string | null; id?: string; versionId: string; updatedAt: Date; status: string; reference: string };
+type ChapterAssignment = { applicationId?: string | null; id: string; templateCode: string; versionId: string; completed: number; total: number };
 
 export function welcomeProgress(profile: boolean, target: boolean, ecosystem: boolean, plan: boolean) {
   return [true, profile, target, ecosystem, plan].filter(Boolean).length * 20;
@@ -17,25 +17,38 @@ export function resolveJourneyChapters<J extends ChapterRecord & { id: string },
   jobs: J[]; applications: A[]; training: T[]; assignments: ChapterAssignment[]; levelJobs?: (string | null)[];
   eligibility: ReadonlyMap<string, LevelEligibility | null>; selectedAssignmentId?: string;
 }) {
-  const templates = levelJobs ? levelJobs.flatMap((code, index) => {
-    if (!code) return [];
+  const templates = levelJobs ? levelJobs.flatMap((key, index) => {
+    if (!key) return [];
+    const [code, savedRoleId] = key.split("/");
     const launch = launchOpportunities.find(role => role.code === code);
-    const title = jobs.find(job => job.code === code)?.title ?? applications.find(row => row.code === code)?.title;
-    return [{ code, name: launch?.name ?? title ?? "Job opportunity", role: title ?? launch?.role ?? "Participant", order: index }];
-  }) : launchOpportunities;
+    const published = jobs.find(job => job.code === code);
+    const roleId = savedRoleId ?? published?.roles?.[0]?.id;
+    const title = (roleId ? published?.roles?.find(role => role.id === roleId)?.title : published?.title)
+      ?? applications.find(row => row.code === code && (!roleId || row.postingRoleId === roleId))?.title;
+    return [{ code, roleId, name: (roleId ? title : launch?.name ?? title) ?? "Job opportunity", role: title ?? launch?.role ?? "Participant", order: index }];
+  }) : launchOpportunities.map(template => ({ ...template, roleId: undefined }));
   const chapters = templates.map(template => {
-    const records = applications.filter(row => row.code === template.code).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-    const selection = assignments.find(row => row.id === selectedAssignmentId && row.templateCode === template.code);
-    const application = records.find(row => selection && row.versionId === selection.versionId) ?? records.find(row => row.status === "OFFER_ACCEPTED") ?? records.find(row => !["WITHDRAWN","REJECTED","CLOSED","OFFER_DECLINED"].includes(row.status));
-    const job = jobs.find(row => selection && row.id === selection.versionId) ?? jobs.find(row => row.code === template.code);
+    const { code, roleId } = template;
+    const records = applications.filter(row => row.code === code && (!roleId || row.postingRoleId === roleId))
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    const matchingAssignments = assignments.filter(row => {
+      if (row.templateCode !== code || !roleId) return row.templateCode === code;
+      const accepted = applications.filter(app => app.code === code && app.versionId === row.versionId && app.status === "OFFER_ACCEPTED");
+      const origin = row.applicationId ? accepted.find(app => app.id === row.applicationId) : accepted.length === 1 ? accepted[0] : null;
+      return origin?.postingRoleId === roleId;
+    });
+    const selection = matchingAssignments.find(row => row.id === selectedAssignmentId);
+    const application = records.find(row => selection && row.versionId === selection.versionId && row.status === "OFFER_ACCEPTED") ?? records.find(row => row.status === "OFFER_ACCEPTED") ?? records.find(row => !["WITHDRAWN","REJECTED","CLOSED","OFFER_DECLINED"].includes(row.status));
+    const eligibleJobs = jobs.filter(row => row.code === code && (!roleId || row.roles?.some(role => role.id === roleId)));
+    const job = eligibleJobs.find(row => selection && row.id === selection.versionId) ?? eligibleJobs[0];
     const enrollment = training.find(row => row.reference === application?.reference && row.status !== "CANCELLED");
     const definition = job?.disclosure?.journey ?? application?.disclosure?.journey;
-    return { template, application, job, enrollment, definition, selection };
+    return { template, application, job, enrollment, definition, selection, matchingAssignments };
   });
   if (!levelJobs) chapters.sort((a, b) => (a.definition?.order ?? a.template.order) - (b.definition?.order ?? b.template.order) || a.template.code.localeCompare(b.template.code));
   return chapters.map(entry => {
     const { template, application, job, enrollment, definition } = entry;
-    const assignment = entry.selection ?? assignments.find(row => application?.versionId === row.versionId) ?? assignments.find(row => row.templateCode === template.code);
+    const assignment = entry.selection ?? entry.matchingAssignments.find(row => application?.versionId === row.versionId) ?? entry.matchingAssignments[0];
     const access = job ? eligibility.get(job.id) : undefined;
     const downstream = chapters.find(other => other.definition?.prerequisite?.sourceCode === template.code);
     const downstreamAccess = downstream?.job ? eligibility.get(downstream.job.id) : undefined;

@@ -116,7 +116,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const config = parseConfig(row.area.version.configuration);
     const guided = guidedLaunchApplication(row.area.version.template.code, config);
     const role = config?.posting?.roles?.find(item => item.id === row.postingRoleId);
-    return { reference: row.reference, applicationId: row.applicationId, versionId: row.versionId, revision: row.revision, status: row.status, eligibilityStatus: row.eligibilityStatus, screeningStatus: row.screeningStatus, submittedAt: row.submittedAt, updatedAt: row.updatedAt, candidateMessage: row.candidateMessage, title: role?.title ?? row.area.version.title, code: row.area.version.template.code, guided, company: config?.posting?.companyName || row.company.name, division: row.area.division.name, disclosure: candidateDisclosure(row.area.version.configuration), nextStep: row.status === "DRAFT" ? guided ? "Complete the short application" : "Complete and submit your application" : row.status === "ORIENTATION_INVITED" ? "Open your application to complete orientation or submit detailed answers" : row.status === "SHORTLISTED" ? "Await the next published review step" : row.status === "INTERVIEW" ? "Check your interview schedule" : row.status === "MANAGEMENT_REVIEW" ? "Await management decision" : row.status === "APPROVED" ? "Await offer preparation" : row.status === "OFFER" ? "Review your issued offer" : row.status === "OFFER_ACCEPTED" ? "Start your approved training" : row.status === "OFFER_DECLINED" ? "No further action" : ["REJECTED", "WITHDRAWN", "CLOSED"].includes(row.status) ? "No further action" : row.eligibilityStatus === "NOT_CONFIGURED" || row.screeningStatus === "NOT_CONFIGURED" ? "Await configured review criteria" : "Application under review" };
+    return { id: row.id, postingRoleId: row.postingRoleId, reference: row.reference, applicationId: row.applicationId, versionId: row.versionId, revision: row.revision, status: row.status, eligibilityStatus: row.eligibilityStatus, screeningStatus: row.screeningStatus, submittedAt: row.submittedAt, updatedAt: row.updatedAt, candidateMessage: row.candidateMessage, title: role?.title ?? row.area.version.title, code: row.area.version.template.code, guided, company: config?.posting?.companyName || row.company.name, division: row.area.division.name, disclosure: candidateDisclosure(row.area.version.configuration), nextStep: row.status === "DRAFT" ? guided ? "Complete the short application" : "Complete and submit your application" : row.status === "ORIENTATION_INVITED" ? "Open your application to complete orientation or submit detailed answers" : row.status === "SHORTLISTED" ? "Await the next published review step" : row.status === "INTERVIEW" ? "Check your interview schedule" : row.status === "MANAGEMENT_REVIEW" ? "Await management decision" : row.status === "APPROVED" ? "Await offer preparation" : row.status === "OFFER" ? "Review your issued offer" : row.status === "OFFER_ACCEPTED" ? "Start your approved training" : row.status === "OFFER_DECLINED" ? "No further action" : ["REJECTED", "WITHDRAWN", "CLOSED"].includes(row.status) ? "No further action" : row.eligibilityStatus === "NOT_CONFIGURED" || row.screeningStatus === "NOT_CONFIGURED" ? "Await configured review criteria" : "Application under review" };
   }
   async function load(db: Prisma.TransactionClient, b: Boundary, reference: string, own: boolean) {
     const row = await db.niceJobsApplication.findFirst({ where: { reference, companyId: b.company.id, ...(own ? { candidateId: b.personId } : { divisionId: { in: b.ctx.organizationIds("nicejobs.application.read") } }), area: { version: { template: { companyId: b.company.id, productId: b.product.id } }, division: { parentId: b.company.id, status: "ACTIVE" } } }, include });
@@ -134,7 +134,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     if (!recipient.active || recipient.user?.personId !== row.candidateId || !(await recipient.decide("notification.read", { organizationId: b.product.division!.id })).allowed || !(await recipient.decide("organization.read", { organizationId: b.product.division!.id })).allowed || !(await recipient.decide("nicejobs.application.self", { organizationId: b.product.division!.id })).allowed) return;
     await notify(db, b.ctx.user!.id, row.creatorUserId, { organizationId: b.product.division!.id, resourceType: "NICE_JOBS_APPLICATION", resourceId: row.id }, "NICE_JOBS_APPLICATION", title, message ?? `${row.applicationId ?? "Draft application"}: ${row.status.replaceAll("_", " ")}`, `nicejobs:${row.reference}:${row.revision}`);
   }
-  async function publishedJobs(db: Prisma.TransactionClient, b: Boundary, q: z.infer<typeof pageInput>, codes?: string[]) {
+  async function publishedJobs(db: Prisma.TransactionClient, b: Boundary, q: z.infer<typeof pageInput>, codes?: string[], includeFilledRoles = false) {
     if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Access denied");
     const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", ...(codes && { code: { in: codes } }) } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
     const ready = [];
@@ -146,7 +146,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       if (capacity && !capacity.available) continue;
       const roles = await postingVacancies(db, v);
       if (v.engagement === "INTERNSHIP" && !roles) continue;
-      if (!roles || roles.some(role => role.remaining > 0)) ready.push({ ...v, roles });
+      if (includeFilledRoles || !roles || roles.some(role => role.remaining > 0)) ready.push({ ...v, roles });
     }
     return { records: ready.map(v => ({ id: v.id, title: v.title, description: v.description, engagement: v.engagement, code: v.template.code, company: v.template.company.name, ...(v.roles && { roles: v.roles }), areas: v.areas, disclosure: candidateDisclosure(v.configuration), form: formConfiguration(parseConfig(v.configuration)) })), nextCursor: records.length > q.limit ? records[q.limit - 1].id : null };
   }
@@ -154,13 +154,13 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const { readCompletedPostingLevels } = await import("./posting-level-progress");
     return readCompletedPostingLevels(db, { userId: b.ctx.user!.id, personId: b.personId, companyId: b.company.id,
       productId: b.product.id, trainingAccess: () => b.ctx.decide("nicejobs.onboarding.self", { organizationId: b.product.division!.id }) },
-      async codes => (await publishedJobs(db, b, { search: "", limit: codes.length }, codes)).records);
+      async codes => (await publishedJobs(db, b, { search: "", limit: codes.length }, codes, true)).records);
   }
-  async function opportunities(userId: string, raw: unknown = {}) {
+  async function opportunities(userId: string, raw: unknown = {}, includeFilledRoles = false) {
     const q = pageInput.parse(raw);
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
-      const page = await publishedJobs(db, b, q);
+      const page = await publishedJobs(db, b, q, undefined, includeFilledRoles);
       const gated = page.records.some(job => job.roles?.some(role => role.minimumCompletedLevels > 0));
       const completed = gated ? await completedLevels(db, b) : undefined;
       return { ...page, records: page.records.map(job => ({ ...job, roles: job.roles?.map(role =>

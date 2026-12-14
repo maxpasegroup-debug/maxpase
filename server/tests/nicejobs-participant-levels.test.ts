@@ -4,7 +4,7 @@ import { buildParticipantLevels } from "@server/services/nicejobs/participant-le
 import { evaluateLevelRule, readLevelEligibility } from "@server/services/nicejobs/level-eligibility";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
-import { readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
+import { missionJobOpenings, readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
 import { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import { applyCommand, derive } from "@demo/engine";
 import { demoQuizPolicy, quizzes } from "@demo/catalog";
@@ -34,16 +34,30 @@ describe("live participant journey",()=>{
     expect(levels[1].status).toBe("Coming soon");
     expect(levels[2].status).toBe("Locked");
   });
-  it("places jobs at their required completion count and keeps unrestricted and full jobs off the milestone list", () => {
+  it("shows each role in its published destination and evaluates its eligibility independently of its position", () => {
     const role = (id: string, minimumCompletedLevels: number, remaining: number) => ({
       id, title: id, incentive: "", slots: 2, minimumCompletedLevels, remaining, completedLevels: 1,
     });
     const job = { ...aira, roles: [role("open", 0, 1), role("mentor", 2, 1), role("full", 2, 0), role("advanced", 5, 1)] };
-    const levels = buildParticipantLevels({ ...empty, jobs: [job] });
-    expect(levels.map(level => level.openings?.map(opening => opening.role.id) ?? []))
-      .toEqual([[], ["mentor"], [], [], ["advanced"]]);
+    const levelJobs = [null, "JOB-001/mentor", null, "JOB-001/open", null];
+    const levels = buildParticipantLevels({ ...empty, jobs: [job], levelJobs });
+    expect(levels.map(level => level.postingRoleId)).toEqual([undefined, "mentor", undefined, "open", undefined]);
+    expect(levels[1]).toMatchObject({name: "mentor", status: "Locked"});
+    expect(levels[3]).toMatchObject({name: "open", status: "Available"});
+    expect(missionJobOpenings([job], levelJobs).map(row => row.title)).toEqual(["advanced"]);
+    expect(missionJobOpenings([job], ["JOB-001",null,null,null,null]).map(row => row.title)).toEqual(["mentor", "advanced"]);
     expect(buildParticipantLevels({ ...empty, jobs: [{ ...job, roles: [role("locked", 2, 1)] }] })[1].status).toBe("Locked");
     expect(buildParticipantLevels({ ...empty, jobs: [{ ...job, roles: [role("available", 1, 1)] }] })[1].status).toBe("Available");
+  });
+  it("credits completed practical work only to the assigned role after a swap", () => {
+    const roles = ["advisor","tutor"].map(id => ({id, title:id, slots:2, remaining:1, minimumCompletedLevels:0, incentive:""}));
+    const jobs = [{...aira, code:"CAMPUS", roles}] as Input["jobs"];
+    const applications = roles.map(role => ({ id:role.id, postingRoleId:role.id, reference:role.id, versionId:aira.id,
+      code:"CAMPUS", title:role.title, status:"OFFER_ACCEPTED", updatedAt:new Date() })) as Input["applications"];
+    const assignments = [{id:"work", applicationId:"tutor", versionId:aira.id, templateCode:"CAMPUS", total:1, completed:1}];
+    const levels = buildParticipantLevels({...empty, jobs, applications, assignments, levelJobs:["CAMPUS/tutor",null,"CAMPUS/advisor",null,null]});
+    expect(levels[0]).toMatchObject({status:"Completed", assignment:{id:"work"}});
+    expect(levels[2]).toMatchObject({status:"Active", assignment:undefined});
   });
   it("reads the lifetime prerequisite across published AIRA versions for this participant and company",async()=>{
     const readiness=vi.fn().mockResolvedValue({id:"approved-review"});
