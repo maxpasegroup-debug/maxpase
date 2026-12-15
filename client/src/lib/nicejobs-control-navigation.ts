@@ -226,12 +226,16 @@ export function niceJobsControlHref(
   return `${base}?${params}`;
 }
 // The path identifies the workspace; the query identifies records and filters inside it.
-export function niceJobsAdminWorkspaceHref(base: string, view: string, query: Record<string, string | string[] | undefined>) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (key === "view" || value === undefined) continue;
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+export function niceJobsAdminWorkspaceHref(base: string, view: string, query: URLSearchParams | Record<string, string | string[] | undefined>) {
+  const params = new URLSearchParams(query instanceof URLSearchParams ? query : undefined);
+  if (!(query instanceof URLSearchParams)) {
+    for (const [key, value] of Object.entries(query)) {
+      if (value === undefined) continue;
+      for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+    }
   }
+  params.delete("view");
+  params.delete("_rsc");
   const path = base + "/workspaces/" + encodeURIComponent(view);
   return params.size ? path + "?" + params : path;
 }

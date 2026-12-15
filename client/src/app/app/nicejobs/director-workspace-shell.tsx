@@ -32,8 +32,7 @@ const icons: Record<string, LucideIcon> = {
 const mobileWidth = "(max-width: 56rem)";
 const sidebarPreference = "nicejobs.admin.sidebar";
 const secondaryViews = new Set([
-  "workforce-command", "monthly-activity-plans", "activation", "pips", "intro-video",
-  "finance-policies", "finance-adjustments", "admin-search", "admin-notifications",
+  "workforce-command", "admin-search", "admin-notifications",
 ]);
 
 function Brand({ href }: { href: string }) {
@@ -76,11 +75,9 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   const storageKey = preferenceScope ? "nicejobs.admin.pins." + preferenceScope : "";
   const [saved, setSaved] = useState<{ key: string; views: string[] }>({ key: "", views: [] });
   const pinnedViews = saved.key === storageKey ? saved.views : [];
-  const hasJobLibrary = entries.some(entry => entry.view === "templates");
-  const isLibraryTab = (view: string) => hasJobLibrary && (view === "drafts" || view === "published");
   const currentView = niceJobsSidebarView(activeView);
   const overview = entries.find(entry => entry.view === "office-admin");
-  const parentView = isLibraryTab(currentView) ? "templates" : currentView === "workforce-command" ? overview?.view : undefined;
+  const parentView = currentView === "workforce-command" ? overview?.view : undefined;
   const selectedView = pinnedViews.includes(currentView) ? currentView : parentView ?? currentView;
   const currentLocation = selectedView === activeView ? "page" : "location";
   const pinned = pinnedViews.flatMap(view => entries.filter(entry => entry.view === view));
@@ -101,7 +98,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
     const primary = group.entries.filter(entry => !secondaryViews.has(entry.view));
     // A specialist with access only to secondary pages still needs a sidebar entry.
     const visible = primary.length ? primary : group.entries;
-    return { ...group, entries: visible.filter(entry => !pinnedViews.includes(entry.view) && !isLibraryTab(entry.view)) };
+    return { ...group, entries: visible.filter(entry => !pinnedViews.includes(entry.view)) };
   }).filter(group => group.entries.length > 0);
   const daily = unpinned.find(group => group.key === "daily")?.entries ?? [];
   const workspaces = unpinned.filter(group => group.key !== "daily");

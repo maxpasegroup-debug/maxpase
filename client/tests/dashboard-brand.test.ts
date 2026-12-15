@@ -35,16 +35,19 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   expect(switchPosition).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
 });
 
-it.each(["drafts", "published"])("keeps %s in the job library and highlights its sidebar entry", activeView => {
+it.each(["drafts", "published"])("opens %s directly and highlights its own sidebar entry", activeView => {
   const render = (views: string[]) => renderToStaticMarkup(directorWorkspace({
     homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
     query: { divisionId: "career" }, activeView,
     groups: [{ key: "opportunities", label: "Opportunities", entries: views.map(view => ({ view, label: view })) }],
   })).match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
   const sidebar = render(["templates", "drafts", "published"]);
-  expect(sidebar).toContain('href="/admin/workspaces/templates?divisionId=career"');
-  expect(sidebar).toContain('aria-current="location"');
-  expect(sidebar).not.toMatch(/workspaces\/(drafts|published)/);
+  const links = sidebar.match(/<a\b[^>]*>/g) ?? [];
+  for (const view of ["templates", "drafts", "published"]) {
+    const matching = links.filter(link => link.includes('href="/admin/workspaces/' + view + '?divisionId=career"'));
+    expect(matching).toHaveLength(1);
+    expect(matching[0].includes('aria-current="page"')).toBe(view === activeView);
+  }
   const limited = render([activeView]);
   expect(limited).toContain(`/workspaces/${activeView}?divisionId=career`);
   expect(limited).toContain('aria-current="page"');
@@ -74,7 +77,7 @@ it.each(["light", "dark"])("renders the admin loading state and dashboard in the
   expect(renderToStaticMarkup(workspace)).toContain(`aria-label="Switch to ${theme === "light" ? "dark" : "light"} theme"`);
 });
 
-it("keeps everyday People & support links in the sidebar and retains specialist-only access", () => {
+it("shows all authorized People & support destinations and retains specialist-only access", () => {
   const group = niceJobsControlGroups.find(section => section.key === "participants")!;
   const entries = group.entries.map(([view, label]) => ({ view, label }));
   const render = (authorized: typeof entries) => renderToStaticMarkup(directorWorkspace({
@@ -85,7 +88,8 @@ it("keeps everyday People & support links in the sidebar and retains specialist-
   const nav = html.match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
   const people = nav.match(/<summary[^>]*aria-current="location"[^>]*>.*?People &amp; support<\/span>.*?<\/details>/)?.[0] ?? "";
   expect([...people.matchAll(/href="\/admin\/workspaces\/([^?"]+)/g)].map(match => match[1])).toEqual([
-    "registration-review", "registered-participants", "participant-support-queue", "active-workforce", "lead-pool",
+    "registration-review", "registered-participants", "participant-support-queue", "active-workforce",
+    "monthly-activity-plans", "activation", "lead-pool", "pips",
   ]);
   expect(html).toContain('<span aria-current="page">Monthly activity plans</span>');
   const specialist = render(entries.filter(entry => entry.view === "monthly-activity-plans"));

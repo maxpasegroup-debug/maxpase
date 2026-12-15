@@ -4,6 +4,8 @@ import { portalViewPath } from "@server/http/view-middleware";
 import { randomBytes } from "node:crypto";
 import { csrfCookie, validSeed } from "@server/services/security/csrf";
 import { jobsWorkspaceForPath, jobsWorkspaceHeader } from "@server/services/portals/jobs-workspace";
+import { niceJobsAdminWorkspaceHref, niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
+import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
 
 const backendPath =
   /^\/(?:sites\/jobs\/)?(?:admin\/)?(?:content|intro-media|intro-media-draft|intro-session|intro-video|offers)(?:\/|$)/;
@@ -44,6 +46,20 @@ export function proxy(request: NextRequest) {
   }
   if (!host || (!localHost(host) && siteByHost(host)?.id !== "jobs")) {
     return new NextResponse(null, { status: 404 });
+  }
+  // Route bookmarked links and GET filters before Next streams the shared admin page.
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      /^\/(?:sites\/jobs\/)?admin\/?$/.test(request.nextUrl.pathname)) {
+    const params = request.nextUrl.searchParams;
+    const views = params.getAll("view");
+    if (views.length === 1 && niceJobsControlGroup(views[0])) {
+      const view = trainingDestination(views[0], Object.fromEntries(params));
+      const local = localHost(host);
+      const base = local ? "/sites/jobs/admin" : "/admin";
+      const location = niceJobsAdminWorkspaceHref(base, view, params);
+      const origin = local ? request.nextUrl.protocol + "//" + host : "https://" + host;
+      return NextResponse.redirect(new URL(location, origin), { status: 307, headers: { "Cache-Control": "private, no-store" } });
+    }
   }
   if (
     request.nextUrl.pathname.startsWith("/images/") ||
