@@ -39,7 +39,7 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
     const fields = Object.fromEntries(["companyId", "divisionId", "workerAssignmentId", "source", "status", "priority", "ownership", "search", "queue"].flatMap(k => value(k) ? [[k, value(k)]] : []));
     const enquiriesAt = view === "lead-pool" ? value("enquiriesAt") : undefined;
     const leadFilters = ["workerAssignmentId", "ownership", "search", "queue", "source", "priority", "status", "from", "until"];
-    const filtered = leadFilters.some(key => value(key));
+    const filtered = leadFilters.some(key => value(key) && !(key === "queue" && value(key) === "all"));
     const enquiryFilter = enquiriesAt ? { enquiriesAt, opportunity: value("opportunity") } : {};
     const list = view !== "lead-detail" && view !== "lead-policies" && view !== "my-followups" ? await service.list(userId, { ...fields, ...enquiryFilter, ...(value("from") ? { from: new Date(value("from")! + "T00:00:00Z").toISOString() } : {}), ...(value("until") ? { until: new Date(value("until")! + "T00:00:00Z").toISOString() } : {}), ...(value("cursor") ? { after: value("cursor") } : {}) }, own) : null;
     const followupPage = view === "my-followups" ? await service.followups(userId, { ...(value("cursor") ? { after: value("cursor") } : {}), ...(value("queue") ? { queue: value("queue") } : {}), search: value("search") ?? "" }) : null;
@@ -55,7 +55,11 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
       followupCursor:undefined, historyCursor:undefined, workerCursor:undefined, workerSearch:undefined };
     const openLead = (id: string, followup?: string) => href({ ...detailKeys, view:"lead-detail", leadId:id, fromView:view,
       focusFollowup:followup }) + (followup ? "#lead-followups" : "");
-    const staffNavigation = <nav aria-label="Lead workspace" className={detail ? layout.toolbar : undefined}><Link href={contextHref("active-workforce")}>Workforce</Link>
+    const staffNavigation = realm === "jobs" && query.control === "boss" ? (
+      view === "lead-policies"
+        ? <Link href={contextHref("lead-pool")}>Back to lead pool</Link>
+        : <Link href={contextHref("lead-policies")}>Lead policies</Link>
+    ) : <nav aria-label="Lead workspace" className={detail ? layout.toolbar : undefined}><Link href={contextHref("active-workforce")}>Workforce</Link>
       <Link href={base+"?view=finance-wallets"}>Financial control</Link><Link href={contextHref("lead-pool")}>Lead Pool</Link>
       <Link href={contextHref("lead-policies")}>Lead Policies</Link></nav>;
     if (own || detail) {
@@ -87,7 +91,7 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
       options={[{ value: "", label: "All authorized" }, ...(rows as { id: string; name: string }[]).map(o => ({ value: o.id, label: o.name }))]} /></div>)}<ChoiceField aria-label="Worker" name="workerAssignmentId" defaultValue={value("workerAssignmentId") ?? ""} label="Worker"
       options={[{ value: "", label: "All authorized" }, ...config.workers.map(w => ({ value: w.id, label: w.name })), ...(value("workerAssignmentId") && !config.workers.some(w => w.id === value("workerAssignmentId")) ? [{ value: value("workerAssignmentId"), label: "Selected worker" }] : [])]} /><ChoiceField name="ownership" defaultValue={value("ownership") ?? ""} label="Ownership"
       options={[{ value: "", label: "All" }, { value: "unassigned", label: "Unassigned" }, { value: "assigned", label: "Assigned" }]} /></>}
-        <TextField name="search" defaultValue={value("search")} maxLength={200} label="Find lead" />{[["source", "Source", leadSources], ["priority", "Priority", ["LOW", "NORMAL", "HIGH", "CRITICAL"]], ["queue", "Queue", ["all", "today", "new", "priority", "recent", "attention", ...(own ? ["available"] : [])]]].map(([key, label, values]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={value(String(key)) ?? ""} label={String(label)}
+        <TextField name="search" defaultValue={value("search")} maxLength={200} label="Find lead" />{[["source", "Source", leadSources], ["priority", "Priority", ["LOW", "NORMAL", "HIGH", "CRITICAL"]], ["queue", "Queue", ["today", "new", "priority", "recent", "attention", ...(own ? ["available"] : [])]]].map(([key, label, values]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={key === "queue" && value("queue") === "all" ? "" : value(String(key)) ?? ""} label={String(label)}
       options={[{ value: "", label: "All" }, ...(values as readonly string[]).map(v => ({ label: v }))]} /></div>)}<TextField name="status" defaultValue={value("status")} maxLength={120} label="State" /><TextField name="from" type="date" defaultValue={value("from")} label="Created from (UTC)" /><TextField name="until" type="date" defaultValue={value("until")} label="Created before (UTC)" /><Button type="submit" color="primary" className="button">Filter</Button>{filtered && <Link href={href(Object.fromEntries([...leadFilters, "cursor"].map(key => [key, undefined])))}>Clear filters</Link>}</Form></AdminDirectoryFilters>
         <div className="nj-worker-list">{list.records.map(l => <article key={l.id}><h2>{value("queue") === "available" ? l.name : <Link href={openLead(l.id)}>{l.name}</Link>}</h2><p>{l.workflowInstance?.currentState.key ?? "Unavailable"} / {l.priority} / {l.source}</p><p>{l.currentWorkerAssignmentId ? "Assigned" : "Unassigned"}</p>{value("queue") === "available" && <LeadCommand realm={realm} command={command("CLAIM", { leadId: l.id, revision: l.revision })} label="Claim lead" fields={[reason]} />}</article>)}</div>{!list.records.length && <p>No leads match this authorized queue.</p>}{list.nextCursor && <Link href={href({ cursor: list.nextCursor })}>Next page</Link>}</>}
       {config?.workersTruncated && <p>Worker choices show the first 50 authorized records. Narrow the division or open a worker from Workforce.</p>}

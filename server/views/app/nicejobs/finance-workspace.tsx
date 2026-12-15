@@ -2,7 +2,7 @@ import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { ArrowLeft, ChartNoAxesCombined, ClipboardCheck, FilePlus2, FileText, Wallet } from "lucide-react";
 import { niceJobsControlGroups, niceJobsControlHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
-import { IncentiveDetail, PayoutList, StatementDetail, WalletScreen } from "./finance-record-screens";
+import { Badge, IncentiveDetail, PayoutList, Stamp, StatementDetail, WalletScreen } from "./finance-record-screens";
 import styles from "@client/app/app/nicejobs/enrollments.module.css";
 import activity from "@client/app/app/nicejobs/worker-activity.module.css";
 import finance from "@client/app/app/nicejobs/finance-records.module.css";
@@ -45,6 +45,13 @@ const financeDescriptions: Record<string, string> = {
   "finance-statements": "Review settlement statements and their supporting ledger entries.",
   "finance-exceptions": "Find wallets with reconciliation issues and review the underlying transactions.",
   "finance-wallets": "Review balances and transactions for each participant.",
+};
+const recordDirectories: Record<string, { label: string; empty: string; description: string }> = {
+  "finance-incentives": { label: "Incentives", empty: "No incentives yet", description: "Calculated earnings appear here for review and posting." },
+  "finance-adjustments": { label: "Wallet corrections", empty: "No wallet corrections yet", description: "Proposed adjustments and reversals appear here for review." },
+  "finance-settlements": { label: "Settlement periods", empty: "No settlement periods yet", description: "Settlement periods appear here once created." },
+  "finance-statements": { label: "Statements", empty: "No statements yet", description: "Statements appear here when generated for a settlement period." },
+  "finance-exceptions": { label: "Reconciliation issues", empty: "No reconciliation issues", description: "Wallets with reconciliation issues appear here for investigation." },
 };
 const attentionQueues: Record<string, { description: string; statuses: string[] }> = {
   "finance-incentives": { description: "Incentives awaiting approval or wallet posting", statuses: pendingEarningFilter.status.in },
@@ -131,6 +138,9 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
     const detailView = view.endsWith("incentive-detail") || view.endsWith("-statement");
     const records = !walletView && !detailView ? await financeService.records(userId, view.replace(/^(worker|finance)-/, "") as typeof financeKinds[number], input) : null;
     const explanation = view.endsWith("incentive-detail") && value("earningId") ? await financeService.explanation(userId, value("earningId")!, undefined, !management) : null;
+    const taskSource = adminFinance && adminViews?.includes("performance") ? explanation?.taskSource : undefined;
+    const taskHref = taskSource && ((evidenceId: string) => niceJobsControlHref(base, "performance-evidence", query)
+      + "&" + new URLSearchParams({ ...taskSource, evidenceType: "TASK", evidenceId }));
     const statementDetail = view.endsWith("-statement") && value("statementId") ? await financeService.statementDetail(userId, value("statementId")!, undefined, !management) : null;
     const options = management ? await financeService.options(userId) : null;
     const sourceTemplate = options?.templates.find(t => t.id === value("sourceVersionId"));
@@ -142,6 +152,7 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
     const navigation = adminFinance && adminViews ? null : management ? <AdminTabNav aria-label="Financial workspace">{financeSections.map(([key, label]) =>
       <Link key={key} href={sectionHref(key)} aria-current={key === activeSection ? "page" : undefined}>{label}</Link>)}</AdminTabNav> : <ParticipantNav base={base} view={view} />;
     const policyDirectory = adminFinance && view === "finance-policies";
+    const recordDirectory = adminFinance ? recordDirectories[view] : undefined;
     const canCreatePolicy = view === "finance-policies" && options && Object.values(options.capabilities).some(grants => grants.includes("policy.manage"));
     const editor = canCreatePolicy && <FinancePolicyEditor key={sourceTemplate?.id ?? "new"} realm={realm} options={options}
       initial={sourceTemplate ? { ...sourceTemplate.definition, sourceVersionId: sourceTemplate.id } : undefined}
@@ -244,7 +255,7 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
           <Anchor key={key} href={rootHref(key)} aria-current={activeWalletTab===key ? "page" : undefined}>{label}</Anchor>)}</nav>}
         {view === "worker-wallet" && wallets && <WalletScreen {...{wallets,wallet,href,drill,value,filters,base}} back={value("entryId") ?
           <Anchor href={href({entryId:undefined})}>Back to transaction history</Anchor> : back("worker-wallet","Back to wallets")}/>}
-        {view.endsWith("incentive-detail") && <IncentiveDetail item={explanation} back={back(management ? "finance-incentives" : "worker-incentives", "Back to incentives")}
+        {view.endsWith("incentive-detail") && <IncentiveDetail item={explanation} taskHref={taskHref} back={back(management ? "finance-incentives" : "worker-incentives", "Back to incentives")}
           admission={!management && explanation?.admissionId ? base+"?"+new URLSearchParams({view:"admission-tracker",opportunity:explanation.assignmentId,admissionId:explanation.admissionId}) : undefined}
           actions={management && explanation?.rule.type === "MONTHLY_CUMULATIVE" && options && <>
             {explanation.status === "POSTED" && Object.values(options.capabilities).some(c=>c.includes("wallet.adjust")) &&
@@ -260,7 +271,13 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
         ])}/>}
       </section>;
     }
-    const recordCards = records?.records.map(r => <article key={r.id} className={styles.panel}><h2>{r.name}</h2><div className={styles.titleRow}><span className={finance.badge} data-status={r.status}>{r.status.replaceAll("_", " ")}</span>{r.currency && <span>{r.currency}</span>}</div>{r.amountMinor !== undefined && <strong className={finance.amount}>{money(r.amountMinor, r.currency)}</strong>}{r.periodStart && <p>{r.periodStart.toISOString()} to {r.periodEnd?.toISOString()} (end exclusive)</p>}{r.detail && <p>{r.detail}</p>}{r.privateNote && <p>Private management note: {r.privateNote}</p>}{view.endsWith("incentives") && <Link href={drill({ view: management ? "finance-incentive-detail" : "worker-incentive-detail", earningId: r.id })}>Calculation and evidence</Link>}{view.endsWith("statements") && <Link href={drill({ view: management ? "finance-statement" : "worker-statement", statementId: r.id })}>Statement detail</Link>}{r.walletId && <Link href={href({ view: management ? "finance-wallets" : "worker-wallet", walletId: r.walletId, cursor: undefined, status: undefined })}>Open wallet history</Link>}
+    const recordCards = records?.records.map(r => <article key={r.id} className={styles.panel}>
+      {adminFinance ? <header className={finance.recordHeading}>
+        <h2>{r.name}</h2><div className={styles.titleRow}><Badge value={r.status}/>{r.currency && <span>{r.currency}</span>}</div>
+      </header> : <><h2>{r.name}</h2><div className={styles.titleRow}><span className={finance.badge} data-status={r.status}>{r.status.replaceAll("_", " ")}</span>{r.currency && <span>{r.currency}</span>}</div></>}{r.amountMinor !== undefined && <strong className={finance.amount}>{money(r.amountMinor, r.currency)}</strong>}{r.periodStart && (adminFinance ? <p>
+        <Stamp date={r.periodStart}/>
+        {r.periodEnd && <> to <Stamp date={r.periodEnd}/> (end exclusive)</>}
+      </p> : <p>{r.periodStart.toISOString()} to {r.periodEnd?.toISOString()} (end exclusive)</p>)}{r.detail && <p>{r.detail}</p>}{r.privateNote && <p>Private management note: {r.privateNote}</p>}{view.endsWith("incentives") && <Link href={drill({ view: management ? "finance-incentive-detail" : "worker-incentive-detail", earningId: r.id })}>Calculation and evidence</Link>}{view.endsWith("statements") && <Link href={drill({ view: management ? "finance-statement" : "worker-statement", statementId: r.id })}>Statement detail</Link>}{r.walletId && <Link href={href({ view: management ? "finance-wallets" : "worker-wallet", walletId: r.walletId, cursor: undefined, status: undefined })}>Open wallet history</Link>}
         {r.definition && <Disclosure title="Configured policy"><p>{r.definition.rule.type.replaceAll("_", " ")} / {r.definition.rounding} / Effective {r.definition.effectiveAt}</p><p>Metric: {r.definition.metricKey} / Minimum actual: {r.definition.eligibility.minimumActual}</p>{r.capabilities.includes("policy.manage") && r.status === "DRAFT" && options && <FinancePolicyEditor realm={realm} options={options} initial={r.definition} command={{ operation: "POLICY_EDIT", versionId: r.id, revision: r.revision, idempotencyKey: randomUUID() }} />}</Disclosure>}
         {view === "finance-policies" && <>{canCreatePolicy && options?.templates.some(t => t.id === r.id) && <Link href={href({ sourceVersionId: r.id })}>Use as starting draft for another job</Link>}{r.status === "DRAFT" && r.capabilities.includes("policy.manage") && command("POLICY_SUBMIT", "Submit policy for review", { versionId: r.id, revision: r.revision })}{r.status === "REVIEW" && r.capabilities.includes("policy.review") && command("POLICY_REVIEW", "Record independent policy review", { versionId: r.id, revision: r.revision })}{r.status === "REVIEW" && r.capabilities.includes("policy.publish") && command("POLICY_PUBLISH", "Publish reviewed policy", { versionId: r.id, revision: r.revision })}{r.status === "PUBLISHED" && r.capabilities.includes("policy.manage") && <>{command("POLICY_VERSION", "Create next draft version", { versionId: r.id, revision: r.revision })}{command("POLICY_ARCHIVE", "Archive policy", { versionId: r.id, revision: r.revision })}</>}</>}
         {view === "finance-incentives" && <>{r.status === "CALCULATED" && r.capabilities.includes("calculate") && command("EARNING_SUBMIT", "Request incentive approval", { earningId: r.id, revision: r.revision })}{r.status === "APPROVED" && r.capabilities.includes("wallet.post") && command("EARNING_POST", "Post approved incentive", { earningId: r.id, revision: r.revision })}</>}
@@ -278,7 +295,7 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
       {!management && <nav className={activity.toolbar} aria-label="Wallet records">{walletSections.map(([key, label]) => <Link key={key} href={sectionHref(key)} aria-current={key === view ? "page" : undefined}>{label}</Link>)}</nav>}
       {records && view.endsWith("incentives") && <section className={styles.panel} aria-label="Incentive states"><h2>Incentive status</h2><p>Estimates are not earned. Calculated amounts await verification; approved amounts await posting. A posted wallet credit is earned, but it is not proof of payment.</p><div className="nj-table-scroll"><RecordsTable className={finance.records} label="Incentive states" columns={["State", "Records", "Amount"]}
       rows={records.incentiveTotals.map(row => ({ key: row.status + row.currency, cells: [row.status === "CALCULATED" ? "Estimated, pending verification" : row.status === "UNDER_REVIEW" ? "Pending human approval" : row.status === "APPROVED" ? "Approved, awaiting wallet posting" : row.status === "POSTED" ? "Posted in wallet, payment unconfirmed" : row.status === "VOIDED" || row.status === "REJECTED" ? "Not payable" : row.status.replaceAll("_", " "), row.count, row.amountMinor == null ? "Not available" : money(row.amountMinor, row.currency)] }))} /></div><p>Paid: not verified by a payout provider. Reversals: review wallet transaction history. Neither is inferred from approval alone.</p></section>}
-      {!policyDirectory && filters}
+      {!policyDirectory && !recordDirectory && filters}
       {view === "finance-wallets" && canReturn && back("finance-wallets", "Back to wallets")}
       {liabilities && <><div className="nj-table-scroll"><RecordsTable className={finance.records} label="Outstanding incentive liabilities by wallet" columns={["Worker", "Outstanding incentives", "Division"]}
         rows={liabilities.records.map(row => ({ key: row.id, cells: [
@@ -305,6 +322,17 @@ export async function FinanceWorkspace({ userId, realm, base, query, adminViews 
         {(records.nextCursor || value("cursor")) && <nav className={styles.pager} aria-label="Policy pages">
           {value("cursor") && <Link href={href({cursor: undefined})}>First page</Link>}
           {records.nextCursor && <Link href={href({cursor: records.nextCursor})}>Next policies</Link>}
+        </nav>}
+      </section> : recordDirectory ? <section className={finance.recordDirectory} aria-label={recordDirectory.label}>
+        {filters}
+        {records.records.length ? recordCards : <div className={finance.policyEmpty} role="status">
+          <FileText size={26} aria-hidden="true"/>
+          <h2>{value("cursor") ? "No more records" : hasFilters || queue ? "No matching records" : recordDirectory.empty}</h2>
+          <p>{value("cursor") ? "Return to the first page to see the latest records." : hasFilters ? "Try another search or clear the filters." : queue ? "There are no items awaiting this review." : recordDirectory.description}</p>
+        </div>}
+        {(records.nextCursor || value("cursor")) && <nav className={styles.pager} aria-label={recordDirectory.label + " pages"}>
+          {value("cursor") && <Link href={href({cursor: undefined})}>First page</Link>}
+          {records.nextCursor && <Link href={href({cursor: records.nextCursor})}>Next records</Link>}
         </nav>}
       </section> : <>{recordCards}{!records.records.length && <section className={styles.empty}><h2>No matching records</h2><p>{hasFilters ? "Try another search or clear the filters." : "Records will appear here when available in this workspace."}</p></section>}{records.nextCursor && <Link href={href({ cursor: records.nextCursor })}>Next records</Link>}</>)}
       {!policyDirectory && canCreatePolicy && <Disclosure icon={<FilePlus2 size={19} aria-hidden="true"/>} defaultOpen={!!sourceTemplate} title={sourceTemplate ? "Create draft from " + sourceTemplate.name : "Create incentive policy"}>{sourceTemplate && <p>Review the copied rule and approval settings before saving the new draft.</p>}{editor}</Disclosure>}

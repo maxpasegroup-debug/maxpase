@@ -68,6 +68,7 @@ it("displays zero for an authorized empty cohort and omits outcomes outside the 
   expect(career.outcomes).toMatchObject({ registration: { total: 0, thisMonth: 0, selectedCount: 0 }, activeParticipants: null, pending: null, eligible: null, admissionTrend: null });
   expect(count).not.toHaveBeenCalled();
   const careerHtml = render(career);
+  expect(careerHtml).not.toContain("admin-workspaces-heading");
   expect(careerHtml).not.toContain("Incomplete profiles");
   expect(careerHtml).toContain("Total registered participants</small><strong>0</strong>");
   expect(careerHtml).toContain("New registrations this month</small><strong>0</strong>");
@@ -156,6 +157,45 @@ it("links the incomplete profile count, including zero, to the scoped registrati
   }
   expect(render(null)).not.toContain("Incomplete profiles");
   expect(render(32, [])).not.toContain("Incomplete profiles");
+});
+
+it("puts the authorized work queue first and links reviewers to the scoped registration list", async () => {
+  const findMany = vi.fn().mockResolvedValue([]);
+  const db = { organization: { findMany }, auditEvent: { findMany }, $queryRaw: vi.fn().mockResolvedValue([]) };
+  const data = await createWorkforceCommandCenter(db as unknown as PrismaClient).executiveOverview("director", { divisionId: "career" });
+  const render = (pending: number, views: string[]) => renderToStaticMarkup(createElement(DirectorDashboard, {
+    data, groups: [{ key: "daily", label: "Daily work", entries: views.map(view => ({ view, label: view })) }],
+    base: "/admin", query: { companyId: "company", divisionId: "career" }, division: "Career Hub",
+    registrationReviews: { pending, underReview: 0 },
+  }));
+  const page = render(3, ["registration-review"]);
+  expect(page.match(/<h2\b[^>]*>(.*?)<\/h2>/)?.[1]).toBe("Work queue");
+  expect(page).toContain("Registration reviewer · 3 registrations");
+  expect(page).toContain('href="/admin?view=registration-review&amp;companyId=company&amp;divisionId=career&amp;status=PENDING#application-queue"');
+  expect(page).not.toMatch(/View work queue|Work queue filters/);
+  expect(render(0, ["registration-review"])).toContain("Your work queue is clear.");
+  expect(render(3, [])).not.toMatch(/work-queue-title|Registrations awaiting review/);
+});
+
+it("prioritizes appeals and uses the application’s screening result for the next action", async () => {
+  const findMany = vi.fn().mockResolvedValue([]);
+  const db = { organization: { findMany }, auditEvent: { findMany }, $queryRaw: vi.fn().mockResolvedValue([]) };
+  const data = await createWorkforceCommandCenter(db as unknown as PrismaClient).executiveOverview("director", { divisionId: "career" });
+  const application = { status: "SCREENING", eligibility: "ELIGIBLE", screening: "PASSED", updatedAt: new Date() } as const;
+  const screening = ["Appealed role", "Other role"].map((title, index) => ({
+    ...application, title, reference: "ref" + index, href: "/app/nicejobs?view=applications&reference=ref" + index,
+  }));
+  const html = renderToStaticMarkup(createElement(DirectorDashboard, {
+    data: { ...data, screening, appeals: [{ reference: "ref0", applicationId: "NJ-123", title: "Appealed role" }] },
+    groups: [{ key: "jobs", label: "Jobs", entries: [{ view: "applications", label: "Applications" }] }],
+    base: "/admin", query: { companyId: "company", divisionId: "career" }, division: "Career Hub",
+  }));
+  const queue = html.match(/<section[^>]*aria-labelledby="work-queue-title"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+  expect(queue.match(/Appealed role/g)).toHaveLength(1);
+  expect(queue).toContain("Independent reviewer · Review the participant’s appeal and send a response.");
+  expect(queue).toContain("Application reviewer · Shortlist the participant or record a rejection.");
+  expect(queue).toContain("reference=ref0");
+  expect(queue).toContain("reference=ref1");
 });
 
 it.each(["JOB-001", "JOB-DCM"])("applies %s to the referral and assignment within the admission grant", async opportunity => {
@@ -264,6 +304,9 @@ it("renders exact approved payout amounts in each currency and links the authori
     base: "/gateway", division: "Training", query: { divisionId: "training" },
   }));
   const html = render(data);
+  const queue = html.match(/<section[^>]*aria-labelledby="work-queue-title"[^>]*>[\s\S]*?<\/section>/)?.[0];
+  expect(queue).toContain("Finance team · 2 records");
+  expect(queue).toContain("view=finance-payouts&amp;divisionId=training&amp;financeAttention=pending&amp;opportunity=JOB-001");
   expect(html).toContain("Approved payouts</small><strong>5</strong>");
   expect(html).toContain("JPY 199 · KWD 9007199254740.993");
   expect(html).toContain("view=finance-payouts&amp;divisionId=training&amp;approvedPayoutsAt=2024-03-05T12%3A31%3A00.000Z&amp;opportunity=JOB-001");

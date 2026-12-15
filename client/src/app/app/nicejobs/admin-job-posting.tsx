@@ -2,8 +2,9 @@
 
 import { startTransition, useActionState, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Plus, Save, Send } from "lucide-react";
+import { educationLevels, matchQualifications, type JobMatchCriteria } from "@client/lib/job-offer-matching";
 import { initialJourneyJobs, journeyJobKey } from "@client/lib/journey-job-placement";
-import { journeyLevelCount, levelRequirementLabel } from "@client/lib/job-level-requirement";
+import { journeyLevelCount } from "@client/lib/job-level-requirement";
 import { Button } from "@client/components/ui/primitives";
 import { Form } from "@client/components/ui/form";
 import { HiddenField } from "@client/components/ui/hidden-field";
@@ -26,24 +27,30 @@ const types = [
 const arrangements = [["PENDING", "Select an arrangement"], ["ONSITE", "On-site"], ["REMOTE", "Remote"], ["HYBRID", "Hybrid"]];
 const levels = Array.from({ length: journeyLevelCount }, (_, i) => i + 1);
 
-export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, initial, id, code, library = [], levelJobs = initialJourneyJobs, revision = 0 }: {
-  base: string; postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[];
+export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, offerIssueIds, initial, id, code, library = [], levelJobs = initialJourneyJobs, revision = 0 }: {
+  base: string; postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[]; offerIssueIds: string[];
   code?: string; levelJobs?: (string | null)[]; library?: PostingLibraryChoice[];
-  initial?: Partial<PostingValues> & { roles?: PostingRole[]; incentives?: string }; id?: string; revision?: number;
+  initial?: Partial<PostingValues> & { roles?: PostingRole[]; incentives?: string; matching?: JobMatchCriteria }; id?: string; revision?: number;
 }) {
   const [state, action, pending] = useActionState(niceJobsAction, {});
-  const [values, setValues] = useState({ ...empty, ...initial });
+  const [written, setValues] = useState({ ...empty, ...initial });
+  const [division, setDivision] = useState(divisions.find(d => d.id === selectedDivision)?.id ?? (divisions.length === 1 ? divisions[0].id : ""));
+  const canIssueOffers = offerIssueIds.includes(division);
+  const [preferAutomatic, setAutomatic] = useState(!!initial?.matching || !initial?.eligibility);
+  const allowAutomatic = canIssueOffers || !publishIds.includes(division) || !!initial?.matching;
+  const automatic = preferAutomatic && allowAutomatic;
+  const [criteria, setCriteria] = useState<JobMatchCriteria>(initial?.matching ?? { education: null, minimumDailyMinutes: 0 });
+  const values = automatic ? { ...written, eligibility: matchQualifications(criteria) } : written;
   const liveLevel = (roleId: string) => levelJobs.findIndex(key => code && (key === journeyJobKey(code, roleId) ||
     (key === code && roleId === initial?.roles?.[0]?.id))) + 1;
   const [roles, setRoles] = useState<RoleFields[]>(() => (initial?.roles ?? [{
     id: postingKey, title: initial?.title ?? "", incentive: initial?.incentives ?? "", slots: null
   }]).map(role => ({ ...role, placement: String(role.journeyLevel ?? liveLevel(role.id)), minimumCompletedLevels: String(role.minimumCompletedLevels ?? 0), resources: role.resources ?? [], slots: String(role.slots ?? "") })));
-  const [division, setDivision] = useState(divisions.find(d => d.id === selectedDivision)?.id ?? (divisions.length === 1 ? divisions[0].id : ""));
   const [review, setReview] = useState(false);
   const [draftIssues, setDraftIssues] = useState(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const issues = postingIssues(review ? "publish" : "draft", values, division, roles, levelJobs, library, code);
-  const canPublish = publishIds.includes(division);
+  const canPublish = publishIds.includes(division) && (!automatic || canIssueOffers);
   const updateRole = (roleId: string, field: Exclude<keyof RoleFields,"id"|"resources">, value: string) =>
     setRoles(current => current.map(row => row.id === roleId ? { ...row, [field]: value } : row));
   const field = (name: keyof PostingValues) => ({ id: name, name, value: values[name], onValueChange: (value: string) => setValues(previous => ({ ...previous, [name]: value })) });
@@ -114,29 +121,21 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
                 <TextField className={styles.full} id={key("title")} name="jobTitle" label="Job title" isRequired maxLength={200} value={role.title} onValueChange={v => updateRole(role.id, "title", v)}/>
                 <TextField id={key("incentive")} name="jobIncentive" label="Incentive per completed task" isRequired maxLength={4000} value={role.incentive} onValueChange={v => updateRole(role.id, "incentive", v)}/>
                 <TextField id={key("slots")} name="vacancySlots" label="Vacancy slots" description="Each submitted application takes one slot." isRequired type="number" min={1} max={2147483647} step={1} value={role.slots} onValueChange={v => updateRole(role.id, "slots", v)}/>
-                <div className={styles.conditionalFields}>
-                  <label className={styles.postingSelect}>Post to<NativeSelect value={role.placement === "0" ? "missions" : "journey"}
-                    onChange={e => updateRole(role.id, "placement", e.target.value === "missions" ? "0" : "")}>
-                    <option value="missions">Missions</option><option value="journey">Journey</option>
-                  </NativeSelect></label>
-                  {role.placement !== "0" && <label className={styles.postingSelect}>Journey level<NativeSelect id={key("level")} value={role.placement} onChange={e => updateRole(role.id, "placement", e.target.value)}>
-                    <option value="">Choose a level</option>
+                <label className={styles.postingSelect}>Where this role appears
+                  <NativeSelect id={key("level")} value={role.placement} onChange={e => updateRole(role.id, "placement", e.target.value)}>
+                    <option value="0">Missions</option>
                     {levelJobs.map((occupant, i) => {
                       const taken = Boolean(occupant && occupant.split("/")[0] !== code) || roles.some(other => other.id !== role.id && Number(other.placement) === i + 1);
-                      return <option key={i} value={i + 1} disabled={taken}>Level {i + 1}{taken ? " (occupied)" : ""}</option>;
+                      return <option key={i} value={i + 1} disabled={taken}>Journey · Level {i + 1}{taken ? " (occupied)" : ""}</option>;
                     })}
-                  </NativeSelect></label>}
-                </div>
-                <div className={styles.conditionalFields}>
-                  <label className={styles.postingSelect}>Who can apply?<NativeSelect value={role.minimumCompletedLevels === "0" ? "all" : "levels"}
-                    onChange={e => updateRole(role.id, "minimumCompletedLevels", e.target.value === "all" ? "0" : "1")}>
-                    <option value="all">Everyone</option><option value="levels">Require completed levels</option>
-                  </NativeSelect></label>
-                  {role.minimumCompletedLevels !== "0" && <label className={styles.postingSelect}>Completed levels required<NativeSelect value={role.minimumCompletedLevels}
-                    onChange={e => updateRole(role.id, "minimumCompletedLevels", e.target.value)}>
-                    {levels.map(n => <option key={n} value={n}>{n} {n === 1 ? "level" : "levels"}</option>)}
-                  </NativeSelect></label>}
-                </div>
+                  </NativeSelect>
+                </label>
+                <label className={styles.postingSelect}>Levels needed to qualify
+                  <NativeSelect value={role.minimumCompletedLevels} onChange={e => updateRole(role.id, "minimumCompletedLevels", e.target.value)}>
+                    <option value="0">No completed levels required</option>
+                    {levels.map(n => <option key={n} value={n}>{n} completed {n === 1 ? "level" : "levels"}</option>)}
+                  </NativeSelect>
+                </label>
               </div>
               <PostingResourceEditor base={base} division={division} roleId={role.id} resources={role.resources} library={library}
                 onChange={update => setRoles(current => current.map(row => row.id === role.id ? { ...row, resources: update(row.resources) } : row))}/>
@@ -154,7 +153,23 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
               </NativeSelect></label>)}
             <TextField label="Location" placeholder="City or remote region" maxLength={4000} {...field("location")}/>
             <TextField label="Pay" placeholder="Amount or range and pay period" maxLength={4000} {...field("compensation")}/>
-            <TextAreaField className={styles.full} label="Qualifications" minRows={2} maxLength={4000} {...field("eligibility")}/>
+            <label className={styles.postingSelect}>Offer process<NativeSelect name="offerMode" value={automatic ? "automatic" : "application"}
+              onChange={event => setAutomatic(event.target.value === "automatic")}>
+              <option value="automatic" disabled={!allowAutomatic}>Offer automatically when requirements match</option>
+              <option value="application">Review applications individually</option>
+            </NativeSelect></label>
+            {automatic ? <>
+              <HiddenField name="eligibility" value={values.eligibility}/>
+              <label className={styles.postingSelect}>Education match<NativeSelect name="matchEducation" value={criteria.education ?? ""}
+                onChange={event => setCriteria({ ...criteria, education: event.target.value || null })}>
+                <option value="">Any education</option>{educationLevels.map(level => <option key={level}>{level}</option>)}
+              </NativeSelect></label>
+              <label className={styles.postingSelect}>Minimum daily availability<NativeSelect name="matchHours" value={criteria.minimumDailyMinutes / 60}
+                onChange={event => setCriteria({ ...criteria, minimumDailyMinutes: Number(event.target.value) * 60 })}>
+                <option value="0">Any availability</option>{Array.from({ length: 24 }, (_, i) => (i + 1) / 2).map(hours =>
+                  <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>)}
+              </NativeSelect></label>
+            </> : <TextAreaField className={styles.full} label="Qualifications" minRows={2} maxLength={4000} {...field("eligibility")}/>}
           </div>
         </details>
       </div>
@@ -167,15 +182,20 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
         <h3>{values.title || "Untitled posting"}</h3>{values.description && <p>{values.description}</p>}
         {roles.map((role, i) => <div className={styles.previewRole} key={role.id}>
           <strong>{role.title || "Role " + (i + 1)}</strong>
-          <span>{role.placement === "0" ? "Missions" : role.placement ? "Journey · Level " + role.placement : "Journey · Choose a level"} · {levelRequirementLabel(Number(role.minimumCompletedLevels))}</span>
-          <span>{role.incentive && "Incentive · " + role.incentive}{role.incentive && role.slots && " · "}{role.slots && role.slots + (role.slots === "1" ? " vacancy" : " vacancies")}</span>
+          <dl>
+            <div><dt>Appears in</dt><dd>{role.placement === "0" ? "Missions" : "Journey · Level " + role.placement}</dd></div>
+            <div><dt>Levels needed to qualify</dt><dd>{role.minimumCompletedLevels === "0" ? "None required" : role.minimumCompletedLevels + (role.minimumCompletedLevels === "1" ? " completed level" : " completed levels")}</dd></div>
+            <div><dt>Vacancies</dt><dd>{role.slots || "To be set"}</dd></div>
+            <div><dt>Incentive per completed task</dt><dd>{role.incentive || "To be set"}</dd></div>
+          </dl>
           {role.resources.length > 0 && <small>{role.resources.length} linked {role.resources.length === 1 ? "resource" : "resources"}</small>}
         </div>)}
         <p>{Array.from(new Set([types.find(([v]) => v === values.engagement && v !== "NOT_CONFIRMED")?.[1], arrangements.find(([v]) => v === values.workArrangement && v !== "PENDING")?.[1], values.location.trim()].filter(Boolean))).join(" · ")}</p>
+        <p>{automatic ? "Automatic offers · participants accept to join" : "Applications reviewed individually"}</p>
         {values.compensation && <p>Pay · {values.compensation}</p>}{values.eligibility && <p>Qualifications · {values.eligibility}</p>}
       </article>
       {issues.length > 0 && fixes(issues)}
-      {!canPublish && division && <Feedback>Publishing in this business area requires publishing access. You can save the draft.</Feedback>}
+      {!canPublish && division && <Feedback>Publishing requires job publishing access and, for automatic offers, permission to issue offers. You can save the draft.</Feedback>}
     </div>}
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     <div className={styles.postingActions}>

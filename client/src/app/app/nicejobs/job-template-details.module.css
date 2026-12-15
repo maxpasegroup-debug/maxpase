@@ -87,3 +87,11 @@ a.inlineLink, a.versionLink { color: var(--nj-brand); font-size: .85rem; }
   .terms :global(dl.nj-detail) dt { padding-bottom: 0; }
   .terms :global(dl.nj-detail) dd { padding: 2px 0 10px; border-top: 0; }
 }
+
+.page :global(#saved-settings) { scroll-margin-block-start: 5rem; }
+@container (max-width: 30rem) {
+  .record > div, .configList > div { flex-wrap: wrap; gap: .25rem .75rem; }
+  .record dd, .configList dd { margin-inline-start: auto; }
+  .nav a { min-height: var(--admin-control-height); }
+  .nav a svg { flex: none; }
+}

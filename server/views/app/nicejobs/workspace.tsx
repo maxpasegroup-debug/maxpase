@@ -61,12 +61,12 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const workers = mode === "workforce" ? await service.workforce(userId, filters) : null;
     const detail = value("versionId") ? await service.detail(userId, value("versionId")!) : null;
     const v = detail?.version;
-    if (adminJobs && v && v.status === "DRAFT" && !v.publishedAt && v.template.status !== "ARCHIVED" && canUsePostingEditor(v) &&
+    if (adminJobs && v && !(value("section") === "setup" && value("editor") === "training-setup") && v.status === "DRAFT" && !v.publishedAt && v.template.status !== "ARCHIVED" && canUsePostingEditor(v) &&
         options.postingEditIds.includes(v.areas[0].divisionId) && (v.configuration || detail?.capabilities.edit)) {
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
-        <header className={templateStyles.detailHeader}><AdminNavLink back href={href({})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
+        <header className={templateStyles.detailHeader}><AdminNavLink back href={href({cursor: value("cursor")})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
+        <AdminJobPosting offerIssueIds={options.offerIssueIds} base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
@@ -204,9 +204,9 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
         const editAction = canCreateVersion
           ? <JobForm realm={realm} operation="edit-published-job" id={v.id} revision={v.template.revision} label="Edit job in draft"/>
           : restoreLabel && section !== "publication" && <Link href={href({versionId:v.id, section:"publication"}) + "#job-publication"}>{restoreLabel}</Link>;
-        return <JobTemplateDetails base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({})}
+        return <JobTemplateDetails base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({cursor: value("cursor")})}
           library={section === "overview" && config?.posting?.roles?.some(role => role.resources?.some(item => item.kind === "library")) ? await service.postingLibrary(userId) : []}
-          sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor}) + (editor ? "#" + editor : "")}
+          sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor, cursor: value("cursor")}) + (editor ? "#" + editor : "")}
           versionsHref={href({view:"templates", jobId:v.templateId, search:undefined, status:undefined, divisionId:undefined})}
           editors={scopedListingDraft ? <><h2>Edit job details</h2><JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">
             <TextField name="title" label="Job title" defaultValue={v.title} maxLength={200} isRequired/>

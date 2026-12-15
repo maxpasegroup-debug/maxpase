@@ -1,0 +1,104 @@
+.page {
+  --inset: clamp(1rem, 2.5cqi, 1.75rem);
+  container-type: inline-size;
+  display: grid;
+  gap: 1.5rem;
+  max-width: 80rem;
+  margin-inline: auto;
+  min-width: 0;
+  color: var(--nj-ink);
+  overflow-wrap: anywhere;
+}
+
+.heading, .resultHeading, .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+}
+.heading { justify-content: space-between; }
+.heading h1 { margin: 0; font-size: clamp(1.8rem, 4cqi, 2.5rem); letter-spacing: -.045em; line-height: 1.15; }
+.page .heading p { display: flex; align-items: center; gap: .5rem; margin: .5rem 0 0; color: var(--nj-muted); font-size: .875rem; }
+.heading svg, .open svg, .more svg, .search svg { flex: none; }
+.panel { min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--admin-radius); box-shadow: var(--nj-shadow); }
+
+form.filters {
+  display: grid;
+  grid-template-areas: "search" "status" "more" "submit";
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: .875rem 1rem;
+  padding: var(--inset);
+}
+.search { grid-area: search; min-width: 0; }
+.statusField { grid-area: status; }
+.filters :is(.statusField, .extraFields > label) {
+  display: grid; min-width: 0; gap: .375rem; align-content: end;
+  color: var(--nj-ink); font-size: var(--admin-label-font); font-weight: 600;
+}
+.filters select {
+  width: 100%; min-width: 0; min-height: var(--admin-control-height);
+  padding: .5rem .75rem; border: 1px solid var(--nj-field-border); border-radius: var(--admin-radius-sm);
+  background: var(--nj-surface); color: var(--nj-ink); font: inherit; font-weight: 400; font-size: 1rem;
+}
+.filters :global(.nj-field-input) { font-size: 1rem; }
+.search :global(.nj-field-frame) { padding-inline: .75rem; min-height: var(--admin-control-height); }
+.search [data-slot="inner-wrapper"] { gap: .5rem; }
+.filters .submit { grid-area: submit; min-height: var(--admin-control-height); padding-inline: 1rem; border-radius: var(--admin-radius-sm); font-weight: 650; }
+.more { grid-area: more; min-width: 0; }
+.more summary, .clear, .open, .pagination a {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: var(--admin-control-height);
+  color: var(--nj-primary); font-size: .875rem; font-weight: 620;
+}
+.more summary { width: fit-content; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more[open] summary > svg:last-child { transform: rotate(180deg); }
+.extraFields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end; gap: .875rem; margin-block: .5rem .25rem;
+}
+.clear { justify-self: start; }
+.page :is(a, button, select, summary):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+
+.results { border-top: 1px solid var(--nj-line); }
+.resultHeading { gap: .5rem; padding: .875rem var(--inset); background: var(--nj-paper); }
+.resultHeading h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+.resultHeading > span { padding: .125rem .5rem; border-radius: 1rem; background: var(--nj-surface); color: var(--nj-muted); font-size: .8125rem; font-weight: 600; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem 1.25rem;
+  align-items: center; padding: 1.125rem var(--inset); border-top: 1px solid var(--nj-line); line-height: 1.45;
+}
+.identity { display: flex; align-items: center; min-width: 0; gap: .75rem; }
+.avatar { display: grid; flex: none; place-items: center; width: 2.5rem; aspect-ratio: 1; border-radius: 50%; color: var(--nj-primary); background: var(--nj-brand-soft); font-size: .9rem; font-weight: 650; }
+.identity h3, .role strong { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 650; }
+.role, .stage { display: grid; justify-items: start; gap: .25rem; min-width: 0; }
+.owner { font-size: .875rem; font-weight: 650; color: var(--nj-ink); }
+.meta { color: var(--nj-muted); font-size: .8125rem; }
+.badge {
+  display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border-radius: 1rem;
+  color: var(--state-ink, var(--nj-muted)); background: color-mix(in srgb, currentColor 9%, var(--nj-surface)); font-size: .8125rem; font-weight: 650;
+}
+.badge::before { content: ""; flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+.badge:is([data-state="ORIENTATION_INVITED"], [data-state="ELIGIBILITY_REVIEW"], [data-state="SCREENING"], [data-state="MANAGEMENT_REVIEW"]) { --state-ink: var(--admin-status-pending); }
+.badge:is([data-state="APPROVED"], [data-state="OFFER_ACCEPTED"]) { --state-ink: var(--admin-status-success); }
+.badge:is([data-state="SHORTLISTED"], [data-state="INTERVIEW"], [data-state="OFFER"], [data-state="SUBMITTED"]) { --state-ink: var(--nj-brand); }
+.open { justify-self: start; }
+.empty { display: grid; justify-items: center; gap: .5rem; padding: clamp(2rem, 5cqi, 4rem) var(--inset); text-align: center; }
+.empty svg { color: var(--nj-muted); }
+.empty h3 { margin: .25rem 0 0; font-size: 1.125rem; }
+.empty p { margin: 0; color: var(--nj-muted); }
+.pagination { justify-content: flex-end; padding: .5rem var(--inset); border-top: 1px solid var(--nj-line); }
+
+@container (min-width: 35rem) {
+  form.filters { grid-template-areas: "search status submit" "more more more"; grid-template-columns: minmax(12rem, 2fr) minmax(9rem, 1fr) auto; row-gap: .25rem; }
+  .clear { grid-column: 1 / -1; }
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .open { justify-self: end; }
+}
+@container (min-width: 52rem) {
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.6fr) auto; }
+}
+@media (hover: hover) {
+  .page :is(.clear, .open, .more summary, .pagination a):hover { text-decoration: underline; text-underline-offset: .2em; }
+}

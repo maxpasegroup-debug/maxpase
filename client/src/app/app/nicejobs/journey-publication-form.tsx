@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import styles from "./admin-programme.module.css";
 import { initialJourneyJobs, moveJourneyJob } from "@client/lib/journey-job-placement";
 import { useRouter } from "next/navigation";
 import type { FutureChapters } from "@server/services/nicejobs/future-chapters";
@@ -29,9 +30,9 @@ export function JourneyPublicationForm(props: JourneyPublicationProps) {
     if (result.message) router.refresh();
     return result;
   },{});
-  return <section className="nj-workspace"><h2>Participant journey levels</h2><p>Choose one job per level. Selecting a job from another level swaps their positions. Clearing a level returns its published job to Missions.</p>
+  return <section className={styles.editor} aria-label="Journey level settings"><p>Choose one job per level. Selecting a job from another level swaps their positions. Clearing a level returns its published job to Missions.</p>
     {props.jobChoices?.length === 0 && <p>No published jobs are available in your business areas.</p>}
-    <Form key={props.expected} action={action} className="nj-form">
+    <Form key={props.expected} action={action} className={`nj-form ${styles.form}`}>
       <JourneyFields {...props}/>
       <SubmitButton color="primary" pending={pending} pendingLabel="Publishing…">Publish journey levels</SubmitButton>
       {state.message && <Feedback tone="success">{state.message}</Feedback>}{state.error && <Feedback tone="danger">{state.error}</Feedback>}

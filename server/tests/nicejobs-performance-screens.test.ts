@@ -57,6 +57,16 @@ describe("performance report, evidence and improvement plan",()=>{
     const back=destination(detail,"Back to report");expect(back.hash).toBe("#TASKS");expect(back.searchParams.has("evidenceId")).toBe(false);
     expect(back.searchParams.get("reviewCursor")).toBe("feedback1");expect(destination(html,"Back to reports").searchParams.get("cursor")).toBe("list2");
   });
+  it("keeps admin report filters compact and opens them for a selected search", async () => {
+    const admin = async (search?: string) => renderToStaticMarkup(await PerformanceWorkspace({
+      userId:"viewer", base:"/admin", realm:"jobs", adminViews:["performance"], query:{view:"performance", search},
+    }));
+    const initial = await admin();
+    expect(initial).toContain("<summary>Find performance reports");
+    expect(initial).not.toMatch(/<details[^>]* open=""><summary>Find performance reports/);
+    expect(await admin("Sample")).toMatch(/<details[^>]* open=""><summary>Find performance reports/);
+    expect(await screen("worker-performance")).not.toContain("<summary>Find performance reports");
+  });
   it("displays measured zero, target units, variance, sampling and insufficient history",async()=>{
     const zero = {...result,actual:0,variance:-2,evidenceCount:0,evidence:[]};
     const sampled = {...result,metric:{...metric,key:"CALLS",name:"Completed contacts",target:{min:32}},actual:30,variance:-2,evidenceCount:30,sampled:true};

@@ -1,3 +1,4 @@
+import { startJobMatching } from "@server/services/nicejobs/automatic-offers";
 import { startRegistrationApprovals } from "@server/services/nicejobs/registration-approval";
 import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
 import { once } from "node:events";
@@ -32,6 +33,7 @@ async function main() {
     const { routeView } = await import("./http/view-middleware");
     startRegistrationMail();
     startRegistrationApprovals();
+    if (!values.dev) startJobMatching();
     const app = createApp();
     const render = renderer.getRequestHandler();
     app.use(routeView, (req, res) => render(req, res));

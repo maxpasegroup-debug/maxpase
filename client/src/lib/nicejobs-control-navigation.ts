@@ -136,6 +136,8 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "office-admin": "executive dashboard overview KPIs",
   "registered-participants": "participant management directory",
   "registration-review": "onboarding management registration review applications consent",
+  onboarding: "orientation and OJT on the job training practical training",
+  "workforce-command": "work queue needs attention",
   templates: "opportunity management post publish job posting vacancies roles agreement set up launch jobs academic advisor defence career mentor",
   "programme-management": "arrange reorder journey levels level builder mission task builder small jobs unlock requirements",
   "active-workforce": "assign small job participant task manager",
@@ -223,6 +225,17 @@ export function niceJobsControlHref(
       params.set(key, query[key]);
   return `${base}?${params}`;
 }
+// The path identifies the workspace; the query identifies records and filters inside it.
+export function niceJobsAdminWorkspaceHref(base: string, view: string, query: Record<string, string | string[] | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (key === "view" || value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+  }
+  const path = base + "/workspaces/" + encodeURIComponent(view);
+  return params.size ? path + "?" + params : path;
+}
+
 export function niceJobsControlRecordHref(
   base: string,
   href: string,

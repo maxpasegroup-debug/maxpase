@@ -1,4 +1,5 @@
 "use client";
+import { educationLevels } from "@client/lib/job-offer-matching";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { Anchor } from "@client/components/ui/navigation";
 import { ChoiceField } from "@client/components/ui/choice-field";
@@ -24,16 +25,7 @@ const labels: Record<AboutYou, string> = {
   OTHER: "Other"
 };
 
-const educationOptions = [
-  "Below Class 10",
-  "Class 10",
-  "Class 12",
-  "Diploma or ITI",
-  "Bachelor’s degree",
-  "Master’s degree",
-  "Doctorate",
-  "Other"
-].map(label => ({ label }));
+const educationOptions = educationLevels.map(label => ({ label }));
 
 export function AboutYouForm({ initial, mode, options, base = "", saved, returnApplication, revision }: { initial: AboutYou | null; mode: "ONBOARDING" | "PROFILE" | "REGISTRATION"; revision?: number; options: readonly AboutYou[]; base?: string; returnApplication?: string; saved?: Partial<Record<"age" | "education" | "location" | "minutes" | "experience", string>> | ReturnType<typeof journeyProfile>["applicant"] }) {
   const [state, action, pending] = useActionState(saveAboutYou, {} as AboutYouActionState);

@@ -20,7 +20,7 @@ import type { niceJobsService } from "@server/services/nicejobs/service";
 
 type Library = Awaited<ReturnType<typeof niceJobsService.jobs>>;
 type Options = Pick<Awaited<ReturnType<typeof niceJobsService.options>>, "companyId" | "divisions" | "createIds" |
-  "levelJobs" | "postingPublishIds" | "readJobs" | "canCreate" | "canSeed" | "canSeedOpportunities">;
+  "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs" | "canCreate" | "canSeed" | "canSeedOpportunities">;
 type Version = Library["records"][number];
 type Query = Record<string, string | string[] | undefined>;
 type Href = (changes: Record<string, string | undefined>) => string;
@@ -45,6 +45,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
   const selectedDivision = typeof query.divisionId === "string" ? query.divisionId : "";
   const search = typeof query.search === "string" ? query.search : "";
   const status = mode === "templates" && typeof query.status === "string" ? query.status : "";
+  const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
   const filtered = Boolean(search || selectedDivision || status || query.jobId);
   const clearHref = href({ search: undefined, divisionId: undefined, status: undefined, jobId: undefined, cursor: undefined });
   const newHref = href({ compose: "new" });
@@ -62,12 +63,12 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
           {role.areas.map(area => <HiddenField key={area.id} name="divisionIds" value={area.id}/>)}
         </JobForm>)}
       </Disclosure>}
-      <AdminJobPosting library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
+      <AdminJobPosting offerIssueIds={options.offerIssueIds} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>
     <header className={styles.libraryHeader}>
-      <h1>Job postings</h1>
+      <h1>{mode === "published" ? "Published opportunities" : mode === "drafts" ? "Draft opportunities" : "Job postings"}</h1>
       {canPost ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Post a job</Anchor> : <div className={styles.restricted}>
         <span><LockKeyhole size={14}/> Draft creation restricted</span>
         <small>Requires posting access in a business area.</small>
@@ -89,23 +90,30 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <Button type="submit" variant="bordered" className={styles.secondary}>Apply filters</Button>
         {filtered && <Anchor className={styles.textLink} href={clearHref}>Clear filters</Anchor>}
       </Form></AdminDirectoryFilters>
-      {jobs?.records.length ? <ul className={styles.records} aria-label="Job versions">
-        {jobs.records.map(job => <li key={job.id}>
-          <Anchor className={styles.record} href={href({ versionId: job.id })} aria-label={`Manage ${job.title}, version ${job.number}`}>
-            <span className={styles.jobIdentity}>
-              <span className={styles.jobIcon}>{job.publishedAt ? <BriefcaseBusiness size={20}/> : <FilePenLine size={20}/>}</span>
-              <span><strong>{job.title}</strong><small>{job.template.code} · v{job.number}</small></span>
-            </span>
-            <span className={styles.area}>{job.areas.map(a => a.division.name).join(" / ")}</span>
-            <span className={styles.state}><TemplateStatus job={job}/><small>{job.template.visibility === "PUBLIC" ? <Globe2 size={13}/> : <LockKeyhole size={13}/>} {job.template.visibility === "PUBLIC" ? "Public audience" : "Internal"}</small></span>
-            <span className={styles.updated}><small>Updated</small><time dateTime={job.updatedAt.toISOString()}>{dateFormat.format(job.updatedAt)}</time></span>
-            <ChevronRight size={17} className={styles.chevron}/>
-          </Anchor>
-        </li>)}
-      </ul> : <div className={styles.empty}><FolderOpen size={28}/><h2>{!options.readJobs ? "Job list unavailable" : filtered ? "No matching jobs" : mode === "published" ? "No published jobs yet" : mode === "drafts" ? "No drafts yet" : "No job postings yet"}</h2>
-        {filtered && <p>Change your search or clear the filters above.</p>}
+      {jobs?.records.length ? <>
+        <div className={styles.recordHead} aria-hidden="true">
+          <span>Job and version</span><span>Business area</span><span>Status and audience</span><span>Updated</span>
+        </div>
+        <ul className={styles.records} aria-label="Job versions">
+          {jobs.records.map(job => <li key={job.id}>
+            <Anchor className={styles.record} href={href({ versionId: job.id, cursor })}>
+              <span className={styles.jobIdentity}>
+                <span className={styles.jobIcon} aria-hidden="true">{job.publishedAt ? <BriefcaseBusiness size={20}/> : <FilePenLine size={20}/>}</span>
+                <span><strong>{job.title}</strong><small>{job.template.code} · v{job.number}</small></span>
+              </span>
+              <span className={styles.area}>{job.areas.map(a => a.division.name).join(" / ")}</span>
+              <span className={styles.state}><TemplateStatus job={job}/><small>{job.template.visibility === "PUBLIC" ? <Globe2 size={13}/> : <LockKeyhole size={13}/>} {job.template.visibility === "PUBLIC" ? "Public audience" : "Internal"}</small></span>
+              <span className={styles.updated}><small className={styles.dateLabel}>Updated</small><time dateTime={job.updatedAt.toISOString()}>{dateFormat.format(job.updatedAt)}</time></span>
+              <ChevronRight size={17} className={styles.chevron} aria-hidden="true"/>
+            </Anchor>
+          </li>)}
+        </ul></> : <div className={styles.empty}><FolderOpen size={28}/><h2>{!options.readJobs ? "Job list unavailable" : cursor ? "No more job postings" : filtered ? "No matching jobs" : mode === "published" ? "No published jobs yet" : mode === "drafts" ? "No drafts yet" : "No job postings yet"}</h2>
+        {cursor ? <p>Return to the first page to see earlier results.</p> : filtered && <p>Change your search or clear the filters above.</p>}
       </div>}
-      {jobs?.nextCursor && <div className={styles.pagination}><Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15}/></Anchor></div>}
+      {(cursor || jobs?.nextCursor) && <nav className={styles.pagination} aria-label="Job result pages">
+        {cursor && <Anchor className={styles.textLink} href={href({cursor:undefined})}>First page</Anchor>}
+        {jobs?.nextCursor && <Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15} aria-hidden="true"/></Anchor>}
+      </nav>}
     </section>
     {mode === "templates" && options.canCreate && (options.canSeed || options.canSeedOpportunities) && <Disclosure title="Catalogue setup">
       <JobForm realm="jobs" operation="seed-opportunities" label="Configure initial catalogue" confirm/>

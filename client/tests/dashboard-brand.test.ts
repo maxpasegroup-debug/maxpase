@@ -6,8 +6,7 @@ import { AppearanceProvider } from "@client/components/ui/appearance";
 import { DirectorWorkspaceShell } from "@client/app/app/nicejobs/director-dashboard";
 import { AdminThemeProvider } from "@client/app/app/nicejobs/admin-theme";
 import { AdminWorkspaceLoading } from "@client/app/app/nicejobs/admin-workspace-state";
-import { AdminWorkspacePicker } from "@client/app/app/nicejobs/admin-workspace-picker";
-import { adminWorkAreas } from "@client/lib/admin-work-areas";
+import { niceJobsControlGroups } from "@client/lib/nicejobs-control-navigation";
 import { portalPaths, siteById } from "@server/services/portals/sites";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
@@ -36,21 +35,34 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   expect(switchPosition).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
 });
 
-it("opens common admin tasks directly and adapts the work area picker to a restricted role", () => {
-  const jobs = { key: "opportunities", label: "Opportunities", entries: [{ view: "templates", label: "Job postings" }] };
-  const finance = { key: "incentives", label: "Incentives", entries: [{ view: "finance-wallets", label: "Wallets" }] };
-  const render = (groups: typeof jobs[]) => renderToStaticMarkup(createElement(AdminWorkspacePicker, {
-    areas: adminWorkAreas(groups, "/admin", { divisionId: "local", cursor: "old" }),
-  }));
-  const both = render([jobs, finance]);
-  expect(both).toContain("Common tasks shortcuts");
-  expect(both).toContain('href="/admin?view=templates&amp;divisionId=local"');
-  expect(both).toContain('<option value="finance">Finance</option>');
-  expect(both).not.toContain("cursor=");
-  const limited = render([finance]);
-  expect(limited).toContain('href="/admin?view=finance-wallets&amp;divisionId=local"');
-  expect(limited).not.toMatch(/Job postings|<select/);
-  expect(render([])).toBe("");
+it.each(["drafts", "published"])("keeps %s in the job library and highlights its sidebar entry", activeView => {
+  const render = (views: string[]) => renderToStaticMarkup(directorWorkspace({
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
+    query: { divisionId: "career" }, activeView,
+    groups: [{ key: "opportunities", label: "Opportunities", entries: views.map(view => ({ view, label: view })) }],
+  })).match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+  const sidebar = render(["templates", "drafts", "published"]);
+  expect(sidebar).toContain('href="/admin/workspaces/templates?divisionId=career"');
+  expect(sidebar).toContain('aria-current="location"');
+  expect(sidebar).not.toMatch(/workspaces\/(drafts|published)/);
+  const limited = render([activeView]);
+  expect(limited).toContain(`/workspaces/${activeView}?divisionId=career`);
+  expect(limited).toContain('aria-current="page"');
+});
+
+it("keeps overview as the daily entry while preserving the full work queue for queue-only roles", () => {
+  const group = (view: string) => ({ key: view === "office-admin" ? "office" : "reports", label: view, entries: [{view, label: view}] });
+  const render = (views: string[]) => renderToStaticMarkup(directorWorkspace({
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null, activeView: "workforce-command",
+    groups: views.map(group), query: { divisionId: "career" },
+  })).match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+  const full = render(["office-admin", "workforce-command"]);
+  expect(full).toContain('/workspaces/office-admin?divisionId=career');
+  expect(full).toContain('aria-current="location"');
+  expect(full).not.toContain('/workspaces/workforce-command');
+  const queue = render(["workforce-command"]);
+  expect(queue).toContain('/workspaces/workforce-command?divisionId=career');
+  expect(queue).toMatch(/aria-current="page"[^>]*>.*?Work queue/);
 });
 
 it.each(["light", "dark"])("renders the admin loading state and dashboard in the saved %s theme before hydration", theme => {
@@ -62,7 +74,26 @@ it.each(["light", "dark"])("renders the admin loading state and dashboard in the
   expect(renderToStaticMarkup(workspace)).toContain(`aria-label="Switch to ${theme === "light" ? "dark" : "light"} theme"`);
 });
 
-it("defaults to dark mode and shows one direct link to the authorized onboarding queue", () => {
+it("keeps everyday People & support links in the sidebar and retains specialist-only access", () => {
+  const group = niceJobsControlGroups.find(section => section.key === "participants")!;
+  const entries = group.entries.map(([view, label]) => ({ view, label }));
+  const render = (authorized: typeof entries) => renderToStaticMarkup(directorWorkspace({
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
+    groups: [{ ...group, entries: authorized }], activeView: "monthly-activity-plans", query: { divisionId: "career" },
+  }));
+  const html = render(entries);
+  const nav = html.match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+  const people = nav.match(/<summary[^>]*aria-current="location"[^>]*>.*?People &amp; support<\/span>.*?<\/details>/)?.[0] ?? "";
+  expect([...people.matchAll(/href="\/admin\/workspaces\/([^?"]+)/g)].map(match => match[1])).toEqual([
+    "registration-review", "registered-participants", "participant-support-queue", "active-workforce", "lead-pool",
+  ]);
+  expect(html).toContain('<span aria-current="page">Monthly activity plans</span>');
+  const specialist = render(entries.filter(entry => entry.view === "monthly-activity-plans"));
+  expect(specialist).toContain('href="/admin/workspaces/monthly-activity-plans?divisionId=career"');
+  expect(specialist).not.toContain("/workspaces/registered-participants");
+});
+
+it("defaults to dark mode and shows one registration review link under People & support", () => {
   const html = renderToStaticMarkup(directorWorkspace({
     homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null, query: {},
     activeView: "registration-review", groups: [{ key: "participants", label: "Participants", entries: [
@@ -75,8 +106,9 @@ it("defaults to dark mode and shows one direct link to the authorized onboarding
   expect(html.split(accountLabel)).toHaveLength(2);
   expect(html.match(/<header\b[^>]*>(.*?)<\/header>/)?.[1]).toContain(accountLabel);
   const navigation = html.match(/<nav\b[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-  expect(navigation.match(/href="\/admin\?view=registration-review"/g)).toHaveLength(1);
-  expect(navigation).toMatch(/aria-current="page"[^>]*>.*?Onboarding Management/);
+  expect(navigation.match(/href="\/admin\/workspaces\/registration-review"/g)).toHaveLength(1);
+  expect(navigation).toContain("People &amp; support");
+  expect(navigation).toMatch(/aria-current="page"[^>]*>Registration reviews/);
 });
 
 it.each([true, false])("links both dashboard brands to the landing page (local=%s)", local => {
@@ -98,14 +130,14 @@ it.each([true, false])("links both dashboard brands to the landing page (local=%
 
 it("renders the active section with only the destinations available in the current division", () => {
   const html = renderToStaticMarkup(directorWorkspace({
-    homeHref: "/", base: "/gateway", company: "AIRA", division: "Career Hub", children: null,
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
     activeView: "finance-wallets", query: { divisionId: "career", cursor: "previous" },
     groups: [{ key: "incentives", label: "Incentives", entries: [{ view: "finance-wallets", label: "Wallets" }] }],
   }));
   const nav = html.match(/<nav\b[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1];
   const activeLink = nav?.match(/<a\b[^>]*aria-current="page"[^>]*>.*?<\/a>/)?.[0];
   expect(activeLink?.replace(/<[^>]+>/g, "")).toBe("Wallets");
-  expect(activeLink).toContain('href="/gateway?view=finance-wallets&amp;divisionId=career"');
+  expect(activeLink).toContain('href="/admin/workspaces/finance-wallets?divisionId=career"');
   expect(nav).not.toContain("<details");
   expect(html).toContain('aria-label="Search admin workspaces"');
   expect(html).not.toContain("Opportunity");
@@ -115,12 +147,12 @@ it("renders the active section with only the destinations available in the curre
 
 it("opens the current workspace dropdown and marks the list that owns a detail page", () => {
   const html = renderToStaticMarkup(directorWorkspace({
-    homeHref: "/", base: "/gateway", company: "AIRA", division: "Career Hub", children: null,
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
     activeView: "finance-statement", query: {},
     groups: [{ key: "incentives", label: "Incentives", entries: [
       { view: "finance-wallets", label: "Wallets" }, { view: "finance-statements", label: "Statements" },
     ] }, { key: "opportunities", label: "Opportunities", entries: [
-      { view: "templates", label: "Job postings" }, { view: "drafts", label: "Draft opportunities" },
+      { view: "templates", label: "Job postings" }, { view: "applications", label: "Applications" },
     ] }],
   }));
   const nav = html.match(/<nav\b[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
@@ -128,11 +160,11 @@ it("opens the current workspace dropdown and marks the list that owns a detail p
   expect(dropdowns).toHaveLength(2);
   const open = dropdowns.filter(group => /<details\b[^>]*\bopen=""/.test(group));
   expect(open).toHaveLength(1);
-  expect(open[0]).toMatch(/<summary\b[^>]*aria-current="location"[^>]*>.*?Finance<\/span>/);
+  expect(open[0]).toMatch(/<summary\b[^>]*aria-current="location"[^>]*>.*?Earnings &amp; payouts<\/span>/);
   expect(open[0]).toMatch(/<a\b[^>]*aria-current="location"[^>]*>Statements<\/a>/);
   const names = dropdowns.map(group => group.match(/<details\b[^>]*\bname="([^"]+)"/)?.[1]);
   expect(names[0]).toBeTruthy();
   expect(names[0]).toBe(names[1]);
   const breadcrumb = html.match(/<nav\b[^>]*aria-label="Breadcrumb"[^>]*>(.*?)<\/nav>/)?.[1];
-  expect(breadcrumb).toMatch(/<a\b[^>]*href="\/gateway\?view=finance-statements"[^>]*>Statements<\/a>/);
+  expect(breadcrumb).toMatch(/<a\b[^>]*href="\/admin\/workspaces\/finance-statements"[^>]*>Statements<\/a>/);
 });

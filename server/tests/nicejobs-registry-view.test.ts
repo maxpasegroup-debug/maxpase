@@ -8,8 +8,8 @@ vi.mock("@server/view-actions/ssr-function", () => ({ updateRegistryDetails: vi.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 
 it("distinguishes restricted programmes from an empty catalogue and shows only authorized workspace links", () => {
-  const render = (programmes: [] | null, postingsHref?: string) => renderToStaticMarkup(createElement(ProductRegistry, {
-    company: "Career Hub", data: { products: [], programmes }, postingsHref,
+  const render = (programmes: [] | null, postingsHref?: string, realm = "jobs") => renderToStaticMarkup(createElement(ProductRegistry, {
+    realm, company: "Career Hub", data: { products: [], programmes }, postingsHref,
   }));
   const restricted = render(null);
   expect(restricted).toContain("Programme read access is required");
@@ -17,8 +17,8 @@ it("distinguishes restricted programmes from an empty catalogue and shows only a
   expect(restricted).not.toContain("Job postings");
   const empty = render([], "/sites/jobs/admin?view=templates");
   expect(empty).toContain("No programmes are available");
-  expect(empty).toContain('href="/sites/jobs/admin?view=templates"');
-  expect(empty).toContain("Job postings");
+  expect(empty).not.toContain("Related workspaces");
+  expect(render([], "/control?view=templates", "corporate")).toContain('href="/control?view=templates"');
 });
 
 it("offers editing independently for the company and each visible brand", () => {

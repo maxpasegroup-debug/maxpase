@@ -86,3 +86,24 @@
   .policyEmpty { min-height: 10rem; }
 }
 .filterActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; grid-column: 1 / -1; }
+
+.recordDirectory {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--nj-line);
+  border-radius: var(--nj-surface-radius);
+  background: var(--nj-surface);
+}
+.recordDirectory > details, .recordDirectory > article {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.recordDirectory > article, .recordDirectory > nav, .recordDirectory > [role="status"] { border-top: 1px solid var(--nj-line); }
+.recordDirectory > nav { padding: 1rem; }
+.recordHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; }
+.recordHeading h2 { margin: 0; }
+.recordHeading > div { flex-wrap: wrap; }

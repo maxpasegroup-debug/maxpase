@@ -1,9 +1,9 @@
+import { adminWorkspaceLabels } from "@client/lib/admin-work-areas";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { EnrollmentList, enrollmentQueues, trainingLabel } from "./enrollment-list";
 import { ActivityActions, EnrollmentDetail, EnrollmentFollowUp, EnrollmentTeamControls, enrollmentPhaseAction, enrollmentReadinessAction } from "./enrollment-detail";
 import styles from "@client/app/app/nicejobs/enrollments.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
-import { AdminTrainingNavigation } from "./admin-section-navigation";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -32,6 +32,8 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
   const value = (k: string) => typeof query[k] === "string" ? query[k] as string : undefined;
   const view = value("view") ?? "my-onboarding", own = ["my-onboarding", "my-day"].includes(view);
   const themed = realm === "jobs" && ["my-onboarding", "onboarding", "my-reviews"].includes(view);
+  const listTitle = own ? "My enrollments" : view === "my-reviews" ? "Assigned training reviews"
+    : adminViews ? adminWorkspaceLabels.onboarding : "Orientation and OJT";
   const filterKeys = ["companyId", "divisionId", "versionId", "reviewerUserId", "status", "readinessStatus", "search", "queue"];
   const keys = ["view", ...filterKeys, "reviewerSearch", ...workspaceReturnKeys];
   const href = (changes: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const k of keys) if (value(k)) p.set(k, value(k)!); for (const [k, v] of Object.entries(changes)) if (v) p.set(k, v); else p.delete(k); return `${base}?${p}`; };
@@ -49,7 +51,7 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
     const list = !d ? await service.list(userId, own, { ...filters, ...(value("cursor") ? { after: value("cursor") } : {}) }, view === "my-reviews") : null;
     const options = !d && !own ? await service.options(userId) : null;
     const command = (operation: string, extra = {}) => ({ applicationReference: d!.reference, revision: d!.revision, operation, idempotencyKey: randomUUID(), ...extra });
-    const navigationLinks = own ? <ParticipantNav base={base} view={view} /> : adminViews ? <AdminTrainingNavigation base={base} query={query} adminViews={adminViews}/> : <nav aria-label="Nice Jobs training">{[["my-onboarding", "My Onboarding", nav.own && query.control !== "boss"], ["onboarding", "Onboarding", nav.manage], ["my-reviews", "My Reviews", nav.reviews], ["training-management", "Training management", nav.manage]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), cursor: undefined, status: undefined, readinessStatus: undefined })} aria-current={view === key ? "page" : undefined}>{label}</Link>)}<Link href={href({ view: own ? "my-applications" : "applications", status: undefined, readinessStatus: undefined, reviewerUserId: undefined })}>Applications</Link></nav>;
+    const navigationLinks = own ? <ParticipantNav base={base} view={view} /> : adminViews ? null : <nav aria-label="Nice Jobs training">{[["my-onboarding", "My Onboarding", nav.own && query.control !== "boss"], ["onboarding", "Onboarding", nav.manage], ["my-reviews", "My Reviews", nav.reviews], ["training-management", "Training management", nav.manage]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), cursor: undefined, status: undefined, readinessStatus: undefined })} aria-current={view === key ? "page" : undefined}>{label}</Link>)}<Link href={href({ view: own ? "my-applications" : "applications", status: undefined, readinessStatus: undefined, reviewerUserId: undefined })}>Applications</Link></nav>;
     const filtered = filterKeys.some(k => k !== "companyId" && value(k) && !(k === "queue" && value(k) === "ALL"));
     const reset = href({ ...Object.fromEntries(filterKeys.filter(k => k !== "companyId").map(k => [k, undefined])),
       reviewerSearch: undefined, section: own ? "records" : undefined });
@@ -86,10 +88,10 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
         ...(changes.view && changes.view !== view ? { cursor: undefined, section: undefined } : {}),
       });
       if (d) return <EnrollmentDetail detail={d} own={own} realm={realm} base={base} href={listContext}
-        back={listContext({ reference: undefined, reviewerSearch: undefined })} backLabel={own ? "My enrollments" : view === "my-reviews" ? "Assigned training reviews" : "Orientation and OJT"}
+        back={listContext({ reference: undefined, reviewerSearch: undefined })} backLabel={listTitle}
         reviewerSearch={value("reviewerSearch")} reviewOnly={!own && value("queue") === "REVIEW_REQUIRED"}
         navigation={own ? null : sectionNav} command={command}/>;
-      if (list) return <EnrollmentList rows={list.records} own={own} assigned={view === "my-reviews"} href={listContext}
+      if (list) return <EnrollmentList title={listTitle} rows={list.records} own={own} assigned={view === "my-reviews"} href={listContext}
         directory={managementDirectory ? {queue: value("queue") ?? "ALL",
           applicationsHref: adminViews?.includes("applications") ? niceJobsControlHref(base, "applications", query) : undefined} : undefined}
         filters={own || managementDirectory ? listFilters : <section><AdminDirectoryFilters title="Enrollment filters" active={filtered}>{listFilters}</AdminDirectoryFilters></section>}
@@ -120,7 +122,7 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
   } catch (e) {
     if (themed && (e instanceof AccessError || e instanceof NiceJobsUnavailable || e instanceof ZodError)) {
       const denied = e instanceof AccessError;
-      return <section className={styles.page}><header className={styles.heading}><h1>{own ? "My enrollments" : view === "my-reviews" ? "Assigned training reviews" : "Orientation and OJT"}</h1></header>
+      return <section className={styles.page}><header className={styles.heading}><h1>{listTitle}</h1></header>
         <Feedback tone="danger">{denied ? "This enrollment view is unavailable to your account." : e instanceof ZodError ? "These enrollment filters are invalid." : "Training records are temporarily unavailable."}</Feedback>
         <Anchor href={denied ? base : e instanceof NiceJobsUnavailable ? base + "?" + new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === "string")).toString() : href({view, section: own ? "records" : undefined, ...Object.fromEntries(filterKeys.filter(k => k !== "companyId").map(k => [k, undefined]))})}>{denied ? "Return to workspace" : e instanceof ZodError ? "Reset filters" : "Try again"}</Anchor></section>;
     }

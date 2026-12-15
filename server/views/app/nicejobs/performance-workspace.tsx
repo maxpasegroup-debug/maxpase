@@ -1,4 +1,7 @@
+import { ChevronDown } from "lucide-react";
+import operations from "./admin-operations.module.css";
 import panel from "@client/app/app/nicejobs/enrollments.module.css";
+import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
@@ -23,7 +26,7 @@ import { Feedback } from "@client/components/ui/feedback";
 import layout from "@client/app/app/nicejobs/worker-activity.module.css";
 
 export const performanceViews = ["worker-performance", "worker-performance-detail", "performance", "performance-detail", "performance-frameworks", "worker-pips", "worker-pip", "pips", "pip-detail", "worker-performance-evidence", "performance-evidence"];
-export async function PerformanceWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
+export async function PerformanceWorkspace({ userId, realm, base, query, adminViews }: { adminViews?: string[]; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const view = value("view") ?? "worker-performance", management = !view.startsWith("worker-");
   const href = (changes: Record<string, string | undefined>) => { const q = new URLSearchParams(); for (const k of ["view", "workspaceId", "metricKey", "companyId", "divisionId", "jobId", "assignmentId", "frameworkVersionId", "snapshotId", "pipId", "search", "from", "until", "status", "pipStatus", "sort", "cursor", "reviewCursor", "evidenceType", "evidenceId"]) if (value(k)) q.set(k, value(k)!); for (const [k, v] of Object.entries(changes)) { if (v) q.set(k, v); else q.delete(k); } return base + "?" + q; };
@@ -53,9 +56,13 @@ export async function PerformanceWorkspace({ userId, realm, base, query }: { use
     const plans = ["pips", "worker-pips"].includes(view) ? await service.pips(userId, { management, ...filters, ...(value("cursor") ? { after: value("cursor") } : {}) }) : null;
     const plan = isPlan ? await service.pipDetail(userId, value("pipId")!, management, value("reviewCursor")) : null;
     const evidence = detail || plan ? await service.evidenceOptions(userId, detail?.assignmentId ?? plan!.assignmentId, management) : null;
-    const nav = management ? [["performance", "Performance"], ["performance-frameworks", "Frameworks"], ["pips", "Improvement Plans"], ["active-workforce", "Workforce"]] : [["my-day", "My Day"], ["my-work", "My Work"], ["worker-performance", "Performance"], ["worker-wallet", "Wallet"], ["worker-pips", "Improvement Plans"], ["worker-sops", "SOP"], ["worker-resources", "Resources"], ["worker-messages", "Messages"], ["worker-profile", "Profile"]];
+    const nav = [["performance", "Performance"], ["performance-frameworks", "Frameworks"], ["pips", "Improvement Plans"], ["active-workforce", "Workforce"]];
     const parent = isReport ? reportList : isPlan ? planList : view;
-    const navigation = management ? <AdminTabNav aria-label="Performance management">{nav.map(([key, name])=><Link key={key}
+    const navigation = management && adminViews ? (
+      adminViews.includes("performance") && (view === "performance-frameworks"
+        ? <Link href={niceJobsControlHref(base, "performance", query)}>Back to performance</Link>
+        : <Link href={niceJobsControlHref(base, "performance-frameworks", query)}>Frameworks</Link>)
+    ) : management ? <AdminTabNav aria-label="Performance management">{nav.map(([key, name])=><Link key={key}
       href={href({view:key,snapshotId:undefined,pipId:undefined,cursor:undefined,reviewCursor:undefined,status:undefined,pipStatus:undefined,sort:undefined,metricKey:undefined})}
       aria-current={parent === key ? "page" : undefined}>{name}</Link>)}</AdminTabNav> : <>
       <ParticipantNav base={base} view={view} workspaceId={value("workspaceId")}/>
@@ -63,14 +70,18 @@ export async function PerformanceWorkspace({ userId, realm, base, query }: { use
         <Anchor key={key} aria-current={parent===key ? "page" : undefined} href={base+"?"+new URLSearchParams({view:key,...(value("workspaceId") && {workspaceId:value("workspaceId")!})})}>{name}</Anchor>)}</nav></>;
     if (detail && evidence) return <PerformanceReport report={detail} {...{management,realm,href,evidence,navigation}} frameworks={options?.frameworks ?? []} cursor={value("reviewCursor")}/>;
     if (plan && evidence) return <ImprovementPlan {...{plan,management,realm,href,evidence,navigation}} cursor={value("reviewCursor")}/>;
-    return <RecordPage title={title} context={plans ? "Review plan status, feedback and scheduled reviews." : list ? "Find recorded results by period and open the evidence behind each report." : "Review the metrics and versions used to assess performance."}>{navigation}
-      {(list || plans) && <Form key={JSON.stringify(filters)} method="get" className={panel.filters}><HiddenField name="view" value={view} />{["companyId", "frameworkVersionId"].map(k => value(k) && <HiddenField key={k} name={k} value={value(k)} />)}{management && options && <>{[["divisionId", "Division", options.divisions], ["jobId", "Job", [...new Map(options.jobs.map(j => [j.templateId, { id: j.templateId, name: j.title }])).values()]], ["assignmentId", "Worker", options.workers]].map(([key, label, choices]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={value(String(key)) ?? ""} label={String(label)}
+    const filterForm = (list || plans) && <Form key={JSON.stringify(filters)} method="get" className={panel.filters}><HiddenField name="view" value={view} />{["companyId", "frameworkVersionId"].map(k => value(k) && <HiddenField key={k} name={k} value={value(k)} />)}{management && options && <>{[["divisionId", "Division", options.divisions], ["jobId", "Job", [...new Map(options.jobs.map(j => [j.templateId, { id: j.templateId, name: j.title }])).values()]], ["assignmentId", "Worker", options.workers]].map(([key, label, choices]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={value(String(key)) ?? ""} label={String(label)}
       options={[{ value: "", label: "All authorized" }, ...(choices as { id: string; name: string }[]).map(c => ({ value: c.id, label: c.name }))]} /></div>)}</>}<TextField name="search" defaultValue={value("search")} maxLength={200} label={management ? "Worker / plan search" : plans ? "Find a plan" : "Find reports"} />{(list || plans) && <><TextField type="date" name="from" defaultValue={value("from")} label={plans ? "Plan start from" : "Period start from"} /><TextField type="date" name="until" defaultValue={value("until")} label={plans ? "Plan start before" : "Period start before"} />{list && <ChoiceField name="sort" defaultValue={value("sort") ?? "PERIOD_DESC"} label="Order"
       options={[{ value: "PERIOD_DESC", label: "Newest period first" }, { value: "ID_ASC", label: "Record order" }]} />}{plans && <ChoiceField name="pipStatus" defaultValue={value("pipStatus") ?? ""} label="Plan status"
       options={[{ value: "", label: "All" }, ...["DRAFT", "ACTIVE", "UNDER_REVIEW", "COMPLETED", "CANCELLED"].filter(s => management || s !== "DRAFT").map(s => ({ value: s, label: s.replaceAll("_", " ") }))]} />}{list && management && <ChoiceField name="status" defaultValue={value("status") ?? ""} label="Result status"
       options={[{ value: "", label: "All" }, ...["ON_TRACK", "ATTENTION", "BELOW_EXPECTATION", "NOT_MEASURED"].map(s => ({ label: s }))]} />}</>}<Button type="submit" color="primary" className="button">Filter</Button>
         {filters.search && <Link href={href({ view, search: undefined, cursor: undefined })}>Clear search</Link>}
-      </Form>}
+      </Form>;
+    return <RecordPage title={title} context={plans ? "Review plan status, feedback and scheduled reviews." : list ? "Find recorded results by period and open the evidence behind each report." : "Review the metrics and versions used to assess performance."}>{navigation}
+      {filterForm && (management && realm === "jobs" && adminViews ? <details className={operations.disclosure}
+        open={Boolean(filters.search || filters.jobId || filters.assignmentId || filters.from || filters.until || filters.status || filters.pipStatus || filters.frameworkVersionId || filters.sort === "ID_ASC")}>
+        <summary>{plans ? "Find improvement plans" : "Find performance reports"}<ChevronDown size={16} aria-hidden="true"/></summary>
+        {filterForm}</details> : filterForm)}
       {options?.truncated && <p>Configuration choices are bounded. Narrow the workforce scope before choosing records.</p>}
       {list && <><h2>{management ? "Recorded performance" : "How am I doing?"}</h2>{!list.records.length && <p>No performance snapshot is recorded for this scope and period. Targets are not assumed.</p>}<div className={panel.group}>{list.records.map(r => <article key={r.id} className={panel.panel}><h3><Link href={href({ view: management ? "performance-detail" : "worker-performance-detail", snapshotId: r.id, reviewCursor: undefined, metricKey: undefined })}>{management ? r.name : r.framework} / {r.periodStart.toISOString().slice(0, 10)}</Link></h3><p>{r.job} / Job v{r.jobVersion} / {r.division}</p><p><Badge value={r.status}/> · Framework v{r.frameworkVersion} / {r.results.length} visible metrics</p><p>Period: {formatUserTime(r.periodStart, list.timezone)} to {formatUserTime(r.periodEnd, list.timezone)} (exclusive)</p><p>{r.results.filter(m => ["ATTENTION", "BELOW_EXPECTATION"].includes(m.status)).length} attention areas in this report</p></article>)}</div>{list.nextCursor && <Link href={href({ cursor: list.nextCursor })}>Next reports</Link>}</>}
       {executive && <section className={panel.panel}><h2>Authorized division and job summary</h2><p>Recorded snapshot counts, not unique workers. Only currently authorized source scopes and the selected period are included.</p>{!executive.records.length && <p>No snapshots are recorded in this period.</p>}<ul>{executive.records.map(r => <li key={r.frameworkVersionId + r.status}>{r.division} / {r.job} / {r.framework} v{r.version} / {r.status.replaceAll("_", " ")}: {r.snapshots} snapshots</li>)}</ul></section>}{executiveUnavailable && <p>Aggregate totals are unavailable for this scope or source coverage. Individual authorized reports remain available.</p>}

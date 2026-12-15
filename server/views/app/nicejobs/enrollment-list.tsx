@@ -67,11 +67,10 @@ function ProgressPair({ row }: { row: Enrollment }) {
   </div>;
 }
 
-export function EnrollmentList({ rows, own, assigned, href, filters, filtered, reset, next, cursor, navigation, directory }: {
-  rows: Enrollment[]; own: boolean; assigned: boolean; href: Href; filters: ReactNode; filtered: boolean;
+export function EnrollmentList({ title, rows, own, assigned, href, filters, filtered, reset, next, cursor, navigation, directory }: {
+  title: string; rows: Enrollment[]; own: boolean; assigned: boolean; href: Href; filters: ReactNode; filtered: boolean;
   reset: string; next?: string | null; cursor?: string; navigation: ReactNode; directory?: {queue: string; applicationsHref?: string};
 }) {
-  const title = own ? "My enrollments" : assigned ? "Assigned training reviews" : "Orientation and OJT";
   const detailUrl = (row: Enrollment) => href({ reference: row.reference, cursor, section: own ? "records" : undefined });
   return <section className={styles.page}>
     <header className={directory ? styles.directoryHeading : styles.heading}><div><h1>{title}</h1><p>{own ? "Open an enrollment to continue your training or check feedback."

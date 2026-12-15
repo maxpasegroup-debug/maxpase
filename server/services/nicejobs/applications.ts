@@ -1,3 +1,5 @@
+import type { AdminApplicationFacts } from "./admin-application-action";
+import { interviewConfiguration } from "./recruitment-input";
 import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { readLevelEligibility } from "./level-eligibility";
 import { orientationInvitationTitle } from "./participant-notifications";
@@ -266,8 +268,10 @@ export function createApplicationService(client: PrismaClient = prisma) {
         }
         if (data.action !== "SAVE" && !data.acceptApplicationTerms) throw new NiceJobsError("Accept the application terms before submitting.");
         patch.answers = JSON.stringify(submittedAnswers(form, data.answers ?? answers, data.action !== "SAVE", data.action === "START" ? "SHORT" : "ALL", answers));
-        if (data.action === "START" || data.action === "SUBMIT") {
+        if (data.action !== "SAVE") {
           await requirePostingVacancy(db, row.area.version, row.candidateId, row.postingRoleId, () => completedLevels(db, b));
+        }
+        if (data.action === "START" || data.action === "SUBMIT") {
           const year = new Date().getUTCFullYear();
           const counter = await db.niceJobsApplicationSequence.upsert({ where: { year }, create: { year, value: 1 }, update: { value: { increment: 1 } } });
           patch.applicationId = `NJ-${year}-${String(counter.value).padStart(6, "0")}`;
@@ -347,14 +351,102 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return publicRecord(updated);
     });
   }
-  async function list(userId: string, own: boolean, raw: unknown = {}) {
+  async function acceptingApplications(db: Prisma.TransactionClient, companyId: string, version: Row["area"]["version"]) {
+    return version.status === "PUBLISHED" && Boolean(version.publishedAt) &&
+      version.template.status === "PUBLISHED" && version.template.publishedVersionId === version.id && version.template.visibility === "PUBLIC" &&
+      isPublicInHouseOpportunity(version.engagement) && !publicationIssues(opportunityProfile(version.configuration), version.description, version.engagement).length &&
+      (await programmeChecklist(db, companyId, version)).ready;
+  }
+  async function blockedSubmissions(db: Prisma.TransactionClient, companyId: string, rows: Row[]) {
+    const pending = rows.filter(row => row.status === "DRAFT" || row.status === "ORIENTATION_INVITED");
+    const versions = new Map(pending.map(row => [row.versionId, row.area.version]));
+    const draftsWithRoles = new Set(pending.filter(row => row.status === "DRAFT" && row.postingRoleId).map(row => row.versionId));
+    const blocked = new Set<string>();
+    for (const [versionId, version] of versions) {
+      const open = await acceptingApplications(db, companyId, version);
+      const roles = open && draftsWithRoles.has(versionId) ? await postingVacancies(db, version) : undefined;
+      for (const row of pending) {
+        if (row.versionId !== versionId) continue;
+        if (!open || row.status === "DRAFT" && roles?.some(role => role.id === row.postingRoleId && role.remaining === 0)) blocked.add(row.id);
+      }
+    }
+    return blocked;
+  }
+  async function adminFacts(db: Prisma.TransactionClient, b: Boundary, rows: Row[]) {
+    const facts = new Map<string, AdminApplicationFacts>();
+    if (!rows.length) return facts;
+    const offerScopes = b.ctx.organizationIds("nicejobs.offer.read");
+    const managementScopes = b.ctx.organizationIds("nicejobs.management.review");
+    const schedulerScopes = b.ctx.organizationIds("nicejobs.interview.schedule");
+    const interviewScopes = b.ctx.organizationIds("nicejobs.interview.read").filter(id =>
+      managementScopes.includes(id) || schedulerScopes.includes(id));
+    // Only summarize complete interview schedules. A panel member may see just one older round.
+    const workflow = await db.niceJobsApplication.findMany({
+      where: { id: { in: rows.map(row => row.id) }, companyId: b.company.id },
+      select: {
+        id: true,
+        history: { where: { action: { in: ["APPEAL", "ANSWER_APPEAL"] } }, orderBy: { revision: "desc" }, take: 1, select: { action: true } },
+        offers: { where: { activeKey: { not: null }, application: { candidateId: { not: b.personId }, divisionId: { in: offerScopes } } },
+          take: 1, select: { status: true, expiresAt: true, snapshot: true } },
+        interviews: { where: { application: { candidateId: { not: b.personId }, divisionId: { in: interviewScopes } } },
+          orderBy: { number: "desc" }, take: 1, select: { status: true, scheduledAt: true } }
+      }
+    });
+    const requestIds = rows.filter(row => row.status === "MANAGEMENT_REVIEW" && row.candidateId !== b.personId && managementScopes.includes(row.divisionId))
+      .flatMap(row => row.reviewRequestId ? [row.reviewRequestId] : []);
+    const requests = requestIds.length ? await db.operationalRequest.findMany({
+      where: { id: { in: requestIds } },
+      select: { id: true, status: true, expiresAt: true,
+        approvals: { where: { status: "PENDING" }, take: 100, orderBy: [{ stageIndex: "asc" }, { id: "asc" }],
+          select: { stageIndex: true, approver: { select: { person: { select: { displayName: true } } } } } } }
+    }) : [];
+    const requestById = new Map(requests.map(request => [request.id, request]));
+    const byId = new Map(workflow.map(entry => [entry.id, entry]));
+    for (const row of rows) {
+      const entry = byId.get(row.id);
+      const canSeeOffers = row.candidateId !== b.personId && offerScopes.includes(row.divisionId);
+      const canSeeReview = row.candidateId !== b.personId && managementScopes.includes(row.divisionId);
+      const interview = row.status === "SHORTLISTED" ? interviewConfiguration.safeParse(parseConfig(row.area.version.configuration)?.interview) : undefined;
+      const activeOffer = entry?.offers[0];
+      let match: AdminApplicationFacts["match"];
+      if (activeOffer) {
+        try {
+          const snapshot = JSON.parse(activeOffer.snapshot);
+          if (snapshot?.automaticMatch === true) match = {
+            terms: typeof snapshot.terms === "string" ? snapshot.terms : undefined,
+            minimumCompletedLevels: typeof snapshot.minimumCompletedLevels === "number" ? snapshot.minimumCompletedLevels : undefined
+          };
+        } catch { /* Older snapshots may have no readable match criteria. */ }
+      }
+      const request = row.reviewRequestId ? requestById.get(row.reviewRequestId) : undefined;
+      const currentStage = request?.approvals[0]?.stageIndex;
+      const approvers = request?.approvals.filter(approval => approval.stageIndex === currentStage)
+        .flatMap(approval => approval.approver?.person?.displayName ? [approval.approver.person.displayName] : []);
+      let reviewStatus = request?.status;
+      if (reviewStatus === "SUBMITTED" && request?.expiresAt && request.expiresAt <= new Date()) reviewStatus = "EXPIRED";
+      facts.set(row.id, {
+        match, reviewStatus, approvers,
+        appealPending: entry?.history[0]?.action === "APPEAL",
+        interviewRequired: interview?.success ? interview.data.enabled : null,
+        interview: entry?.interviews[0],
+        ...(canSeeOffers && { offer: activeOffer ? { status: activeOffer.status, expiresAt: activeOffer.expiresAt } : null }),
+        reviewNeedsMore: canSeeReview && row.reviewNeedsMore,
+        reviewRequested: canSeeReview && Boolean(row.reviewRequestId)
+      });
+    }
+    return facts;
+  }
+  async function list(userId: string, own: boolean, raw: unknown = {}, withAdminFacts = false) {
     const q = pageInput.parse(raw);
     if (q.recent && (!own || q.after)) throw new AccessError("Recent application preview unavailable");
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, own), ids = b.ctx.organizationIds("nicejobs.application.read");
       if (q.companyId && q.companyId !== b.company.id || !own && (!ids.length || q.divisionId && !ids.includes(q.divisionId))) throw new AccessError("Access denied");
       const rows = await db.niceJobsApplication.findMany({ where: { companyId: b.company.id, ...(own ? { candidateId: b.personId, ...(q.divisionId ? { divisionId: q.divisionId } : {}) } : { divisionId: { in: q.divisionId ? [q.divisionId] : ids } }), ...(q.versionId ? { versionId: q.versionId } : {}), ...((q.interviewFrom || q.interviewTo) ? { interviews: { some: { scheduledAt: { ...(q.interviewFrom ? { gte: new Date(q.interviewFrom + "T00:00:00.000Z") } : {}), ...(q.interviewTo ? { lt: new Date(new Date(q.interviewTo + "T00:00:00.000Z").getTime() + 86400000) } : {}) } } } } : {}), ...(q.status ? { status: q.status } : {}), ...(q.after ? { id: { gt: q.after } } : {}), ...(q.search ? { OR: [{ applicationId: { contains: q.search } }, ...(!own ? [{ candidate: { displayName: { contains: q.search } } }] : [])] } : {}), area: { version: { template: { companyId: b.company.id, productId: b.product.id } }, division: { parentId: b.company.id, status: "ACTIVE" } } }, include, orderBy: q.recent ? [{ createdAt: "desc" }, { id: "desc" }] : { id: "asc" }, take: q.limit + 1 });
-      return { records: rows.slice(0, q.limit).map(row => own ? publicRecord(row) : { ...publicRecord(row), candidate: row.candidate.displayName, version: row.area.version.number }), nextCursor: rows.length > q.limit && !q.recent ? rows[q.limit - 1].id : null, hasMore: rows.length > q.limit };
+      const page = rows.slice(0, q.limit);
+      const facts = withAdminFacts && !own ? await adminFacts(db, b, page) : undefined;
+      const blocked = facts ? await blockedSubmissions(db, b.company.id, page) : undefined;
+      return { records: page.map(row => own ? publicRecord(row) : { ...publicRecord(row), ...(facts && { adminFacts: { ...facts.get(row.id), submissionBlocked: blocked?.has(row.id) } }), candidate: row.candidate.displayName, version: row.area.version.number }), nextCursor: rows.length > q.limit && !q.recent ? rows[q.limit - 1].id : null, hasMore: rows.length > q.limit };
     });
   }
   async function options(userId: string, own: boolean, selectedVersionId?: string) {
@@ -380,7 +472,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { own: (await b.ctx.decide("organization.read", scope)).allowed && (await b.ctx.decide("nicejobs.application.self", scope)).allowed, manage: !!b.ctx.organizationIds("nicejobs.application.read").length, templates: !!b.ctx.organizationIds("nicejobs.job.read").length };
     });
   }
-  async function detail(userId: string, reference: string, own: boolean, afterRevision?: number) {
+  async function detail(userId: string, reference: string, own: boolean, afterRevision?: number, withAdminFacts = false) {
     z.string().uuid().parse(reference);
     if (afterRevision !== undefined) z.number().int().min(0).parse(afterRevision);
     return client.$transaction(async db => {
@@ -395,16 +487,17 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const roleFull = selectedRole?.remaining === 0;
       const levelLock = own && selectedRole?.minimumCompletedLevels && await completedLevels(db, b) < selectedRole.minimumCompletedLevels
         ? levelRequirementLabel(selectedRole.minimumCompletedLevels) : null;
-      const common = { roleFull, levelLock, applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: !roleFull && !levelLock && isPublicInHouseOpportunity(row.area.version.engagement) && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && (await programmeChecklist(db, b.company.id, row.area.version)).ready && decisionAvailable && row.area.version.template.publishedVersionId === row.versionId && row.area.version.template.visibility === "PUBLIC" && !publicationIssues(opportunityProfile(row.area.version.configuration), row.area.version.description, row.area.version.engagement).length, canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
+      const common = { roleFull, levelLock, applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: !roleFull && !levelLock && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && await acceptingApplications(db, b.company.id, row.area.version), canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
       if (own) return { ...common, management: null };
       const history = await db.niceJobsApplicationHistory.findMany({ where: { applicationId: row.id, ...(afterRevision !== undefined ? { revision: { lt: afterRevision } } : {}) }, orderBy: { revision: "desc" }, take: 26 });
       const events = await db.operationalEvent.findMany({ where: { id: { in: history.map(h => h.eventId) }, entityType: "NiceJobsApplication", entityId: row.id, organizationId: row.divisionId }, select: { id: true, actor: { select: { person: { select: { displayName: true } } } } }, take: 26 });
       const actors = new Map(events.map(e => [e.id, e.actor?.person?.displayName ?? "Recorded actor"]));
       const permissions = await Promise.all(["evaluate", "shortlist", "reject", "close"].map(async action => [action, (decisionAvailable || action === "close") && (await b.ctx.decide("nicejobs.application." + action, { organizationId: row.divisionId })).allowed]));
-      return { ...common, management: { candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
+      const facts = withAdminFacts ? (await adminFacts(db, b, [row])).get(row.id) : undefined;
+      return { ...common, management: { ...(facts && { adminFacts: facts }), candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
     });
   }
-  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification } };
+  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels } };
 }
 export function candidateDisclosure(configuration: string | null) {
   const profile = opportunityProfile(configuration);

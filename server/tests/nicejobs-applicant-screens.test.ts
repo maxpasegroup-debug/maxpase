@@ -121,3 +121,77 @@ describe("applicant screens", () => {
     expect(html).not.toContain("Withdraw application");
   });
 });
+
+it("keeps the admin's filters and result page when opening an application without repeating sidebar navigation", async () => {
+  data.navigation.mockResolvedValue({ manage: true, templates: true });
+  data.options.mockResolvedValue({ company: { id: "company", name: "Test employer" }, divisions: [{ id: "ops", name: "Operations" }], versions: [] });
+  data.list.mockResolvedValue({ records: [{ ...row, candidate: "Test applicant" }], nextCursor: "page3" });
+  const html = renderToStaticMarkup(await ApplicationWorkspace({ userId: "admin", realm: "jobs", base: "/admin",
+    query: { view: "applications", control: "boss", companyId: "company", divisionId: "ops", status: "SUBMITTED", cursor: "page2" } }));
+  expect(data.list).toHaveBeenCalledWith("admin", false, expect.objectContaining({ divisionId: "ops", status: "SUBMITTED", after: "page2" }), true);
+  const urls = Array.from(html.matchAll(/href="([^"]+)"/g), match => new URL(match[1].replaceAll("&amp;", "&"), "http://test"));
+  const recordLink = urls.find(url => url.searchParams.get("reference") === "record");
+  expect(recordLink?.searchParams.get("cursor")).toBe("page2");
+  expect(recordLink?.searchParams.get("status")).toBe("SUBMITTED");
+  expect(urls.some(url => url.searchParams.get("cursor") === "page3")).toBe(true);
+  expect(urls.some(url => url.search === "?view=applications&companyId=company")).toBe(true);
+  expect(html).not.toContain("Related pages");
+  expect(urls.some(url => url.searchParams.get("view") === "templates")).toBe(false);
+  expect(html).toContain("Next to act · Application reviewer");
+  expect(html).toContain("View application for Test applicant, Programme coordinator");
+  expect(html).not.toContain("Assigned training reviews");
+});
+
+it("leads the admin detail with the candidate and stage, preserves review evidence and restores the filtered list", async () => {
+  data.navigation.mockResolvedValue({ manage: true, templates: true });
+  data.preOffer.mockResolvedValue({ passed: false, accepted: false });
+  data.detail.mockResolvedValue({ ...record("ORIENTATION_INVITED", true), submittedAt: null,
+    management: { version: 1, permissions: {}, nextRevision: 2, history: [{ id: "event", actor: "Reviewer",
+      action: "START", previousState: "DRAFT", nextState: "ORIENTATION_INVITED", createdAt: row.submittedAt, eventId: "receipt", evidence: '{"verified":true}' }] } });
+  const html = await render({ view: "applications", reference: "record", control: "boss", status: "ORIENTATION_INVITED", cursor: "page2" });
+  expect(html).toMatch(/<h1[^>]*>Test applicant<\/h1>/);
+  expect(html).toContain("Invited to orientation");
+  expect(html).toContain("Next to act · Participant");
+  expect(html).toContain("Complete the role orientation.");
+  expect(html).not.toContain("Related pages");
+  expect(html).toContain("Back to applications");
+  expect(html).toContain("status=ORIENTATION_INVITED&amp;cursor=page2");
+  expect(html).toContain("Decision history");
+  expect(html).toContain("receipt");
+  expect(html).toContain("Older history");
+  expect(html).toContain("Saved response");
+  expect(html).not.toContain("Evaluate eligibility");
+});
+
+it("shows the same offer owner on the admin list and detail, with the saved match requirements", async () => {
+  data.navigation.mockResolvedValue({ manage: true, templates: true });
+  data.options.mockResolvedValue({ company: { id: "company", name: "Test employer" }, divisions: [], versions: [] });
+  const adminFacts = { offer: { status: "ISSUED", expiresAt: null }, match: { terms: "Graduate education", minimumCompletedLevels: 2 } };
+  data.list.mockResolvedValue({ records: [{ ...row, status: "OFFER", applicationId: null, candidate: "Test applicant", adminFacts }], nextCursor: null });
+  data.detail.mockResolvedValue({ ...record("OFFER", false), management: { version: 1, permissions: {}, history: [], adminFacts } });
+  const browse = async (query: Record<string, string>) => renderToStaticMarkup(await ApplicationWorkspace({
+    userId: "admin", realm: "jobs", base: "/admin", query: { view: "applications", control: "boss", ...query } }));
+  const list = await browse({});
+  const detail = await browse({ reference: "record" });
+  for (const page of [list, detail]) {
+    expect(page).toContain("Next to act · Participant");
+    expect(page).toContain("Accept or decline the issued offer.");
+  }
+  expect(list).not.toContain("Draft application");
+  expect(detail).toContain("Automatically matched");
+  expect(detail).toContain("Graduate education");
+  expect(detail).toContain("2 completed levels required");
+});
+
+it("keeps blocked drafts off the participant's to-do list in both admin views", async () => {
+  data.navigation.mockResolvedValue({ manage: true, templates: true });
+  data.options.mockResolvedValue({ company: { id: "company", name: "Test employer" }, divisions: [], versions: [] });
+  data.list.mockResolvedValue({ records: [{ ...row, status: "DRAFT", candidate: "Test applicant", adminFacts: { submissionBlocked: true } }], nextCursor: null });
+  data.detail.mockResolvedValue({ ...record("DRAFT", false), roleFull: true, management: { version: 1, permissions: {}, history: [] } });
+  for (const query of [{}, { reference: "record" }]) {
+    const html = renderToStaticMarkup(await ApplicationWorkspace({ userId: "admin", realm: "jobs", base: "/admin",
+      query: { view: "applications", control: "boss", ...query } }));
+    expect(html).toContain("This job is currently unavailable for submission.");
+    expect(html).not.toContain("Complete and submit the application.");
+  }
+});

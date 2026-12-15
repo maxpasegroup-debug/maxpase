@@ -16,9 +16,9 @@ const account: NonNullable<Data["account"]> = {
   email: "work@example.invalid", jobsPhone: null, status: "ACTIVE", updatedAt: new Date("2026-12-02T00:00:00Z"),
   emailVerifiedAt: new Date("2026-12-01T00:00:00Z"), jobsPhoneVerifiedAt: null,
 };
-function render(data: Partial<Data>) {
-  return renderToStaticMarkup(createElement(RegisteredParticipantDetail, { data: { ...base, ...data }, realm: "jobs",
-    href: view => "/admin?view=" + view, backHref: "/admin?setup=incomplete", incompleteDirectory: true,
+function render(data: Partial<Data>, adminViews?: string[]) {
+  return renderToStaticMarkup(createElement(RegisteredParticipantDetail, { data: { ...base, ...data }, realm: "jobs", adminViews,
+    href: (view, params) => "/admin?" + new URLSearchParams({ view, ...params }), backHref: "/admin?setup=incomplete", incompleteDirectory: true,
     historyHref: after => "/admin?historyAfter=" + after }));
 }
 
@@ -28,6 +28,15 @@ it("keeps role-restricted sections out of the record and preserves the filtered 
   expect(html).toContain("Participant ID pending");
   expect(html).toContain('href="/admin?setup=incomplete"');
   expect(html).not.toMatch(/Contact details|Account access|Onboarding|Opportunity assignments|Policy versions/);
+});
+
+it("opens goals and plans for the selected active assignment within the admin's access", () => {
+  const assignment = { id: "advisor", status: "ACTIVE", version: { title: "Academic advisor" } };
+  const html = render({ assignments: [assignment] }, ["active-workforce", "monthly-activity-plans"]);
+  expect(html).toContain("view=worker-detail&amp;assignmentId=advisor#goals");
+  expect(html).toContain("view=monthly-activity-plans&amp;assignmentId=advisor");
+  expect(render({ assignments: [assignment] }, ["active-workforce"])).not.toContain("view=monthly-activity-plans");
+  expect(render({ assignments: [{ ...assignment, status: "ENDED" }] }, ["monthly-activity-plans"])).not.toContain("view=monthly-activity-plans");
 });
 
 it("shows verified contacts and empty activity without granting management actions", () => {

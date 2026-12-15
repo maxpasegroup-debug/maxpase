@@ -79,7 +79,17 @@ describe("consolidated admin training workspace", () => {
     const html = await render({ view: "training-management", trainingTab: "content" });
     expect(html).toContain("Training summary");
     expect(html).toContain("Complete schedule");
+    expect(html).toContain('aria-label="Training by opportunity version"');
+    expect(html).toContain("versionId=version&amp;section=setup#saved-settings");
+    expect(html).toContain("Review training for Academic Advisor, version 4");
     expect(html).toContain("Live sessions");
     expect(html).not.toContain("Live training sessions");
   });
+});
+
+it("opens the training editor for a draft directly from programme content", async () => {
+  setup();
+  programmes.mockResolvedValue({ rows: [{ ...contentRow(), draft: true, status: "DRAFT" }], next: null });
+  const html = renderToStaticMarkup(await AdvisorTrainingManagement({ ...props, query: { view: "training-management", trainingTab: "content" } }));
+  expect(html).toContain("versionId=version&amp;section=setup&amp;editor=training-setup#training-setup");
 });

@@ -99,6 +99,8 @@ describe("assigned leads, follow-up queue and lead detail",()=>{
     expect(html).not.toContain("Follow-up SOP");expect(html).not.toContain("Request manager assistance");
     expect(Object.fromEntries(link(html,"Back to lead pool").searchParams)).toMatchObject({view:"lead-pool",companyId:"org",divisionId:"div",cursor:"page2"});
     expect(link(html,"Back to lead pool").searchParams.has("workerSearch")).toBe(false);
+    expect(Object.fromEntries(link(html,"Lead policies").searchParams)).toEqual({view:"lead-policies",companyId:"org",divisionId:"div"});
+    expect(html).not.toMatch(/view=active-workforce|view=finance-wallets/);
   });
   it("leaves closed records readable and preserves the admission tracker return filters",async()=>{
     reads.detail.mockResolvedValue({...manager,canPerform:false,lead:{...manager.lead,status:"CLOSED"},followups:[],history:[],activity:[]});

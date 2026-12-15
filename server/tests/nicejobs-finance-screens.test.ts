@@ -21,9 +21,9 @@ const intent = {id:"intent1",name:"Payout intent",status:"PROVIDER_NOT_CONFIGURE
 const receipt = {...intent,id:"intent2",statementId:"stmt2",name:"Verified payment",status:"PAID",detail:"Payment verified on 2026-12-02"};
 const options = {assignments:[],wallets:[],policies:[],templates:[],divisions:[{id:"division",name:"Operations"}],capabilities:{division:["calculate","wallet.adjust"]}};
 const adminViews = ["performance","finance-policies","finance-payouts","finance-statements","finance-wallets","finance-incentives"];
-async function screen(view:string, changes:Record<string,string>={}) {
+async function screen(view:string, changes:Record<string,string>={}, views=adminViews) {
   const admin = view.startsWith("finance-");
-  return renderToStaticMarkup(await FinanceWorkspace({userId:"viewer",base:admin?"/sites/jobs/admin":"/sites/jobs/gateway",realm:"jobs",adminViews:admin?adminViews:undefined,
+  return renderToStaticMarkup(await FinanceWorkspace({userId:"viewer",base:admin?"/sites/jobs/admin":"/sites/jobs/gateway",realm:"jobs",adminViews:admin?views:undefined,
     query:{view,companyId:"org",...(admin && {control:"boss"}),...changes}}));
 }
 describe("wallet, incentive detail, statement and payout screens",()=>{
@@ -32,6 +32,14 @@ describe("wallet, incentive detail, statement and payout screens",()=>{
     reads.list.mockResolvedValue({records:[summary],nextCursor:"next-wallet"});
     reads.wallet.mockResolvedValue(wallet);reads.explanation.mockResolvedValue(incentive);reads.statementDetail.mockResolvedValue(statement);
     reads.records.mockResolvedValue({records:[intent,receipt],nextCursor:"next-record",incentiveTotals:[]});reads.options.mockResolvedValue(options);
+  });
+  it("distinguishes empty settlement periods, filtered results and later pages", async () => {
+    reads.records.mockResolvedValue({records: [], nextCursor: null, incentiveTotals: []});
+    expect(await screen("finance-settlements")).toContain("No settlement periods yet");
+    expect(await screen("finance-settlements", {search:"Sample"})).toContain("No matching records");
+    const later = await screen("finance-settlements", {divisionId:"division", cursor:"last"});
+    expect(later).toContain("No more records");
+    expect(later).toContain('href="/sites/jobs/admin?view=finance-settlements&amp;companyId=org&amp;divisionId=division">First page');
   });
   it("shows the policy library with scoped filters and a separate creation action", async () => {
     reads.records.mockResolvedValue({records: [], nextCursor: null, incentiveTotals: []});
@@ -113,6 +121,16 @@ describe("wallet, incentive detail, statement and payout screens",()=>{
     expect(await screen("finance-incentive-detail",{earningId:"earning1"})).not.toContain("Reprice against posted balance");
     reads.explanation.mockResolvedValue({...incentive,eligibility:"NO_PAYABLE_RESULT",amountMinor:null});
     expect(await screen("worker-incentive-detail",{earningId:"earning1"})).toContain("No payable amount");
+  });
+  it("opens task-backed earnings evidence within the authorized admin workspace", async () => {
+    reads.explanation.mockResolvedValue({ ...incentive, admissionId: null, evidence: [{ type: "TASK", id: "task1" }],
+      taskSource: { snapshotId: "report1", metricKey: "COMPLETIONS" } });
+    const query = { earningId: "earning1", divisionId: "division" };
+    const html = await screen("finance-incentive-detail", query);
+    expect(html).toContain("View completed task");
+    expect(html).toContain("view=performance-evidence&amp;companyId=org&amp;divisionId=division&amp;snapshotId=report1&amp;metricKey=COMPLETIONS&amp;evidenceType=TASK&amp;evidenceId=task1");
+    expect(await screen("finance-incentive-detail", query, ["finance-incentives"])).not.toContain("view=performance-evidence");
+    expect(await screen("worker-incentive-detail", query)).not.toContain("view=performance-evidence");
   });
   it("preserves statement totals and export while paging and searching the immutable ledger",async()=>{
     const html=await screen("worker-statement",{statementId:"stmt1",linePage:"2"});

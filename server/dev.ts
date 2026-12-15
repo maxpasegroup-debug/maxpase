@@ -1,3 +1,4 @@
+import { startJobMatching } from "@server/services/nicejobs/automatic-offers";
 import { startRegistrationApprovals } from "@server/services/nicejobs/registration-approval";
 import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
 import { createApp } from "./app";
@@ -16,5 +17,6 @@ createApp().listen(port, host, error => {
   }
   startRegistrationMail();
   startRegistrationApprovals();
+  startJobMatching();
   console.log(`Nice Jobs API listening at http://${host}:${port}`);
 });

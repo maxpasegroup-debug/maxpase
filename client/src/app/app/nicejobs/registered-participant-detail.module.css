@@ -96,6 +96,9 @@
 .records li { display: grid; gap: .125rem; }
 .records a { display: inline-flex; width: fit-content; align-items: center; color: var(--nj-primary, #a1471c); font-weight: 600; }
 .records span { color: var(--nj-muted, #596474); font-size: .8125rem; }
+.assignmentLinks { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.assignmentLinks:empty { display: none; }
+.assignmentLinks a { min-height: 2.75rem; font-size: .875rem; }
 .access > section { display: grid; gap: .75rem; min-width: 0; }
 .access h3 { margin: .25rem 0 0; padding-top: 1rem; font-size: .925rem; font-weight: 650; }
 .access ol { display: grid; gap: .75rem; margin: 0; padding-inline-start: 1.25rem; font-size: .875rem; }

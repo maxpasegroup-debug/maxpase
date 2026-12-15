@@ -13,14 +13,6 @@
   padding-block: .25rem .4rem; color: var(--nj-ink);
 }
 .pageHeader > div { min-width: 0; overflow-wrap: anywhere; }
-.pageHeader .queueJump {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 15px;
-  border: 1px solid transparent; border-radius: 9px; color: var(--nj-button-ink); background: var(--nj-button);
-  font-size: .87rem; font-weight: 650; text-decoration: none;
-}
-.pageHeader .queueJump:hover { background: var(--nj-button-hover); }
-.pageHeader .queueJump:focus-visible { outline: 2px solid var(--nj-focus); }
-.panelHeading h2[id="work-queue-title"] { scroll-margin-top: 86px; }
 .pageHeader h1 { color: inherit; margin: 0; font-size: clamp(1.85rem,2.65vw,2.55rem); font-weight: 700; line-height: 1.2; letter-spacing: -.045em; }
 .chartHeading p { margin: 6px 0 0; color: var(--nj-muted); font-size: .875rem; line-height: 1.5; }
 .pageActions { flex-wrap: wrap; gap: 7px; }
@@ -188,19 +180,15 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .activityList { margin: 0; padding: 0 20px 9px; list-style: none; }
 .activityList li { position: relative; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--nj-line); }
 .activityList li:last-child { border-bottom: 0; }
-.activityIcon,.taskEmpty > span { display: grid; flex: none; place-items: center; color: var(--nj-primary); background: var(--accent-soft); }
-.activityIcon { width: 30px; height: 30px; border-radius: 50%; }
+.activityIcon { display: grid; flex: none; place-items: center; color: var(--nj-primary); background: var(--accent-soft); width: 30px; height: 30px; border-radius: 50%; }
 .activityList li:has(.activityIcon):not(:last-child)::after { content: ""; position: absolute; top: calc(50% + 17px); bottom: calc(-50% + 17px); left: 14px; border-left: 1px solid var(--nj-line); pointer-events: none; }
 .listCopy { display: grid; gap: 2px; min-width: 0; }
 .listCopy strong,.activityList li > a { color: var(--nj-ink); font-size: .875rem; font-weight: 550; }
 .listCopy a { color: var(--nj-primary); font-size: .875rem; font-weight: 600; text-underline-offset: 3px; }
 .listCopy small,.activityList time { color: var(--nj-muted); font-size: .75rem; }
 .activityList time { margin-left: auto; text-align: end; }
-.empty,.taskEmpty { padding: 28px 18px; color: var(--nj-muted); text-align: center; font-size: .875rem; }
-.taskEmpty { display: grid; justify-items: center; gap: 6px; }
-.taskEmpty > span { width: 42px; height: 42px; border-radius: 50%; margin-bottom: 5px; }
-.taskEmpty strong { color: var(--nj-ink); }
-.taskEmpty p,.empty { margin: 0; }
+.empty { margin: 0; padding: 28px 18px; color: var(--nj-muted); text-align: center; font-size: .875rem; }
+.queueEmpty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 20px 18px; color: var(--nj-muted); font-size: .875rem; }
 @container (max-width:920px) {
   .snapshotRow[data-paired="true"] { grid-template-columns: minmax(0,1.3fr) minmax(225px,1fr); }
   .barAxis { font-size: .68rem; }
@@ -300,35 +288,6 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 }
 .moreQueue summary::-webkit-details-marker, .analyticsDisclosure summary::-webkit-details-marker { display: none; }
 .moreQueue[open] > summary svg, .analyticsDisclosure[open] > summary svg:last-child, .calendarDisclosure[open] > summary svg:last-child { transform: rotate(180deg); }
-.areaPicker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; color: var(--nj-muted); font-size: .8rem; }
-.areaPicker select {
-  max-width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--nj-line); border-radius: 8px;
-  color: var(--nj-ink); background: var(--nj-surface); font: inherit; font-weight: 600; cursor: pointer;
-}
-.workspaceTiles {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 10px; padding: 0 clamp(14px,1.6vw,24px) clamp(16px,1.8vw,26px);
-}
-.workspaceTiles a {
-  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px;
-  padding: 15px 12px; border: 1px solid var(--nj-line); border-radius: 10px;
-  background: var(--nj-surface); color: var(--nj-ink); text-decoration: none; line-height: 1.35;
-}
-.workspaceTiles a:is(:hover,:focus-visible) { background: var(--nj-brand-soft); border-color: var(--nj-primary); }
-.workspaceTiles a > span:nth-child(2) { display: grid; min-width: 0; gap: 4px; }
-.workspaceTiles a > svg { color: var(--nj-muted); align-self: start; }
-.workspaceTiles strong { font-size: .94rem; font-weight: 650; }
-.workspaceTiles small { color: var(--nj-muted); font-size: .78rem; }
-.tileIcon {
-  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
-  background: var(--nj-brand-soft); color: var(--nj-primary);
-}
-.tileIcon:is([data-view="applications"],[data-view="registration-review"]) {
-  color: light-dark(#22705b,#98dbbc); background: light-dark(#e5f3ed,#244137);
-}
-.tileIcon:is([data-view="content-management"],[data-view="training-management"]) {
-  color: light-dark(#6943a2,#cfaff9); background: light-dark(#f0eafa,#3c314f);
-}
 .analyticsDisclosure { min-width: 0; border-block: 1px solid var(--nj-line); }
 .analyticsDisclosure > summary { min-height: 56px; color: var(--nj-ink); font-size: 1.03rem; }
 .analyticsDisclosure > summary svg:first-child { color: var(--nj-primary); }
@@ -336,14 +295,7 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .analyticsBody { display: grid; gap: var(--gutter); padding: 4px 0 18px; }
 .calendarDisclosure { padding: 4px 16px; }
 .calendarDisclosure .calendar { max-width: 32rem; margin: 8px auto 16px; }
-@container (max-width: 760px) {
-  .workspaceTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @container (max-width: 480px) {
-  .workspaceTiles { grid-template-columns: minmax(0,1fr); gap: 6px; }
-  .workspaceTiles a { padding: 10px; }
-  .workspaceTiles a > svg { align-self: center; }
-  .areaPicker { flex-direction: column; align-items: flex-start; gap: 2px; }
   .pageActions :is(a,button), .queueFilters button { min-height: 44px; }
   .queueFilters { padding-inline: 12px; }
 }

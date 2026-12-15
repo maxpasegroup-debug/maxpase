@@ -1,3 +1,4 @@
+import { educationLevels } from "@client/lib/job-offer-matching";
 import { journeyLevelCount } from "@client/lib/job-level-requirement";
 import { z } from "zod";
 import { isHttpsResource } from "@server/services/security/urls";
@@ -27,6 +28,7 @@ export function publicPostingRole({ id, title, incentive, slots, minimumComplete
 }
 
 export const postingTerms = z.object({
+  matching: z.object({ education: z.enum(educationLevels).nullable(), minimumDailyMinutes: z.number().int().min(0).max(720) }).strict().optional(),
   companyName: z.string().trim().max(200).optional(),
   roles: z.array(postingRole).min(1).max(40).refine(rows => new Set(rows.map(row => row.id)).size === rows.length).optional(),
   location: z.string().trim().max(4000),

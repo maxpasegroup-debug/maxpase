@@ -86,6 +86,7 @@ describe("enrollments and assigned training reviews", () => {
   it("renders the manager queue with scoped workload, filters and record details", async () => {
     const html = await screen("onboarding", { companyId: "org", queue: "OVERDUE" });
     expect(reads.list).toHaveBeenCalledWith("reader", false, { companyId: "org", queue: "OVERDUE" }, false);
+    expect(html).toContain("<h1>Job orientation &amp; practical training</h1>");
     expect(html).toContain("Overdue requirements");
     expect(html).toContain('name="reviewerUserId"');
     expect(html).toContain("Open enrollment");

@@ -43,6 +43,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
           minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],
         }));
         const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
+          ...(form.get("offerMode") === "automatic" && { matching: { education: form.get("matchEducation") || null, minimumDailyMinutes: Number(form.get("matchHours")) * 60 } }),
           companyName: form.get("companyName"), roles, incentives: "" };
         const result = await service.savePosting(userId, { expectedJourney: form.has("expectedJourney") ? form.getAll("expectedJourney").map(key => key || null) : undefined, intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
           revision, title: version.title, description: version.description ?? "", engagement: version.engagement, divisionId: form.get("divisionId"), terms });

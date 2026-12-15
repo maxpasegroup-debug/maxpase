@@ -81,6 +81,11 @@ async function main() {
       await checkAdminNotifications(prisma, director.id, role.id, career.parentId!, career.id);
       return;
     }
+    if (process.argv.includes("--automatic-offers")) {
+      const { checkAutomaticOffers } = await import("./test-automatic-offers");
+      await checkAutomaticOffers(prisma, director.id, role.id, career.id);
+      return;
+    }
     if (process.argv.includes("--public-job-template")) {
       const { checkPublicJobTemplate } = await import("./test-public-job-template");
       await checkPublicJobTemplate(prisma, director.id, person.id, role.id, career.parentId!, career.id);

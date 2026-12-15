@@ -137,6 +137,16 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
   async function overview(userId: string, raw: unknown = {}, constraint?: AgentConstraint) {
     return readOverview(userId, await commandScope(userId, raw, constraint));
   }
+  function financeQueueCounts(scope: Awaited<ReturnType<typeof commandScope>>, opportunity?: LaunchOpportunityCode) {
+    const { product, company, ctx } = scope.b;
+    return readFinanceAttention(client, company.id, product.id,
+      kind => managementDivisionIds(ctx, company.id, scope.q.divisionId, ...financeAttentionPermissions(kind)), opportunity);
+  }
+  async function workQueue(userId: string, raw: unknown) {
+    const scope = await commandScope(userId, raw);
+    const [data, financeAttention] = await Promise.all([readOverview(userId, scope), financeQueueCounts(scope)]);
+    return { data, financeAttention };
+  }
   async function executiveInScope(userId: string, scope: Awaited<ReturnType<typeof commandScope>>, filters: DashboardDates & { opportunity?: unknown }, existing?: Awaited<ReturnType<typeof readOverview>>) {
     const { opportunity } = executiveFilter.parse(filters);
     const { product, company } = scope.b;
@@ -164,7 +174,7 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     const outcomesRead = readExecutiveOutcomes(client, outcomeScope, data.asOf, filters);
     const [outcomes, financeAttention, incentiveLiabilities] = await Promise.all([
       outcomesRead,
-      readFinanceAttention(client, company.id, product.id, kind => financeDivisions(...financeAttentionPermissions(kind)), opportunity),
+      financeQueueCounts(scope, opportunity),
       readIncentiveLiabilities(client, company.id, product.id, financeDivisions(...dashboardLiabilityPermissions), opportunity),
     ]);
     return { ...data, outcomes: { ...outcomes, financeAttention, incentiveLiabilities }, opportunity };
@@ -189,6 +199,6 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     ]);
     return { data, period, previous, activity, priorActivity, priorOverview };
   }
-  return { overview, executiveOverview, analyticsReport };
+  return { overview, workQueue, executiveOverview, analyticsReport };
 }
 export const workforceCommandCenter = createWorkforceCommandCenter();

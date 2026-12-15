@@ -1,3 +1,4 @@
+import { matchQualifications } from "@client/lib/job-offer-matching";
 import { defaultLevelJobs, publishPostingPlacement, readJourneyPublication } from "./journey-publication";
 import { attachedPostingFile, postingLibraryScope } from "./posting-resources";
 import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./admin-posting";
@@ -240,6 +241,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         if (attachments.some(file => fileRoles.get(file.id) !== file.postingRoleId))
           throw new input.NiceJobsError("Upload each file for its job in the selected business area.");
       }
+      if (data.terms.matching) data.terms.eligibility = matchQualifications(data.terms.matching);
       for (const field of ["compensation", "incentives", "location", "eligibility"] as const) {
         if (previous?.[field] !== data.terms[field]) data.terms[field] = sanitizePlainText(data.terms[field]);
       }
@@ -381,6 +383,8 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       if (issues.length) throw new input.NiceJobsError(issues.join(" "));
       await opportunityReferences(db, b, profile, v.areas.map(area => area.divisionId), scopedPosting);
     }
+    if (c.to === "PUBLISHED" && storedConfiguration(v.configuration)?.posting?.matching)
+      await areas(db, b, v.areas.map(area => area.divisionId), "nicejobs.offer.issue");
     if (c.to === "PUBLISHED" && t.publishedVersionId && t.publishedVersionId !== v.id) await getVersion(db, b, t.publishedVersionId, key);
     const draftTransition = !v.publishedAt && (v.status === "DRAFT" && ["REVIEW", "PENDING_VERIFICATION", "APPROVED", "PUBLISHED"].includes(c.to) || ["REVIEW", "PENDING_VERIFICATION"].includes(v.status) && ["DRAFT", "APPROVED", "PUBLISHED"].includes(c.to) || v.status === "APPROVED" && ["DRAFT", "PUBLISHED"].includes(c.to));
     if (["DRAFT", "REVIEW", "PENDING_VERIFICATION", "APPROVED"].includes(c.to) || c.to === "PUBLISHED" && !v.publishedAt) {
@@ -517,7 +521,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const createIds = b.ctx.organizationIds("nicejobs.job.create"), canCreate = (await b.ctx.decide("nicejobs.job.create", { organizationId: b.company.id })).allowed && divisions.some(d => createIds.includes(d.id));
       const setting = await db.niceJobsPortalSetting.findFirst({ where: { id: "nice-jobs", companyId: b.company.id }, select: { futureChapters: true } });
       const levelJobs = readJourneyPublication(setting?.futureChapters).levelJobs ?? defaultLevelJobs;
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), offerIssueIds: b.ctx.organizationIds("nicejobs.offer.issue"), canCreate, canAddBusinessArea: canAddBusinessArea(b), canSeed: canCreate && divisions.filter(d => d.name !== "AIRA Career Hub").every(d => createIds.includes(d.id)) && divisions.length === 4, canSeedOpportunities: canCreate && divisions.length === 4 && divisions.every(d => createIds.includes(d.id)), canSeedLaunch: canCreate && ["aira-startup-school", "aira-skill-studio", "aira-career-hub"].every(slug => divisions.some(d => d.slug === slug && createIds.includes(d.id))), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   function launchConfiguration(job: ReturnType<typeof initialOpportunities>[number]) {

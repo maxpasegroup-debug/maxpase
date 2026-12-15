@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import Gateway from "@server/views/sites/[site]/gateway/page";
 import PortalLogin from "@server/views/sites/[site]/login/page";
+import AdminWorkspacePage from "@client/app/sites/[site]/admin/workspaces/[workspace]/page";
 import AdminEntry from "@client/app/sites/[site]/admin/page";
 import { niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
 
@@ -9,7 +10,7 @@ const { session, legacy, registration } = vi.hoisted(() => ({ session: vi.fn(), 
 vi.mock("@server/services/portals/session", () => ({ getRegistrationIdentity: session, getAuthorizedPortalSession: session, getLegacyJobsAdmin: legacy }));
 vi.mock("@server/models/db", () => ({ prisma: { niceJobsRegistration: { findUnique: registration } } }));
 vi.mock("@server/views/app/nicejobs/participant-dashboard", () => ({ ParticipantDashboard: ({userId}: {userId: string}) => "Participant " + userId }));
-vi.mock("@server/views/app/nicejobs/boss-workspace", () => ({ BossWorkspace: ({userId, base}: {userId: string; base: string}) => "Admin " + userId + " " + base }));
+vi.mock("@server/views/app/nicejobs/boss-workspace", () => ({ BossWorkspace: ({userId, base, query}: {userId: string; base: string; query: Record<string, string>}) => ["Admin", userId, base, query.view, query.companyId, query.reference].filter(Boolean).join(" ") }));
 vi.mock("@client/app/sites/[site]/phone-auth-form", () => ({ JobsPhoneAuthForm: ({ admin }: {admin: boolean}) => admin ? "Admin sign in" : "Participant sign in" }));
 vi.mock("@server/services/portals/request", () => ({
   requestPortal: async () => ({ site: { id: "jobs" }, paths: { signup: "/sites/jobs/signup", admin: "/sites/jobs/admin", gateway: "/sites/jobs/gateway", login: "/sites/jobs/login" } }),
@@ -21,6 +22,26 @@ const props = (query: Record<string, string> = {}) => ({ params: Promise.resolve
 const admin = { access: { directorAppointment: true }, session: { userId: "director" } };
 const participant = { access: { directorAppointment: false }, session: { userId: "advisor" } };
 beforeEach(() => { session.mockReset(); legacy.mockReset(); registration.mockResolvedValue({ status: "APPROVED", emailProviderId: "sent" }); });
+
+it("opens bookmarked published jobs at their own URL and uses the path to choose the page", async () => {
+  session.mockResolvedValue(admin);
+  await expect(AdminEntry(props({view:"published", companyId:"company", versionId:"job-1"}))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin/workspaces/published?companyId=company&versionId=job-1;"),
+  });
+  const render = async (workspace: string, query: Record<string, string>) => renderToStaticMarkup(await AdminWorkspacePage({
+    params: Promise.resolve({ site:"jobs", workspace }), searchParams: Promise.resolve(query),
+  }));
+  expect(await render("published", {view:"applications", companyId:"company"})).toContain("Admin director /sites/jobs/admin published company");
+  expect(await render("applications", {companyId:"company", reference:"candidate-1"})).toContain("Admin director /sites/jobs/admin applications company candidate-1");
+  await expect(render("not-a-workspace", {})).rejects.toThrow("404");
+});
+
+it("preserves the enrollment destination of an older training record link", async () => {
+  session.mockResolvedValue(admin);
+  await expect(AdminEntry(props({view:"training-management", reference:"enrollment"}))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin/workspaces/onboarding?reference=enrollment;"),
+  });
+});
 
 it("redirects old launch setup bookmarks to the scoped job listing or Journey editor", async () => {
   session.mockResolvedValue(admin);

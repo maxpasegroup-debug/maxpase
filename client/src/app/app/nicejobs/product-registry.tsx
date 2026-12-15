@@ -129,7 +129,7 @@ export function ProductRegistry({ data, company, division, companiesHref, postin
         <h1 id="catalogue-title">Products &amp; Programmes</h1>
         <p className={styles.scope}><Building2 size={15} aria-hidden="true"/>{company}{division && <> · {division}</>}</p>
       </div>
-      {(companiesHref || postingsHref) && <nav className={styles.actions} aria-label="Related workspaces">
+      {realm !== "jobs" && (companiesHref || postingsHref) && <nav className={styles.actions} aria-label="Related workspaces">
         {companiesHref && <Anchor className={styles.secondary} href={companiesHref}>Companies &amp; brands <ArrowUpRight size={15} aria-hidden="true"/></Anchor>}
         {postingsHref && <Anchor className={styles.primary} href={postingsHref}><BriefcaseBusiness size={16} aria-hidden="true"/>Job postings</Anchor>}
       </nav>}

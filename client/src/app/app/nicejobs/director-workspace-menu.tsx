@@ -4,24 +4,14 @@ import { Form } from "@client/components/ui/form";
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalHeader, Popover, PopoverContent, PopoverTrigger } from "@client/components/ui/primitives";
 import { participantInitials } from "@client/lib/participant-language";
 import { TextField } from "@client/components/ui/form-fields";
-import { Anchor, Link } from "@client/components/ui/navigation";
+import { Anchor } from "@client/components/ui/navigation";
 import { matchesControlWorkspace } from "@client/lib/nicejobs-control-navigation";
-import { useEffect, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import styles from "./director-shell.module.css";
 import { Bell, Building2, ChevronDown, ChevronRight, CircleHelp, FileSearch, LogOut, Search } from "lucide-react";
 
 type Theme = "light" | "dark";
 type Group = { key: string; label: string; entries: { view: string; label: string; href: string }[] };
-
-export function DirectorWorkspaceLink({ entry, onNavigate, ...props }: Omit<ComponentProps<typeof Anchor>, "href"> & {
-  entry: { view: string; href: string }; onNavigate?: () => void;
-}) {
-  // A fresh document keeps the library and its admin layout on the same server render.
-  if (entry.view === "content-management" || entry.view === "admin-communications") {
-    return <Anchor {...props} href={entry.href}/>;
-  }
-  return <Link {...props} href={entry.href} prefetch={false} onNavigate={onNavigate}/>;
-}
 
 export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: Group[]; activeView: string; theme: Theme }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +24,7 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
   })).filter(group => group.entries.length);
   const matchCount = matches.reduce((total, group) => total + group.entries.length, 0);
   const finder = groups.flatMap(group => group.entries).find(entry => entry.view === "admin-search");
-  const records = finder && term ? finder.href + "&" + new URLSearchParams({search: search.trim()}) : undefined;
+  const records = finder && term ? finder.href + (finder.href.includes("?") ? "&" : "?") + new URLSearchParams({search: search.trim()}) : undefined;
   function changeOpen(next: boolean) {
     setOpen(next);
     if (!next) setSearch("");
@@ -82,12 +72,11 @@ export function DirectorWorkspaceMenu({ groups, activeView, theme }: { groups: G
           {term && <p className={styles.searchCount} role="status">{matchCount ? matchCount + (matchCount === 1 ? " matching workspace" : " matching workspaces") : "No matching workspaces"}</p>}
           <nav ref={list} className={styles.searchResults} aria-label="Matching workspaces">
             {matches.map(group => <section key={group.key}><h2>{group.label}</h2>
-              {group.entries.map(entry => <DirectorWorkspaceLink key={entry.view} entry={entry} aria-current={entry.view === activeView ? "page" : undefined}
-                onNavigate={() => changeOpen(false)}>{entry.label}</DirectorWorkspaceLink>)}
+              {group.entries.map(entry => <Anchor key={entry.view} href={entry.href} aria-current={entry.view === activeView ? "page" : undefined}>{entry.label}</Anchor>)}
             </section>)}
-            {records && <Link className={styles.recordLink} href={records} prefetch={false} onNavigate={() => changeOpen(false)}>
+            {records && <Anchor className={styles.recordLink} href={records}>
               <FileSearch size={17} aria-hidden="true"/><span>Search records for “{search.trim()}”</span>
-            </Link>}
+            </Anchor>}
           </nav>
         </ModalBody>
       </ModalContent>

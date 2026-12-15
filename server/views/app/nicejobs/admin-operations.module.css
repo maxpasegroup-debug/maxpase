@@ -1,0 +1,69 @@
+.page {
+  display: grid;
+  min-width: 0;
+  gap: clamp(.875rem, 2vw, 1.5rem);
+  color: var(--nj-ink);
+  overflow-wrap: anywhere;
+}
+.page > header > h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+  line-height: 1.16;
+  letter-spacing: -.04em;
+}
+.page > header > p { margin: .4rem 0 0; color: var(--nj-muted); max-width: 75ch; line-height: 1.55; }
+.filters, .disclosure, .panel {
+  border: 1px solid var(--nj-line);
+  border-radius: .875rem;
+  background: var(--nj-surface);
+  min-width: 0;
+}
+.filters {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: end;
+  gap: .75rem 1rem;
+  padding: 1rem;
+  margin: 0;
+}
+.filters > :global(.nj-choice-field) { flex: 1 1 12rem; min-width: 0; max-width: 23rem; }
+.filters :is(button, a) { min-height: 2.75rem; }
+.page a { color: var(--nj-primary); }
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .875rem 1rem;
+  min-height: 2.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary svg { flex: none; color: var(--nj-muted); }
+.disclosure[open] > summary svg { transform: rotate(180deg); }
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0 1.5rem;
+  padding: 0 1rem .5rem;
+  margin: 0;
+}
+.totals > div { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; padding-block: .75rem; border-top: 1px solid var(--nj-line); }
+.totals dt, .totals dd { font-size: .875rem; margin: 0; }
+.totals dd { text-align: end; font-weight: 650; font-variant-numeric: tabular-nums; }
+.panel { padding: clamp(1rem, 2vw, 1.5rem); }
+.panel > :first-child { margin-block-start: 0; }
+.panel > :last-child { margin-block-end: 0; }
+.panel h2 { font-size: 1.1rem; line-height: 1.4; }
+.panel > ul { list-style: none; padding: 0; }
+.panel > ul > li { padding: .75rem 0; border-top: 1px solid var(--nj-line); }
+.panel p { line-height: 1.55; }
+.meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; color: var(--nj-muted); font-size: .875rem; align-items: center; }
+.badge { display: inline-flex; border-radius: .375rem; width: fit-content; padding: .2rem .5rem; font-size: .8rem; font-weight: 650; line-height: 1.4; background: var(--nj-brand-soft); color: var(--nj-primary); }
+@media (hover: hover) { .page a:hover { text-decoration: underline; text-underline-offset: .15em; } }
+.page :focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
+@media (max-width: 30rem) {
+  .filters > :global(.nj-choice-field), .filters > button { flex-basis: 100%; max-width: none; }
+}

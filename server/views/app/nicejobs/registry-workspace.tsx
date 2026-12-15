@@ -92,7 +92,7 @@ export function CompanyRegistry({ data, realm, divisionId, base, selected, produ
       </section>}
       {active === "audiences" && <RecipientGroupRegistry directory={data.recipientGroups} scope={scope}/>}
     </div>
-    {(productsHref || postingsHref) && <nav className={styles.links} aria-label="Related workspaces">
+    {realm !== "jobs" && (productsHref || postingsHref) && <nav className={styles.links} aria-label="Related workspaces">
       {productsHref && <Link href={productsHref}>View products and programmes</Link>}
       {postingsHref && <Link href={postingsHref}>Job postings</Link>}
     </nav>}

@@ -6,12 +6,12 @@ import {
   Inbox, Folders, LayoutDashboard, Menu, Moon,
   ShieldCheck, Star, Sun, UsersRound, Wallet, X, type LucideIcon,
 } from "lucide-react";
-import { Anchor, Link } from "@client/components/ui/navigation";
+import { Anchor } from "@client/components/ui/navigation";
 import { Button, Drawer, DrawerContent, Popover, PopoverContent, PopoverTrigger } from "@client/components/ui/primitives";
 import { niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
 import { adminWorkAreas, type AdminGroup } from "@client/lib/admin-work-areas";
 import { portalLogoutAction } from "@server/view-actions/ssr-function";
-import { DirectorAccountMenu, DirectorHelp, DirectorWorkspaceLink, DirectorWorkspaceMenu } from "./director-workspace-menu";
+import { DirectorAccountMenu, DirectorHelp, DirectorWorkspaceMenu } from "./director-workspace-menu";
 import { useViewMotion } from "@client/components/ui/view-motion";
 import { useAdminTheme } from "./admin-theme";
 import shell from "./director-shell.module.css";
@@ -31,12 +31,16 @@ const icons: Record<string, LucideIcon> = {
 };
 const mobileWidth = "(max-width: 56rem)";
 const sidebarPreference = "nicejobs.admin.sidebar";
+const secondaryViews = new Set([
+  "workforce-command", "monthly-activity-plans", "activation", "pips", "intro-video",
+  "finance-policies", "finance-adjustments", "admin-search", "admin-notifications",
+]);
 
 function Brand({ href }: { href: string }) {
-  return <Link className={shell.brand} href={href} aria-label="NICEJOBS home" title="Nice Jobs home">
+  return <Anchor className={shell.brand} href={href} aria-label="NICEJOBS home" title="Nice Jobs home">
     <span className={shell.mark} aria-hidden="true">N</span>
     <span className={shell.brandText}><strong>NICEJOBS</strong><small>Admin console</small></span>
-  </Link>;
+  </Anchor>;
 }
 
 function RailDropdown({ label, entries, Icon, isCurrent, selectedView, currentLocation, theme }: {
@@ -53,9 +57,8 @@ function RailDropdown({ label, entries, Icon, isCurrent, selectedView, currentLo
     </PopoverTrigger>
     <PopoverContent aria-label={label} className={`${theme} ${shell.menuPanel} ${shell.railMenu}`}>
       <nav aria-label={label}><h2>{label}</h2>
-        {entries.map(entry => <DirectorWorkspaceLink key={entry.view} entry={entry}
-          aria-current={entry.view === selectedView ? currentLocation : undefined}
-          onNavigate={() => setOpen(false)}>{entry.label}</DirectorWorkspaceLink>)}
+        {entries.map(entry => <Anchor key={entry.view} href={entry.href}
+          aria-current={entry.view === selectedView ? currentLocation : undefined}>{entry.label}</Anchor>)}
       </nav>
     </PopoverContent>
   </Popover><span className={shell.railLabel} aria-hidden="true">{label}</span></>;
@@ -68,13 +71,18 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   const sidebarId = useId(), drawerId = useId();
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const contentRef = useViewMotion<HTMLElement>(JSON.stringify([activeView, query]));
-  const selectedView = niceJobsSidebarView(activeView);
-  const currentLocation = selectedView === activeView ? "page" : "location";
   const items = adminWorkAreas(groups, base, query);
   const entries = items.flatMap(group => group.entries);
   const storageKey = preferenceScope ? "nicejobs.admin.pins." + preferenceScope : "";
   const [saved, setSaved] = useState<{ key: string; views: string[] }>({ key: "", views: [] });
   const pinnedViews = saved.key === storageKey ? saved.views : [];
+  const hasJobLibrary = entries.some(entry => entry.view === "templates");
+  const isLibraryTab = (view: string) => hasJobLibrary && (view === "drafts" || view === "published");
+  const currentView = niceJobsSidebarView(activeView);
+  const overview = entries.find(entry => entry.view === "office-admin");
+  const parentView = isLibraryTab(currentView) ? "templates" : currentView === "workforce-command" ? overview?.view : undefined;
+  const selectedView = pinnedViews.includes(currentView) ? currentView : parentView ?? currentView;
+  const currentLocation = selectedView === activeView ? "page" : "location";
   const pinned = pinnedViews.flatMap(view => entries.filter(entry => entry.view === view));
   useEffect(() => {
     if (!storageKey) return;
@@ -89,12 +97,16 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [storageKey]);
-  const unpinned = items.map(group => ({ ...group, entries: group.entries.filter(entry => !pinnedViews.includes(entry.view)) }))
-    .filter(group => group.entries.length > 0);
+  const unpinned = items.map(group => {
+    const primary = group.entries.filter(entry => !secondaryViews.has(entry.view));
+    // A specialist with access only to secondary pages still needs a sidebar entry.
+    const visible = primary.length ? primary : group.entries;
+    return { ...group, entries: visible.filter(entry => !pinnedViews.includes(entry.view) && !isLibraryTab(entry.view)) };
+  }).filter(group => group.entries.length > 0);
   const daily = unpinned.find(group => group.key === "daily")?.entries ?? [];
   const workspaces = unpinned.filter(group => group.key !== "daily");
-  const currentArea = items.find(group => group.entries.some(entry => entry.view === selectedView));
-  const currentEntry = currentArea?.entries.find(entry => entry.view === selectedView);
+  const currentArea = items.find(group => group.entries.some(entry => entry.view === currentView));
+  const currentEntry = currentArea?.entries.find(entry => entry.view === currentView);
   const isPinned = currentEntry ? pinnedViews.includes(currentEntry.view) : false;
   function togglePin() {
     if (!currentEntry || !storageKey) return;
@@ -102,7 +114,6 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
     setSaved({ key: storageKey, views });
     changePreference(storageKey, JSON.stringify(views));
   }
-  const overview = entries.find(entry => entry.view === "office-admin");
   const notifications = entries.find(entry => entry.view === "admin-notifications");
   const registry = entries.find(entry => entry.view === "founder-companies");
 
@@ -132,12 +143,11 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   }
   function navigation(mobile: boolean) {
     const rail = collapsed && !mobile;
-    const onNavigate = mobile ? () => changeDrawer(false) : undefined;
     function directLink(entry: Destination, label: string, Icon: LucideIcon) {
-      return <><DirectorWorkspaceLink className={shell.navRow} entry={entry} aria-label={rail ? label : undefined}
-        aria-current={entry.view === selectedView ? currentLocation : undefined} onNavigate={onNavigate}>
+      return <><Anchor className={shell.navRow} href={entry.href} aria-label={rail ? label : undefined}
+        aria-current={entry.view === selectedView ? currentLocation : undefined}>
         <Icon size={18} aria-hidden="true"/>{!rail && <span>{label}</span>}
-      </DirectorWorkspaceLink>{rail && <span className={shell.railLabel} aria-hidden="true">{label}</span>}</>;
+      </Anchor>{rail && <span className={shell.railLabel} aria-hidden="true">{label}</span>}</>;
     }
     return <>
       <div className={shell.brandRow}><Brand href={homeHref}/>
@@ -155,17 +165,17 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
           {pinned.map(entry => <li key={entry.view}>{directLink(entry, entry.label, Star)}</li>)}
           {workspaces.map(group => {
             const Icon = icons[group.key] ?? Folders;
-            const isCurrent = group.entries.some(entry => entry.view === selectedView);
+            const isCurrent = group.key === currentArea?.key && !pinnedViews.includes(selectedView);
             const [first] = group.entries;
-            return <li key={group.key}>
+            return <li key={group.key} data-secondary={group.key === "reports" || group.key === "settings" || undefined}>
               {group.entries.length === 1 ? directLink(first, first.label, Icon)
                 : rail ? <RailDropdown label={group.label} entries={group.entries} Icon={Icon} isCurrent={isCurrent}
                     selectedView={selectedView} currentLocation={currentLocation} theme={theme}/>
                 : <details name={mobile ? drawerId : sidebarId} open={isCurrent}>
                   <summary className={shell.navRow} aria-current={isCurrent ? "location" : undefined}><Icon size={18} aria-hidden="true"/><span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></summary>
                   <div className={shell.navEntries}>
-                    {group.entries.map(entry => <DirectorWorkspaceLink key={entry.view} entry={entry}
-                      aria-current={entry.view === selectedView ? currentLocation : undefined} onNavigate={onNavigate}>{entry.label}</DirectorWorkspaceLink>)}
+                    {group.entries.map(entry => <Anchor key={entry.view} href={entry.href}
+                      aria-current={entry.view === selectedView ? currentLocation : undefined}>{entry.label}</Anchor>)}
                   </div>
                 </details>}
             </li>;
@@ -185,11 +195,11 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
           <Button isIconOnly variant="light" ref={mobileTrigger} className={`${shell.iconButton} ${shell.mobileToggle}`} aria-label="Open sidebar"
             aria-haspopup="dialog" aria-controls={drawer ? drawerId : undefined} aria-expanded={drawer} onPress={() => changeDrawer(true)}><Menu size={20} aria-hidden="true"/></Button>
           <nav className={shell.crumb} aria-label="Breadcrumb">
-            {overview && activeView !== overview.view ? <Link className={shell.crumbRoot} href={overview.href} prefetch={false}>Admin</Link> : <span className={shell.crumbRoot}>Admin</span>}
+            {overview && activeView !== overview.view ? <Anchor className={shell.crumbRoot} href={overview.href}>Admin</Anchor> : <span className={shell.crumbRoot}>Admin</span>}
             <ChevronRight size={13} aria-hidden="true"/>
             {currentArea && currentArea.key !== "daily" && <span className={shell.crumbArea}>{currentArea.label}<ChevronRight size={13} aria-hidden="true"/></span>}
-            {currentEntry && currentLocation === "location" ? <>
-              <Link className={shell.crumbParent} href={currentEntry.href} prefetch={false}>{currentEntry.label}</Link>
+            {currentEntry && currentView !== activeView ? <>
+              <Anchor className={shell.crumbParent} href={currentEntry.href}>{currentEntry.label}</Anchor>
               <ChevronRight size={13} aria-hidden="true"/><span aria-current="page">Record details</span>
             </> : <span aria-current="page">{currentEntry?.label ?? "Workspace"}</span>}
           </nav>
@@ -200,11 +210,11 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
         <div className={shell.topActions}>
           <DirectorWorkspaceMenu groups={items} activeView={activeView} theme={theme}/>
           <div className={shell.headerTools}><DirectorHelp theme={theme}/>{themeButton()}</div>
-          {notifications && <Link className={shell.iconButton} href={notifications.href} aria-current={activeView === notifications.view ? "page" : undefined}
+          {notifications && <Anchor className={shell.iconButton} href={notifications.href} aria-current={activeView === notifications.view ? "page" : undefined}
             title={hasUnreadNotifications ? "My notifications (unread)" : "My notifications"}
             aria-label={hasUnreadNotifications ? "My notifications (unread)" : "My notifications"}>
             <Bell size={19} aria-hidden="true"/>{hasUnreadNotifications && <span className={shell.unread} aria-hidden="true"/>}
-          </Link>}
+          </Anchor>}
           <DirectorAccountMenu theme={theme} name={accountName} email={accountEmail} role={accountRole}
             company={company} division={division} companyHref={registry?.href} notificationsHref={notifications?.href} logout={portalLogoutAction}/>
         </div>

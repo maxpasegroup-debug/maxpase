@@ -1,7 +1,6 @@
 import { BookOpen, CalendarClock, ClipboardCheck, Database, Plus } from "lucide-react";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
-import { AdminTrainingNavigation } from "./admin-section-navigation";
 import { randomUUID } from "node:crypto";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -28,7 +27,7 @@ function older(base: string, query: Query, view: string, cursor: string) {
   return base + "?" + params + "#advisor-lessons";
 }
 
-export async function AdvisorTrainingManagement({ userId, base, query, adminViews = [] }: Props & { adminViews?: string[] }) {
+export async function AdvisorTrainingManagement({ userId, base, query }: Props) {
   const page = await advisorTraining.management(userId, typeof query.divisionId === "string" ? query.divisionId : undefined,
     typeof query.lessonAfter === "string" ? query.lessonAfter : undefined);
   const current = query.trainingTab === "create" && page.areas.length ? "create" :
@@ -53,7 +52,6 @@ export async function AdvisorTrainingManagement({ userId, base, query, adminView
     <header className={styles.header}><div><h1>Training</h1><p>Programme content, live sessions and advisor practice in one place.</p></div>
       {page.areas.length > 0 && current === "lessons" && <Link href={href("create")} className={styles.create}><Plus size={17} aria-hidden="true"/>Create lesson</Link>}
     </header>
-    <AdminTrainingNavigation base={base} query={query} adminViews={adminViews}/>
     {current === "create" ? <section className={styles.panel}>
       <AdminNavLink back href={href("lessons")}>Back to assigned lessons</AdminNavLink><h2>Create a lesson</h2>
       <AdvisorLessonEditor base={base} areas={page.areas} initialId={randomUUID()}/>

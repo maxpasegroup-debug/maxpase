@@ -1,3 +1,7 @@
+import { automaticOfferPolicy, matchedParticipantScope, matchOfferEvent } from "./automatic-offer-policy";
+import { profileMatchesJob } from "@client/lib/job-offer-matching";
+import { journeyProfile } from "./journey-profile";
+import { lockPublishedPosting } from "./posting-vacancies";
 import { acceptedOfferEvidence } from "./offer-acceptance";
 import { renderIssuedOffer } from "./offer-document";
 import { printOfferPdf } from "./offer-pdf";
@@ -239,7 +243,10 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
       } else {
         if (!own) { await permission(b, a, "nicejobs.offer.read"); await permission(b, a, ["PREPARE_OFFER", "REVISE_OFFER", "READY_OFFER"].includes(op) ? "nicejobs.offer.prepare" : op === "ISSUE_OFFER" ? "nicejobs.offer.issue" : "nicejobs.offer.withdraw"); }
         if (!["APPROVED", "OFFER"].includes(a.status)) throw new NiceJobsError("Approved application required");
-        const c = offerConfig(a);
+        const posted = automaticOfferPolicy(a.area.version);
+        const c = posted && (own || ["WITHDRAW_OFFER", "EXPIRE_OFFER"].includes(op))
+          ? input.offerConfiguration.parse({ title: a.area.version.title, content: {} })
+          : offerConfig(a);
         const partnerMission = a.area.version.engagement === "INDEPENDENT_PARTNER";
         const agreement = opportunityProfile(a.area.version.configuration)?.partnerAgreement;
         if (partnerMission && (c.documentKind !== "PARTNER_AGREEMENT" || agreement?.status !== "CONFIRMED" || !agreement.version || !agreement.evidence || !agreement.text) || !partnerMission && c.documentKind !== "EMPLOYMENT_OFFER") throw new NiceJobsError("The reviewed document type and partner agreement must match this engagement");
@@ -286,18 +293,40 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
             if (o.status !== "READY") throw new NiceJobsError("Reviewed ready offer required"); patch.status = "ISSUED"; patch.issuedAt = now(); patch.expiresAt = snapshot.validityDays ? new Date(now().getTime() + snapshot.validityDays * 86400000) : null; stage = "OFFER"; candidateNotice = "Offer issued. Review your offer.";
           } else if (["VIEW_OFFER", "ACCEPT_OFFER", "DECLINE_OFFER"].includes(op)) {
             if (a.status !== "OFFER" || !["ISSUED", "VIEWED"].includes(o.status) || o.expiresAt && o.expiresAt <= now()) throw new NiceJobsError("Offer is not active or has expired");
-            await approvalValid(db, a);
+            if (posted && snapshot.automaticMatch === true) {
+              const proof = await db.operationalEvent.findFirst({ where: { reference: matchOfferEvent(o.reference),
+                eventType: "nicejobs.offer.auto_issued", status: "SUCCEEDED", entityType: "NiceJobsApplication",
+                entityId: a.id, organizationId: a.divisionId, audit: { result: "SUCCESS", actorUserId: null } }, select: { id: true } });
+              if (!proof) throw new NiceJobsError("Automatic offer evidence unavailable.");
+              if (op === "ACCEPT_OFFER") {
+                if (!await lockPublishedPosting(db, a.area.version) || a.area.version.template.visibility !== "PUBLIC" ||
+                    !o.expiresAt || o.expiresAt <= now()) throw new NiceJobsError("This offer is no longer available.");
+                const person = await db.person.update({ where: { id: a.candidateId }, data: { writeSequence: { increment: 1 } }, select: { metadata: true } });
+                const profile = journeyProfile(person.metadata).applicant;
+                const role = posted.roles.find(role => role.id === a.postingRoleId);
+                const participant = await db.user.findFirst({ where: { id: userId, ...matchedParticipantScope(b.product.division!.id, a.divisionId) }, select: { id: true } });
+                if (!participant || !role || !profile || !profileMatchesJob(posted.criteria, profile) ||
+                    role.minimumCompletedLevels && await core.completedLevels(db, b) < role.minimumCompletedLevels)
+                  throw new NiceJobsError("Your profile must meet the published requirements to accept this offer.");
+                if (await db.niceJobsAssignment.findFirst({ where: { profile: { personId: a.candidateId }, status: { not: "ENDED" } }, select: { id: true } }))
+                  throw new NiceJobsError("Finish your current assignment before accepting another job.");
+                // Accepting a public match can start work in a new division. A prior membership is never reactivated.
+                if (data.acceptTerms && a.divisionId !== b.product.division!.id)
+                  await db.membership.createMany({ data: { personId: a.candidateId, organizationId: a.divisionId }, skipDuplicates: true });
+              }
+            } else await approvalValid(db, a);
             if (op === "VIEW_OFFER") { patch.status = "VIEWED"; patch.viewedAt = now(); }
             if (op === "ACCEPT_OFFER") {
               if (!data.acceptTerms) throw new NiceJobsError("Read and accept this offer and its applicable policies to continue.");
               requireOfferProgramme(snapshot,programmeOfferSummary(a.area.version.configuration,a.versionId));
               const preOffer = await requirePreOffer(db, a.id, a.area.version.configuration);
               if (preOffer && snapshot.preOffer?.fingerprint !== preOffer.fingerprint) throw new NiceJobsError("Offer policy snapshot mismatch");
-              patch.status = "ACCEPTED"; patch.acceptedAt = now(); stage = "OFFER_ACCEPTED"; candidateNotice = "Offer accepted. Open My Training to see your level’s practical jobs.";
+              patch.status = "ACCEPTED"; patch.acceptedAt = now(); stage = "OFFER_ACCEPTED"; candidateNotice = snapshot.automaticMatch ? "Offer accepted. Your job assignment is active." : "Offer accepted. Open My Training to see your level’s practical jobs.";
             }
             if (op === "DECLINE_OFFER") { if (snapshot.declineReasonRequired && !data.reason) throw new NiceJobsError("A decline reason is required"); patch.status = "DECLINED"; patch.declinedAt = now(); patch.declineReason = data.reason ?? null; patch.activeKey = null; stage = "OFFER_DECLINED"; candidateNotice = "Offer declined"; }
           } else if (op === "WITHDRAW_OFFER" || op === "EXPIRE_OFFER") {
             if (!["DRAFT", "READY", "ISSUED", "VIEWED"].includes(o.status) || op === "EXPIRE_OFFER" && (!["ISSUED", "VIEWED"].includes(o.status) || !o.expiresAt || o.expiresAt > now())) throw new NiceJobsError("Offer cannot be withdrawn or expired");
+            if (snapshot.automaticMatch) stage = "CLOSED";
             patch.status = op === "WITHDRAW_OFFER" ? "WITHDRAWN" : "EXPIRED"; patch.activeKey = null; candidateNotice = op === "WITHDRAW_OFFER" ? "Offer withdrawn" : "Offer validity expired";
           } else throw new NiceJobsError("Unknown offer action");
           const changed = await db.niceJobsOffer.updateMany({ where: { id: o.id, revision: o.revision, status: o.status, activeKey: a.id }, data: patch });
@@ -321,7 +350,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
           if (["READY_OFFER", "ACCEPT_OFFER", "DECLINE_OFFER"].includes(op)) await managerNotification(db, b, updated, o.createdByUserId, op.replaceAll("_", " "));
         }
       }
-      if (candidateNotice) await core.notification(db, b, updated, `${a.applicationId}: ${candidateNotice}`, "Nice Jobs update");
+      if (candidateNotice) await core.notification(db, b, updated, `${a.applicationId ?? a.area.version.title}: ${candidateNotice}`, "Nice Jobs update");
       return { reference: updated.reference, status: updated.status };
     }, { timeout: 30000 });
     if ((op === "ISSUE_OFFER" || op === "ACCEPT_OFFER") && data.offerReference) {
@@ -359,7 +388,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
       const account = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
       const panelRows = permissions["nicejobs.interview.schedule"] ? await db.user.findMany({ where: { status: "ACTIVE", ...(q.interviewersAfter ? { id: { gt: q.interviewersAfter } } : {}), person: { status: "ACTIVE", ...(q.interviewerSearch ? { displayName: { contains: q.interviewerSearch } } : {}), id: { not: a.candidateId }, memberships: { some: { status: "ACTIVE", projectId: null, OR: [{ organizationId: a.divisionId }, { organizationId: b.company.id, scope: "DESCENDANTS" }], roles: { some: { role: { status: "ACTIVE", permissions: { some: { permission: { key: "nicejobs.interview.evaluate" } } } } } } } } } }, select: { id: true, person: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: 26 }) : [];
       const mailReceipts = !own && offers.length ? await db.operationalEvent.findMany({ where: { reference: { in: offers.map(offer => (offer.status === "ACCEPTED" ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + offer.reference) } }, select: { reference: true } }) : [];
-      return { currentOffer, completedInterview, status: a.status, revision: a.revision, timezone: account.timezone, panelOptions: panelRows.slice(0, 25), nextPanel: panelRows.length > 25 ? panelRows[24].id : null, permissions, interviewConfigured: interviewParsed.success, interviewRequired: interviewParsed.success ? interviewParsed.data.enabled : null, offerConfigured: offerParsed.success, review: own ? null : { status: a.reviewNeedsMore ? "NEEDS_REVIEW" : request?.status === "SUBMITTED" ? "PENDING" : request?.status ?? (managementConfigured ? "NOT_REQUESTED" : "NOT_CONFIGURED"), request, actorUserId: userId }, interviews: interviews.slice(0, 25).map(i => ({ reference: i.reference, number: i.number, type: i.type, status: i.status, revision: i.revision, scheduledAt: i.scheduledAt, duration: i.duration, location: i.location, instructions: i.instructions, completedAt: i.completedAt, ...(own ? {} : { questions: interviewParsed.success && (manager || i.interviewers.some(p => p.userId === userId && p.personId === b.personId)) ? interviewParsed.data.questions : [], assigned: i.interviewers.some(p => p.userId === userId && p.personId === b.personId), evaluations: i.interviewers.filter(p => manager || p.userId === userId && p.personId === b.personId).map(p => ({ userId: p.userId, name: p.user.person?.displayName ?? "Recorded interviewer", submitted: !!p.evaluation, evaluation: p.evaluation ? { answers: JSON.parse(p.evaluation.answers), scores: JSON.parse(p.evaluation.scores), notes: p.evaluation.notes, recommendation: p.evaluation.recommendation, weightedScore: p.evaluation.weightedScore, submittedAt: p.evaluation.submittedAt } : null })) }) })), offers: offers.slice(0, 25).map(o => ({ emailAccepted: mailReceipts.some(receipt => receipt.reference === (o.status === "ACCEPTED" ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + o.reference), reference: o.reference, number: o.number, status: o.status, revision: o.revision, snapshot: JSON.parse(o.snapshot), issuedAt: o.issuedAt, expiresAt: o.expiresAt, acceptedAt: o.acceptedAt, declinedAt: o.declinedAt, expired: !!o.expiresAt && o.expiresAt <= now() && !["ACCEPTED", "DECLINED", "WITHDRAWN"].includes(o.status), active: o.activeKey === a.id })), nextInterviews: interviews.length > 25 ? interviews[24].id : null, nextOffers: offers.length > 25 ? offers[24].id : null };
+      return { currentOffer, completedInterview, status: a.status, revision: a.revision, timezone: account.timezone, panelOptions: panelRows.slice(0, 25), nextPanel: panelRows.length > 25 ? panelRows[24].id : null, permissions, interviewConfigured: interviewParsed.success, interviewRequired: interviewParsed.success ? interviewParsed.data.enabled : null, offerConfigured: offerParsed.success || !!automaticOfferPolicy(a.area.version), review: own ? null : { status: a.reviewNeedsMore ? "NEEDS_REVIEW" : request?.status === "SUBMITTED" ? "PENDING" : request?.status ?? (managementConfigured ? "NOT_REQUESTED" : "NOT_CONFIGURED"), request, actorUserId: userId }, interviews: interviews.slice(0, 25).map(i => ({ reference: i.reference, number: i.number, type: i.type, status: i.status, revision: i.revision, scheduledAt: i.scheduledAt, duration: i.duration, location: i.location, instructions: i.instructions, completedAt: i.completedAt, ...(own ? {} : { questions: interviewParsed.success && (manager || i.interviewers.some(p => p.userId === userId && p.personId === b.personId)) ? interviewParsed.data.questions : [], assigned: i.interviewers.some(p => p.userId === userId && p.personId === b.personId), evaluations: i.interviewers.filter(p => manager || p.userId === userId && p.personId === b.personId).map(p => ({ userId: p.userId, name: p.user.person?.displayName ?? "Recorded interviewer", submitted: !!p.evaluation, evaluation: p.evaluation ? { answers: JSON.parse(p.evaluation.answers), scores: JSON.parse(p.evaluation.scores), notes: p.evaluation.notes, recommendation: p.evaluation.recommendation, weightedScore: p.evaluation.weightedScore, submittedAt: p.evaluation.submittedAt } : null })) }) })), offers: offers.slice(0, 25).map(o => ({ emailAccepted: mailReceipts.some(receipt => receipt.reference === (o.status === "ACCEPTED" ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + o.reference), reference: o.reference, number: o.number, status: o.status, revision: o.revision, snapshot: JSON.parse(o.snapshot), issuedAt: o.issuedAt, expiresAt: o.expiresAt, acceptedAt: o.acceptedAt, declinedAt: o.declinedAt, expired: !!o.expiresAt && o.expiresAt <= now() && !["ACCEPTED", "DECLINED", "WITHDRAWN"].includes(o.status), active: o.activeKey === a.id })), nextInterviews: interviews.length > 25 ? interviews[24].id : null, nextOffers: offers.length > 25 ? offers[24].id : null };
     });
   }
   async function configurationChoices(userId: string, versionId: string) {

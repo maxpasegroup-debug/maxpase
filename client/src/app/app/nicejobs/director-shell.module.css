@@ -223,8 +223,10 @@
   overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--admin-nav-line) transparent;
 }
 .navList {
-  /* Auto margins center short menus and yield to scrolling when more pages are pinned. */
-  flex: none; display: grid; gap: .125rem; width: 100%; margin: auto 0; padding: 0; list-style: none;
+  flex: none; display: grid; gap: .125rem; width: 100%; margin: 0; padding: 0; list-style: none;
+}
+.navList > li:not([data-secondary]) + li[data-secondary] {
+  border-block-start: 1px solid var(--admin-nav-line); margin-block-start: .5rem; padding-block-start: .5rem;
 }
 .navigation .navRow {
   position: relative; display: grid; width: 100%; grid-template-columns: var(--nav-icon) minmax(0, 1fr); align-items: center; gap: var(--nav-gap);
@@ -366,8 +368,7 @@
 /* Keep local views visible at every workspace width. */
 .main :global(#nicejobs-control-content) :is(
   nav[data-admin-tabs], :global(.nj-workspace) > nav:not([aria-label="Directory pages"]),
-  nav[aria-label="Workforce control"], nav[aria-label="Filter admission leads"],
-  nav[aria-label="Related workspaces"], nav[aria-label="Launch job registries"]
+  nav[aria-label="Filter admission leads"]
 ) {
   display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px;
   width: fit-content; max-width: 100%; min-width: 0; box-sizing: border-box;

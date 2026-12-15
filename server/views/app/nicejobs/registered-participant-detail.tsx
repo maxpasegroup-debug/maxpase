@@ -23,9 +23,9 @@ function Verification({ date }: { date: Date | null }) {
 
 const readable = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase().replaceAll("_", " ");
 
-export function RegisteredParticipantDetail({ data, realm, href, backHref, incompleteDirectory, historyHref }: {
+export function RegisteredParticipantDetail({ data, realm, href, backHref, incompleteDirectory, historyHref, adminViews }: {
   data: Detail; realm: string; href: (view: string, params: Record<string, string>) => string;
-  backHref: string; incompleteDirectory: boolean; historyHref: (after: string) => string;
+  backHref: string; incompleteDirectory: boolean; historyHref: (after: string) => string; adminViews?: string[];
 }) {
   const { participant, account, consent, enrollments, assignments } = data;
   return <article className={styles.page} aria-labelledby="participant-name">
@@ -70,6 +70,10 @@ export function RegisteredParticipantDetail({ data, realm, href, backHref, incom
           <h2><BriefcaseBusiness aria-hidden="true"/>Opportunity assignments</h2>
           {assignments.length ? <ul className={styles.records}>{assignments.map(row => <li key={row.id}>
             <Link href={href("worker-detail", { assignmentId: row.id })}>{row.version.title}</Link><span>{readable(row.status)}</span>
+            {realm === "jobs" && row.status === "ACTIVE" && <div className={styles.assignmentLinks}>
+              {adminViews?.includes("active-workforce") && <Link href={href("worker-detail", { assignmentId: row.id }) + "#goals"}>30-day goals</Link>}
+              {adminViews?.includes("monthly-activity-plans") && <Link href={href("monthly-activity-plans", { assignmentId: row.id })}>Monthly activity plan</Link>}
+            </div>}
           </li>)}</ul> : <p>No assignments recorded.</p>}
           {data.moreAssignments && <AdminNavLink href={href("active-workforce", { search: participant.name })}>View workforce directory</AdminNavLink>}
         </section>}

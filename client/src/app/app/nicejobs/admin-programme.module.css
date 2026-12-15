@@ -1,0 +1,42 @@
+/* Training metrics and journey editors share the admin panel's type, spacing and surfaces. */
+p.summaryNote { color: var(--nj-muted); line-height: 1.5; }
+.totals {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+  margin: 0;
+  padding: 0 clamp(1rem, 2vw, 1.5rem) 1.25rem;
+}
+.totals > div { display: grid; gap: .375rem; min-width: 0; padding: .875rem; background: var(--nj-paper); border-radius: var(--admin-radius-sm); }
+.totals dt { display: flex; align-items: center; gap: .5rem; color: var(--nj-muted); font-size: .8125rem; }
+.totals dt svg { flex: none; }
+.totals dd { margin: 0; font-weight: 650; font-size: 1.375rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+.levels { list-style: none; margin: 0; padding: 0 clamp(1rem, 2vw, 1.5rem); }
+.levels li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: .375rem .75rem; padding: .875rem 0; border-top: 1px solid var(--nj-line); overflow-wrap: anywhere;
+}
+.levels li > span {
+  align-self: start; padding: .3rem .625rem; border-radius: var(--admin-radius-sm);
+  white-space: nowrap; font-size: .8125rem; font-weight: 600; color: var(--nj-primary); background: var(--nj-brand-soft);
+}
+.levels strong, .levels small { display: block; line-height: 1.45; }
+.levels strong { font-size: .9375rem; }
+.levels small { margin-top: .125rem; color: var(--nj-muted); font-size: .8125rem; }
+.levelLinks { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; grid-column: 2; }
+.levelLinks a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.arrange { border-top: 1px solid var(--nj-line); padding: 1rem clamp(1rem, 2vw, 1.5rem); }
+.editor > p { max-width: 68ch; margin: 0 0 1rem; color: var(--nj-muted); line-height: 1.55; }
+.editor form.form { display: grid; gap: 1rem; min-width: 0; max-width: none; padding: 0; margin: 0; background: transparent; border: 0; box-shadow: none; }
+.form fieldset { display: grid; gap: .875rem; min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--nj-line); border-radius: var(--admin-radius-sm); }
+.form legend { padding-inline: .375rem; font-size: .875rem; font-weight: 650; }
+.form fieldset > label { display: grid; gap: .375rem; min-width: 0; color: var(--nj-ink); font-size: .875rem; font-weight: 600; }
+.form select { width: 100%; min-width: 0; min-height: var(--admin-control-height); padding: .5rem .75rem; background: var(--nj-surface); color: var(--nj-ink); border: 1px solid var(--nj-field-border); border-radius: var(--admin-radius-sm); font-size: 1rem; }
+.form select:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+@container report (min-width: 42rem) {
+  .levels li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; }
+  .levelLinks { grid-column: auto; }
+  .editor form.form > button[type="submit"] { justify-self: start; }
+}

@@ -27,14 +27,14 @@ const labels: Record<string, string> = {
 const label = (value: string) => labels[value] ?? (value.charAt(0) + value.slice(1).toLowerCase()).replaceAll("_", " ");
 const money = (value: string | null | undefined, code: string | undefined) => value == null ? "Unavailable" : formatMinor(value, currency.parse(code));
 
-function Stamp({ date }: { date: Date | string }) {
+export function Stamp({ date }: { date: Date | string }) {
   const instant = new Date(date);
   return <time dateTime={instant.toISOString()}>{instant.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC", hour12: false, ...(instant.getUTCMilliseconds() && { fractionalSecondDigits: 3 as const }) })} UTC</time>;
 }
 function Period({ start, end }: { start: Date; end: Date }) {
   return <><Stamp date={start}/> to <Stamp date={end}/> (end exclusive)</>;
 }
-function Badge({ value }: { value: string }) {
+export function Badge({ value }: { value: string }) {
   return <span className={s.badge + " " + f.badge} data-status={value}>{label(value)}</span>;
 }
 function Fact({ name, children }: { name: string; children: ReactNode }) {
@@ -116,7 +116,7 @@ function RuleDetails({ rule, code }: { rule: Incentive["rule"]; code: string }) 
       <Fact name="Cumulative amounts"><ol>{rule.totalsMinor.map((n,i)=><li key={i}>{i+1} · {amount(n)}</li>)}</ol></Fact></>;
   }
 }
-export function IncentiveDetail({ item, back, actions, admission }: { item: Incentive | null; back: ReactNode; actions: ReactNode; admission?: string }) {
+export function IncentiveDetail({ item, back, actions, admission, taskHref }: { item: Incentive | null; back: ReactNode; actions: ReactNode; admission?: string; taskHref?: (id: string) => string }) {
   if (!item) return <>{back}<Empty title="Choose an incentive">Open an incentive from your financial records to see its calculation and evidence.</Empty></>;
   return <>{back}<section className={s.panel + " " + f.balance}><div className={s.titleRow}><h2>{item.policy}</h2><Badge value={item.status}/></div>
     <p className={s.secondary}>Policy version {item.policyVersion}</p><strong className={f.amount}>{item.amountMinor === null && item.eligibility === "NO_PAYABLE_RESULT" ? "No payable amount" : money(item.amountMinor,item.currency)}</strong>
@@ -131,7 +131,11 @@ export function IncentiveDetail({ item, back, actions, admission }: { item: Ince
       <p>{item.calculation}</p></section>
     <section className={s.panel}><h2>Configured rule</h2><dl className={s.facts}><Fact name="Rule type">{label(item.rule.type)}</Fact><RuleDetails rule={item.rule} code={item.currency}/></dl></section>
     <section className={s.panel}><h2>Supporting evidence</h2><p>{item.evidenceCount} recorded {item.evidenceCount === 1 ? "source" : "sources"}{item.sampled && " · Sample shown"}</p>
-      {item.evidence.length > 0 && <ul>{item.evidence.map(e=><li key={e.type + e.id}>{e.type} · <code className={f.reference}>{e.id}</code></li>)}</ul>}
+      {item.evidence.length > 0 && <ul>{item.evidence.map(e => <li key={e.type + e.id}>
+        {e.type === "TASK" && taskHref
+          ? <Anchor href={taskHref(e.id)}>View completed task · <code className={f.reference}>{e.id}</code></Anchor>
+          : <>{e.type} · <code className={f.reference}>{e.id}</code></>}
+      </li>)}</ul>}
       {admission && <Anchor href={admission}>View source admission</Anchor>}</section>{actions}</>;
 }
 

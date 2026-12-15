@@ -10,6 +10,7 @@ import { AdminRecordsTable } from "@client/components/ui/admin-records-table";
 import { MonthlyTemplatePicker } from "@client/app/app/nicejobs/monthly-template-picker";
 import { formatUserTime } from "@client/lib/timezone";
 import styles from "@client/app/app/nicejobs/enrollments.module.css";
+import peopleStyle from "@client/app/app/nicejobs/admin-people.module.css";
 import layout from "@client/app/app/nicejobs/worker-activity.module.css";
 import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { MonthlyActivityForm } from "@client/app/app/nicejobs/monthly-activity-form";
@@ -20,6 +21,8 @@ import { AccessError } from "@server/services/authorization/engine";
 
 type Query = Record<string, string | string[] | undefined>;
 export async function MonthlyActivityPlansWorkspace({ userId, base, realm, query }: { userId: string; base: string; realm: string; query: Query }) {
+  const surface = [styles.page, layout.surface, realm === "jobs" && peopleStyle.monthly].filter(Boolean).join(" ");
+  const filters = [styles.filters, realm === "jobs" && peopleStyle.monthFilter].filter(Boolean).join(" ");
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const scope = { companyId: value("companyId"), divisionId: value("divisionId") };
   const view = "monthly-activity-plans", assignmentId = value("assignmentId"), month = value("month") ?? new Date().toISOString().slice(0,7);
@@ -36,9 +39,9 @@ export async function MonthlyActivityPlansWorkspace({ userId, base, realm, query
   const directoryFields = <>{search && <HiddenField name="search" value={search}/>} {cursor && <HiddenField name="cursor" value={cursor}/>}</>;
   if (!assignmentId) {
     const people = await employeeService.workforce(userId, { ...scope, status: "ACTIVE", search, after: cursor });
-    return <section className={styles.page + " " + layout.surface}><header className={styles.heading}><h1>Monthly activity plans</h1>
+    return <section className={surface}><header className={styles.heading}><h1>Monthly activity plans</h1>
       <p>Choose an active assignment to plan recurring work or review a participant’s month.</p></header>
-      <Form method="get" action={base} className={styles.filters}>{formScope}<HiddenField name="month" value={month}/>
+      <Form method="get" action={base} className={filters}>{formScope}<HiddenField name="month" value={month}/>
         <TextField name="search" defaultValue={search} label="Participant name" maxLength={120}/>
         <div className={styles.actions}><Button type="submit" color="primary">Search assignments</Button>{search && <Anchor href={href({ month })}>Clear search</Anchor>}</div></Form>
       {people.records.length ? <AdminRecordsTable className={styles.table} label="Active assignments" columns={["Participant", "Job", "Business area", "Plan"]}
@@ -73,14 +76,14 @@ export async function MonthlyActivityPlansWorkspace({ userId, base, realm, query
   const assigned = data.schedule.filter(row => row.task);
   const eligible = data.schedule.filter(row => !row.task && !row.expired).length;
   const badge = (status: string) => <span className={styles.badge + " " + layout.state} data-status={status}>{statusLabel(status)}</span>;
-  return <section className={styles.page + " " + layout.surface}>
+  return <section className={surface}>
     <AdminNavLink back href={href({ ...directory, month })}>Back to assignments</AdminNavLink>
     <header className={styles.heading}><h1>Monthly activity plan</h1><p>{data.assignment.name} · {data.assignment.title}</p></header>
-    <Form method="get" action={base} className={styles.filters}>{formScope}{directoryFields}<HiddenField name="assignmentId" value={assignmentId}/>
+    <Form method="get" action={base} className={filters}>{formScope}{directoryFields}<HiddenField name="assignmentId" value={assignmentId}/>
       <TextField label={"Calendar month (" + data.timezone + ")"} type="month" name="month" isRequired defaultValue={month}/>
       <div className={styles.actions}><Button type="submit" color="primary">Open month</Button></div></Form>
     <section className={styles.group}><div className={styles.titleRow}><h2>{monthTitle}</h2>{badge(data.status ?? "PREVIEW")}</div>
-      <dl className={styles.metrics + " " + layout.metrics}><div><dt>Scheduled activities</dt><dd>{data.schedule.length}</dd></div>
+      <dl className={[styles.metrics, layout.metrics, realm === "jobs" && peopleStyle.monthMetrics].filter(Boolean).join(" ")}><div><dt>Scheduled activities</dt><dd>{data.schedule.length}</dd></div>
         <div><dt>Assigned tasks</dt><dd>{assigned.length}</dd></div><div><dt>Completed tasks</dt><dd>{assigned.filter(row => row.task?.status === "COMPLETED").length}</dd></div>
         {data.status && data.reportDays !== null && <div><dt>Days reported</dt><dd>{data.reportDays}</dd></div>}</dl>
     </section>
@@ -103,7 +106,7 @@ export async function MonthlyActivityPlansWorkspace({ userId, base, realm, query
         <Anchor href={href({ ...directory, assignmentId, month: followingCalendarMonth(month) })}>Open next month</Anchor></>}
     </section>}
     <section className={styles.group}><h2>Activity schedule</h2>
-      {data.schedule.length > 0 && <Form method="get" action={base} className={styles.filters}>{formScope}{directoryFields}
+      {data.schedule.length > 0 && <Form method="get" action={base} className={filters}>{formScope}{directoryFields}
         <HiddenField name="assignmentId" value={assignmentId}/><HiddenField name="month" value={month}/>
         {!data.status && selected.map(id => <HiddenField key={id} name="templateId" value={id}/>)}
         <ChoiceField name="scheduleStatus" label="Task status" defaultValue={scheduleStatus} options={[{ value: "", label: "All statuses" }, ...scheduleStatuses.map(status => ({ value: status, label: statusLabel(status) }))]}/>

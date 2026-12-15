@@ -8,6 +8,8 @@ import { ParticipantAccountForm } from "@client/app/app/nicejobs/participant-acc
 import { Feedback } from "@client/components/ui/feedback";
 import { Link } from "@client/components/ui/navigation";
 import { Disclosure } from "@client/components/ui/disclosure";
+import people from "@client/app/app/nicejobs/admin-people.module.css";
+import { DirectoryEmpty } from "./admin-directory-results";
 import styles from "@client/app/app/nicejobs/overview.module.css";
 
 export async function SupportRequests({
@@ -32,23 +34,17 @@ export async function SupportRequests({
   const page = queue + (after ? "&after=" + encodeURIComponent(after) : "");
   const history = caseId ? await dashboardRead(() => participantAccount.history(userId, caseId, staff, historyCursor)) : null;
   const eventLabels: Record<string, string> = { request: "Request opened", reassign: "Reviewer changed", escalate: "Request escalated", resolve: "Request resolved" };
+  const isAdmin = staff && realm === "jobs";
+  const routingForm = routing?.status === "AVAILABLE" && (
+    <ParticipantAccountForm realm={realm} type="route" label="Save support routing">
+      <TextField type="email" name="reviewerEmail" label="Preferred reviewer email"
+        description="Leave empty to use the shared operations queue." defaultValue={routing.data}/>
+    </ParticipantAccountForm>
+  );
   return (
-    <div className={styles.page}>
-      {staff && <header><h1>Participant support</h1></header>}
-      {routing?.status === "AVAILABLE" && (
-        <section className={styles.card}>
-          <h2>Route new requests</h2>
-          <ParticipantAccountForm realm={realm} type="route" label="Save support routing">
-            <TextField
-              type="email"
-              name="reviewerEmail"
-              label="Preferred reviewer email"
-              description="Leave empty to use the shared operations queue."
-              defaultValue={routing.data}
-            />
-          </ParticipantAccountForm>
-        </section>
-      )}
+    <div className={isAdmin ? people.page : styles.page}>
+      {staff && <header className={isAdmin ? people.header : undefined}><h1>Participant support</h1></header>}
+      {!isAdmin && routingForm && <section className={styles.card}><h2>Route new requests</h2>{routingForm}</section>}
       {!staff && (
         <section className={styles.card}>
           <h2>Contact support</h2>
@@ -60,8 +56,8 @@ export async function SupportRequests({
           </ParticipantAccountForm>
         </section>
       )}
-      <section className={styles.card}>
-        <h2>{staff ? "Participant support queue" : "My support requests"}</h2>
+      <section className={isAdmin ? people.panel : styles.card}>
+        <h2>{isAdmin ? "Request queue" : staff ? "Participant support queue" : "My support requests"}</h2>
         {staff && <AdminTabNav aria-label="Support queue status">{[["", "Active"], ["OPEN", "Open"], ["ESCALATED", "Escalated"], ["RESOLVED", "Resolved"]].map(([status, name]) =>
           <span key={name}><Link href={href + (status ? "&caseStatus=" + status : "")} aria-current={(caseStatus ?? "") === status ? "page" : undefined}>{name}</Link>{" "}</span>)}</AdminTabNav>}
         {history && (history.status === "AVAILABLE" ? <section aria-label="Case history">
@@ -76,12 +72,15 @@ export async function SupportRequests({
           <Feedback>Support history is unavailable for this account.</Feedback>
         ) : result.data.length ? (
           result.data.slice(0, 25).map((r) => (
-            <article className="my-4" key={r.id}>
-              <h3>{r.subject}</h3>
+            <article className={isAdmin ? people.record : "my-4"} key={r.id}>
+              {isAdmin ? <><div className={people.row}><h3>{r.subject}</h3>
+                <span className={people.pill} data-status={r.status}>{r.status[0] + r.status.slice(1).toLowerCase()}</span></div>
+                <small>{r.assignedToUserId === userId ? "Assigned to you" : r.assignedToUserId ? "Assigned to a reviewer" : "Shared queue"} · <time dateTime={r.createdAt.toISOString()}>{r.createdAt.toISOString().slice(0, 10)}</time></small>
+              </> : <><h3>{r.subject}</h3>
               <small>
                 {staff && r.assignedToUserId === userId && "Assigned to you · "}
                 {r.status} · {r.createdAt.toISOString().slice(0, 10)}
-              </small>
+              </small></>}
               <p>{r.message}</p>
               {r.response && <p>Support response · {r.response}</p>}
               <Link href={page + "&caseId=" + encodeURIComponent(r.id)} aria-label={`View case history for ${r.subject}`}>View case history</Link>
@@ -109,12 +108,14 @@ export async function SupportRequests({
             </article>
           ))
         ) : (
-          <p>{staff && caseStatus ? "No "+caseStatus.toLowerCase()+" requests." : "No requests in this view."} {staff && caseStatus && <Link href={href}>View active requests</Link>}</p>
+          isAdmin ? <DirectoryEmpty>{caseStatus ? "No " + caseStatus.toLowerCase() + " requests." : "No active requests."}
+            {caseStatus && <> <Link href={href}>View active requests</Link></>}</DirectoryEmpty> : <p>{staff && caseStatus ? "No "+caseStatus.toLowerCase()+" requests." : "No requests in this view."} {staff && caseStatus && <Link href={href}>View active requests</Link>}</p>
         )}
         {result.data && result.data.length > 25 && (
           <Link href={queue + "&after=" + encodeURIComponent(result.data[24].id)}>Older requests</Link>
         )}
       </section>
+      {isAdmin && routingForm && <Disclosure title="Route new requests">{routingForm}</Disclosure>}
     </div>
   );
 }

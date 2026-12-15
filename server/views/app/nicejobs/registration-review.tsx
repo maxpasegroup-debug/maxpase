@@ -1,3 +1,4 @@
+import { adminWorkspaceLabels } from "@client/lib/admin-work-areas";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import type { ReactNode } from "react";
@@ -111,8 +112,9 @@ export async function RegistrationReview({ userId, base, query, realm }: { userI
   };
   const candidate = field("candidate");
   const layout = realm === "jobs" ? `${styles.panel} ${styles.management}` : styles.panel;
-  const header = <header><h1>Onboarding Management</h1><AdminTabNav aria-label="Onboarding management" className={styles.tabs}>
-    <Link href={href()} aria-current={!policy ? "page" : undefined}><UsersRound size={16} aria-hidden="true"/>Applications</Link>
+  const title = realm === "jobs" ? adminWorkspaceLabels["registration-review"] : "Onboarding Management";
+  const header = <header><h1>{title}</h1><AdminTabNav aria-label={title} className={styles.tabs}>
+    <Link href={href()} aria-current={!policy ? "page" : undefined}><UsersRound size={16} aria-hidden="true"/>{realm === "jobs" ? "Registrations" : "Applications"}</Link>
     <Link href={href({ tab: "policies" })} aria-current={policy ? "page" : undefined}><Files size={16} aria-hidden="true"/>Policies</Link></AdminTabNav></header>;
   if (policy) return <section className={layout}>{header}<PolicyManagement actor={userId} page={pageNumber(field("page"))} href={href}/></section>;
   if (candidate) return <section className={layout}>{header}<ApplicationDetail actor={userId} candidate={candidate} page={pageNumber(field("historyPage"))} href={href}/></section>;

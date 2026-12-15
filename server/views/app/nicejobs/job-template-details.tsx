@@ -122,7 +122,7 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
         </>}
         {section === "setup" && <>
           {editors && <section className={styles.card} id="job-setup" aria-label="Edit posting">{editors}</section>}
-          <NativeDisclosure title="Saved settings" defaultOpen={!editors}><ConfigurationSummary configuration={job.configuration}/></NativeDisclosure>
+          <NativeDisclosure id="saved-settings" title="Saved settings" defaultOpen={!editors}><ConfigurationSummary configuration={job.configuration}/></NativeDisclosure>
         </>}
         {section === "publication" && <PublicationChecklist detail={detail} targets={targets} sectionHref={sectionHref}/>}
       </div>

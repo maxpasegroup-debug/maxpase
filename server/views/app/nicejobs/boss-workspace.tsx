@@ -1,4 +1,5 @@
 import { registrationDirectory } from "@server/services/nicejobs/registration-directory";
+import { adminWorkspaceLabel } from "@client/lib/admin-work-areas";
 import { RegistrationReview } from "./registration-review";
 import workspaceStyles from "@client/app/app/nicejobs/admin-management.module.css";
 import { Suspense } from "react";
@@ -34,6 +35,7 @@ import { ParticipantManagementWorkspace } from "./participant-management-workspa
 import { participantManagement } from "@server/services/nicejobs/participant-management";
 import { AnalyticsWorkspace } from "./analytics-workspace";
 import { AdminAuditHistory } from "./admin-audit-history";
+import { AdminSystemReadiness } from "./admin-system-readiness";
 import { IntroVideoSettings } from "@client/app/app/nicejobs/intro-video-settings";
 import { niceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
 import { OfficeAdminDashboard } from "@client/app/app/nicejobs/office-admin-dashboard";
@@ -42,7 +44,7 @@ import { DirectorDashboard, DirectorWorkspaceShell } from "@client/app/app/nicej
 
 const icons = { office: LayoutDashboard, companies: Building2, programmes: BookOpen, resources: LibraryBig, opportunities: BriefcaseBusiness, incentives: Wallet, participants: Users, admissions: ClipboardList, reports: ChartNoAxesCombined };
 export async function BossWorkspace({ userId, realm, base, homeHref, accountName, accountEmail, accountRole, query }: { accountName?: string; accountEmail?: string; accountRole?: string; homeHref: string; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
-  const requested = typeof query.view === "string" ? trainingDestination(query.view, query) : undefined;
+  const requested = typeof query.view === "string" ? (realm === "jobs" ? query.view : trainingDestination(query.view, query)) : undefined;
   const scope = Object.fromEntries(["companyId", "divisionId"].flatMap(key => typeof query[key] === "string" && query[key] ? [[key, query[key]]] : []));
   try {
     const nav = await niceJobsControlPanel.navigation(userId, scope);
@@ -86,14 +88,15 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       : view === "programme-management" ? <ProgrammeManagement {...props} canReadVersions={nav.canReadProgrammeVersions} canArrangeJourney={nav.canArrangeJourney}/>
       : view === "admin-communications" ? <KnowledgeWorkspace {...props} query={{ ...props.query, view: "admin-communications", management: "true", kind: "COMMUNICATION", ...(nav.divisionId && { organizationId: nav.divisionId }) }}/>
       : view === "admin-audit" ? <AdminAuditHistory {...props} />
+      : view === "boss-system" && realm === "jobs" ? <AdminSystemReadiness/>
       : view === "boss-system" ? <section className="nj-boss-system"><h1>System and launch readiness</h1>
       <dl className="nj-detail"><div><dt>Scheduled processing</dt><dd>Not configured / explicit authorized processing only</dd></div><div><dt>External WhatsApp delivery</dt><dd>Not configured / provider contract and live verification required</dd></div><div><dt>Payout delivery</dt><dd>Not configured / payout intents are not transferred funds</dd></div><div><dt>Real participant pilot</dt><dd>Not verified / manager and participant sign-off required</dd></div></dl>
-      <h2>Settings and audit</h2><nav aria-label="Available settings"><ul>{[
+      {realm !== "jobs" && <><h2>Settings and audit</h2><nav aria-label="Available settings"><ul>{[
         ["intro-video", "Introduction media"], ["programme-management", "Journey and published missions"],
         ["finance-policies", "Incentive policy versions"],
         ["admin-communications", "Participant communications"], ["staff-access", "Staff access and roles"],
         ["automation-workflows", "Reviewed workflows"], ["admin-audit", "Audit history and export"],
-      ].map(([destination, label]) => { const url = allowedHref(destination); return url ? <li key={destination}><Link href={url}>{label}</Link></li> : null; })}</ul></nav>
+      ].map(([destination, label]) => { const url = allowedHref(destination); return url ? <li key={destination}><Link href={url}>{label}</Link></li> : null; })}</ul></nav></>}
       <h2>Human decision boundaries</h2><ul><li>Offers require management approval; acceptance records the candidate and immutable policy versions.</li><li>Activation requires readiness evidence and an authorized human.</li><li>Compensation rules, incentive decisions and settlements retain their independent approvals.</li><li>External messages require a verified provider, current consent, an approved policy and independent human approval followed by explicit dispatch confirmation.</li></ul>
       {realm === "corporate" && <p><Link href="/app/communications">Open separately authorized communication controls</Link></p>}
     </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(financeView) ? <FinanceWorkspace {...props} query={{...props.query,view:financeView}}/> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
@@ -101,7 +104,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       {content}
     </div>;
     if (realm === "jobs") {
-      const title = current.entries.find(entry => entry.view === view)?.label ?? current.label;
+      const title = adminWorkspaceLabel(view, current.entries.find(entry => entry.view === view)?.label ?? current.label);
       return <DirectorWorkspaceShell preferenceScope={JSON.stringify([userId, nav.companyId, nav.divisionId])} hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
         accountRole={accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
         <AdminWorkspaceBoundary key={view} title={title}>

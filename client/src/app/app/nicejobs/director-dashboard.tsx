@@ -1,16 +1,15 @@
 import { Anchor, Link } from "@client/components/ui/navigation";
-import { AdminWorkspacePicker } from "./admin-workspace-picker";
-import { adminWorkAreas } from "@client/lib/admin-work-areas";
 import type { ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, ChevronRight, FileBarChart2, Wallet } from "lucide-react";
 import { BriefcaseBusiness, CalendarDays, CircleDollarSign, GraduationCap, RefreshCw, UsersRound, UserRoundPen, UserRoundPlus, BadgeCheck, MessagesSquare } from "lucide-react";
-import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "@client/lib/nicejobs-control-navigation";
+import { niceJobsControlHref, niceJobsControlRecordHref } from "@client/lib/nicejobs-control-navigation";
 import { launchOpportunities, type LaunchOpportunityCode } from "@server/services/nicejobs/in-house-opportunity";
 import { StatementDownload } from "@server/views/app/nicejobs/statement-download";
 import { adminReportCsv, dashboardReportRows } from "@server/services/nicejobs/admin-report";
+import { adminCommandQueues, financeQueueLabels } from "@client/lib/admin-command-queues";
 import { dashboardPeriod } from "@server/services/nicejobs/dashboard-period";
 import { ActivityChart, AssignmentGauge } from "./dashboard-overview-charts";
-import { DirectorWorkQueue, type WorkQueue } from "./director-work-queue";
+import { DirectorWorkQueue } from "./director-work-queue";
 import { DashboardCalendar } from "./dashboard-calendar";
 import styles from "./director-dashboard.module.css";
 import { ArrowRight, Clock3, Layers3 } from "lucide-react";
@@ -61,14 +60,6 @@ function OpportunityMetricCards({ metrics, children }: { metrics: OpportunityMet
     {children}
   </div>;
 }
-
-const financeQueueLabels = [
-  ["incentives", "Incentive earnings"],
-  ["adjustments", "Wallet adjustments"],
-  ["settlements", "Settlement reviews"],
-  ["payouts", "Payouts awaiting verification"],
-  ["exceptions", "Failed wallet reconciliations"],
-] as const;
 
 function FinanceAttentionCard({ counts, queueHref }: {
   counts: NonNullable<Overview["outcomes"]["financeAttention"]>;
@@ -229,40 +220,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
   const funnel = data.outcomes.enquiryFunnel ? <EnquiryFunnel funnel={data.outcomes.enquiryFunnel} opportunityName={opportunityName} /> : null;
   const calendar = trendRange ? <DashboardCalendar key={trendRange.from + trendRange.to} from={trendRange.from} to={trendRange.to} today={data.asOf.toISOString().slice(0, 10)} reportHref={dashboardHref(data.opportunity, false)} /> : null;
   const secondary = hasAssignments ? <AssignmentGauge active={activeAssignments} total={assigned} opportunity={opportunityName}/> : funnel;
-  function recordHref(href: string) {
-    const view = new URL(href, "https://nicejobs.local").searchParams.get("view");
-    return view && hasView(niceJobsSidebarView(view)) ? niceJobsControlRecordHref(base, href, data.companyId) : null;
-  }
-  const queues: WorkQueue[] = [];
-  const reviewSources = [data.managerQueue.applications, data.managerQueue.offers, data.managerQueue.training];
-  const registrations = hasView("registration-review") && registrationReviews ? [
-    { count: registrationReviews.pending, title: "Registrations awaiting review", status: "PENDING" },
-    { count: registrationReviews.underReview, title: "Registrations under review", status: "UNDER_REVIEW" },
-  ].filter(item => item.count > 0).map(item => ({ id: "registration-" + item.status, title: item.title,
-    detail: numbers.format(item.count) + (item.count === 1 ? " application" : " applications") + " · Career Hub",
-    href: actionHref("registration-review") + "&status=" + item.status })) : [];
-  if (registrationReviews || reviewSources.some(source => source !== null) || data.appeals.length) {
-    queues.push({ key: "reviews", label: "Reviews", empty: "No reviews waiting", items: [
-      ...registrations,
-      ...data.appeals.map(item => ({ id: "appeal-" + item.reference, title: item.title, detail: "Appeal · " + (item.applicationId ?? item.reference),
-        href: hasView("applications") ? actionHref("applications") + "&reference=" + encodeURIComponent(item.reference) : null })),
-      ...reviewSources.flatMap((source, index) => (source ?? []).map(item => ({ id: index + "-" + item.id, title: item.title,
-        detail: item.detail, href: recordHref(item.href) }))),
-    ] });
-  }
-  if (data.items.length || data.managerQueue.missedTasks !== null || data.managerQueue.help !== null) {
-    queues.push({ key: "attention", label: "Needs attention", empty: "No items need attention", items: data.items.map(item => ({
-      id: item.kind + item.id, title: item.title, detail: item.detail, due: item.dueAt?.toISOString(), href: recordHref(item.href),
-    })) });
-  }
-  if (data.upcomingTasks !== null) {
-    queues.push({ key: "scheduled", label: "Next 7 days", empty: "No tasks due in the next seven days", items: data.upcomingTasks.map(task => ({
-      id: task.id, title: task.title, detail: "Scheduled task", due: task.dueDate?.toISOString(),
-      href: task.niceJobsAssignmentId && hasView("active-workforce")
-        ? actionHref("worker-detail") + "&assignmentId=" + encodeURIComponent(task.niceJobsAssignmentId) : null,
-    })) });
-  }
-  const areas = adminWorkAreas(groups, base, query);
+  const queues = adminCommandQueues({ data, base, query, hasView, registrationReviews, finance: { counts: financeAttention, href: financeQueueHref } });
   const today = data.asOf.toISOString().slice(0, 10);
   const updated = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(data.asOf);
   return <section className={styles.dashboard} aria-labelledby="executive-dashboard-title">
@@ -272,8 +230,8 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
         <h1 id="executive-dashboard-title">Admin overview</h1>
         <p className={styles.scopeLine}>{division} · Updated {updated} UTC</p>
       </div>
-      {queues.length > 0 && <Anchor href="#work-queue-title" className={styles.queueJump}>View work queue <ArrowRight size={16} aria-hidden="true"/></Anchor>}
     </header>
+    <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
     {featured.length > 0 && <section className={styles.panel} aria-labelledby="admin-highlights-title">
       <header className={styles.panelHeading}><h2 id="admin-highlights-title">At a glance</h2></header>
       <MetricCards metrics={featured} label="Dashboard highlights" featured/>
@@ -287,10 +245,6 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
           : <p className={styles.empty}>No recent activity in this workspace.</p>}
       </section>}
     </div>}
-    <div className={styles.workboard}>
-      <AdminWorkspacePicker areas={areas}/>
-      <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
-    </div>
     <details className={styles.analyticsDisclosure} open={hasFilter || Boolean(data.opportunity) || undefined}>
       <summary><FileBarChart2 size={19} aria-hidden="true"/><span>Reports and analytics</span><ChevronDown size={17} aria-hidden="true"/></summary>
       <div className={styles.analyticsBody}>
@@ -305,13 +259,13 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
     {trendRange && <DashboardTrends registration={registration} admissions={admissionTrend} additionalRange={additionalRange} today={today} base={base}
       resetHref={dashboardHref(data.opportunity, false)} opportunity={data.opportunity} hasFilter={hasFilter} companyId={data.companyId} divisionId={data.divisionId}
       opportunityName={opportunityName} />}
-    <div className={styles.snapshotRow}>
+    {remaining.length > 0 && <div className={styles.snapshotRow}>
       <section className={styles.panel} aria-labelledby="snapshot-title">
         <header className={styles.panelHeading}><h2 id="snapshot-title">Performance snapshot</h2>
           <span className={styles.updated}><Clock3 size={13} aria-hidden="true" />Updated <time dateTime={data.asOf.toISOString()}>{updated} UTC</time></span></header>
         <MetricCards metrics={remaining} label="Performance snapshot" />
       </section>
-    </div>
+    </div>}
     {(opportunityMetrics.length > 0 || financeAttention) && <section className={styles.panel} id="opportunity-metrics" aria-labelledby="opportunity-metrics-title">
       <header className={styles.panelHeading}><h2 id="opportunity-metrics-title">Opportunity metrics</h2>
         <nav className={styles.partnerFilter} aria-label="Filter by opportunity">
@@ -320,7 +274,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
               prefetch={false}>{option.name}</Link>)}
         </nav>
       </header>
-      <OpportunityMetricCards metrics={opportunityDetails.length ? opportunityDetails : opportunityMetrics}>
+      <OpportunityMetricCards metrics={opportunityDetails}>
         {financeAttention && <FinanceAttentionCard counts={financeAttention} queueHref={financeQueueHref} />}
       </OpportunityMetricCards>
     </section>}

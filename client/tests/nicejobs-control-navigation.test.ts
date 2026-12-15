@@ -7,12 +7,25 @@ import { automationProvenance } from "@server/services/nicejobs/automation-prove
 describe("Nice Jobs focused management navigation", () => {
   it("puts each permitted workspace in one work area and preserves its scope", () => {
     const groups = niceJobsControlGroups.map(group => ({ ...group, entries: group.entries.map(([view, label]) => ({ view, label })) }));
-    const areas = adminWorkAreas(groups, "/admin", { companyId: "company", divisionId: "division", cursor: "old" });
+    const areas = adminWorkAreas(groups, "/admin", {
+      view: "applications", reference: "old-application", versionId: "old-job", cursor: "old",
+      companyId: "company", divisionId: "division",
+    });
     const destinations = areas.flatMap(area => area.entries);
     expect(destinations.map(item => item.view).sort()).toEqual(groups.flatMap(group => group.entries.map(item => item.view)).sort());
-    expect(areas.find(area => area.key === "jobs")?.entries.map(entry => entry.view)).toContain("applications");
+    for (const entry of destinations) {
+      const url = new URL(entry.href, "https://nicejobs.online");
+      expect(url.pathname).toBe("/admin/workspaces/" + entry.view);
+      expect([...url.searchParams]).toEqual([["companyId", "company"], ["divisionId", "division"]]);
+    }
+    expect(areas.find(area => area.key === "jobs")?.entries.map(entry => entry.view)).toEqual(expect.arrayContaining(["applications", "programme-management"]));
+    expect(areas.find(area => area.key === "settings")?.entries.map(entry => entry.view)).toContain("admin-audit");
+    const learning = areas.find(area => area.key === "learning")!;
+    const orientation = learning.entries.find(entry => entry.view === "onboarding")!;
+    expect(orientation.label).toBe("Job orientation & practical training");
+    expect(matchesControlWorkspace(learning.label, orientation, "OJT")).toBe(true);
     expect(areas.find(area => area.key === "learning")?.entries.map(entry => entry.view)).toContain("intro-video");
-    expect(destinations.find(item => item.view === "templates")?.href).toBe("/admin?view=templates&companyId=company&divisionId=division");
+    expect(destinations.find(item => item.view === "templates")?.href).toBe("/admin/workspaces/templates?companyId=company&divisionId=division");
     const limited = adminWorkAreas([{ key: "admissions", label: "Admissions", entries: [{ view: "applications", label: "Applications and offers" }] }], "/admin", {});
     expect(limited.map(area => [area.key, area.entries.map(item => item.view)])).toEqual([["jobs", ["applications"]]]);
     expect(matchesControlWorkspace(limited[0].label, limited[0].entries[0], "admissions")).toBe(true);

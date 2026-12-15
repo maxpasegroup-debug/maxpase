@@ -33,12 +33,12 @@ function label(value: string) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function statusLabel(value: string) {
+export function applicationStatusLabel(value: string) {
   return value === "ORIENTATION_INVITED" ? "Invited to orientation" : label(value);
 }
 
 function Status({ value }: { value: string }) {
-  return <span className={styles.status} data-state={value}>{statusLabel(value)}</span>;
+  return <span className={styles.status} data-state={value}>{applicationStatusLabel(value)}</span>;
 }
 
 function ApplicationDate({ date }: { date: Date }) {
@@ -116,7 +116,7 @@ export function ApplicantLists({ base, realm, query, href, jobs, applications, n
           placeholder={jobs ? undefined : "e.g. NJ-2026-000004"}
           maxLength={120} startContent={<Search size={17} aria-hidden="true"/>}/>
         {!jobs && <ChoiceField name="status" label="Application status" defaultValue={status}
-          options={[{ value: "", label: "All statuses" }, ...applicationStates.map(value => ({ value, label: statusLabel(value) }))]}/>}
+          options={[{ value: "", label: "All statuses" }, ...applicationStates.map(value => ({ value, label: applicationStatusLabel(value) }))]}/>}
         <div className={styles.actions}><Button type="submit" color="primary">Search</Button>{filtered && <Anchor href={reset}>Clear filters</Anchor>}</div>
       </div>
     </Form>}
