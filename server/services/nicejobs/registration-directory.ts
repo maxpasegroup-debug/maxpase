@@ -27,6 +27,10 @@ function scopeFor(divisionId: string, status: typeof directoryStatuses[number]):
   return status === "INCOMPLETE" || status === "ALL" ? { OR: [registered, legacy(divisionId)] } : registered;
 }
 
+export function registeredParticipantWhere(divisionId: string): Prisma.UserWhereInput {
+  return {status:"ACTIVE", person:{status:"ACTIVE"}, AND:[scopeFor(divisionId, "ALL")]};
+}
+
 export function createRegistrationDirectory(client: PrismaClient = prisma) {
   async function list(actor: string, raw: unknown) {
     const q = directoryQuery.parse(raw);

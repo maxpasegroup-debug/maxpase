@@ -11,6 +11,14 @@ import styles from "@client/app/app/nicejobs/enrollments.module.css";
 type Enrollment = Awaited<ReturnType<typeof onboardingService.list>>["records"][number];
 type Href = (changes: Record<string, string | undefined>) => string;
 
+export const enrollmentQueues = [
+  {value: "ALL", label: "All enrollments"},
+  {value: "REVIEW_REQUIRED", label: "Evidence awaiting review"},
+  {value: "OVERDUE", label: "Overdue work"},
+  {value: "UNASSIGNED", label: "Missing reviewer"},
+  {value: "READINESS", label: "Readiness decisions"},
+];
+
 export function trainingLabel(value: string) {
   if (value === "OJT") return value;
   const words = value.replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ").toLowerCase();
@@ -59,29 +67,33 @@ function ProgressPair({ row }: { row: Enrollment }) {
   </div>;
 }
 
-export function EnrollmentList({ rows, own, assigned, href, filters, filtered, reset, next, cursor, navigation }: {
+export function EnrollmentList({ rows, own, assigned, href, filters, filtered, reset, next, cursor, navigation, directory }: {
   rows: Enrollment[]; own: boolean; assigned: boolean; href: Href; filters: ReactNode; filtered: boolean;
-  reset: string; next?: string | null; cursor?: string; navigation: ReactNode;
+  reset: string; next?: string | null; cursor?: string; navigation: ReactNode; directory?: {queue: string; applicationsHref?: string};
 }) {
   const title = own ? "My enrollments" : assigned ? "Assigned training reviews" : "Orientation and OJT";
   const detailUrl = (row: Enrollment) => href({ reference: row.reference, cursor, section: own ? "records" : undefined });
   return <section className={styles.page}>
-    <header className={styles.heading}><h1>{title}</h1><p>{own ? "Open an enrollment to continue your training or check feedback."
+    <header className={directory ? styles.directoryHeading : styles.heading}><div><h1>{title}</h1><p>{own ? "Open an enrollment to continue your training or check feedback."
       : assigned ? "Open an assigned enrollment to review submitted evidence or a readiness request."
-      : "Track orientation, practical work and readiness across your authorized enrollments."}</p></header>
-    {navigation}
+      : "Find participants, review practical work and make readiness decisions."}</p></div>{directory && navigation}</header>
+    {!directory && navigation}
     {!own && rows.length > 0 && <dl className={styles.metrics} aria-label="Work on this page">
       <div><dt>Awaiting evidence review</dt><dd>{rows.reduce((n, r) => n + r.reviewQueue, 0)}</dd></div>
       <div><dt>Overdue requirements</dt><dd>{rows.reduce((n, r) => n + r.overdue, 0)}</dd></div>
       <div><dt>Readiness reviews</dt><dd>{rows.filter(r => r.status === "READINESS_REVIEW").length}</dd></div>
     </dl>}
+    {directory && <nav className={styles.queues} aria-label="Enrollment queues">{enrollmentQueues.map(q =>
+      <Anchor key={q.value} href={href({queue: q.value === "ALL" ? undefined : q.value, cursor: undefined})}
+        aria-current={directory.queue === q.value ? "page" : undefined}>{q.label}</Anchor>)}</nav>}
     {filters}
-    {!rows.length ? <section className={styles.empty}>
+    {!rows.length ? <section className={directory ? styles.directoryEmpty : styles.empty}>
       {own ? <BookOpenCheck aria-hidden="true"/> : <ClipboardCheck aria-hidden="true"/>}
       <h2>{cursor ? "No more enrollments on this page" : filtered ? "No matching enrollments" : own ? "No enrollments yet" : assigned ? "No assigned reviews" : "No enrollments yet"}</h2>
       <p>{cursor ? "Return to the first page to see earlier records." : filtered ? "Try changing the search or clearing the filters." : own
-        ? "Your training record appears after you accept an offer and enroll." : assigned ? "Enrollments assigned to you for review will appear here." : "Enrollments in your authorized scope will appear here."}</p>
-      {filtered && !cursor && <Anchor href={reset}>Clear filters</Anchor>}
+        ? "Your training record appears after you accept an offer and enroll." : assigned ? "Enrollments assigned to you for review will appear here." : "Participants appear here after accepting a job offer. Open an enrollment to follow their orientation and practical training."}</p>
+      {filtered && !cursor && !directory && <Anchor href={reset}>Clear filters</Anchor>}
+      {directory?.applicationsHref && !cursor && !filtered && <Anchor href={directory.applicationsHref}>View applications <ArrowRight size={16} aria-hidden="true"/></Anchor>}
       {own && !filtered && !cursor && <Anchor href={href({ view: "my-applications", section: undefined })}>My Applications <ArrowRight size={16}/></Anchor>}
     </section> : own ? <div className={cards.list}>{rows.map(row => <article className={cards.job} key={row.id}>
       <div className={cards.cardTop}><span className={cards.brand}><BookOpenCheck size={18} aria-hidden="true"/>{row.division}</span><TrainingStatus value={row.status}/></div>

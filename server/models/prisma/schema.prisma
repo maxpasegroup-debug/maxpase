@@ -967,6 +967,7 @@ model Session {
 }
 
 model User {
+  niceJobsDirectMessages NiceJobsKnowledgeVersion[] @relation("NiceJobsMessageRecipient")
   niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
   registrationDecisions NiceJobsRegistration[] @relation("NiceJobsRegistration_reviewer")
   authoredAdvisorLessons NiceJobsAdvisorLesson[]
@@ -1161,6 +1162,11 @@ model NiceJobsRecipientGroup {
 }
 
 model NiceJobsKnowledgeVersion {
+  recipientUserId String?
+  recipientAcknowledgedAt DateTime? @db.Timestamptz(3)
+  recipientUser User? @relation("NiceJobsMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  @@index([recipientUserId, status, publishedAt])
+
   recipientGroupId String?
   recipientGroup NiceJobsRecipientGroup? @relation(fields: [recipientGroupId], references: [id], onDelete: Restrict)
   @@index([recipientGroupId])

@@ -1,5 +1,5 @@
 "use client";
-import { Anchor } from "@client/components/ui/navigation";
+import { MessageRecipients } from "./message-recipients";
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
@@ -17,19 +17,19 @@ import procedure from "./procedure-editor.module.css";
 import { applicationAction, type ApplicationActionState } from "@server/view-actions/ssr-function";
 import { ContentUpload } from "./content-upload";
 type Choice={id:string;name:string};
-const messageAudiences = [
+const divisionAudiences = [
   { id: "DIVISION", name: "Everyone in this division" },
   { id: "JOB", name: "People in one job (all versions)" },
   { id: "JOB_VERSION", name: "People on one job version" },
   { id: "ASSIGNMENT", name: "One person in a specific role" },
   { id: "MANAGER_GROUP", name: "A manager’s team" },
 ];
-export type KnowledgeChoices={companyId:string;organizations:Choice[];recipientGroups?: (Choice & {organizationId:string;kind:string;divisionIds:string[]})[];jobs:Choice[];jobVersions:Choice[];workers:(Choice & {divisionId:string})[];managers:Choice[];resources:Choice[];tasks:Choice[];sops:Choice[];workLeads:Choice[];workFollowups:Choice[]};
+export type KnowledgeChoices={companyId:string;registrationDivisionId?:string|null;registered?:Choice[];organizations:Choice[];recipientGroups?: (Choice & {organizationId:string;kind:string;divisionIds:string[]})[];jobs:(Choice & {divisionIds:string[]})[];jobVersions:(Choice & {divisionIds:string[]})[];workers:(Choice & {divisionId:string})[];managers:(Choice & {divisionIds:string[]})[];resources:Choice[];tasks:Choice[];sops:Choice[];workLeads:Choice[];workFollowups:Choice[]};
 export function KnowledgeEditor({realm,base,kind,command,choices,initial={},savedHref,organization,procedurePage=false}:{
   realm:string;base:string;kind:string;command:Record<string,unknown>;choices:KnowledgeChoices;initial?:Record<string,unknown>;savedHref?:string;organization?:string;procedurePage?:boolean;
 }) {
   const defaultOrganization = organization || (choices.organizations.length === 1 ? choices.organizations[0].id : "");
-  const router=useRouter(),[values,setValues]=useState<Record<string,unknown>>({organizationId:defaultOrganization,audience:defaultOrganization === choices.companyId ? "COMPANY" : "DIVISION",visibility:"WORKER",priority:"NORMAL",resourceType:"LINK",communicationType:"ANNOUNCEMENT",...initial});
+  const router=useRouter(),[values,setValues]=useState<Record<string,unknown>>({organizationId:defaultOrganization,audience:kind === "COMMUNICATION" && !defaultOrganization ? "" : defaultOrganization === choices.companyId ? "COMPANY" : "DIVISION",visibility:"WORKER",priority:"NORMAL",resourceType:"LINK",communicationType:"ANNOUNCEMENT",...initial});
   useEffect(() => {
     if (kind !== "COMMUNICATION") return;
     const changed = (event: StorageEvent) => {
@@ -44,7 +44,7 @@ export function KnowledgeEditor({realm,base,kind,command,choices,initial={},save
   const organizationId = String(values.organizationId ?? "");
   const [uploadBusy,setUploadBusy]=useState(false);
   const [state,action,pending]=useActionState(async(s:ApplicationActionState,f:FormData)=>{const payload:Record<string,unknown>={title:values.title,summary:values.summary??"",captions:values.captions??"",transcript:values.transcript??"",purpose:values.purpose??"",audience:values.audience,organizationId:values.organizationId,visibility:values.visibility,priority:values.priority,requiredAck:!!values.requiredAck,steps:kind==="SOP"?steps.map(({fields})=>Object.fromEntries(Object.entries(fields).filter(([,v])=>v))):[]};
-    for(const key of ["recipientGroupId","jobId","jobVersionId","assignmentId","managerId"])if(values[key])payload[key]=values[key];
+    for(const key of ["recipientUserId","recipientGroupId","jobId","jobVersionId","assignmentId","managerId"])if(values[key])payload[key]=values[key];
     for(const key of ["effectiveAt","reviewAt","expiresAt"])if(values[key])payload[key]=new Date(String(values[key])+"Z").toISOString();
     if(kind==="RESOURCE"){payload.resourceType=values.resourceType;const key=source==="file"?"privateReference":source==="link"?"url":"body"; if(values[key])payload[key]=values[key];}
     if(kind==="COMMUNICATION"){payload.body=values.body;payload.communicationType=values.communicationType;if(values.relatedVersionId)payload.relatedVersionId=values.relatedVersionId;}
@@ -69,19 +69,11 @@ export function KnowledgeEditor({realm,base,kind,command,choices,initial={},save
   const enums=(list:string[])=>list.map(id=>({id,name:id.charAt(0)+id.slice(1).toLowerCase().replaceAll("_"," ")}));
   const workers=choices.workers.filter(w=>w.divisionId===organizationId);
   const isMessage = kind === "COMMUNICATION";
-  const groupPrefix = "recipient-group:";
-  const groups = (choices.recipientGroups ?? []).filter(group => !organization || group.organizationId === organization);
-  const group = groups.find(row => row.id === values.recipientGroupId);
-  const recipientValue = values.recipientGroupId ? groupPrefix + values.recipientGroupId : organizationId;
-  const recipientOptions = [
-    ...choices.organizations.filter(org => !organization || org.id === organization).map(org => ({ value: org.id, label: org.name })),
-    ...groups.map(g => ({ value: groupPrefix + g.id, label: g.name + (g.kind === "COMPANY" ? " · Company group" : " · Division group") })),
-  ];
   const target = <>
     {values.audience === "JOB" && select("jobId", "Job", choices.jobs, true)}
-    {values.audience === "JOB_VERSION" && select("jobVersionId", isMessage ? "Job version" : "Pinned job version", choices.jobVersions, true)}
-    {values.audience === "ASSIGNMENT" && select("assignmentId", isMessage ? "Participant and job" : "Worker", workers, true)}
-    {values.audience === "MANAGER_GROUP" && select("managerId", isMessage ? "Manager" : "Manager group", choices.managers, true)}
+    {values.audience === "JOB_VERSION" && select("jobVersionId", "Pinned job version", choices.jobVersions, true)}
+    {values.audience === "ASSIGNMENT" && select("assignmentId", "Worker", workers, true)}
+    {values.audience === "MANAGER_GROUP" && select("managerId", "Manager group", choices.managers, true)}
   </>;
   const scheduleFields = <>
     {input("effectiveAt","Effective time (UTC)","datetime-local")}
@@ -116,7 +108,7 @@ export function KnowledgeEditor({realm,base,kind,command,choices,initial={},save
           <header className={procedure.cardHeader}><UsersRound size={18} aria-hidden="true"/><h2 id="procedure-audience">Audience</h2></header>
           <div className={procedure.cardFields}>
             {select("organizationId", "Company or division", choices.organizations, true)}
-            {organizationId && organizationId !== choices.companyId && select("audience", "Who can use it", messageAudiences, true)}
+            {organizationId && organizationId !== choices.companyId && select("audience", "Who can use it", divisionAudiences, true)}
             {target}
             {select("visibility", "Visible to", [{id:"WORKER",name:"Participants in the audience"},{id:"MANAGEMENT",name:"Management only"}], true)}
           </div>
@@ -137,45 +129,29 @@ export function KnowledgeEditor({realm,base,kind,command,choices,initial={},save
         </section>
       </div>
     </div> : isMessage ? <>
-      <div className={styles.messageFields}>
+      <MessageRecipients base={base} choices={choices} scope={organization} values={values} update={fields=>setValues(previous=>({...previous,...fields}))}/>
+      <section className={styles.messageFields} aria-label="Message content">
+        <h2><FileText size={18} aria-hidden="true"/>Message content</h2>
         {input("title", "Subject", "text", true)}
-        {area("body", "Message", true, 5)}
-      </div>
-      <fieldset className={styles.recipients}><legend>Recipients</legend>
-        <div className={styles.grid}>
-          <ChoiceField label="Company or division" value={recipientOptions.some(o => o.value === recipientValue) ? recipientValue : ""}
-            required options={recipientOptions} placeholder="Choose recipients" onValueChange={value => {
-              const next = value.startsWith(groupPrefix) ? groups.find(g => g.id === value.slice(groupPrefix.length)) : undefined;
-              setValues(previous => ({ ...previous, organizationId: next?.organizationId ?? value, recipientGroupId: next?.id ?? "",
-                audience: next ? "RECIPIENT_GROUP" : value === choices.companyId ? "COMPANY" : "DIVISION", jobId:"", jobVersionId:"", assignmentId:"", managerId:"" }));
-            }}/>
-          {organizationId && !values.recipientGroupId && organizationId !== choices.companyId && select("audience", "Audience", messageAudiences, true)}
-          {organizationId && target}
-        </div>
-        <Anchor href={base + "?" + new URLSearchParams({view:"founder-companies", companyId:choices.companyId, registrySection:"audiences"})} target="_blank" rel="noopener noreferrer">Manage recipient groups (opens in a new tab)</Anchor>
-        {Boolean(values.recipientGroupId) && <p className={styles.hint}>{group
-          ? "Participants in " + group.divisionIds.map(id => choices.organizations.find(org => org.id === id)?.name ?? "an included division").join(", ")
-          : "This group is unavailable. Choose recipients to save this draft."}</p>}
-        {organizationId === choices.companyId && !values.recipientGroupId && <p className={styles.hint}>
-          {values.visibility === "MANAGEMENT" ? "Visible to company management." : "Visible to participants across the company after publication."}
-        </p>}
-        <Checkbox isSelected={values.visibility === "MANAGEMENT"} onChange={e => set("visibility", e.currentTarget.checked ? "MANAGEMENT" : "WORKER")}>Limit visibility to management</Checkbox>
-      </fieldset>
+        {area("body", "Message", true, 7)}
+      </section>
       <div className={styles.messageOptions}>
-        <NativeDisclosure title="More options">
+        <NativeDisclosure title="Delivery and publishing options">
           <div className={styles.fields}>
             <div className={styles.grid}>
               {select("communicationType","Message type",enums(["ANNOUNCEMENT","OPERATIONAL_UPDATE","SOP_CHANGE","POLICY_NOTICE","TRAINING_NOTICE","MANAGER_INSTRUCTION","REMINDER","GENERAL"]),true)}
-              {select("relatedVersionId", "Related published SOP", choices.sops)}
+              {values.audience !== "REGISTERED_USER" && select("relatedVersionId", "Related published SOP", choices.sops)}
               {publishingFields}
             </div>
             {acknowledgement}
+            <Checkbox isSelected={values.visibility === "MANAGEMENT"} onChange={e => set("visibility", e.currentTarget.checked ? "MANAGEMENT" : "WORKER")}>Limit visibility to management</Checkbox>
             {area("summary", "Description")}
             {area("purpose", "Purpose")}
           </div>
         </NativeDisclosure>
       </div>
       <div className={styles.messageFooter}>
+        <p>{values.visibility === "MANAGEMENT" ? "Management-only draft. Submit for review when ready." : "Save your draft, then submit it for review."}</p>
         <SubmitButton color="primary" className="button" name="confirmed" value="on" pending={pending} pendingLabel="Saving…" isDisabled={!!state.success}>Save draft</SubmitButton>
       </div>
     </> : <>

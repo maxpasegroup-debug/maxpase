@@ -16,11 +16,11 @@ export function notificationHref(href: string, read?: string, cursor?: string) {
   if (cursor) params.set("cursor",cursor);
   return href + (params.size ? "&" + params : "");
 }
-export function NotificationInbox({ href, read, language, children }: { href: string; read?: ReadFilter; language?: string; children: ReactNode }) {
+export function NotificationInbox({ href, read, language, children, accountHref }: { accountHref?: string; href: string; read?: ReadFilter; language?: string; children: ReactNode }) {
   const copy = participantHeaderCopy(language);
   return <DiscoveryPage title={copy.notifications} context="Open an update to see the related item in your workspace.">
     <section className={ui.card}><nav className={styles.tabs} aria-label="Filter notifications">{[["",copy.all],["unread",copy.unread],["read",copy.read]].map(([value,label]) =>
-      <Link prefetch={false} key={value} href={notificationHref(href,value)} aria-current={value === (read ?? "") ? "page" : undefined}>{label}</Link>)}</nav>
+      <Link prefetch={false} key={value} href={notificationHref(href,value)} aria-current={value === (read ?? "") ? "page" : undefined}>{label}</Link>)}{accountHref && <Link prefetch={false} href={accountHref}>Account messages</Link>}</nav>
       <div>{children}</div></section></DiscoveryPage>;
 }
 export function NotificationRecord({ id, title, message, date, read, language, href, children }: {
@@ -39,7 +39,7 @@ export async function NotificationCenter({ userId, base, read, cursor, realm, la
   const page = await participantDashboard.notificationPage(userId,read,cursor);
   const copy = participantHeaderCopy(language);
   const href = base + "?view=notifications";
-  return <NotificationInbox {...{href,read,language}}>
+  return <NotificationInbox {...{href,read,language}} accountHref={href+"&section=account-messages"}>
     {page.status === "UNAVAILABLE" ? <Feedback tone="warning">{copy.unavailable} <Anchor href={notificationHref(href,read,cursor)}>{participantLabels(language).retry}</Anchor></Feedback>
       : page.status === "UNAUTHORIZED" ? <p>{copy.locked}</p>
       : page.data?.records.length ? page.data.records.map(item => <NotificationRecord key={item.id} id={item.id} href={item.destination ? base + item.destination : undefined}

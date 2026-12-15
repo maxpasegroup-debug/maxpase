@@ -1,3 +1,4 @@
+import { accountAlertPrefix, accountAlertType } from "./account-messages";
 import { prisma } from "@server/models/db";
 
 export const orientationInvitationTitle = "Orientation invitation";
@@ -18,6 +19,10 @@ const recordViews: Record<string, readonly [string, string]> = {
 
 function destination(notice: Notice, applicationReferences: Map<string, string>) {
   if (typeof notice.resourceId !== "string" || typeof notice.resourceType !== "string") return;
+  if (notice.resourceType === "ORGANIZATION" && notice.type === accountAlertType &&
+      typeof notice.reference === "string" && notice.reference.startsWith(accountAlertPrefix)) {
+    return "?" + new URLSearchParams({view:"notifications",section:"account-messages",versionId:notice.reference.slice(accountAlertPrefix.length)});
+  }
   if (notice.resourceType === "NICE_JOBS_APPLICATION") {
     const reference = applicationReferences.get(notice.resourceId);
     if (!reference) return;

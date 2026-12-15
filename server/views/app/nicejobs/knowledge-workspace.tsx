@@ -39,7 +39,9 @@ export async function KnowledgeWorkspace({userId,realm,base,query}:{userId:strin
     if (participantScreen && view === "knowledge-detail" && !value("versionId")) throw new AccessError("Content unavailable");
     const detail=value("versionId")?await knowledgeService.detail(userId,value("versionId")!,management,undefined,value("receiptCursor"),value("assignmentId")):null;
     const list=detail?null:await knowledgeService.list(userId,{kind,management,assignmentId:value("assignmentId"),search:value("search")??"",...(value("organizationId")?{organizationId:value("organizationId")} : {}),...(value("status")?{status:value("status")}:{}),...(value("resourceType")?{resourceType:value("resourceType")}:{}),...(value("priority")?{priority:value("priority")}:{}),unread:value("unread")==="true",required:value("required")==="true",...(value("cursor")?{after:value("cursor")}: {})});
-    const choices=management?await knowledgeService.options(userId):null,v=detail?.version;
+    const v=detail?.version;
+    const messageEditor = (v?.content.kind ?? kind) === "COMMUNICATION" && (value("control") !== "boss" || ["create","edit"].includes(value("panel") ?? ""));
+    const choices=management?await knowledgeService.options(userId,messageEditor):null;
     if (v && communications && (v.content.kind !== "COMMUNICATION" || value("organizationId") && v.organizationId !== value("organizationId"))) throw new AccessError("Communication unavailable");
     if(v)kind=v.content.kind;
     if (participantScreen) {

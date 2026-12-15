@@ -61,6 +61,11 @@ async function main() {
     const grants = await prisma.permission.findMany({ where: { key: { in: keys } } });
     const role = await prisma.role.create({ data: { name: "Director", key: "nicejobs-director", organizationId: career.id, permissions: { create: grants.map(g => ({ permissionId: g.id })) } } });
     await prisma.membership.create({ data: { personId: person.id, organizationId: career.id, scopeKey: "hr-nicejobs-director", roles: { create: { roleId: role.id } } } });
+    if (process.argv.includes("--account-messages")) {
+      const { checkAccountMessages } = await import("./test-account-messages");
+      await checkAccountMessages(prisma, director.id, career.id, role.id);
+      return;
+    }
     if (process.argv.includes("--recipient-groups")) {
       const { checkRecipientGroups } = await import("./test-recipient-groups");
       await checkRecipientGroups(prisma, director.id, career.parentId!, career.id);

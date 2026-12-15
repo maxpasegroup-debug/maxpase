@@ -92,6 +92,17 @@ describe("enrollments and assigned training reviews", () => {
     expect(html).toContain("Practice reviewer");
   });
 
+  it("keeps the selected scope and search when switching management queues and resets pagination", async () => {
+    const html = await screen("onboarding", {companyId:"org", divisionId:"division", search:"coordinator", cursor:"later", queue:"OVERDUE"});
+    const link = html.match(/href="([^"]*queue=READINESS[^"]*)"/)?.[1];
+    expect(link).toContain("companyId=org");
+    expect(link).toContain("divisionId=division");
+    expect(link).toContain("search=coordinator");
+    expect(link).not.toContain("cursor=");
+    expect(html).toContain('name="queue" value="OVERDUE"');
+    expect(html).toContain("More filters");
+  });
+
   it("requests assigned enrollments only and distinguishes empty from filtered results", async () => {
     reads.list.mockResolvedValue({ records: [], nextCursor: null });
     expect(await screen("my-reviews")).toContain("No assigned reviews");

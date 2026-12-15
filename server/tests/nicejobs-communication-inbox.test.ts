@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PrismaClient } from "@prisma/client";
 import { expect, it, vi } from "vitest";
 import { createKnowledgeService } from "@server/services/nicejobs/knowledge";
+import { MessageRecipients } from "@client/app/app/nicejobs/message-recipients";
 import { CommunicationInbox } from "@server/views/app/nicejobs/communication-inbox";
 
 vi.mock("@server/services/nicejobs/employee", () => ({
@@ -43,4 +44,34 @@ it("finds published message text and paginates by last update within the authori
   expect(html).toContain("priority=HIGH&amp;cursor=message");
   expect(html).toContain('aria-current="page"');
   expect(html).not.toContain("New message");
+});
+
+const directory = {
+  companyId:"company", registrationDivisionId:"north", registered:[{id:"user1",name:"New applicant"}], organizations:[{id:"company",name:"Employer"},{id:"north",name:"North team"},{id:"south",name:"South team"}],
+  jobs:[{id:"j1",name:"Advisor",divisionIds:["north"]},{id:"j2",name:"Mentor",divisionIds:["south"]}],
+  workers:[{id:"w1",name:"Anne · Advisor",divisionId:"north"},{id:"w2",name:"Sam · Mentor",divisionId:"south"}],
+  managers:[], jobVersions:[], resources:[], tasks:[], sops:[], workLeads:[], workFollowups:[],
+};
+function audienceScreen(values:Record<string,string>, scope?:string) {
+  return renderToStaticMarkup(createElement(MessageRecipients, {choices:directory, values, base:"/admin", scope, update:()=>{}}));
+}
+
+it("separates the four recipient types and restores job and individual targets within their division", () => {
+  const job = audienceScreen({audience:"JOB",organizationId:"north",jobId:"j1"});
+  for (const label of ["Company","Division","Specific job","Registered participant","Job participant"]) expect(job).toContain(label);
+  expect(job).toContain("Advisor");
+  expect(job).not.toContain("Mentor");
+  const individual = audienceScreen({audience:"ASSIGNMENT",organizationId:"south",assignmentId:"w2"});
+  expect(individual).toContain("Sam · Mentor");
+  expect(individual).not.toContain("Anne · Advisor");
+  const registered = audienceScreen({audience:"REGISTERED_USER",organizationId:"north",recipientUserId:"user1"});
+  expect(registered).toContain("New applicant");
+  expect(registered).not.toContain("Sam · Mentor");
+});
+
+it("keeps a division-scoped compose link within that division", () => {
+  const scoped = audienceScreen({audience:"DIVISION",organizationId:"north"},"north");
+  expect(scoped).toContain("North team");
+  expect(scoped).not.toContain("South team");
+  expect(scoped).not.toContain('value="COMPANY"');
 });

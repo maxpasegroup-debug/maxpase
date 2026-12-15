@@ -8,7 +8,7 @@ export const resourceKinds = ["DOCUMENT", "PDF", "IMAGE", "VIDEO", "AUDIO", "LIN
 export const knowledgePayload = z.object({
   title: plainText(200, 1), summary: plainText(1000).default(""), purpose: plainText(1000).default(""),
   captions: z.string().trim().max(12000).default(""), transcript: z.string().trim().max(40000).default(""),
-  audience: z.enum(["COMPANY", "DIVISION", "JOB", "JOB_VERSION", "ASSIGNMENT", "MANAGER_GROUP", "RECIPIENT_GROUP"]), recipientGroupId: id.optional(), organizationId: id,
+  audience: z.enum(["COMPANY", "DIVISION", "JOB", "JOB_VERSION", "ASSIGNMENT", "MANAGER_GROUP", "RECIPIENT_GROUP", "REGISTERED_USER"]), recipientUserId: id.optional(), recipientGroupId: id.optional(), organizationId: id,
   visibility: z.enum(["WORKER", "MANAGEMENT"]).default("WORKER"), jobId: id.optional(), jobVersionId: id.optional(), assignmentId: id.optional(), managerId: id.optional(),
   effectiveAt: z.iso.datetime({ offset: true }).optional(), reviewAt: z.iso.datetime({ offset: true }).optional(), expiresAt: z.iso.datetime({ offset: true }).optional(), requiredAck: z.boolean().default(false),
   priority: z.enum(["LOW", "NORMAL", "HIGH", "CRITICAL"]).default("NORMAL"), resourceType: z.enum(resourceKinds).optional(),
@@ -16,7 +16,7 @@ export const knowledgePayload = z.object({
   communicationType: z.enum(["ANNOUNCEMENT", "OPERATIONAL_UPDATE", "SOP_CHANGE", "POLICY_NOTICE", "TRAINING_NOTICE", "MANAGER_INSTRUCTION", "REMINDER", "GENERAL"]).optional(), relatedVersionId: id.optional(),
   steps: z.array(z.object({ title: plainText(200, 1), instruction: text, resourceVersionId: id.optional(), taskId: id.optional(), checklist: plainText(1000).optional(), warning: plainText(1000).optional(), escalation: plainText(1000).optional() }).strict()).max(30).default([])
 }).strict().superRefine((p,c) => {
-  for (const [field,required] of [["recipientGroupId",p.audience === "RECIPIENT_GROUP"],["jobId",p.audience === "JOB"],["jobVersionId",p.audience === "JOB_VERSION"],["assignmentId",p.audience === "ASSIGNMENT"],["managerId",p.audience === "MANAGER_GROUP"]] as const) if (!!p[field] !== required) c.addIssue({ code:"custom",message:"Target fields must match the audience",path:[field] });
+  for (const [field,required] of [["recipientUserId",p.audience === "REGISTERED_USER"],["recipientGroupId",p.audience === "RECIPIENT_GROUP"],["jobId",p.audience === "JOB"],["jobVersionId",p.audience === "JOB_VERSION"],["assignmentId",p.audience === "ASSIGNMENT"],["managerId",p.audience === "MANAGER_GROUP"]] as const) if (!!p[field] !== required) c.addIssue({ code:"custom",message:"Target fields must match the audience",path:[field] });
   if (p.reviewAt && p.effectiveAt && Date.parse(p.reviewAt) <= Date.parse(p.effectiveAt) || p.expiresAt && p.effectiveAt && Date.parse(p.expiresAt) <= Date.parse(p.effectiveAt)) c.addIssue({code:"custom",message:"Invalid content dates"});
 });
 const base = z.strictObject({confirmed:z.literal(true),idempotencyKey:z.string().uuid()});

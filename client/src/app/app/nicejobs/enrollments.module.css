@@ -76,3 +76,27 @@
   .page article:has(> a):hover { transform: translateY(-2px); }
 }
 @media (prefers-reduced-motion: reduce) { .page .fill { transition: none; } }
+
+.directoryHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.directoryHeading h1 { font-size: clamp(1.75rem, 4cqi, 2.5rem); line-height: 1.15; letter-spacing: -.045em; }
+.directoryHeading p { margin-block-start: .4rem; color: var(--nj-muted); }
+.queues { display: flex; flex-wrap: wrap; gap: .25rem; padding-block-end: .5rem; border-bottom: 1px solid var(--nj-line); }
+.queues a { padding-inline: .8rem; color: var(--nj-muted); border-radius: var(--nj-control-radius); font-size: .9rem; }
+.queues a[aria-current] { color: var(--nj-primary); background: var(--nj-tint); }
+form.directoryFilters { display: grid; gap: .75rem; width: 100%; max-width: none; margin: 0; padding: clamp(1rem, 2cqi, 1.5rem); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); background: var(--nj-surface); }
+.directorySearch, .advanced > div { display: grid; gap: 1rem; align-items: end; }
+.advanced summary { display: list-item; width: fit-content; cursor: pointer; color: var(--nj-primary); font-weight: 650; padding-block: .65rem; }
+.advanced summary:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.advanced > div { grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); padding-block-start: .75rem; }
+.advanced p { grid-column: 1 / -1; }
+.directoryEmpty { display: grid; justify-items: center; text-align: center; gap: .65rem; padding: clamp(2rem, 5cqi, 4rem) 1rem; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); }
+.directoryEmpty > svg { box-sizing: content-box; padding: .8rem; border-radius: 50%; background: var(--nj-tint); color: var(--nj-primary); }
+.directoryEmpty p { max-width: 54ch; color: var(--nj-muted); }
+@container (min-width: 34rem) {
+  .directorySearch { grid-template-columns: minmax(0,1fr) auto; }
+}
+
+.accountMessages { display: grid; margin: 0; padding: 0; list-style: none; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); }
+.accountMessages li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .6rem 1rem; }
+.accountMessages li + li { border-top: 1px solid var(--nj-line); }
+.accountMessages small { color: var(--nj-muted); }

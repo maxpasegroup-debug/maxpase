@@ -1,4 +1,5 @@
-import { EnrollmentList, trainingLabel } from "./enrollment-list";
+import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
+import { EnrollmentList, enrollmentQueues, trainingLabel } from "./enrollment-list";
 import { ActivityActions, EnrollmentDetail, EnrollmentFollowUp, EnrollmentTeamControls, enrollmentPhaseAction, enrollmentReadinessAction } from "./enrollment-detail";
 import styles from "@client/app/app/nicejobs/enrollments.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
@@ -52,16 +53,32 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
     const filtered = filterKeys.some(k => k !== "companyId" && value(k) && !(k === "queue" && value(k) === "ALL"));
     const reset = href({ ...Object.fromEntries(filterKeys.filter(k => k !== "companyId").map(k => [k, undefined])),
       reviewerSearch: undefined, section: own ? "records" : undefined });
-    const listFilters = <Form key={JSON.stringify(filters)} method="get" action={base} className={themed ? styles.filters : "nj-filters"} role="search" aria-label="Filter enrollments"><WorkspaceReturnFields query={query} />{own && ["companyId", "divisionId", "versionId", "reviewerUserId", "queue"].map(key => value(key) && <HiddenField key={key} name={key} value={value(key)}/>)}<HiddenField name="view" value={view} />{view === "my-onboarding" && <HiddenField name="section" value="records" />}{!own && <ChoiceField name="queue" defaultValue={value("queue")??"ALL"} label="Attention queue"
-      options={[["ALL","All enrollments"],["OVERDUE","Overdue work"],["REVIEW_REQUIRED","Evidence awaiting review"],["UNASSIGNED","Reviewer missing"],["READINESS","Readiness decisions"]].map(([key,label])=>({ value: key, label: label }))} />}<TextField name="search" maxLength={120} defaultValue={value("search")} label={own ? "Job title or application ID" : "Participant, job title or application ID"} /><ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
+    const managementDirectory = themed && view === "onboarding" && !!adminViews;
+    const searchField = <TextField name="search" maxLength={120} defaultValue={value("search")}
+      label={own ? "Job title or application ID" : "Participant, job title or application ID"}/>;
+    const advancedFields = <><ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
       options={[{ value: "", label: "All" }, ...onboardingStates.map(s => ({ value: s, label: trainingLabel(s) }))]} /><ChoiceField name="readinessStatus" defaultValue={value("readinessStatus") ?? ""} label="Readiness"
       options={[{ value: "", label: "All" }, ...["PENDING", "READY", "NOT_READY", "NEEDS_REVIEW"].map(s => ({ value: s, label: trainingLabel(s) }))]} />{options && <><ChoiceField name="companyId" defaultValue={value("companyId") ?? options.company.id} label="Company"
       options={[{ value: options.company.id, label: options.company.name }]} /><ChoiceField name="divisionId" defaultValue={value("divisionId") ?? ""} label="Division"
       options={[{ value: "", label: "All authorized divisions" }, ...options.divisions.map(o => ({ value: o.id, label: o.name }))]} /><ChoiceField name="versionId" defaultValue={value("versionId") ?? ""} label="Job version"
       options={[{ value: "", label: "All authorized job versions" }, ...options.versions.map(o => ({ value: o.id, label: `${o.title} / v${o.number}` }))]} /><ChoiceField name="reviewerUserId" defaultValue={value("reviewerUserId") ?? ""} label="Reviewer"
-      options={[{ value: "", label: "All assigned reviewers" }, ...options.reviewers.map(o => ({ value: o.id, label: o.name }))]} />{options.limited && <p>Filter choices are limited to 100 records. Narrow the list using search.</p>}</>}<div className={themed ? styles.actions : undefined}><Button type="submit" color="primary" className="button">Apply filters</Button>
-        {themed && filtered ? <Anchor href={reset}>Clear filters</Anchor> : filters.search && <Link href={href({ view, search: undefined, ...(view === "my-onboarding" ? { section: "records" } : {}) })}>Clear search</Link>}
-      </div></Form>;
+      options={[{ value: "", label: "All assigned reviewers" }, ...options.reviewers.map(o => ({ value: o.id, label: o.name }))]} />{options.limited && <p>Filter choices are limited to 100 records. Narrow the list using search.</p>}</>}</>;
+    const apply = <div className={themed ? styles.actions : undefined}>
+      <Button type="submit" color="primary" className="button">Apply filters</Button>
+      {themed && filtered ? <Anchor href={reset}>Clear filters</Anchor> : filters.search && <Link href={href({ view, search: undefined, ...(view === "my-onboarding" ? { section: "records" } : {}) })}>Clear search</Link>}
+    </div>;
+    const listFilters = <Form key={JSON.stringify(filters)} method="get" action={base} className={managementDirectory ? styles.directoryFilters : themed ? styles.filters : "nj-filters"} role="search" aria-label="Filter enrollments"><WorkspaceReturnFields query={query} />{own && ["companyId", "divisionId", "versionId", "reviewerUserId", "queue"].map(key => value(key) && <HiddenField key={key} name={key} value={value(key)}/>)}<HiddenField name="view" value={view} />{view === "my-onboarding" && <HiddenField name="section" value="records" />}
+      {managementDirectory ? <>
+        {value("queue") && <HiddenField name="queue" value={value("queue")}/>}
+        <div className={styles.directorySearch}>{searchField}{apply}</div>
+        <details className={styles.advanced} open={["status","readinessStatus","divisionId","versionId","reviewerUserId"].some(k => !!value(k)) || undefined}>
+          <summary>More filters</summary><div>{advancedFields}</div>
+        </details>
+      </> : <>
+        {!own && <ChoiceField name="queue" defaultValue={value("queue") ?? "ALL"} label="Attention queue" options={enrollmentQueues}/>}
+        {searchField}{advancedFields}{apply}
+      </>}
+    </Form>;
     if (themed) {
       const sectionNav = own ? <Anchor className={styles.hub} href={base + "?view=my-onboarding"}>My Training</Anchor> : navigationLinks;
       const listContext = (changes: Record<string, string | undefined>) => href({
@@ -73,7 +90,9 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
         reviewerSearch={value("reviewerSearch")} reviewOnly={!own && value("queue") === "REVIEW_REQUIRED"}
         navigation={own ? null : sectionNav} command={command}/>;
       if (list) return <EnrollmentList rows={list.records} own={own} assigned={view === "my-reviews"} href={listContext}
-        filters={own ? listFilters : <section><AdminDirectoryFilters title="Enrollment filters" active={filtered}>{listFilters}</AdminDirectoryFilters></section>}
+        directory={managementDirectory ? {queue: value("queue") ?? "ALL",
+          applicationsHref: adminViews?.includes("applications") ? niceJobsControlHref(base, "applications", query) : undefined} : undefined}
+        filters={own || managementDirectory ? listFilters : <section><AdminDirectoryFilters title="Enrollment filters" active={filtered}>{listFilters}</AdminDirectoryFilters></section>}
         filtered={filtered} reset={reset} next={list.nextCursor} cursor={value("cursor")} navigation={sectionNav}/>;
     }
     return <section className="nj-workspace"><header><p>AIRA Career Hub / Nice Jobs</p><h1>{d ? d.title : own ? view === "my-day" ? participantLabels(language).today : participantLabels(language).learn : view === "my-reviews" ? "My Reviews" : view==="training-management"?"Training management":"Onboarding"}</h1></header>

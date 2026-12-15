@@ -42,7 +42,7 @@ function Status({value}:{value:string}) {
 export function AdminResourceLibrary({realm,base,kind,query,list,detail,choices}:Props) {
   const get = (key:string) => typeof query[key]==="string" ? query[key] : undefined;
   const current = kinds.find(item=>item.key===kind) ?? kinds[0];
-  const scope = get("organizationId");
+  const scope = get("organizationId") ?? (kind === "COMMUNICATION" ? get("divisionId") : undefined);
   const href = (targetKind:string, extra:Record<string,string|undefined>={}) => {
     const search = new URLSearchParams({view:targetKind==="COMMUNICATION"?"admin-communications":"content-management",kind:targetKind});
     for (const key of ["companyId","divisionId","organizationId"]) if (get(key)) search.set(key,get(key)!);
@@ -100,11 +100,12 @@ export function AdminResourceLibrary({realm,base,kind,query,list,detail,choices}
           {step.resource&&<Anchor href={href("RESOURCE",{versionId:step.resource.id})}>{step.resource.title}</Anchor>}{step.task&&<p>Task · {step.task.title}</p>}</li>)}</ol>}
         {(v.related||detail.relatedSops.length>0)&&<><h3>Related procedures</h3>{[...(v.related?[v.related]:[]),...detail.relatedSops].map(s=><p key={s.id}><Anchor href={href("SOP",{versionId:s.id})}>{s.title} · v{s.number}</Anchor></p>)}</>}
       </section><section className={styles.panel}><h2>{isMessage ? "Recipients" : "Sharing"}</h2><dl className={styles.facts}>
-        <div><dt>Audience</dt><dd>{v.recipientGroup?.name??(detail.relatedJobVersion ? detail.relatedJobVersion.title+" · v"+detail.relatedJobVersion.number : detail.relatedJob?.code)??(v.assignmentId?choices.workers.find(w=>w.id===v.assignmentId)?.name:undefined)??(v.managerId?choices.managers.find(m=>m.id===v.managerId)?.name:undefined)??label(v.audience)}{org?" · "+org.name:""}</dd></div>
+        <div><dt>Audience</dt><dd>{(v.recipientUserId ? detail.registeredRecipient ?? "Registered participant" : undefined)??v.recipientGroup?.name??(detail.relatedJobVersion ? detail.relatedJobVersion.title+" · v"+detail.relatedJobVersion.number : detail.relatedJob?.code)??(v.assignmentId?choices.workers.find(w=>w.id===v.assignmentId)?.name:undefined)??(v.managerId?choices.managers.find(m=>m.id===v.managerId)?.name:undefined)??label(v.audience)}{org?" · "+org.name:""}</dd></div>
         <div><dt>Visibility</dt><dd>{v.visibility==="WORKER"?"Participants in the audience":"Management only"}</dd></div><div><dt>Acknowledgement</dt><dd>{v.requiredAck?"Required":"Optional"}</dd></div></dl>
         {detail.customerMaterial?<ResourceShare material={detail.customerMaterial}/>:v.resourceType==="CUSTOMER_MATERIAL"&&<p>{v.privateReference?"This file stays private.":"Customer sharing becomes available for the current, reviewed and published version."}</p>}
         {detail.canNotify&&(recipients.length?action("NOTIFY","Notify participants",[{name:"assignmentIds",label:"Recipients (up to 25)",type:"multiple",required:true,choices:recipients}]):<p>No matching participant assignments are available.</p>)}
-        {detail.canReadReceipts&&<Disclosure title="Acknowledgement history">{detail.receipts.length?<ul>{detail.receipts.map(r=><li key={r.id}>{r.assignment.profile.person.displayName} · {time(r.acknowledgedAt)??"Awaiting acknowledgement"}</li>)}</ul>:<p>No acknowledgements recorded.</p>}
+        {v.recipientUserId && detail.canReadReceipts && v.requiredAck && <p>{v.recipientAcknowledgedAt ? "Acknowledged · "+time(v.recipientAcknowledgedAt) : "Awaiting acknowledgement"}</p>}
+        {!v.recipientUserId && detail.canReadReceipts&&<Disclosure title="Acknowledgement history">{detail.receipts.length?<ul>{detail.receipts.map(r=><li key={r.id}>{r.assignment.profile.person.displayName} · {time(r.acknowledgedAt)??"Awaiting acknowledgement"}</li>)}</ul>:<p>No acknowledgements recorded.</p>}
           {detail.receiptNextCursor&&<Anchor href={href(kind,{...(isMessage && messageFilters),versionId:v.id,receiptCursor:detail.receiptNextCursor})}>More acknowledgements</Anchor>}</Disclosure>}
       </section></div><div className={styles.stack}><section className={styles.panel}><h2>{isMessage ? "Publication status" : "Publication"}</h2>
         <dl className={styles.facts}><div><dt>Effective</dt><dd>{time(v.effectiveAt)??"On publication"}</dd></div>{v.reviewAt&&<div><dt>Review due</dt><dd>{time(v.reviewAt)}</dd></div>}{v.scheduledAt&&<div><dt>Scheduled</dt><dd>{time(v.scheduledAt)}</dd></div>}{v.expiresAt&&<div><dt>Expires</dt><dd>{time(v.expiresAt)}</dd></div>}</dl>

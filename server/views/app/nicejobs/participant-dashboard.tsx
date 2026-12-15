@@ -28,6 +28,7 @@ import { FinanceWorkspace, financeViews } from "./finance-workspace";
 import { KnowledgeWorkspace, knowledgeViews } from "./knowledge-workspace";
 import { PerformanceWorkspace, performanceViews } from "./performance-workspace";
 import { LeadWorkspace, leadViews } from "./lead-workspace";
+import { AccountMessages } from "./account-messages";
 import { NotificationCenter } from "./notification-center";
 import { formatUserTime } from "@client/lib/timezone";
 import { OverviewJourney } from "./overview-journey";
@@ -69,8 +70,10 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
     content = <Suspense key={search} fallback={<WorkspaceSkeleton label="Searching your workspace"/>}><ParticipantSearch {...{base,userId,worker,search}}/></Suspense>;
   } else if (view === "notifications") {
     const read = query.read === "read" || query.read === "unread" ? query.read : undefined;
-    content = <Suspense fallback={<WorkspaceSkeleton label="Loading notifications"/>}><NotificationCenter userId={userId} read={read} cursor={typeof query.cursor === "string" ? query.cursor : undefined}
-      base={base} realm={realm} timezone={context.account.timezone} language={language} /></Suspense>;
+    content = <Suspense fallback={<WorkspaceSkeleton label="Loading notifications"/>}>{query.section === "account-messages" ?
+      <AccountMessages {...{userId,base,realm,timezone:context.account.timezone}} id={typeof query.versionId === "string" ? query.versionId : undefined}
+        cursor={typeof query.cursor === "string" ? query.cursor : undefined}/> : <NotificationCenter userId={userId} read={read} cursor={typeof query.cursor === "string" ? query.cursor : undefined}
+      base={base} realm={realm} timezone={context.account.timezone} language={language} />}</Suspense>;
   } else if (view === "worker-profile") {
     content = <Suspense key={view} fallback={<ProfileSkeleton />}><OverviewProfile {...overview} /></Suspense>;
   }

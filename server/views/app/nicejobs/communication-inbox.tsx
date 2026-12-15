@@ -12,7 +12,7 @@ const folders = [
 ] as const;
 const audiences: Record<string,string> = {
   COMPANY: "Company-wide", DIVISION: "Division-wide", JOB: "Job", JOB_VERSION: "Job version",
-  ASSIGNMENT: "Individual assignment", MANAGER_GROUP: "Manager’s team",
+  REGISTERED_USER: "Registered participant", ASSIGNMENT: "Job participant", MANAGER_GROUP: "Manager’s team",
 };
 type Inbox = Awaited<ReturnType<typeof knowledgeService.list>>;
 type Filters = Record<string, string | undefined>;
