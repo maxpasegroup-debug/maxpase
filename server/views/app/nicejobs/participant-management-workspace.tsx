@@ -12,6 +12,7 @@ import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { participantManagement as service } from "@server/services/nicejobs/participant-management";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
 import { AccountLifecyclePanel } from "./account-lifecycle-panel";
+import { RegisteredParticipantDetail } from "./registered-participant-detail";
 import { accountStatusLabels } from "@client/lib/nicejobs-account-status";
 
 type Query = Record<string, string | string[] | undefined>;
@@ -30,31 +31,9 @@ export async function ParticipantManagementWorkspace({ userId, base, realm, view
   };
   if (view === "registered-participants" && participantId) {
     const data = await service.detail(userId, participantId, scope, field("historyAfter"));
-    const { participant, account, consent } = data;
-    return <section className="nj-workspace"><AdminNavLink back href={href(view, { setup, search, cursor: after })}>{setup ? "Back to incomplete profiles" : "Back to registered participants"}</AdminNavLink>
-      <h1>{participant.name}</h1><p>{participant.niceJobsId ?? "Participant ID pending"} · Registered {day(participant.registeredAt)} UTC</p>
-      {account && <><h2>Account</h2><dl className="nj-data-list">
-        {realm !== "jobs" && <div><dt>Status</dt><dd>{label(account.status)}</dd></div>}
-        {account.status === "ARCHIVED" ? <div><dt>Sign-in details</dt><dd>Account closed</dd></div> : <>
-          <div><dt>Email</dt><dd>{account.email} · {account.emailVerifiedAt ? "Verified " + day(account.emailVerifiedAt) : "Unverified"}</dd></div>
-          <div><dt>Mobile</dt><dd>{account.jobsPhone ?? "Not recorded"} · {account.jobsPhoneVerifiedAt ? "Verified " + day(account.jobsPhoneVerifiedAt) : "Unverified"}</dd></div>
-        </>}
-      </dl>{account.status === "ACTIVE" && <AdminNavLink href="/sites/jobs/reset-password">Participant PIN recovery</AdminNavLink>}</>}
-      {realm === "jobs" && account && data.history && <AccountLifecyclePanel directory="participant" targetId={participantId} account={account}
-        canManage={data.canManageAccount} history={data.history} historyHref={historyAfter => href(view, { participantId, historyAfter, setup, search, cursor: after })}/>}
-      <h2>Registration consent</h2><dl className="nj-data-list">
-        <div><dt>Registration notice</dt><dd>{consent.noticeVersion ? "Version " + consent.noticeVersion : "No acknowledgement recorded"}</dd></div>
-        <div><dt>Terms and privacy</dt><dd>{consent.acceptance ? <>Accepted {day(consent.acceptance.acceptedAt)} UTC<br/>{consent.acceptance.termsVersion}<br/>{consent.acceptance.privacyVersion}</> : "No acceptance recorded"}</dd></div>
-      </dl>
-      {data.enrollments && <><h2>Onboarding</h2><p>Profile setup · {data.profileComplete ? "Complete" : "Incomplete"}</p>
-        {data.aboutYou && <p>Current situation · {label(data.aboutYou)}</p>}
-        {data.enrollments.length ? <ul>{data.enrollments.map(row => <li key={row.reference}><Link href={href("onboarding", { reference: row.reference })}>{row.application.area.version.title}</Link>
-          {" · "}{label(row.status)} · Readiness {label(row.readinessStatus)}</li>)}</ul> : <p>No opportunity onboarding has started.</p>}
-        {data.moreEnrollments && <Link href={href("onboarding", { search: participant.name })}>View more onboarding records</Link>}</>}
-      {data.assignments && <><h2>Opportunity assignments</h2>{data.assignments.length ? <ul>{data.assignments.map(row => <li key={row.id}>
-        <Link href={href("worker-detail", { assignmentId: row.id })}>{row.version.title}</Link>{" · "}{label(row.status)}</li>)}</ul> : <p>No assignments recorded.</p>}
-        {data.moreAssignments && <Link href={href("active-workforce", { search: participant.name })}>View workforce directory</Link>}</>}
-    </section>;
+    return <RegisteredParticipantDetail data={data} realm={realm} href={href}
+      backHref={href(view, { setup, search, cursor: after })} incompleteDirectory={!!setup}
+      historyHref={historyAfter => href(view, { participantId, historyAfter, setup, search, cursor: after })}/>;
   }
   const isStaff = view === "staff-access";
   const searchForm = <Form method="get" action={base} className="nj-filters"><HiddenField name="view" value={view}/>

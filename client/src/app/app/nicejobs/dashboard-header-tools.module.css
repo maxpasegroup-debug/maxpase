@@ -1,7 +1,6 @@
 .surface { padding: 0; overflow: hidden; border: 1px solid var(--nj-line); border-radius: 20px; background: var(--nj-surface); color: var(--nj-ink); box-shadow: 0 16px 48px -14px #24173352; font-family: var(--nj-font); }
-.inlineSearch { width: clamp(12rem, 17vw, 13rem); }
-.inlineSearch:focus-within { width: clamp(13rem, 23vw, 18rem); }
-.searchField { display: flex; height: 44px; min-height: 44px; padding-inline: 14px 4px; border: 1px solid var(--nj-line); border-radius: 99px; background: var(--nj-surface); box-shadow: none; color: var(--nj-muted); }
+.inlineSearch { width: clamp(13.5rem, 18vw, 16rem); }
+.searchField { display: flex; height: 44px; min-height: 44px; padding-inline: 14px 4px; border: 1px solid var(--nj-field-border); border-radius: 99px; background: var(--nj-surface); box-shadow: none; color: var(--nj-muted); }
 .searchField:focus-within { border-color: var(--nj-focus); outline: 1px solid var(--nj-focus); }
 .searchField svg { flex: none; }
 .searchField .searchInput { min-width: 0; font-size: .875rem; color: var(--nj-ink); }
@@ -10,13 +9,12 @@
 .mobileSearch { display: none; }
 .searchPopover { max-width: calc(100vw - 20px); padding: 6px; border: 1px solid var(--nj-line); border-radius: 99px; background: var(--nj-surface); box-shadow: 0 8px 24px -8px #141e3055; }
 .searchPanel { width: min(18rem, calc(100vw - 36px)); }
-@media (prefers-reduced-motion: no-preference) {
-  .inlineSearch { transition: width 180ms ease-out; }
-}
+
 @media (max-width: 760px) {
   .inlineSearch { display: none; }
   .mobileSearch { display: inline-flex; min-width: 44px; width: 44px; height: 44px; border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); }
   .searchField .searchInput { font-size: 1rem; }
+  .searchField .searchSubmit { min-width: var(--nj-target); width: var(--nj-target); height: var(--nj-target); }
 }
 .bell, .profile { border: 1px solid var(--nj-line); background: var(--nj-surface); color: var(--nj-ink); }
 .bell { width: 44px; min-width: 44px; height: 44px; padding: 0; position: relative; }

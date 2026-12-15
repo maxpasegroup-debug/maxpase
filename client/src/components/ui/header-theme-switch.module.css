@@ -69,6 +69,12 @@
 .control input:focus + .track { box-shadow: 0 0 1px #183153; }
 .control input:focus-visible + .track { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 
+/* Preserve the full hit area while fitting the compact dashboard header. */
+@media (max-width: 22.5rem) {
+  :global(.nj-dashboard-tools) .control { width: 3.25rem; }
+  :global(.nj-dashboard-tools) .track { flex: none; transform: scale(.8125); transform-origin: left center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sun, .moon { animation: none; }
   .track, .track::before { transition: none; }

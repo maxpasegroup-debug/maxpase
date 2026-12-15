@@ -24,7 +24,6 @@ import { LeadWorkspace, leadViews } from "./lead-workspace";
 import { WorkforceControlWorkspace, workforceControlViews } from "./workforce-control-workspace";
 import { CompanyRegistry } from "./registry-workspace";
 import { ProductRegistry } from "@client/app/app/nicejobs/product-registry";
-import { BossJobSetup } from "./boss-job-setup";
 import { MonthlyActivityPlansWorkspace } from "./monthly-activity-plans-workspace";
 import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
 import { AdvisorTrainingManagement } from "./advisor-training";
@@ -74,17 +73,17 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     ]);
     const companiesHref = allowedHref("founder-companies");
     const productsHref = allowedHref("founder-programmes");
-    const setupHref = allowedHref("job-setup");
+    const postingsHref = allowedHref("templates");
     const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData ? <DirectorDashboard groups={nav.groups} base={base} query={scopedQuery} data={directorData} registrationReviews={registrationReviews} incompleteProfileCount={incompleteProfileCount} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
-      : view === "founder-companies" ? <CompanyRegistry base={base} selected={typeof query.registrySection === "string" ? query.registrySection : undefined} realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} setupHref={setupHref} />
-      : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} setupHref={setupHref} />
-      : view === "job-setup" ? <BossJobSetup arrange={query.arrange === "1"} userId={userId} realm={realm} templatesHref={href("templates")} companiesHref={companiesHref} productsHref={productsHref} /> : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
+      : view === "founder-companies" ? <CompanyRegistry base={base} selected={typeof query.registrySection === "string" ? query.registrySection : undefined} realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} postingsHref={postingsHref} />
+      : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} postingsHref={postingsHref} />
+      : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
        : view === "registration-review" ? <RegistrationReview {...props}/>
        : ["registered-participants", "staff-access"].includes(view) ? <ParticipantManagementWorkspace {...props} view={view}/>
       : view === "admin-search" ? <AdminRecordSearch {...props}/>
       : view === "admin-notifications" ? <AdminNotifications {...props}/>
       : view === "monthly-activity-plans" ? <MonthlyActivityPlansWorkspace {...props}/>
-      : view === "programme-management" ? <ProgrammeManagement {...props}/>
+      : view === "programme-management" ? <ProgrammeManagement {...props} canReadVersions={nav.canReadProgrammeVersions} canArrangeJourney={nav.canArrangeJourney}/>
       : view === "admin-communications" ? <KnowledgeWorkspace {...props} query={{ ...props.query, view: "admin-communications", management: "true", kind: "COMMUNICATION", ...(nav.divisionId && { organizationId: nav.divisionId }) }}/>
       : view === "admin-audit" ? <AdminAuditHistory {...props} />
       : view === "boss-system" ? <section className="nj-boss-system"><h1>System and launch readiness</h1>

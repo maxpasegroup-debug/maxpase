@@ -6,7 +6,7 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { SubmitButton } from "@client/components/ui/submit-button";
-import { Button, Checkbox, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@client/components/ui/primitives";
+import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@client/components/ui/primitives";
 import { niceJobsAction } from "@server/view-actions/ssr-function";
 import styles from "./job-templates.module.css";
 
@@ -19,6 +19,7 @@ const engagements = {
 };
 
 type BusinessArea = { id: string; name: string };
+const maxBusinessAreas = 12;
 
 function AddBusinessArea({ onAdd, disabled }: { onAdd: (area: BusinessArea) => void; disabled: boolean }) {
   const [open, setOpen] = useState(false);
@@ -64,8 +65,8 @@ function AddBusinessArea({ onAdd, disabled }: { onAdd: (area: BusinessArea) => v
   </>;
 }
 
-export function JobDraftFields({ divisions, selectedDivision, initial, canAddBusinessArea = false }: {
-  divisions: BusinessArea[]; selectedDivision?: string; initial?: DraftBasics; canAddBusinessArea?: boolean;
+export function JobDraftFields({ divisions, selectedDivision, initial, canAddBusinessArea }: {
+  divisions: BusinessArea[]; selectedDivision?: string; initial?: DraftBasics; canAddBusinessArea: boolean;
 }) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [code, setCode] = useState("");
@@ -81,15 +82,20 @@ export function JobDraftFields({ divisions, selectedDivision, initial, canAddBus
       <TextField label="Job title" name="title" value={title} onValueChange={setTitle} isRequired maxLength={200} placeholder="e.g. Academic Advisor"/>
       {!initial && <TextField label="Job code" name="code" value={code} onValueChange={value => setCode(value.toUpperCase())} isRequired minLength={2} maxLength={40} pattern={'[A-Z0-9][A-Z0-9_\\-]{1,39}'} placeholder="e.g. ADVISOR-01" description="Use a unique code with letters, numbers, hyphens or underscores."/>}
     </div>
-    <fieldset className={styles.areas}><legend>Business areas</legend>
-      <div className={styles.areaTools}><small>{areas.length >= 12 ? "You can select up to 12 areas." : "Select at least one."}</small>
-        {canAddBusinessArea && <AddBusinessArea disabled={areas.length >= 12} onAdd={area => {
+    <div className={styles.areas}>
+      <div className={styles.areaTools}>
+        <ChoiceField label="Business areas" name="divisionIds" placeholder="Select business areas" multiple required
+          value={areas} onValueChange={(_, selected) => setAreas(selected.slice(0, maxBusinessAreas))}
+          options={choices.map(area => ({
+            value: area.id, label: area.name, disabled: areas.length >= maxBusinessAreas && !areas.includes(area.id),
+          }))}/>
+        {canAddBusinessArea && <AddBusinessArea disabled={areas.length >= maxBusinessAreas} onAdd={area => {
           setAddedAreas(previous => previous.some(d => d.id === area.id) ? previous : [...previous, area]);
           setAreas(previous => previous.includes(area.id) ? previous : [...previous, area.id]);
         }}/>}
       </div>
-      <div>{choices.map((d, index) => <Checkbox key={d.id} name="divisionIds" value={d.id} isSelected={areas.includes(d.id)} isDisabled={areas.length >= 12 && !areas.includes(d.id)} isRequired={index === 0 && areas.length === 0} onValueChange={checked => setAreas(checked ? [...areas, d.id] : areas.filter(id => id !== d.id))}>{d.name}</Checkbox>)}</div>
-    </fieldset></section>
+      <small>{areas.length >= maxBusinessAreas ? "12 selected. Remove an area to choose another." : "Choose up to 12 business areas."}</small>
+    </div></section>
     <section><h2>Posting details</h2><div className={styles.fieldGrid}>
       {!initial && <ChoiceField label="Audience" name="visibility" value={visibility} onValueChange={setVisibility} options={[{value:"INTERNAL", label:"Internal"}, {value:"PUBLIC", label:"Public when published"}]}/>}
       <ChoiceField label="Engagement" name="engagement" value={engagement} onValueChange={setEngagement} options={Object.entries(engagements).map(([value,label]) => ({value,label}))}/>

@@ -62,7 +62,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
         </div>
       </div>
       <div className={styles.heroPhoto} data-home-reveal="">
-        <Image src="/images/nicejobs-student-at-desk.jpg" alt="Illustration of a student writing in a notebook beside a desk lamp and a stack of books" fill preload quality={90} sizes="(max-width: 760px) 100vw, 78vw"/>
+        <Image src="/images/nicejobs-student-at-desk.jpg" alt="Illustration of a student writing in a notebook beside a desk lamp and a stack of books" fill preload quality={90} sizes="(max-width: 760px) 100vw, (min-width: 1440px) 62.4rem, 78vw"/>
       </div>
       </div>
       <div className={styles.heroFoot} data-home-reveal="">
@@ -75,7 +75,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
 
     <section className={styles.experience} id="experience" aria-labelledby="experience-title">
       <div className={styles.experiencePhoto} data-home-reveal="">
-        <Image src="/images/nicejobs-how-it-works.png" alt="Two people reviewing a document at a laptop beside a rising bar chart" width={3000} height={2000} quality={90} sizes="(max-width: 760px) 100vw, 50vw"/>
+        <Image src="/images/nicejobs-how-it-works.png" alt="Two people reviewing a document at a laptop beside a rising bar chart" width={3000} height={2000} quality={90} sizes="(max-width: 760px) 100vw, (min-width: 1440px) 38rem, 50vw"/>
       </div>
       <div className={styles.experienceContent} data-home-reveal="">
         <p className={styles.lightEyebrow}>How NICEJOBS works</p>
@@ -107,7 +107,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
         <Link href={paths.opportunities} className={styles.catalogueLink}>See current openings <ArrowUpRight size={18} aria-hidden="true"/></Link>
       </div>
       <div className={styles.rolePhoto} data-home-reveal="">
-        <Image src="/images/nicejobs-role-consultation.png" alt="Two seated people talking face to face, one taking notes" width={1920} height={1280} quality={90} sizes="(max-width: 760px) 100vw, 45vw"/>
+        <Image src="/images/nicejobs-role-consultation.png" alt="Two seated people talking face to face, one taking notes" width={1920} height={1280} quality={90} sizes="(max-width: 760px) 100vw, (min-width: 1440px) 36rem, 45vw"/>
       </div>
     </section>
 
@@ -138,7 +138,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
 
     <section className={styles.invitation} id="invitation" aria-labelledby="invitation-title">
       <div className={styles.invitationArt}>
-        <Image className={styles.invitationPhoto} src="/images/nicejobs-next-move.png" alt="Silhouette of a person pushing a boulder uphill against a blue sky" fill quality={90} sizes="(max-width: 760px) 100vw, 78vw"/>
+        <Image className={styles.invitationPhoto} src="/images/nicejobs-next-move.png" alt="Silhouette of a person pushing a boulder uphill against a blue sky" fill quality={90} sizes="(min-width: 1440px) 80rem, 100vw"/>
       </div>
       <div className={styles.invitationContent} data-home-reveal="">
         <h2 id="invitation-title">Make Your<br/>Next <span>Move.</span></h2>

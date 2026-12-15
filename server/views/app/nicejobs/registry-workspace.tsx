@@ -27,8 +27,8 @@ function independentFields(company?: CompanyData["independentCompanies"][number]
   ];
 }
 
-export function CompanyRegistry({ data, realm, divisionId, base, selected, productsHref, setupHref }: {
-  data: CompanyData; realm: string; base: string; selected?: string; divisionId?: string; productsHref?: string; setupHref?: string;
+export function CompanyRegistry({ data, realm, divisionId, base, selected, productsHref, postingsHref }: {
+  data: CompanyData; realm: string; base: string; selected?: string; divisionId?: string; productsHref?: string; postingsHref?: string;
 }) {
   const scope = { realm, companyId: data.companyId, divisionId };
   const profile = data.profile;
@@ -92,9 +92,9 @@ export function CompanyRegistry({ data, realm, divisionId, base, selected, produ
       </section>}
       {active === "audiences" && <RecipientGroupRegistry directory={data.recipientGroups} scope={scope}/>}
     </div>
-    {(productsHref || setupHref) && <nav className={styles.links} aria-label="Related workspaces">
+    {(productsHref || postingsHref) && <nav className={styles.links} aria-label="Related workspaces">
       {productsHref && <Link href={productsHref}>View products and programmes</Link>}
-      {setupHref && <Link href={setupHref}>Review launch job requirements</Link>}
+      {postingsHref && <Link href={postingsHref}>Job postings</Link>}
     </nav>}
   </section>;
 }

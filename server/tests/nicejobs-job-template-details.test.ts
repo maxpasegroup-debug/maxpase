@@ -2,9 +2,42 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
+import { JobSetupPicker, type JobSetupSection } from "@client/app/app/nicejobs/job-setup-picker";
 import { JobTemplateDetails } from "@server/views/app/nicejobs/job-template-details";
+import { JobTemplateLibrary } from "@server/views/app/nicejobs/job-template-library";
 
 vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn()}));
+
+it("offers first drafts alongside the posting form only for available launch roles", () => {
+  type Props = Parameters<typeof JobTemplateLibrary>[0];
+  const area = { id: "area", name: "Career Hub", slug: "aira-career-hub" };
+  const options: Props["options"] = { companyId: "company", divisions: [area], createIds: [area.id], levelJobs: [],
+    postingPublishIds: [], readJobs: true, canCreate: true, canSeed: false, canSeedOpportunities: false };
+  const page = (launchDrafts: Props["launchDrafts"]) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
+    base: "/admin", mode: "templates", query: {}, jobs: null, href: () => "/admin?view=templates", compose: true, options, launchDrafts,
+  }));
+  const initial = page([{code: "JOB-DCM", title: "Defence Career Mentor", areas: [area]}]);
+  expect(initial).toContain("Create Defence Career Mentor draft");
+  expect(initial).toContain('name="divisionIds" value="area"');
+  expect(initial).toContain("Posting details");
+  expect(page([])).not.toContain("Start from a launch role");
+});
+
+it.each([
+  [undefined, "Title field"],
+  ["training-setup", "Training fields"],
+  ["unavailable-section", "Title field"],
+])("opens the requested available editor or defaults to job details (%s)", (initialEditor, expected) => {
+  const sections: JobSetupSection[] = [
+    {id: "job-basics", group: "Posting", label: "Job details", content: "Title field"},
+    {id: "training-setup", group: "Training", label: "Training and readiness", content: "Training fields"},
+  ];
+  const page = renderToStaticMarkup(createElement(JobSetupPicker, {sections, initialEditor}));
+  expect(page).toContain(expected);
+  expect(page).not.toContain(expected === "Title field" ? "Training fields" : "Title field");
+  expect(page).toContain('<optgroup label="Training">');
+  expect(page).not.toContain("unavailable-section");
+});
 
 it("links only actionable publication checks to their setup editor", () => {
   type Props = Parameters<typeof JobTemplateDetails>[0];
@@ -41,14 +74,16 @@ it("restores the application requirement separately for each job in an admin dra
       { id: "two", title: "Mentor", slots: 2, incentive: "Per session", minimumCompletedLevels: 3 },
     ] },
   }));
-  const choices = [...html.matchAll(/<select[^>]*name="minimumCompletedLevels"[^>]*>([\s\S]*?)<\/select>/g)].map(match => match[1]);
-  expect(choices).toHaveLength(2);
-  expect(choices[0]).toMatch(/<option value="0" selected="">Open to all participants/);
-  expect(choices[1]).toMatch(/<option value="3" selected="">Requires 3 completed levels/);
-  expect(choices[0]).toContain("Requires 5 completed levels");
-  const destinations = [...html.matchAll(/Post this job to<select[^>]*>([\s\S]*?)<\/select>/g)].map(match => match[1]);
-  expect(destinations).toHaveLength(2);
-  expect(destinations[0]).toContain('value="0" selected="">Missions');
-  expect(destinations[1]).toContain('value="4" selected="">Journey · Level 4');
-  expect(destinations[0]).toContain("Journey · Level 2 (occupied)");
+  expect(html).toMatch(/name="minimumCompletedLevels"[^>]*value="0"/);
+  expect(html).toMatch(/name="minimumCompletedLevels"[^>]*value="3"/);
+  expect(html).toContain('value="all" selected="">Everyone');
+  expect(html).toContain('value="3" selected="">3 levels');
+  expect(html).toContain('value="missions" selected="">Missions');
+  expect(html).toContain('value="journey" selected="">Journey');
+  expect(html).toContain('value="4" selected="">Level 4');
+  expect(html).toContain("Level 2 (occupied)");
+  expect(html.match(/Completed levels required/g)).toHaveLength(1);
+  expect(html.match(/Choose a level/g)).toHaveLength(1);
+  expect(html).toContain("Review posting");
+  expect(html).not.toContain(">Publish job<");
 });

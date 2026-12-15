@@ -14,7 +14,9 @@
   --nj-button: #335f80;
   --nj-button-hover: #284d6a;
   --nj-navy: #1b2b3b;
-  --nj-target: 44px;
+  --nj-target: 2.75rem;
+  --nj-content-max: 80rem;
+  --nj-field-border: #788896;
   --nj-field-height: 48px;
   --nj-space-1: 4px;
   --nj-space-2: 8px;
@@ -397,6 +399,7 @@ body {
   --nj-tint: #293c4d;
   --nj-line: #415362;
   --nj-ink: #eef3f7;
+  --nj-field-border: #8395a6;
   --nj-danger-ink: #ffb3c3;
   --nj-danger-surface: #402631;
   --nj-muted: #b8c7d3;
@@ -529,8 +532,8 @@ body {
 .nj-opportunity-filter a[aria-current="page"] { background: var(--nj-button); color: var(--nj-button-ink, white); border-color: var(--nj-button); }
 .nj-choice-field { position: relative; }
 .nj-choice-trigger, .nj-field-frame {
-  min-height: 44px;
-  border: 1px solid var(--nj-line);
+  min-height: var(--nj-target);
+  border: 1px solid var(--nj-field-border);
   border-radius: 10px;
   color: var(--nj-ink);
   background: var(--nj-surface);
@@ -827,6 +830,19 @@ body {
     background: #fff !important;
     color: #111 !important;
   }
+}
+
+/* Keep the control frame tall while letting the text inside it scale independently. */
+@media (max-width: 48rem) {
+  :is(.nj-field-frame, [data-slot="input-wrapper"]) :is(input, textarea),
+  :is(.nj-dashboard, .portal-jobs, .nj-workspace) form :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: 1rem;
+  }
+  :is(.nj-dashboard, .portal-jobs, .nj-workspace) main p {
+    font-size: max(1rem, 1em);
+    line-height: 1.5;
+  }
+  .nj-choice-option { min-height: var(--nj-target); }
 }
 
 /* Dark theme polish: keep glass surfaces, rails and controls coherent. */

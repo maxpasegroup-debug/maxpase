@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowUpRight, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ClipboardCheck, Folders, GraduationCap, Headset, LayoutGrid, Settings2, UserRoundCheck, UsersRound, Wallet } from "lucide-react";
 import type { AdminWorkArea } from "@client/lib/admin-work-areas";
+import { NativeSelect } from "@client/components/ui/form-fields";
 import { DirectorWorkspaceLink } from "./director-workspace-menu";
 import styles from "./director-dashboard.module.css";
 
@@ -32,9 +33,9 @@ export function AdminWorkspacePicker({ areas }: { areas: AdminWorkArea[] }) {
     <header className={styles.panelHeading}>
       <h2 id="admin-workspaces-heading">Workspaces</h2>
       {choices.length > 1 && <label className={styles.areaPicker}>Work area
-        <select value={area.key} onChange={event => setSelected(event.target.value)} aria-controls="admin-workspace-links">
+        <NativeSelect value={area.key} onChange={event => setSelected(event.target.value)} aria-controls="admin-workspace-links">
           {choices.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
-        </select>
+        </NativeSelect>
       </label>}
     </header>
     <nav id="admin-workspace-links" className={styles.workspaceTiles} aria-label={area.label + " shortcuts"}>

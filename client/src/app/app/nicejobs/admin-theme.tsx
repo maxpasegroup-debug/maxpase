@@ -14,7 +14,7 @@ function saveThemeCookie(theme: Theme) {
 }
 
 export function AdminThemeProvider({ savedTheme, children }: { savedTheme?: string; children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(savedTheme === "dark" ? "dark" : "light");
+  const [theme, setTheme] = useState<Theme>(savedTheme === "light" ? "light" : "dark");
   useWorkspaceAppearanceControls(theme);
   useLayoutEffect(() => {
     if (savedTheme === "light" || savedTheme === "dark") return;

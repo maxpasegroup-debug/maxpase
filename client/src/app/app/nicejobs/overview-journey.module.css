@@ -60,14 +60,15 @@
 .checklist { display: grid; gap: 9px; }
 .checklist label { width: fit-content; }
 .actionLine { justify-content: flex-end; }
-@media (max-width: 900px) {
-  .stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+@media (max-width: 64rem) {
+  .stats, .shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .goal { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
   .split { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 520px) {
-  .stats, .shortcuts { gap: 8px; }
-  .shortcuts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+  .stats, .shortcuts { grid-template-columns: minmax(0, 1fr); gap: var(--nj-space-2); }
   .missionLead { grid-template-columns: auto minmax(0,1fr); gap: 10px; }
   .missionLead > a { grid-column: 1 / -1; }
   .page .task { gap: 8px; padding: 12px 10px; }

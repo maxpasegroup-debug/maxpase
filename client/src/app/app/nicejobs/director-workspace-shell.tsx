@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  Bell, BookOpen, BriefcaseBusiness, Building2, ChartNoAxesCombined, ChevronDown, ChevronRight,
+  Bell, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight,
   Inbox, Folders, LayoutDashboard, Menu, Moon,
-  ShieldCheck, Star, Sun, UsersRound, Wallet, X,
+  ShieldCheck, Star, Sun, UsersRound, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Button, Drawer, DrawerContent, Popover, PopoverContent, PopoverTrigger } from "@client/components/ui/primitives";
@@ -24,7 +24,7 @@ type Props = {
 type Destination = Entry & { href: string };
 type Theme = "light" | "dark";
 
-const icons: Record<string, typeof Building2> = {
+const icons: Record<string, LucideIcon> = {
   jobs: BriefcaseBusiness, people: UsersRound, learning: BookOpen, finance: Wallet,
   reports: ChartNoAxesCombined, settings: ShieldCheck, "workforce-command": Inbox,
   "registration-review": UsersRound, "office-admin": LayoutDashboard,
@@ -39,13 +39,15 @@ function Brand({ href }: { href: string }) {
   </Link>;
 }
 
-function RailGroup({ label, entries, Icon, selectedView, currentLocation, theme }: {
-  label: string; entries: Destination[]; Icon: typeof Building2; selectedView: string; currentLocation: "page" | "location"; theme: Theme;
+function RailDropdown({ label, entries, Icon, isCurrent, selectedView, currentLocation, theme }: {
+  label: string; entries: Destination[]; Icon: LucideIcon; isCurrent: boolean;
+  selectedView: string; currentLocation: "page" | "location"; theme: Theme;
 }) {
   const [open, setOpen] = useState(false);
-  return <><Popover isOpen={open} onOpenChange={setOpen} placement="right-start" offset={12}>
+  return <><Popover isOpen={open} onOpenChange={setOpen} placement="bottom-start" offset={4}>
     <PopoverTrigger>
-      <Button type="button" variant="light" isIconOnly className={shell.navRow} aria-label={label}>
+      <Button type="button" variant="light" isIconOnly className={shell.navRow} aria-label={label}
+        aria-current={isCurrent ? "location" : undefined}>
         <Icon size={18} aria-hidden="true"/>
       </Button>
     </PopoverTrigger>
@@ -131,7 +133,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   function navigation(mobile: boolean) {
     const rail = collapsed && !mobile;
     const onNavigate = mobile ? () => changeDrawer(false) : undefined;
-    function directLink(entry: Destination, label: string, Icon: typeof Building2) {
+    function directLink(entry: Destination, label: string, Icon: LucideIcon) {
       return <><DirectorWorkspaceLink className={shell.navRow} entry={entry} aria-label={rail ? label : undefined}
         aria-current={entry.view === selectedView ? currentLocation : undefined} onNavigate={onNavigate}>
         <Icon size={18} aria-hidden="true"/>{!rail && <span>{label}</span>}
@@ -148,38 +150,28 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
           <X size={19} aria-hidden="true"/></Button>}
       </div>
       <nav className={shell.navigation} aria-label="Admin workspaces" data-rail={rail || undefined}>
-        {daily.length > 0 && <div className={shell.navGroup}>
-          <h2 className={shell.navLabel}>Daily work</h2>
-          {daily.map(entry => <div key={entry.view}>{directLink(entry, entry.label, icons[entry.view] ?? LayoutDashboard)}</div>)}
-        </div>}
-        {pinned.length > 0 && <div className={shell.navGroup}>
-          <h2 className={shell.navLabel}>Pinned pages</h2>
-          {pinned.map(entry => <div key={entry.view}>{directLink(entry, entry.label, Star)}</div>)}
-        </div>}
-        {workspaces.length > 0 && <div className={shell.navGroup}>
-          <h2 className={shell.navLabel}>Workspaces</h2>
+        <ul className={shell.navList}>
+          {daily.map(entry => <li key={entry.view}>{directLink(entry, entry.label, icons[entry.view] ?? LayoutDashboard)}</li>)}
+          {pinned.map(entry => <li key={entry.view}>{directLink(entry, entry.label, Star)}</li>)}
           {workspaces.map(group => {
             const Icon = icons[group.key] ?? Folders;
             const isCurrent = group.entries.some(entry => entry.view === selectedView);
             const [first] = group.entries;
-            return <div key={group.key} data-current={isCurrent || undefined}>
+            return <li key={group.key}>
               {group.entries.length === 1 ? directLink(first, first.label, Icon)
-                : rail ? <RailGroup label={group.label} entries={group.entries} Icon={Icon} selectedView={selectedView} currentLocation={currentLocation} theme={theme}/>
-                : <details key={isCurrent ? activeView : group.key} open={isCurrent}>
-                  <summary className={shell.navRow}><Icon size={18} aria-hidden="true"/><span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></summary>
+                : rail ? <RailDropdown label={group.label} entries={group.entries} Icon={Icon} isCurrent={isCurrent}
+                    selectedView={selectedView} currentLocation={currentLocation} theme={theme}/>
+                : <details name={mobile ? drawerId : sidebarId} open={isCurrent}>
+                  <summary className={shell.navRow} aria-current={isCurrent ? "location" : undefined}><Icon size={18} aria-hidden="true"/><span>{group.label}</span><ChevronDown size={14} aria-hidden="true"/></summary>
                   <div className={shell.navEntries}>
                     {group.entries.map(entry => <DirectorWorkspaceLink key={entry.view} entry={entry}
                       aria-current={entry.view === selectedView ? currentLocation : undefined} onNavigate={onNavigate}>{entry.label}</DirectorWorkspaceLink>)}
                   </div>
                 </details>}
-            </div>;
+            </li>;
           })}
-        </div>}
+        </ul>
       </nav>
-      <div className={shell.workspaceScope} data-rail={rail || undefined} title={rail ? company + " · " + division : undefined}>
-        <span className={shell.orgIcon}><Building2 size={18} aria-hidden="true"/></span>
-        <div className={rail ? "sr-only" : undefined}><strong>{company === "AIRA SKILL CITY PRIVATE LIMITED" ? "AIRA Skill City Private Limited" : company}</strong><small>{division}</small></div>
-      </div>
       {mobile && <div className={shell.drawerTools}><DirectorHelp theme={theme}/>{themeButton()}</div>}
     </>;
   }

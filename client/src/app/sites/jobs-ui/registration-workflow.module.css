@@ -11,7 +11,7 @@
 .brand { min-height: var(--nj-target); display: inline-flex; align-items: center; gap: var(--nj-space-3); color: var(--ink); font-size: 21px; letter-spacing: -.055em; font-weight: 750; }
 .brand span { display: grid; place-items: center; width: 36px; height: 36px; background: var(--nj-navy); color: var(--nj-lime); font-style: italic; border-radius: 12px 12px 12px 3px; }
 .tools { display: flex; align-items: center; gap: var(--nj-space-3); }
-.nav { min-height: var(--nj-target); padding: 8px 16px; color: var(--nj-primary); font-weight: 650; font-size: 14px; border-radius: 999px; background: var(--nj-tint); }
+.nav { display: inline-flex; align-items: center; min-height: var(--nj-target); padding: 8px 16px; color: var(--nj-primary); font-weight: 650; font-size: 14px; border-radius: 999px; background: var(--nj-tint); }
 .nav:hover { color: var(--ink); }
 .content { max-width: 784px; margin: auto; padding: clamp(25px, 5vw, 58px) 24px 60px; }
 .heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
@@ -45,8 +45,10 @@
   .content { padding: 28px 18px 40px; } .card { padding: 15px 17px; } .connector { margin-left: 18px; } .row h2 { font-size: 16px; }
 }
 @media (max-width: 520px) {
-  .content { padding: 22px 12px 32px; } .heading { align-items: stretch; flex-direction: column; gap: 12px; margin-bottom: 18px; }
-  .card { padding: 14px; } .row { gap: var(--nj-space-3); flex-wrap: wrap; } .row h2 { min-width: 0; }
+  .content { padding: 24px 16px 32px; } .heading { align-items: stretch; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+  .card { padding: var(--nj-space-4); } .row { gap: var(--nj-space-2); flex-wrap: wrap; } .row h2 { min-width: 0; }
   .number { flex-basis: 30px; height: 30px; } .connector { width: 30px; margin-left: 15px; height: 19px; }
-  .current { font-size: 11px; } .body, .history { margin: 14px 0 0; } .history { margin-left: 40px; }
+  .current { font-size: 11px; } .body, .history { margin: 14px 0 0; } .history { margin-left: 0; }
+  .body p, .history, .history summary { font-size: 1rem; line-height: 1.5; }
+  .history summary { min-height: var(--nj-target); align-content: center; }
 }

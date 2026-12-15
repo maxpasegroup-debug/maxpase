@@ -12,7 +12,7 @@ import { sanitizePlainText } from "@server/services/security/plain-text";
 import { NiceJobsError, NiceJobsUnavailable, configuration } from "./input";
 import { opportunityProfile, publicationIssues } from "./opportunity-configuration";
 import { publicPostingRole } from "./admin-posting";
-import { attachedPostingFile, visibleResource } from "./posting-resources";
+import { attachedPostingFile, postingLibraryScope, visibleResource } from "./posting-resources";
 import { postingVacancies, requirePostingVacancy } from "./posting-vacancies";
 import { programmeChecklist, storedConfiguration } from "./programme-checklist";
 import { opportunityCapacity } from "./capacity";
@@ -98,8 +98,40 @@ export function createApplicationService(client: PrismaClient = prisma) {
   async function jobResources(userId: string, reference?: string) {
     if (reference !== undefined) z.uuid().parse(reference);
     return readTransaction(client, async db => {
-      const groups = await acceptedRoles(db, await boundary(db, userId, true), reference);
-      return groups.map(({ reference, role }) => ({ reference, title: role.title, resources: role.resources!.map(visibleResource) }));
+      const b = await boundary(db, userId, true);
+      const groups = await acceptedRoles(db, b, reference);
+      const ids = groups.flatMap(({role}) => role.resources!.flatMap(item => item.kind === "library" ? [item.contentId] : []));
+      const sources = ids.length ? await db.niceJobsKnowledgeVersion.findMany({
+        where: { ...postingLibraryScope(b.company.id, groups.map(group => group.divisionId)), contentId: { in: ids } },
+        select: { contentId: true, title: true, organizationId: true, audience: true },
+      }) : [];
+      const byId = new Map(sources.map(source => [source.contentId, source]));
+      return groups.flatMap(({ reference, role, divisionId }) => {
+        const resources = role.resources!.flatMap<ReturnType<typeof visibleResource>>(item => {
+          if (item.kind !== "library") return [visibleResource(item)];
+          const source = byId.get(item.contentId);
+          return source && (source.audience === "COMPANY" || source.organizationId === divisionId) ? [{ ...item, title: source.title }] : [];
+        });
+        return resources.length ? [{ reference, title: role.title, resources }] : [];
+      });
+    });
+  }
+  async function jobTrainingMaterial(userId: string, reference: string, resourceId: string) {
+    z.uuid().parse(reference);
+    z.uuid().parse(resourceId);
+    return readTransaction(client, async db => {
+      const b = await boundary(db, userId, true);
+      const [entry] = await acceptedRoles(db, b, reference);
+      const item = entry?.role.resources?.find(resource => resource.id === resourceId);
+      if (!entry || item?.kind !== "library") throw new AccessError("Training resource unavailable");
+      const source = await db.niceJobsKnowledgeVersion.findFirst({
+        where: { ...postingLibraryScope(b.company.id, [entry.divisionId]), contentId: item.contentId },
+        select: { title: true, summary: true, purpose: true, body: true, url: true, privateReference: true, transcript: true,
+          steps: { orderBy: { order: "asc" }, select: { title: true, instruction: true, checklist: true, warning: true, escalation: true } } },
+      });
+      if (!source) throw new AccessError("Training resource unavailable");
+      const { privateReference, ...material } = source;
+      return { ...material, hasFile: Boolean(privateReference) };
     });
   }
   async function jobResourceFile(userId: string, reference: string, resourceId: string) {
@@ -372,7 +404,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { ...common, management: { candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
     });
   }
-  return { create, mutate, list, detail, jobResources, jobResourceFile, opportunities, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification } };
+  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification } };
 }
 export function candidateDisclosure(configuration: string | null) {
   const profile = opportunityProfile(configuration);

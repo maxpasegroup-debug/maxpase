@@ -10,6 +10,7 @@ const resourceFields = { id: z.uuid(), title: z.string().trim().min(1).max(200),
 export const postingResource = z.discriminatedUnion("kind", [
   z.object({ ...resourceFields, kind: z.literal("link"), url: z.url().max(2000).refine(isHttpsResource) }).strict(),
   z.object({ ...resourceFields, kind: z.literal("file"), fileId: z.uuid() }).strict(),
+  z.object({ ...resourceFields, kind: z.literal("library"), category: z.literal("Training material"), contentId: z.string().min(1).max(120) }).strict(),
 ]);
 export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({

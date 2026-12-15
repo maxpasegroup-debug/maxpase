@@ -81,6 +81,7 @@
 .editor form { display: grid; gap: 18px; width: 100%; max-width: none; margin: 0; }
 .editor fieldset { min-width: 0; }
 @container (max-width: 34rem) {
+  .balances { grid-template-columns: minmax(0, 1fr); }
   .pageHeading { align-items: flex-start; }
   .policyEmpty { min-height: 10rem; }
 }

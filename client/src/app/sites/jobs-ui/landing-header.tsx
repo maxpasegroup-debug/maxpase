@@ -64,7 +64,7 @@ export function LandingHeader({ paths, name }: { paths: ReturnType<typeof portal
             <NavigationMenuTrigger label="Main navigation menu" />
             <DropdownMenu aria-label="Main navigation">
               {[...sections.map(({ id, label }) => ({ href: "#" + id, label })), accountLink].map(link =>
-                <DropdownItem as={NextLink} key={link.href} href={link.href} aria-current={link.href === "#" + active ? "location" : undefined}>{link.label}</DropdownItem>)}
+                <DropdownItem as={NextLink} className={styles.mobileMenuItem} key={link.href} href={link.href} aria-current={link.href === "#" + active ? "location" : undefined}>{link.label}</DropdownItem>)}
             </DropdownMenu>
           </Dropdown>
         </div>

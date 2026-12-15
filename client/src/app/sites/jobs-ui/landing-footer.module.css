@@ -90,7 +90,7 @@
 
 .finePrint { padding-top: 24px; }
 .finePrint p { margin: 0; color: var(--footer-muted); font-size: 13px; line-height: 1.65; }
-.finePrint > p { max-width: 94ch; }
+.finePrint > p { max-width: 75ch; }
 .utilities, .utilities nav { display: flex; flex-wrap: wrap; align-items: center; }
 .utilities { margin-top: 16px; gap: 6px 28px; }
 .utilities nav { column-gap: 20px; color: var(--footer-text); }
@@ -106,7 +106,9 @@
 
 @media (max-width: 480px) {
   .intro { gap: 10px; padding: 18px 14px; }
-  .directory { column-gap: 16px; }
+  .directory { grid-template-columns: minmax(0, 1fr); gap: var(--nj-space-6); }
+  .footer .utilities a { min-width: var(--nj-target); }
+  .intro p, .finePrint p { font-size: 1rem; }
   .utilities { gap: 4px 18px; }
   .utilities nav { gap: 0 14px; }
 }

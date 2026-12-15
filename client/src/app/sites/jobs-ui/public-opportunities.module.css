@@ -1,6 +1,12 @@
 .page { min-height: 100svh; padding: var(--nj-space-4) max(var(--nj-space-4),calc((100% - 72rem)/2)); background: var(--nj-paper); color: var(--nj-ink); font-family: var(--nj-font); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--nj-space-3); padding-block-end: var(--nj-space-4); }
 .bar > a { display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary); font-weight: 650; }
-.jobs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap: var(--nj-space-4); align-items: start; }
-.apply { display: inline-flex; align-items: center; min-height: var(--nj-target); align-self: start; gap: var(--nj-space-2); padding-inline: var(--nj-space-4); background: var(--nj-button); color: var(--nj-white); border-radius: var(--nj-control-radius); font-weight: 650; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap: var(--nj-space-4); align-items: stretch; }
+.jobs article { min-width: 0; overflow-wrap: anywhere; }
+.jobs article p { max-width: 75ch; }
+.apply { margin-top: auto; display: inline-flex; align-items: center; min-height: var(--nj-target); align-self: flex-start; justify-content: center; text-align: center; gap: var(--nj-space-2); padding-inline: var(--nj-space-4); background: var(--nj-button); color: var(--nj-white); border-radius: var(--nj-control-radius); font-weight: 650; }
+@media (max-width: 30rem) {
+  .apply { align-self: stretch; }
+  .jobs { grid-template-columns: minmax(0, 1fr); }
+}
 .page a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }

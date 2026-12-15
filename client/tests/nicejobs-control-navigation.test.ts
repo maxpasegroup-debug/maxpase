@@ -21,6 +21,8 @@ describe("Nice Jobs focused management navigation", () => {
     const entries = niceJobsControlGroups.flatMap(group => group.entries.map(([view, label]) => ({ group: group.label, view, label })));
     const results = (query: string) => entries.filter(entry => matchesControlWorkspace(entry.group, entry, query)).map(entry => entry.view);
     expect(results("mission & task builder")).toContain("programme-management");
+    expect(results("set up launch jobs")).toEqual(["templates"]);
+    expect(results("reorder journey levels")).toEqual(["programme-management"]);
     expect(results("assign small job")).toContain("active-workforce");
     expect(results("payout")).not.toContain("programme-management");
   });
@@ -51,8 +53,9 @@ describe("Nice Jobs focused management navigation", () => {
     expect(niceJobsControlGroup("finance-incentive-detail")).toBe("incentives");
     expect(niceJobsControlGroup("automation-detail")).toBe("reports");
     expect(niceJobsControlGroup("admissions")).toBeNull();
-    expect(niceJobsControlGroup("job-setup")).toBe("opportunities");
-    expect(niceJobsControlGroups.find(group => group.key === "opportunities")?.entries[0][0]).toBe("job-setup");
+    expect(niceJobsControlGroup("job-setup")).toBeNull();
+    expect(isNiceJobsControlView("job-setup", {})).toBe(true);
+    expect(niceJobsControlGroups.find(group => group.key === "opportunities")?.entries[0][0]).toBe("templates");
     for (const participant of ["my-day", "my-work", "worker-reports", "worker-wallet", "worker-resources", "worker-help", "my-onboarding", "my-applications"]) expect(niceJobsControlGroup(participant)).toBeNull();
     expect(isNiceJobsControlView("lead-detail", {})).toBe(false);
     expect(isNiceJobsControlView("lead-detail", { control: "boss" })).toBe(true);

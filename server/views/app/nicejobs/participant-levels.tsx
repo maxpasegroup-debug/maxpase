@@ -1,5 +1,6 @@
 import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { employeeService } from "@server/services/nicejobs/employee";
+import { applicationService } from "@server/services/nicejobs/applications";
 import { formatUserTime } from "@client/lib/timezone";
 import { nextPlanningStep } from "@server/services/nicejobs/journey-profile";
 import { readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
@@ -123,9 +124,11 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   const detail = level.training && level.status !== "Locked" ? await dashboardRead(() => onboardingService.detail(userId, level.training!.reference, true, typeof props.query.after === "string" ? props.query.after : undefined)) : null;
   const jobsAfter = typeof props.query.jobsAfter === "string" ? props.query.jobsAfter : undefined;
   const assignment = level.assignment;
-  const jobs = assignment ? await dashboardRead(() => employeeService.work(userId, {
-    workspaceId: assignment.id, view: "level", limit: 15, after: jobsAfter,
-  })) : null;
+  const accepted = level.application?.status === "OFFER_ACCEPTED" ? level.application.reference : undefined;
+  const [jobs, materials] = await Promise.all([
+    assignment ? dashboardRead(() => employeeService.work(userId, { workspaceId: assignment.id, view: "level", limit: 15, after: jobsAfter })) : null,
+    accepted ? dashboardRead(() => applicationService.jobResources(userId, accepted)) : null,
+  ]);
   let action: { href: string; label: string } | undefined;
   if (level.status === "Completed") {
     action = nextChapter ? { href: levelLink(base, nextChapter), label: "Continue to " + nextChapter.name }
@@ -140,6 +143,8 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   return <section className={s.page + " " + u.page}>{back}
     <LevelSummary number={number} title={level.name} status={level.status} description={[level.role, level.description].filter(Boolean).join(" · ")} progress={assignment ? undefined : level.progress}>
       {action && <LinkButton className={s.primary} href={action.href}>{action.label}</LinkButton>}{level.status === "Completed" && level.training && <Link href={link(base, "my-onboarding", { reference: level.training.reference })}>Review training</Link>}
+      {accepted && materials?.data?.some(group => group.resources.some(item => item.category === "Training material")) &&
+        <Link href={link(base, "training-resources") + "#job-training-" + accepted}>View training resources</Link>}
     </LevelSummary>
     {error && <Feedback>Some progress records are temporarily unavailable.</Feedback>}
     <div className={s.split}><div className={s.stack}>

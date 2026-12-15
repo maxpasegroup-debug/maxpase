@@ -5,6 +5,7 @@ import { openTestBucket } from "./test-r2-bucket";
 import type { PrismaClient } from "@prisma/client";
 import { createApplicationService } from "../services/nicejobs/applications";
 import { createNiceJobsService } from "../services/nicejobs/service";
+import { createNiceJobsControlPanel } from "../services/nicejobs/control-panel";
 import { createFutureChapters } from "../services/nicejobs/future-chapters";
 import { defaultLevelJobs, readJourneyPublication } from "../services/nicejobs/journey-publication";
 import { missionJobOpenings } from "../services/nicejobs/participant-journey-read";
@@ -80,8 +81,16 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     uploadedFile = file.id;
     const guide = { kind: "file", id: randomUUID(), fileId: file.id, title: "Advisor brochure", category: "Marketing material" };
     const tutorLink = { kind: "link", id: randomUUID(), title: "Tutor handbook", category: "Training material", url: "https://example.org/tutors" };
+    const library = await db.niceJobsKnowledge.create({ data: { companyId, kind: "RESOURCE", createdByUserId: editorId } });
+    const source = await db.niceJobsKnowledgeVersion.create({ data: {
+      contentId: library.id, number: 1, status: "PUBLISHED", current: true, publishedAt: new Date(), organizationId: divisionId,
+      audience: "DIVISION", visibility: "WORKER", ownerUserId: editorId, title: "Learner introduction", summary: "Opening a call",
+      purpose: "", body: "Ask about the learner's goals.", resourceType: "REFERENCE",
+    } });
+    const training = { kind: "library", category: "Training material", id: randomUUID(), title: source.title, contentId: library.id };
+    assert.ok((await jobs.postingLibrary(editorId)).some(item => item.contentId === library.id));
     const roles = [
-      { id: advisorId, title: "Advisor", journeyLevel: 4, incentive: "500 per admission", slots: 1, resources: [guide] },
+      { id: advisorId, title: "Advisor", journeyLevel: 4, incentive: "500 per admission", slots: 1, resources: [guide, training] },
       { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, minimumCompletedLevels: 1, resources: [tutorLink] },
     ];
     const companyPosting = { ...posting, postingKey: randomUUID(), title: "Campus hiring", description: "Education services",
@@ -157,7 +166,19 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
     const accepted = await db.niceJobsApplication.update({ where: { reference: acceptedRef }, data: { status: "OFFER_ACCEPTED" } });
     await db.niceJobsOffer.create({ data: { applicationId: accepted.id, activeKey: accepted.id, number: 1, status: "ACCEPTED", acceptedAt: new Date(), createdByUserId: editorId, snapshot: "{}" } });
-    assert.deepEqual((await applications.jobResources(applicants[winner])).flatMap(group => group.resources.map(item => item.title)), [guide.title]);
+    assert.deepEqual((await applications.jobResources(applicants[winner])).flatMap(group => group.resources.map(item => item.title)), [guide.title, source.title]);
+    assert.equal((await applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id)).body, source.body);
+    await assert.rejects(applications.jobTrainingMaterial(applicants[loser], acceptedRef, training.id));
+    await db.niceJobsKnowledgeVersion.update({ where: { id: source.id }, data: { current: false, status: "ARCHIVED" } });
+    await assert.rejects(applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id));
+    assert.ok(!(await jobs.postingLibrary(editorId)).some(item => item.contentId === library.id));
+    await assert.rejects(jobs.savePosting(editorId, { ...companyPosting, postingKey: randomUUID() }), /published training resource/);
+    const latest = await db.niceJobsKnowledgeVersion.create({ data: {
+      contentId: library.id, number: 2, status: "PUBLISHED", current: true, publishedAt: new Date(), organizationId: divisionId,
+      audience: "DIVISION", visibility: "WORKER", ownerUserId: editorId, title: "Updated introduction", summary: "", purpose: "",
+      body: "Use the revised introduction.", resourceType: "REFERENCE",
+    } });
+    assert.equal((await applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id)).title, latest.title);
     const allowedFile = await applications.jobResourceFile(applicants[winner], acceptedRef, guide.id);
     assert.deepEqual(Buffer.from(await (await storage.serve(allowedFile, new Headers(), null)).arrayBuffer()), pdf);
     await assert.rejects(applications.jobResourceFile(applicants[loser], acceptedRef, guide.id));
@@ -176,12 +197,21 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     try { if (uploadedFile) await storage.rollback(uploadedFile); } finally { await close(); }
   }
 
-  const scopedRoleSetup = (await jobs.launchSetup(author.id)).find(role => role.code === "JOB-DCM")!;
-  assert.deepEqual(scopedRoleSetup.draftAreas.map(area => area.id), [divisionId]);
+  const scopedRoleSetup = (await jobs.availableLaunchDrafts(author.id, divisionId)).find(role => role.code === "JOB-DCM")!;
+  assert.deepEqual(scopedRoleSetup.areas.map(area => area.id), [divisionId]);
+  assert.deepEqual(await jobs.availableLaunchDrafts(author.id, "another-division"), []);
+  const control = createNiceJobsControlPanel(db);
+  const nav = await control.navigation(editorId, {companyId, divisionId});
+  assert.equal(nav.canArrangeJourney, true);
+  assert.equal(nav.canReadProgrammeVersions, false);
+  assert.ok(nav.groups.some(group => group.entries.some(entry => entry.view === "programme-management")));
+  const authorNav = await control.navigation(author.id, {companyId, divisionId});
+  assert.ok(!authorNav.groups.some(group => group.entries.some(entry => entry.view === "programme-management")));
   await assert.rejects(jobs.createLaunchDraft(candidate.id, "JOB-DCM", [divisionId]));
   await assert.rejects(jobs.createLaunchDraft(author.id, "JOB-001", [divisionId]));
   const launch = await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId]);
   assert.equal((await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId])).id, launch.id);
+  assert.ok(!(await jobs.availableLaunchDrafts(author.id)).some(role => role.code === "JOB-DCM"));
   await jobs.editListing(author.id, launch.id, launch.revision, {title:"Updated launch role", description:"Updated listing details"});
   await assert.rejects(jobs.editListing(author.id, launch.id, launch.revision, {title:"Stale title"}));
   assert.equal((await jobs.detail(author.id,launch.id)).version.configuration, launch.configuration);

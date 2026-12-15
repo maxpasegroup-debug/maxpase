@@ -1,9 +1,11 @@
+import type { PostingLibraryChoice } from "@server/services/nicejobs/posting-resources";
 import { PostingMaterials } from "./posting-materials";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import type { ReactNode } from "react";
 import { ArrowRight, BriefcaseBusiness, Building2, Check, CircleAlert, ClipboardCheck, FileText, FolderCog, History, LayoutList, LockKeyhole, PencilLine, ScrollText } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
+import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { storedConfiguration } from "@server/services/nicejobs/programme-checklist";
 import { OpportunityDisclosure, PostingJobs } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { candidateDisclosure } from "@server/services/nicejobs/applications";
@@ -28,6 +30,11 @@ const sections = {
   reporting: "Reporting", incentive: "Incentives", pip: "Performance improvement", exitDisciplinary: "Exit and disciplinary process", opportunity: "Opportunity terms",
 } satisfies Record<typeof configurationSections[number], string>;
 
+function postingIssues(detail: Detail) {
+  return detail.setup.required || detail.version.template.visibility === "PUBLIC" || candidateDisclosure(detail.version.configuration)
+    ? detail.publicationIssues : [];
+}
+
 function ConfigurationSummary({ configuration }: { configuration: string | null }) {
   let saved: Record<string, {reference?: string} | null> = {};
   try { saved = JSON.parse(configuration ?? "{}") ?? {}; }
@@ -40,10 +47,10 @@ function ConfigurationSummary({ configuration }: { configuration: string | null 
 }
 
 function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail; targets: string[]; sectionHref: SectionHref}) {
-  const {version, setup, publicationIssues} = detail;
+  const {version, setup} = detail;
   if (!setup.required) {
     const hasTerms = Boolean(candidateDisclosure(version.configuration));
-    const issues = version.template.visibility === "PUBLIC" || hasTerms ? publicationIssues : [];
+    const issues = postingIssues(detail);
     return <section className={styles.card}><h2><ClipboardCheck/>Publication requirements</h2>
       {issues.length ? <ul className={styles.issues}>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul> :
         <p>{version.template.visibility === "INTERNAL" && !hasTerms
@@ -68,9 +75,9 @@ function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail;
   </section>;
 }
 
-export function JobTemplateDetails({detail, base, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction}: {
+export function JobTemplateDetails({detail, base, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction, library}: {
   detail: Detail; base: string; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
-  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode;
+  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode; library?: PostingLibraryChoice[];
 }) {
   const job = detail.version;
   const posting = storedConfiguration(job.configuration)?.posting;
@@ -110,16 +117,21 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
             </dl>
           </section>
           {posting?.roles?.filter(role => role.resources?.length).map(role => <div key={role.id} className={styles.card}>
-            <PostingMaterials title={role.title} resources={role.resources!} base={base} access={{jobVersion:job.id, role:role.id}}/></div>)}
+            <PostingMaterials library={library} title={role.title} resources={role.resources!} base={base} access={{jobVersion:job.id, role:role.id}}/></div>)}
           <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}>{!disclosure && posting?.roles && <PostingJobs companyName={posting.companyName} roles={posting.roles}/>}<OpportunityDisclosure disclosure={disclosure}/></div></section>
         </>}
         {section === "setup" && <>
-          {editors && <section className={styles.card} id="job-setup"><h2><PencilLine/>Draft settings</h2><div className={styles.editors}>{editors}</div></section>}
-          <section className={styles.card}><h2><FolderCog/>Configuration summary</h2><ConfigurationSummary configuration={job.configuration}/></section>
+          {editors && <section className={styles.card} id="job-setup" aria-label="Edit posting">{editors}</section>}
+          <NativeDisclosure title="Saved settings" defaultOpen={!editors}><ConfigurationSummary configuration={job.configuration}/></NativeDisclosure>
         </>}
         {section === "publication" && <PublicationChecklist detail={detail} targets={targets} sectionHref={sectionHref}/>}
       </div>
       <aside className={styles.side} aria-label="Version information">
+        {section === "setup" && editors && <section className={styles.card}>
+          <h2><ClipboardCheck/>Before publishing</h2>
+          <p>{postingIssues(detail)[0] ?? "The required posting details are complete."}</p>
+          <Anchor className={styles.versionLink} href={sectionHref("publication")}>Review publication <ArrowRight size={15}/></Anchor>
+        </section>}
         {section === "publication" && <section className={styles.card} id="job-publication"><h2><ClipboardCheck/>Publication actions</h2>
           {actions ? <div className={styles.editors}>{actions}</div> : <p className={styles.quiet}><LockKeyhole size={16}/>
             {job.template.status === "ARCHIVED" ? "This job is archived." : "No publication actions are available to your account for this version."}</p>}

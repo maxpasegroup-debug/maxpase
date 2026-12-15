@@ -6,7 +6,7 @@ import { consumeSecurityBudget, securityKey } from "@server/services/security/ra
 import { BossWorkspace } from "@server/views/app/nicejobs/boss-workspace";
 import { AdminWorkspaceLoading } from "@client/app/app/nicejobs/admin-workspace-state";
 import { JobsPhoneAuthForm } from "../phone-auth-form";
-import { niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
+import { niceJobsControlGroup, niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 
 export default async function AdminEntry({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { site, paths } = await requestPortal((await params).site);
@@ -19,6 +19,10 @@ export default async function AdminEntry({ params, searchParams }: { params: Pro
       redirect(paths.admin + "/session?" + target);
     }
     return <JobsPhoneAuthForm paths={paths} admin/>;
+  }
+  if (query.view === "job-setup") {
+    const arrange = query.arrange === "1";
+    redirect(niceJobsControlHref(paths.admin, arrange ? "programme-management" : "templates", query) + (arrange ? "&arrange=1#journey-levels" : ""));
   }
   if (query.view && (typeof query.view !== "string" || !niceJobsControlGroup(query.view))) {
     redirect(query.view === "my-onboarding" ? paths.admin + "?view=onboarding" : paths.admin);

@@ -62,7 +62,7 @@ it.each(["light", "dark"])("renders the admin loading state and dashboard in the
   expect(renderToStaticMarkup(workspace)).toContain(`aria-label="Switch to ${theme === "light" ? "dark" : "light"} theme"`);
 });
 
-it("defaults to light mode and shows one direct link to the authorized onboarding queue", () => {
+it("defaults to dark mode and shows one direct link to the authorized onboarding queue", () => {
   const html = renderToStaticMarkup(directorWorkspace({
     homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null, query: {},
     activeView: "registration-review", groups: [{ key: "participants", label: "Participants", entries: [
@@ -70,7 +70,7 @@ it("defaults to light mode and shows one direct link to the authorized onboardin
       { view: "registered-participants", label: "Registered participants" },
     ] }],
   }));
-  expect(html).toContain('data-admin-theme="light"');
+  expect(html).toContain('data-admin-theme="dark"');
   const accountLabel = 'aria-label="Account menu for Account"';
   expect(html.split(accountLabel)).toHaveLength(2);
   expect(html.match(/<header\b[^>]*>(.*?)<\/header>/)?.[1]).toContain(accountLabel);
@@ -113,17 +113,26 @@ it("renders the active section with only the destinations available in the curre
   expect(html).not.toContain("previous");
 });
 
-it("opens the section containing a detail view and marks its owning destination", () => {
+it("opens the current workspace dropdown and marks the list that owns a detail page", () => {
   const html = renderToStaticMarkup(directorWorkspace({
     homeHref: "/", base: "/gateway", company: "AIRA", division: "Career Hub", children: null,
     activeView: "finance-statement", query: {},
     groups: [{ key: "incentives", label: "Incentives", entries: [
       { view: "finance-wallets", label: "Wallets" }, { view: "finance-statements", label: "Statements" },
+    ] }, { key: "opportunities", label: "Opportunities", entries: [
+      { view: "templates", label: "Job postings" }, { view: "drafts", label: "Draft opportunities" },
     ] }],
   }));
-  const section = html.match(/<details\b[^>]*\bopen=""[^>]*>(.*?)<\/details>/)?.[1];
-  expect(section).toMatch(/<summary\b[^>]*>.*?Finance.*?<\/summary>/);
-  const selected = section?.match(/<a\b[^>]*aria-current="location"[^>]*>.*?<\/a>/)?.[0];
-  expect(selected).toContain('href="/gateway?view=finance-statements"');
-  expect(selected?.replace(/<[^>]+>/g, "")).toBe("Statements");
+  const nav = html.match(/<nav\b[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+  const dropdowns = nav.match(/<details\b[^>]*>.*?<\/details>/g) ?? [];
+  expect(dropdowns).toHaveLength(2);
+  const open = dropdowns.filter(group => /<details\b[^>]*\bopen=""/.test(group));
+  expect(open).toHaveLength(1);
+  expect(open[0]).toMatch(/<summary\b[^>]*aria-current="location"[^>]*>.*?Finance<\/span>/);
+  expect(open[0]).toMatch(/<a\b[^>]*aria-current="location"[^>]*>Statements<\/a>/);
+  const names = dropdowns.map(group => group.match(/<details\b[^>]*\bname="([^"]+)"/)?.[1]);
+  expect(names[0]).toBeTruthy();
+  expect(names[0]).toBe(names[1]);
+  const breadcrumb = html.match(/<nav\b[^>]*aria-label="Breadcrumb"[^>]*>(.*?)<\/nav>/)?.[1];
+  expect(breadcrumb).toMatch(/<a\b[^>]*href="\/gateway\?view=finance-statements"[^>]*>Statements<\/a>/);
 });

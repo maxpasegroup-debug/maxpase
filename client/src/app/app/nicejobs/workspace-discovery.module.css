@@ -6,7 +6,7 @@
 .filters { display: flex; flex-direction: row; align-items: end; gap: var(--nj-space-3); flex-wrap: wrap; }
 .filters > :not(input,[hidden]):not(:last-child) { flex: 1 1 11rem; min-width: 0; }
 .filters [data-slot="trigger"] { min-height: var(--nj-target); }
-.groups { display: grid; gap: var(--nj-space-4); align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); }
+.groups { display: grid; gap: var(--nj-space-4); align-items: stretch; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); }
 .list { list-style: none; padding: 0; margin: 0; }
 .list > li + li { border-top: 1px solid var(--nj-line); }
 .result { display: flex; align-items: center; justify-content: space-between; gap: var(--nj-space-2); padding-block: var(--nj-space-3); color: var(--nj-primary); }
@@ -35,5 +35,6 @@
 .page .actions a, .page a[href]:only-child:not(.result) { font-weight: 600; }
 @container (max-width: 36rem) {
   .filters > :not(input,[hidden]), .filters > :not(input,[hidden]):not(:last-child) { flex: 1 1 100%; }
+  .filters .actions > button { flex: 1; }
   .notice { grid-template-columns: minmax(0,1fr); }
 }

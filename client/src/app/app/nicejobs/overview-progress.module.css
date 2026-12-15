@@ -45,9 +45,9 @@
 .highlights svg { color: var(--nj-primary); margin-top: 2px; }
 .highlights strong { font-weight: 650; }
 @media (max-width: 480px) {
-  .metrics { gap: 6px; }
+  .metrics { grid-template-columns: minmax(0, 1fr); gap: var(--nj-space-2); }
   .metrics dt { font-size: .74rem; }
-  .metrics > div + div { padding-inline-start: 7px; }
+  .metrics > div + div { padding: var(--nj-space-2) 0 0; border-inline-start: 0; border-block-start: 1px solid var(--nj-line); }
   .tabs { gap: 2px; }
   .tabs .tab { padding-inline: 7px; font-size: .8rem; }
 }

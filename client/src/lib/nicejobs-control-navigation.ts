@@ -41,11 +41,10 @@ export const niceJobsControlGroups = [
     key: "opportunities",
     label: "Opportunities",
     entries: [
-      ["job-setup", "Set up launch jobs", "nicejobs.job.read"],
-      ["programme-management", "Journey and missions", "nicejobs.job.read", "nicejobs.onboarding.read"],
       ["templates", "Job postings", "nicejobs.job.read"],
       ["drafts", "Draft opportunities", "nicejobs.job.read"],
       ["published", "Published opportunities", "nicejobs.job.read"],
+      ["programme-management", "Journey and missions", "nicejobs.job.read", "nicejobs.onboarding.read"],
     ],
   },
   {
@@ -137,8 +136,8 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "office-admin": "executive dashboard overview KPIs",
   "registered-participants": "participant management directory",
   "registration-review": "onboarding management registration review applications consent",
-  templates: "opportunity management post publish job posting vacancies roles agreement",
-  "programme-management": "journey level builder mission task builder small jobs unlock requirements",
+  templates: "opportunity management post publish job posting vacancies roles agreement set up launch jobs academic advisor defence career mentor",
+  "programme-management": "arrange reorder journey levels level builder mission task builder small jobs unlock requirements",
   "active-workforce": "assign small job participant task manager",
   "training-management": "learning training management courses lessons quizzes live sessions",
   "monthly-activity-plans": "daily activities monthly plans recurring tasks",
@@ -207,7 +206,7 @@ export function isNiceJobsControlView(
   query: Record<string, string | string[] | undefined>,
 ) {
   // Send legacy staff bookmarks through the admin entry and its authorized landing page.
-  if (view === "mentor-control" || view === "admissions") return true;
+  if (view === "mentor-control" || view === "admissions" || view === "job-setup") return true;
   if (view === "lead-detail") return query.control === "boss";
   if (view === "knowledge-detail") return query.management === "true";
   return niceJobsControlGroup(view) !== null;

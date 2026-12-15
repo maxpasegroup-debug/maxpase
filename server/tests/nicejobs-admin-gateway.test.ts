@@ -22,6 +22,16 @@ const admin = { access: { directorAppointment: true }, session: { userId: "direc
 const participant = { access: { directorAppointment: false }, session: { userId: "advisor" } };
 beforeEach(() => { session.mockReset(); legacy.mockReset(); registration.mockResolvedValue({ status: "APPROVED", emailProviderId: "sent" }); });
 
+it("redirects old launch setup bookmarks to the scoped job listing or Journey editor", async () => {
+  session.mockResolvedValue(admin);
+  const query = { view: "job-setup", companyId: "co", divisionId: "area" };
+  await expect(Gateway(props(query))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=job-setup&companyId=co&divisionId=area;") });
+  await expect(AdminEntry(props(query))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=co&divisionId=area;") });
+  await expect(AdminEntry(props({ ...query, arrange: "1" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=programme-management&companyId=co&divisionId=area&arrange=1#journey-levels;"),
+  });
+});
+
 it("retires the admin Mentor workspace and sends retired participant links home", async () => {
   session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? admin : participant);
   expect(niceJobsControlGroup("mentor-control")).toBeNull();

@@ -4,6 +4,10 @@ import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunit
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const assignments = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/applications", async importOriginal => ({
+  ...await importOriginal<typeof import("@server/services/nicejobs/applications")>(),
+  applicationService: { jobResources: vi.fn().mockResolvedValue([]) },
+}));
 vi.mock("@server/services/nicejobs/participant-assignments", () => ({ readParticipantAssignments: assignments }));
 const list = vi.hoisted(() => vi.fn());
 const assigned = vi.hoisted(() => vi.fn());

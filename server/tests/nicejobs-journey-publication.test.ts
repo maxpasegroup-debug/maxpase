@@ -10,6 +10,7 @@ const { scope } = vi.hoisted(() => ({ scope: vi.fn() }));
 vi.mock("@server/services/nicejobs/employee", () => ({createEmployeeService: () => ({internal:{boundary:scope}})}));
 vi.mock("@server/services/nicejobs/control-panel", () => ({ niceJobsControlPanel: { programmes: vi.fn() } }));
 vi.mock("@server/view-actions/ssr-function", () => ({ publishFutureChapters: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 function fixture(allowed:boolean) {
   const requireAccess = vi.fn(async (key:string) => { if (key === "nicejobs.job.publish" && !allowed) throw new Error("Denied"); });
@@ -42,12 +43,24 @@ describe("future chapter publication",() => {
       welcome: defaultWelcome, chapters: defaultChapters, canPublish: false, expected: null, jobChoices: undefined, levelJobs: undefined,
     });
     const html = renderToStaticMarkup(await ProgrammeManagement({
-      userId: "director", realm: "jobs", base: "/sites/jobs/admin", query: { companyId: "co", after: "last" },
+      userId: "director", realm: "jobs", base: "/sites/jobs/admin", query: { companyId: "co", after: "last" }, canReadVersions: true, canArrangeJourney: false,
     }));
     expect(html.match(/Level [1-5]/g)).toEqual(["Level 1", "Level 2", "Level 3", "Level 4", "Level 5"]);
     for (const version of ["advisor", "mentor"]) {
       expect(html).toContain('href="/sites/jobs/admin?view=templates&amp;companyId=co&amp;versionId=' + version + '&amp;section=setup"');
     }
+  });
+  it("opens the level editor for a publisher without exposing training records", async () => {
+    vi.mocked(niceJobsControlPanel.programmes).mockClear();
+    vi.spyOn(futureChapters, "read").mockResolvedValueOnce({
+      welcome: defaultWelcome, chapters: defaultChapters, canPublish: true, expected: null, jobChoices: [], levelJobs: undefined,
+    });
+    const html = renderToStaticMarkup(await ProgrammeManagement({ userId: "publisher", realm: "jobs", base: "/admin",
+      query: { arrange: "1" }, canReadVersions: false, canArrangeJourney: true }));
+    expect(html).toMatch(/<details(?=[^>]*id="journey-levels")(?=[^>]*open="")/);
+    expect(html).toContain("Publish journey levels");
+    expect(html).not.toContain("Opportunity versions");
+    expect(niceJobsControlPanel.programmes).not.toHaveBeenCalled();
   });
   it("reads two coming-soon teasers without granting publication rights",async () => {
     const f=fixture(false);

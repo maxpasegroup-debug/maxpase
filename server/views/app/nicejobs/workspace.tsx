@@ -37,6 +37,7 @@ import { ProgrammeEditor } from "@client/app/app/nicejobs/programme-editor";
 
 import { JobTemplateLibrary } from "./job-template-library";
 import { JobTemplateDetails } from "./job-template-details";
+import { JobSetupPicker, type JobSetupSection } from "@client/app/app/nicejobs/job-setup-picker";
 import { JobDraftFields } from "@client/app/app/nicejobs/job-draft-fields";
 import templateStyles from "@client/app/app/nicejobs/job-templates.module.css";
 
@@ -65,7 +66,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
         <header className={templateStyles.detailHeader}><AdminNavLink back href={href({})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId}
+        <AdminJobPosting base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
@@ -81,7 +82,12 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const trainingAccess = v && canEditDraft && (!adminJobs || section !== "overview") ? await onboardingService.configurationAccess(userId, v.id) : null;
     const selectedDivision = value("divisionId");
     const people = mode === "workforce" && selectedDivision && options.assignIds.includes(selectedDivision) ? await service.people(userId, selectedDivision, value("personSearch") ?? "", value("peopleCursor")) : null;
-    if (adminJobs && !detail) return <JobTemplateLibrary mode={mode} jobs={jobs} options={options} query={query} href={href} base={base} compose={composing}/>;
+    if (adminJobs && !detail) {
+      const [library, launchDrafts] = composing ? await Promise.all([
+        service.postingLibrary(userId), service.availableLaunchDrafts(userId, selectedDivision),
+      ]) : [[], []];
+      return <JobTemplateLibrary mode={mode} jobs={jobs} options={options} query={query} href={href} base={base} compose={composing} library={library} launchDrafts={launchDrafts}/>;
+    }
     const directPublish = adminJobs && detail?.capabilities.publish && v?.engagement !== "INDEPENDENT_PARTNER";
     const publicationActions = !v || !detail || v.template.status === "ARCHIVED" ? [] : [
       ...(!directPublish && !v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit && (!detail.setup.required || detail.setup.ready) ? [["PENDING_VERIFICATION", "Ready for review", v.revision]] : []),
@@ -102,17 +108,63 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const initial = (showEditors || !adminJobs) && v.configuration ? JSON.parse(v.configuration) : null;
       const openEditor = adminJobs ? value("editor") ?? (value("managerSearch") ? "opportunity-setup" : undefined) : undefined;
       const config = storedConfiguration(v.configuration);
-      const draftEditors = showEditors && <>
-        {adminJobs && <Disclosure id="job-basics" defaultOpen={openEditor === "job-basics"} title="Edit job basics"><div className={templateStyles.editor}><JobForm realm={realm} operation="edit" id={v.id} revision={v.revision} label="Save job details">
-          <JobDraftFields key={v.revision} divisions={options.divisions.map(({id, name}) => ({id, name}))} initial={{title:v.title, description:v.description, engagement:v.engagement, context:v.context, divisionIds:v.areas.map(area => area.divisionId)}}/>
-        </JobForm></div></Disclosure>}
-        <Disclosure title="Application and screening configuration"><ConfigurationEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial} /></Disclosure>
-        {detail.capabilities.orientation && <Disclosure id="orientation-setup" defaultOpen={openEditor === "orientation-setup"} title="Pre-offer orientation and policies"><PreOfferEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial} /></Disclosure>}
-        <Disclosure id="opportunity-setup" defaultOpen={openEditor === "opportunity-setup"} title="Edit employer and opportunity terms"><Form method="get" className="nj-filters"><WorkspaceReturnFields query={query} />{adminJobs && <><HiddenField name="section" value="setup"/><HiddenField name="editor" value="opportunity-setup"/>{["search","status","jobId"].map(key => value(key) ? <HiddenField key={key} name={key} value={value(key)}/> : null)}</>}<HiddenField name="view" value={adminJobs ? mode : "templates"} /><HiddenField name="versionId" value={v.id} /><HiddenField name="companyId" value={options.companyId} />{value("divisionId") && <HiddenField name="divisionId" value={value("divisionId")} />}<TextField name="managerSearch" maxLength={200} defaultValue={value("managerSearch") ?? ""} label="Find manager or reviewer" /><Button color="primary" className="button" type="submit">Search</Button></Form><OpportunityEditor templateCode={v.template.code} key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} choices={setupChoices!} /></Disclosure>
-        {detail.capabilities.programme && setupChoices && <Disclosure id="programme-setup" defaultOpen={openEditor === "programme-setup"} title="Manager, reviewers and programme approvals"><ProgrammeEditor key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} accounts={setupChoices.accounts} /></Disclosure>}
-        {trainingAccess && (trainingAccess.orientation || trainingAccess.ojt) && <Disclosure id="training-setup" defaultOpen={openEditor === "training-setup"} title="Orientation, training curriculum and readiness"><Link href={href({view:"content-management",kind:"RESOURCE",companyId:options.companyId,versionId:undefined})}>Upload and review training files</Link><TrainingConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} access={trainingAccess} jobCode={v.template.code} resources={await service.trainingResources(userId,v.id)} accounts={setupChoices?.accounts} /></Disclosure>}
-        <Disclosure title="Interview, approval and offer configuration"><RecruitmentConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} choices={await recruitmentService.configurationChoices(userId, v.id)} /></Disclosure>
-      </>;
+      const editorSections: (JobSetupSection & { legacyTitle?: string })[] = [];
+      if (showEditors && setupChoices) {
+        if (adminJobs) editorSections.push({
+          id: "job-basics", group: "Posting", label: "Job details",
+          content: <div className={templateStyles.basicsForm}>
+            <JobForm realm={realm} operation="edit" id={v.id} revision={v.revision} label="Save job details">
+              <JobDraftFields key={v.revision} divisions={options.divisions.map(({id, name}) => ({id, name}))}
+                canAddBusinessArea={options.canAddBusinessArea}
+                initial={{title:v.title, description:v.description, engagement:v.engagement, context:v.context, divisionIds:v.areas.map(area => area.divisionId)}}/>
+            </JobForm>
+          </div>,
+        });
+        editorSections.push({
+          id: "application-setup", group: "Hiring", label: "Application and screening", legacyTitle: "Application and screening configuration",
+          content: <ConfigurationEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial}/>,
+        });
+        if (detail.capabilities.orientation) editorSections.push({
+          id: "orientation-setup", group: "Training", label: "Pre-offer orientation and policies",
+          content: <PreOfferEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial}/>,
+        });
+        editorSections.push({
+          id: "opportunity-setup", group: "Posting", label: "Employer and working terms", legacyTitle: "Edit employer and opportunity terms",
+          content: <>
+            <Form method="get" className="nj-filters">
+              <WorkspaceReturnFields query={query}/>
+              {adminJobs && <><HiddenField name="section" value="setup"/><HiddenField name="editor" value="opportunity-setup"/>
+                {["search","status","jobId"].map(key => value(key) ? <HiddenField key={key} name={key} value={value(key)}/> : null)}</>}
+              <HiddenField name="view" value={adminJobs ? mode : "templates"}/><HiddenField name="versionId" value={v.id}/>
+              <HiddenField name="companyId" value={options.companyId}/>
+              {selectedDivision && <HiddenField name="divisionId" value={selectedDivision}/>}
+              <TextField name="managerSearch" maxLength={200} defaultValue={value("managerSearch") ?? ""} label="Find manager or reviewer"/>
+              <Button color="primary" className="button" type="submit">Search</Button>
+            </Form>
+            <OpportunityEditor templateCode={v.template.code} key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} choices={setupChoices}/>
+          </>,
+        });
+        if (detail.capabilities.programme) editorSections.push({
+          id: "programme-setup", group: "Hiring", label: "Managers and approvals", legacyTitle: "Manager, reviewers and programme approvals",
+          content: <ProgrammeEditor key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} accounts={setupChoices.accounts}/>,
+        });
+        if (trainingAccess && (trainingAccess.orientation || trainingAccess.ojt)) editorSections.push({
+          id: "training-setup", group: "Training", label: "Training and readiness", legacyTitle: "Orientation, training curriculum and readiness",
+          content: <>
+            <Link href={href({view:"content-management",kind:"RESOURCE",companyId:options.companyId,versionId:undefined})}>Upload and review training files</Link>
+            <TrainingConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} access={trainingAccess} jobCode={v.template.code}
+              resources={await service.trainingResources(userId, v.id)} accounts={setupChoices.accounts}/>
+          </>,
+        });
+        editorSections.push({
+          id: "interview-setup", group: "Hiring", label: "Interviews and offers", legacyTitle: "Interview, approval and offer configuration",
+          content: <RecruitmentConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial}
+            choices={await recruitmentService.configurationChoices(userId, v.id)}/>,
+        });
+      }
+      const draftEditors = editorSections.length > 0 && (adminJobs
+        ? <JobSetupPicker key={v.id + ":" + (openEditor ?? "job-basics")} sections={editorSections} initialEditor={openEditor}/>
+        : editorSections.map(section => <Disclosure key={section.id} id={section.id} title={section.legacyTitle ?? section.label}>{section.content}</Disclosure>));
       const audience = !v.template.publishedVersionId && ["DRAFT", "REVIEW", "PENDING_VERIFICATION"].includes(v.template.status) && detail.capabilities.publish && <Disclosure title="Publication audience"><JobForm realm={realm} operation="job-visibility" id={v.id} revision={v.template.revision} label="Save audience" confirm><ChoiceField name="to" defaultValue={v.template.visibility} label="Audience"
       options={[{ value: "INTERNAL", label: "Internal" }, { value: "PUBLIC", label: "Public when published" }]} /><TextAreaField name="reason" isRequired maxLength={1000} label="Reason" /></JobForm></Disclosure>;
       const canCreateVersion = v.publishedAt && v.template.status !== "ARCHIVED" && (adminJobs
@@ -153,12 +205,13 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
           ? <JobForm realm={realm} operation="edit-published-job" id={v.id} revision={v.template.revision} label="Edit job in draft"/>
           : restoreLabel && section !== "publication" && <Link href={href({versionId:v.id, section:"publication"}) + "#job-publication"}>{restoreLabel}</Link>;
         return <JobTemplateDetails base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({})}
+          library={section === "overview" && config?.posting?.roles?.some(role => role.resources?.some(item => item.kind === "library")) ? await service.postingLibrary(userId) : []}
           sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor}) + (editor ? "#" + editor : "")}
           versionsHref={href({view:"templates", jobId:v.templateId, search:undefined, status:undefined, divisionId:undefined})}
-          editors={scopedListingDraft ? <JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">
+          editors={scopedListingDraft ? <><h2>Edit job details</h2><JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">
             <TextField name="title" label="Job title" defaultValue={v.title} maxLength={200} isRequired/>
             <TextAreaField name="description" label="Job description" defaultValue={v.description ?? ""} maxLength={4000}/>
-          </JobForm> : draftEditors} targets={targets} actions={Boolean(audience || canUnarchive || publicationActions.length) && <>{audience}{transitions}</>}/>;
+          </JobForm></> : draftEditors} targets={targets} actions={Boolean(audience || canUnarchive || publicationActions.length) && <>{audience}{transitions}</>}/>;
       }
       detailContent = <><Link href={href({ versionId: undefined })}>Back to job list</Link><dl className="nj-detail"><dt>Job</dt><dd>{v.template.code} / v{v.number}</dd><dt>Company</dt><dd>{v.template.company.name}</dd><dt>Business areas</dt><dd>{v.areas.map(a => a.division.name).join(" / ")}</dd><dt>Engagement</dt><dd>{v.engagement === "PART_TIME_INCENTIVE" ? "Part-time / incentive-based" : v.engagement.replaceAll("_", " ")}</dd><dt>Status</dt><dd>{v.publishedAt ? v.template.publishedVersionId !== v.id ? "Historical published version" : v.template.status : v.status}</dd><dt>Description</dt><dd>{v.description || "Not configured yet"}</dd></dl>
         <ProgrammeChecklist setup={detail.setup} status={v.publishedAt ? v.template.publishedVersionId !== v.id ? "HISTORICAL" : v.template.status : v.template.status === "ARCHIVED" ? "ARCHIVED" : v.status} targets={!v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []), ...(detail.capabilities.orientation ? ["orientation-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : []} />

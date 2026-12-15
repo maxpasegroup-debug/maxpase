@@ -180,7 +180,7 @@
   .page :global(.nj-candidate-journey) li { grid-template-columns: 20px 1fr; row-gap: 0; }
   .page :global(.nj-candidate-journey) li > span { grid-column: 2; }
 }
-@container (min-width: 18rem) and (max-width: 34rem) {
+@container (min-width: 30rem) and (max-width: 34rem) {
   .applicationFilterFields:not(:has(.actions a)) { grid-template-columns: minmax(0, 1fr) auto; }
   .applicationFilterFields > :first-child { grid-column: 1 / -1; }
 }

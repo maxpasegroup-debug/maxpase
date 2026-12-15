@@ -38,8 +38,8 @@ function MetricCards({ metrics, label, featured = false }: { metrics: DashboardM
   return <div className={featured ? styles.featuredMetrics : styles.snapshotGrid} role="group" aria-label={label}>{metrics.map(metric => {
     const content = <><MetricReading metric={metric}/>
       {featured && metric.href && <ArrowUpRight className={styles.metricArrow} size={15} aria-hidden="true" />}</>;
-    return metric.href ? <Link className={styles.metric} key={metric.key} href={metric.href}>{content}</Link>
-      : <div className={styles.metric} key={metric.key}>{content}</div>;
+    return metric.href ? <Link className={styles.metric} data-metric={featured ? metric.key : undefined} key={metric.key} href={metric.href}>{content}</Link>
+      : <div className={styles.metric} data-metric={featured ? metric.key : undefined} key={metric.key}>{content}</div>;
   })}</div>;
 }
 
@@ -210,7 +210,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
     reportHref.searchParams.set("registrationTo", reportPeriod.to);
   }
   if (data.opportunity) reportHref.searchParams.set("opportunity", data.opportunity);
-  const headlineKeys = ["registered", "activeParticipants", "opportunities"];
+  const headlineKeys = ["registered", "activeParticipants", "opportunities", "inTraining"];
   const allMetrics = [...metrics, ...opportunityMetrics];
   const featured = headlineKeys.flatMap(key => {
     const metric = allMetrics.find(item => item.key === key && item.value !== "—");
@@ -274,14 +274,23 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
       </div>
       {queues.length > 0 && <Anchor href="#work-queue-title" className={styles.queueJump}>View work queue <ArrowRight size={16} aria-hidden="true"/></Anchor>}
     </header>
-    <AdminWorkspacePicker areas={areas}/>
-    {(queues.length > 0 || featured.length > 0) && <div className={styles.workboard} data-paired={Boolean(queues.length && featured.length)}>
-      <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
-      {featured.length > 0 && <section className={styles.panel} aria-labelledby="admin-highlights-title">
-        <header className={styles.panelHeading}><h2 id="admin-highlights-title">At a glance</h2></header>
-        <MetricCards metrics={featured} label="Dashboard highlights" featured/>
+    {featured.length > 0 && <section className={styles.panel} aria-labelledby="admin-highlights-title">
+      <header className={styles.panelHeading}><h2 id="admin-highlights-title">At a glance</h2></header>
+      <MetricCards metrics={featured} label="Dashboard highlights" featured/>
+    </section>}
+    {(activityChart || data.activity) && <div className={styles.workboard}>
+      {activityChart}
+      {data.activity && <section className={styles.panel}><header className={styles.panelHeading}><h2>Recent activity</h2>{hasView("admin-audit") && <Link href={actionHref("admin-audit")}>View history <ArrowRight size={14} aria-hidden="true"/></Link>}</header>
+        {data.activity.length ? <ul className={styles.activityList}>{data.activity.map(item =>
+          <li key={item.id}><span className={styles.activityIcon}><Layers3 size={15} aria-hidden="true"/></span><span className={styles.listCopy}><strong>{humanAction(item.action)}</strong><small>{item.entityType}</small></span>
+            <time dateTime={item.createdAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(item.createdAt)} UTC</time></li>)}</ul>
+          : <p className={styles.empty}>No recent activity in this workspace.</p>}
       </section>}
     </div>}
+    <div className={styles.workboard}>
+      <AdminWorkspacePicker areas={areas}/>
+      <DirectorWorkQueue queues={queues} fullHref={cardHref("workforce-command")}/>
+    </div>
     <details className={styles.analyticsDisclosure} open={hasFilter || Boolean(data.opportunity) || undefined}>
       <summary><FileBarChart2 size={19} aria-hidden="true"/><span>Reports and analytics</span><ChevronDown size={17} aria-hidden="true"/></summary>
       <div className={styles.analyticsBody}>
@@ -291,9 +300,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
           rows={adminReportCsv(data, dashboardReportRows(data, true), reportPeriod, data.opportunity)} label="Export CSV" />
         {hasView("admin-reports") && <Link className={styles.reportButton} prefetch={false} href={reportHref.pathname + reportHref.search}><FileBarChart2 size={16} aria-hidden="true"/>Open reports</Link>}
       </div>
-    {(activityChart || secondary) && <div className={styles.overviewGrid} data-paired={Boolean(secondary && activityChart)}>
-      {activityChart}{secondary}
-    </div>}
+    {secondary}
     {calendar && <details className={styles.calendarDisclosure}><summary><CalendarDays size={17} aria-hidden="true"/>Browse reporting dates<ChevronDown size={16} aria-hidden="true"/></summary>{calendar}</details>}
     {trendRange && <DashboardTrends registration={registration} admissions={admissionTrend} additionalRange={additionalRange} today={today} base={base}
       resetHref={dashboardHref(data.opportunity, false)} opportunity={data.opportunity} hasFilter={hasFilter} companyId={data.companyId} divisionId={data.divisionId}
@@ -322,11 +329,5 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
     <OpportunityComparison partners={data.outcomes.comparison} partnerHref={dashboardHref} />
       </div>
     </details>
-    {data.activity && <section className={styles.panel}><header className={styles.panelHeading}><h2>Recent activity</h2>{hasView("admin-audit") && <Link href={actionHref("admin-audit")}>View history <ArrowRight size={14} aria-hidden="true"/></Link>}</header>
-      {data.activity.length ? <ul className={styles.activityList}>{data.activity.map(item =>
-        <li key={item.id}><span className={styles.activityIcon}><Layers3 size={15} aria-hidden="true"/></span><span className={styles.listCopy}><strong>{humanAction(item.action)}</strong><small>{item.entityType}</small></span>
-          <time dateTime={item.createdAt.toISOString()}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(item.createdAt)} UTC</time></li>)}</ul>
-        : <p className={styles.empty}>No recent activity in this workspace.</p>}
-    </section>}
   </section>;
 }

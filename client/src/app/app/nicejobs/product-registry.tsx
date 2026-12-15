@@ -100,8 +100,8 @@ function CatalogueSection({ group, records, term }: {
   </section>;
 }
 
-export function ProductRegistry({ data, company, division, companiesHref, setupHref, realm = "jobs" }: {
-  data: RegistryData; realm?: string; company: string; division?: string; companiesHref?: string; setupHref?: string;
+export function ProductRegistry({ data, company, division, companiesHref, postingsHref, realm = "jobs" }: {
+  data: RegistryData; realm?: string; company: string; division?: string; companiesHref?: string; postingsHref?: string;
 }) {
   const [group, setGroup] = useState<Group>("All");
   const [search, setSearch] = useState("");
@@ -129,9 +129,9 @@ export function ProductRegistry({ data, company, division, companiesHref, setupH
         <h1 id="catalogue-title">Products &amp; Programmes</h1>
         <p className={styles.scope}><Building2 size={15} aria-hidden="true"/>{company}{division && <> · {division}</>}</p>
       </div>
-      {(companiesHref || setupHref) && <nav className={styles.actions} aria-label="Related workspaces">
+      {(companiesHref || postingsHref) && <nav className={styles.actions} aria-label="Related workspaces">
         {companiesHref && <Anchor className={styles.secondary} href={companiesHref}>Companies &amp; brands <ArrowUpRight size={15} aria-hidden="true"/></Anchor>}
-        {setupHref && <Anchor className={styles.primary} href={setupHref}><BriefcaseBusiness size={16} aria-hidden="true"/>Set up launch jobs</Anchor>}
+        {postingsHref && <Anchor className={styles.primary} href={postingsHref}><BriefcaseBusiness size={16} aria-hidden="true"/>Job postings</Anchor>}
       </nav>}
     </header>
     <div className={styles.toolbar}>

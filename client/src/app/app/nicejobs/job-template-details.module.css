@@ -47,6 +47,14 @@ a.inlineLink, a.versionLink { color: var(--nj-brand); font-size: .85rem; }
 .editors { display: grid; gap: 10px; }
 .editors > div { min-width: 0; margin-block: 0; }
 .editors > div[id] { scroll-margin-block-start: 80px; }
+.setupEditor { min-width: 0; scroll-margin-block-start: 5rem; }
+.setupToolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1.5rem; padding-block-end: 1rem; border-bottom: 1px solid var(--nj-line); }
+.setupToolbar h2 { margin: 0; font-size: 1.2rem; }
+.sectionPicker { display: grid; gap: .25rem; flex: 0 1 16rem; min-width: 0; max-width: 100%; font-size: .8rem; color: var(--nj-muted); }
+.sectionPicker select { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--nj-line); border-radius: .5rem; background: var(--nj-surface); color: var(--nj-ink); font: inherit; font-size: .95rem; }
+.sectionPicker select:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.setupPanel { min-width: 0; padding-block-start: 1.25rem; }
+.setupPanel[hidden] { display: none; }
 .progress { display: grid; gap: 7px; color: var(--nj-muted); font-size: .82rem; }
 .progress progress { appearance: none; width: 100%; height: 7px; border: 0; border-radius: 9px; overflow: hidden; background: var(--nj-paper); color: var(--nj-brand); }
 .progress progress::-webkit-progress-bar { background: var(--nj-paper); }
@@ -67,6 +75,8 @@ a.inlineLink, a.versionLink { color: var(--nj-brand); font-size: .85rem; }
   .side { grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); align-items: start; }
 }
 @container (max-width: 480px) {
+  .sectionPicker { flex-basis: 100%; }
+  .sectionPicker select { font-size: 1rem; }
   .identity { flex-wrap: wrap; gap: 12px; }
   .jobIcon { width: 39px; height: 39px; border-radius: 10px; }
   .jobIcon svg { width: 21px; height: 21px; }

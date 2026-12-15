@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { ParticipantLevel } from "@server/services/nicejobs/participant-levels";
+import { applicationService } from "@server/services/nicejobs/applications";
 import { ParticipantLevels } from "@server/views/app/nicejobs/participant-levels";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
@@ -34,6 +35,22 @@ function destination(html: string, label: string) {
   const anchor = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].find(match => match[2].replace(/<[^>]+>/g, "").trim() === label);
   return anchor?.[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
 }
+
+it("links an accepted role to its own materials in My Training", async () => {
+  const reference = "advisor-application";
+  const read = vi.spyOn(applicationService, "jobResources").mockResolvedValue([{reference, title: "Advisor",
+    resources: [{id: "guide", kind: "link", category: "Training material", title: "Guide", url: "https://example.org/guide"}]}]);
+  try {
+    const offered = { ...nidus, application: { reference, status: "OFFER" } as ParticipantLevel["application"] };
+    expect(destination(await page([offered], offered, offered), "View training resources")).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    const accepted = { ...nidus, application: { reference, status: "OFFER_ACCEPTED" } as ParticipantLevel["application"] };
+    expect(destination(await page([accepted], accepted, accepted), "View training resources")).toBe(base + "?view=training-resources#job-training-" + reference);
+    expect(read).toHaveBeenCalledWith("learner", reference);
+  } finally {
+    read.mockRestore();
+  }
+});
 
 const prerequisiteLevel: ParticipantLevel = {
   ...nidus, code: "JOB-DCM", status: "Locked", access: { ready: false, verified: 1, eligible: false },

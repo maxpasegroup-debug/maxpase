@@ -39,6 +39,13 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
   const brand = <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="NICEJOBS home">
     <span aria-hidden="true">N</span><strong>NICEJOBS<small>Career Hub by AIRA Skill City</small></strong>
   </Link>;
+  const quickLinks = primaryLinks.map(({ key, shortLabel }) => {
+    const Icon = icons[key];
+    return <Link key={key} href={base + "?view=" + key} onClick={() => setDrawerOpen(false)}
+      aria-current={parent === key ? (view === key || view === "overview" ? "page" : "location") : undefined}>
+      <Icon size={19} aria-hidden="true"/>{shortLabel}
+    </Link>;
+  });
   const navigation = <nav className={styles.nav} aria-label="Dashboard pages">
     {secondaryGroups.map(group => <div className={styles.group} key={group.title}>
       <span className={styles.groupTitle}>{group.title}</span>
@@ -69,18 +76,14 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
       </header>
     </div>
     <nav aria-label="Quick navigation" className={styles.quickNav}>
-      {primaryLinks.map(({ key, shortLabel }) => {
-        const Icon = icons[key];
-        return <Link key={key} href={base + "?view=" + key} aria-current={parent === key ? (view === key || view === "overview" ? "page" : "location") : undefined}>
-          <Icon size={19} aria-hidden="true"/>{shortLabel}
-        </Link>;
-      })}
+      {quickLinks}
     </nav>
     <main id="nicejobs-main" className={styles.content} tabIndex={-1}>{children}</main>
     <Drawer placement="left" isOpen={drawerOpen} onOpenChange={setDrawerOpen} hideCloseButton>
       <DrawerContent aria-label="Dashboard navigation" className={styles.drawer}>
         <div className={styles.drawerHead}>{brand}<Button type="button" isIconOnly variant="light" className={styles.close}
           aria-label="Close dashboard menu" onPress={() => setDrawerOpen(false)}><X size={20}/></Button></div>
+        <nav className={styles.drawerQuickNav} aria-label="Quick navigation">{quickLinks}</nav>
         {navigation}
       </DrawerContent>
     </Drawer>

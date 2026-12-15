@@ -1,3 +1,4 @@
+import type { PostingLibraryChoice } from "@server/services/nicejobs/posting-resources";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { randomUUID } from "node:crypto";
@@ -18,7 +19,8 @@ import styles from "@client/app/app/nicejobs/job-templates.module.css";
 import type { niceJobsService } from "@server/services/nicejobs/service";
 
 type Library = Awaited<ReturnType<typeof niceJobsService.jobs>>;
-type Options = Awaited<ReturnType<typeof niceJobsService.options>>;
+type Options = Pick<Awaited<ReturnType<typeof niceJobsService.options>>, "companyId" | "divisions" | "createIds" |
+  "levelJobs" | "postingPublishIds" | "readJobs" | "canCreate" | "canSeed" | "canSeedOpportunities">;
 type Version = Library["records"][number];
 type Query = Record<string, string | string[] | undefined>;
 type Href = (changes: Record<string, string | undefined>) => string;
@@ -36,8 +38,9 @@ export function TemplateStatus({ job }: { job: Version }) {
   return <span className={styles.status} data-status={status}>{statusLabels[status] ?? status}</span>;
 }
 
-export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose }: {
-  mode: string; jobs: Library | null; options: Options; query: Query; href: Href; base: string; compose: boolean;
+export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose, library, launchDrafts = [] }: {
+  launchDrafts?: Awaited<ReturnType<typeof niceJobsService.availableLaunchDrafts>>;
+  mode: string; jobs: Library | null; options: Options; query: Query; href: Href; base: string; compose: boolean; library?: PostingLibraryChoice[];
 }) {
   const selectedDivision = typeof query.divisionId === "string" ? query.divisionId : "";
   const search = typeof query.search === "string" ? query.search : "";
@@ -53,12 +56,18 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
         <h1>Post a job</h1>
       </header>
-      <AdminJobPosting base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
+      {launchDrafts.length > 0 && <Disclosure title="Start from a launch role">
+        {launchDrafts.map(role => <JobForm key={role.code} realm="jobs" operation="create-launch-draft" id={role.code} label={"Create " + role.title + " draft"}>
+          <small>{role.areas.map(area => area.name).join(" · ")}</small>
+          {role.areas.map(area => <HiddenField key={area.id} name="divisionIds" value={area.id}/>)}
+        </JobForm>)}
+      </Disclosure>}
+      <AdminJobPosting library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>
     <header className={styles.libraryHeader}>
-      <div><h1>Job postings</h1>{options.canArrangeJourney && <AdminNavLink href={href({ view: "job-setup", arrange: "1" }) + "#journey-levels"}>Arrange journey levels</AdminNavLink>}</div>
+      <h1>Job postings</h1>
       {canPost ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Post a job</Anchor> : <div className={styles.restricted}>
         <span><LockKeyhole size={14}/> Draft creation restricted</span>
         <small>Requires posting access in a business area.</small>
@@ -99,8 +108,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
       {jobs?.nextCursor && <div className={styles.pagination}><Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15}/></Anchor></div>}
     </section>
     {mode === "templates" && options.canCreate && (options.canSeed || options.canSeedOpportunities) && <Disclosure title="Catalogue setup">
-      {options.canSeed && <JobForm realm="jobs" operation="seed" label="Configure initial catalogue" confirm/>}
-      {options.canSeedOpportunities && <JobForm realm="jobs" operation="seed-opportunities" label="Create initial opportunity drafts" confirm/>}
+      <JobForm realm="jobs" operation="seed-opportunities" label="Configure initial catalogue" confirm/>
     </Disclosure>}
   </div>;
 }

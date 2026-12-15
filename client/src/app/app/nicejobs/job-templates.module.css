@@ -43,20 +43,21 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .detailHeader .textLink { margin-bottom: 10px; }
 .editor { max-width: 850px; }
 .editor form:global(.nj-form) { display: grid; width: 100%; max-width: none; margin: 0; gap: 0; padding: clamp(18px, 3vw, 32px); }
+.basicsForm form:global(.nj-form) { display: grid; min-width: 0; width: 100%; max-width: none; gap: 1.25rem; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.basicsForm form > button[type="submit"] { justify-self: start; }
 .formFields { display: grid; gap: 22px; min-width: 0; }
 .formFields section + section { padding-top: 22px; border-top: 1px solid var(--nj-line); }
 .formFields section h2 { margin: 0 0 15px; color: var(--nj-ink); font-size: 1.08rem; font-weight: 650; }
 .fieldGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .full { grid-column: 1 / -1; }
 .formFields textarea { resize: vertical; }
-.formFields fieldset.areas { margin: 18px 0 0; padding: 0; border: 0; }
-.areas legend { padding: 0; font-size: .835rem; font-weight: 600; }
-.areas > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.areas .areaTools { align-items: center; justify-content: space-between; margin-top: 2px; }
-.addArea { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--nj-line); border-radius: 8px; color: var(--nj-ink); font-weight: 600; }
-.addArea:hover { background: var(--nj-paper); }
-.formFields .areas label { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; min-height: 40px; border: 1px solid var(--nj-line); border-radius: 8px; color: var(--nj-ink); font-size: .82rem; cursor: pointer; }
-.formFields .areas label[data-selected=true] { background: var(--nj-brand-soft); border-color: var(--nj-brand); }
+.areas { display: grid; gap: .375rem; min-width: 0; margin-block-start: 1.125rem; }
+.areaTools { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.areaTools > :global(.nj-choice-field) { flex: 1 1 15rem; min-width: 0; }
+.areaTools .addArea { flex: none; min-height: 2.75rem; padding-inline: .875rem; border: 1px solid var(--nj-line); border-radius: 8px; color: var(--nj-brand); font-weight: 600; }
+@media (hover: hover) {
+  .areaTools .addArea:not(:disabled):hover { background: var(--nj-brand-soft); border-color: var(--nj-brand); }
+}
 
 .editor form > button[type="submit"] { width: fit-content; margin-top: 22px; }
 .workspace :is(a, input, select, textarea, button):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
@@ -71,7 +72,7 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 }
 @container (max-width: 520px) {
   .libraryHeader { align-items: start; }
-  form.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  form.filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--nj-space-4); }
   .filters > .search { grid-column: 1 / -1; }
   .filters .secondary { white-space: normal; }
   .jobIcon, .chevron { display: none; }
@@ -94,3 +95,23 @@ a.record { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.4f
 .postingResources h4 { margin: 0; }
 .postingResource { display: grid; gap: .65rem; min-width: 0; padding: .75rem; border: 1px solid var(--nj-line); border-radius: .5rem; }
 .postingResource > button { justify-self: start; }
+.postingEdit[hidden] { display: none; }
+.conditionalFields { display: grid; align-content: start; gap: .6rem; min-width: 0; }
+.optionalFields { margin-block-start: .75rem; border-block-start: 1px solid var(--nj-line); min-width: 0; }
+.optionalFields summary { padding-block: .8rem; min-height: 2.75rem; color: var(--nj-brand); font-weight: 600; cursor: pointer; }
+.optionalFields select, .optionalFields summary { max-width: 100%; }
+.linkedMaterial, .reviewHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.postingReview { display: grid; gap: 1rem; min-width: 0; }
+.reviewHeader h2, .postingFixes h3, .previewCard h3 { margin: 0; }
+.previewCard { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--nj-line); border-radius: var(--nj-control-radius); overflow-wrap: anywhere; }
+.previewCard p { white-space: pre-line; margin: .5rem 0; }
+.previewRole { display: grid; gap: .2rem; border-block-start: 1px solid var(--nj-line); margin-block-start: .85rem; padding-block-start: .85rem; }
+.previewRole span, .previewCard small { color: var(--nj-muted); }
+.postingFixes { margin-block: 1rem; padding-inline-start: 1rem; border-inline-start: 3px solid var(--nj-brand); }
+.postingFixes ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.postingFixes button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; text-align: start; color: var(--nj-brand); }
+@container (max-width: 520px) {
+  .postingActions > button { flex: 1 1 auto; min-height: 2.75rem; }
+  .postingRole { padding-inline: .6rem; }
+  .postingSelect select { font-size: 1rem; }
+}

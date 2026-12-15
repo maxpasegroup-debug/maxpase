@@ -22,9 +22,9 @@
 }
 .journey .levels .journeyCard {
   box-sizing: border-box;
-  width: 190px;
+  width: 100%;
   max-width: 100%;
-  min-height: 254px;
+  min-height: clamp(10rem, 16vw, 15.875rem);
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -42,7 +42,9 @@
   user-select: none;
   transition: transform 0.5s, border-color 0.2s;
 }
-.levels .journeyCard:hover { border-color: var(--card-accent); transform: scale(1.05); opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .levels .journeyCard:hover { border-color: var(--card-accent); transform: scale(1.03); opacity: 1; }
+}
 .levels .journeyCard:active { transform: scale(0.95) rotateZ(1.7deg); opacity: 1; }
 .levels .journeyCard:focus-visible { outline: 3px solid var(--card-accent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
@@ -52,7 +54,7 @@
 .page {
   display: grid;
   grid-template: "welcome goal" auto "mission mission" auto "journey journey" auto "tools tools" auto / minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: clamp(14px, 1.7vw, 24px);
+  gap: clamp(1rem, 1.7vw, 1.5rem);
   max-width: 1280px;
   margin: 0 auto;
   color: var(--nj-ink);
@@ -92,12 +94,12 @@
 .welcome .date { color: #f0f4f8; font-size: .83rem; }
 .welcome h1 { max-width: 100%; font-size: clamp(1.65rem, 6.4cqi, 2.75rem); line-height: 1.06; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
 .salutation { display: inline-block; max-width: 100%; }
-.welcome .applicationLink { min-height: 40px; padding: 7px 12px; border: 1px solid #ffffff73; border-radius: 8px; color: white; background: #102a3eaf; font-size: .84rem; font-weight: 600; }
+.welcome .applicationLink { min-height: var(--nj-target); padding: 8px 12px; border: 1px solid #ffffff73; border-radius: 8px; color: white; background: #102a3eaf; font-size: .84rem; font-weight: 600; }
 .applicationLink:hover { background: #102a3e; }
 .goal, .mission, .journey { border: 1px solid var(--nj-line); padding: clamp(18px, 2vw, 27px); background: var(--nj-surface); }
 .sectionHead, .amountLine, .goalFoot { justify-content: space-between; }
 .sectionHead { gap: 8px 16px; flex-wrap: wrap; }
-.page .textLink { min-height: 32px; width: fit-content; flex-shrink: 0; color: var(--nj-primary); font-size: .86rem; font-weight: 650; }
+.page .textLink { min-height: var(--nj-target); width: fit-content; flex-shrink: 0; color: var(--nj-primary); font-size: .86rem; font-weight: 650; }
 .page .textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 .goal { grid-area: goal; display: grid; align-content: center; gap: 8px; }
 .amountLine { min-height: 46px; }
@@ -120,18 +122,13 @@
 .sectionHead p:not(.kicker) { margin-top: 5px; font-size: .83rem; }
 .levels {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(190px, 100%);
-  justify-content: start;
-  gap: 18px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--nj-space-4);
   list-style: none;
-  margin: 12px -8px -8px;
-  padding: 10px 8px 24px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 8px;
+  margin: var(--nj-space-4) 0 0;
+  padding: 0;
 }
-.levels li { display: grid; scroll-snap-align: start; }
+.levels li { display: grid; }
 .marker {
   display: inline-grid;
   place-items: center;
@@ -148,7 +145,7 @@
 .tools { grid-area: tools; display: grid; gap: 12px; }
 /* From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/selfish-owl-57
    MIT License, Copyright (c) gharsh11032000 (Harsh Gupta) */
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--nj-space-4); }
 .toolCard {
   --tool-surface: light-dark(#f2f2f2, var(--nj-surface));
   display: grid;
@@ -169,7 +166,7 @@
 .toolContent strong { font-size: 1rem; line-height: 1.2; }
 .toolContent small { color: var(--nj-muted); font-size: .875rem; line-height: 1.4; }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 64.01rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .toolCard {
     --tool-motion: .6s cubic-bezier(.175, .885, .32, 1.275);
     position: relative;
@@ -204,8 +201,9 @@
   .toolCard:is(:hover, :focus-visible) .toolFace { transform: scale(0); }
   .toolCard:is(:hover, :focus-visible) .toolContent { transform: rotateX(0deg); }
 }
-@media (max-width: 1050px) {
-  .tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 8.2rem),1fr)); }
+@media (max-width: 64rem) {
+  .levels, .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journey .levels .journeyCard { min-height: 8rem; }
 }
 @media (max-width: 840px) {
   .page { grid-template: "welcome" auto "mission" auto "goal" auto "journey" auto "tools" auto / minmax(0,1fr); }
@@ -215,6 +213,9 @@
   .welcomeCopy { gap: 12px; }
   .missionBody { grid-template-columns: 1fr; }
   .missionBody .primary { width: 100%; }
-  .tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .toolCard:last-child:nth-child(odd) { grid-column: 1/-1; aspect-ratio: auto; }
+  .levels, .tiles { grid-template-columns: minmax(0, 1fr); }
+  .journey .levels .journeyCard { min-height: var(--nj-target); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; justify-items: start; padding: 16px; text-align: start; }
+  .journeyCard .marker { grid-row: span 2; }
+  .toolCard { aspect-ratio: auto; }
+  .page p, .toolContent small { font-size: 1rem; line-height: 1.5; }
 }

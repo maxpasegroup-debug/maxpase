@@ -1,6 +1,6 @@
 .page {
-  --gutter: clamp(18px, 4.2vw, 76px);
-  --wrap: min(1480px, calc(100% - 2 * var(--gutter)));
+  --gutter: clamp(1rem, 4vw, 4rem);
+  --wrap: min(var(--nj-content-max), calc(100% - 2 * var(--gutter)));
   color: var(--nj-ink); background: var(--nj-paper); font-family: var(--nj-font);
 }
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
@@ -12,7 +12,7 @@
 
 .header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--nj-line); background: color-mix(in srgb, var(--nj-paper) 96%, transparent); backdrop-filter: blur(14px); }
 .headerInner { position: relative; width: var(--wrap); margin-inline: auto; min-height: 76px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; }
-.brand { display: inline-flex; width: fit-content; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -.065em; font-weight: 750; }
+.brand { min-height: var(--nj-target); display: inline-flex; width: fit-content; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -.065em; font-weight: 750; }
 .brandMark { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 12px 12px 12px 3px; color: var(--nj-lime); background: var(--nj-navy); font-size: 25px; font-style: italic; line-height: 1; }
 .nav, .headerActions { display: flex; align-items: center; }
 .nav { isolation: isolate; gap: 3px; padding: 3px; border: 1px solid var(--nj-line); border-radius: 99px; background: var(--nj-canvas); }
@@ -31,6 +31,7 @@
 .primaryButton { display: inline-flex; align-items: center; justify-content: center; gap: 16px; min-height: 50px; padding-inline: 22px; border: 0; border-radius: 999px; color: var(--nj-navy); background: var(--nj-lime); font: 700 15px var(--nj-font); cursor: pointer; }
 .primaryButton:hover { background: #e9ffaf; }
 .headerActions > .primaryButton { min-height: 44px; padding-inline: 18px; color: white; background: var(--nj-navy); font-size: 14px; }
+.mobileMenuItem { min-height: var(--nj-target); }
 .mobileMenu { display: none; flex: none; }
 
 .hero, .experience, .invitation { width: var(--wrap); margin-inline: auto; }
@@ -131,6 +132,7 @@
   .mobileMenu { display: flex; }
 }
 @media (max-width: 1050px) {
+  .heroBenefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspaceTools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 761px) and (max-width: 1050px) {
@@ -145,7 +147,7 @@
   .headerInner { width: auto; margin-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); display: flex; justify-content: space-between; min-height: 64px; gap: 8px; }
   .brand { font-size: 19px; gap: 7px; }
   .brandMark { width: 32px; height: 32px; font-size: 21px; }
-  .headerActions > .primaryButton { min-height: 40px; padding-inline: 15px; gap: 7px; }
+  .headerActions > .primaryButton { min-height: var(--nj-target); padding-inline: 15px; gap: 7px; }
   .signIn { display: none; }
   .nav { display: none; }
   .mobileMenu { display: flex; }
@@ -155,7 +157,8 @@
   .heroPhoto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#182837,transparent 28%); }
   .heroLayout::after { display: none; }
   .heroPhoto img { object-position: 73% 33%; }
-  .hero h1 { font-size: clamp(54px,11vw,80px); }
+  .hero h1 { font-size: clamp(2.75rem, 10vw, 5rem); }
+  .experience h2, .invitation h2 { font-size: clamp(2.5rem, 8vw, 4rem); }
   .heroDescription { margin-top: 14px; }
   .actions { margin-top: 16px; gap: 4px 13px; }
   .actions .primaryButton { min-height: 44px; padding-inline: 15px; gap: 9px; }
@@ -184,7 +187,12 @@
   .workspaceIntro { gap: 12px; }
 }
 @media (max-width: 500px) {
-  .workspaceTools { grid-template-columns: 1fr; }
+  .heroBenefits, .experienceBenefits, .workspaceTools { grid-template-columns: minmax(0, 1fr); gap: var(--nj-space-4); }
+  .experienceBenefits li { grid-template-columns: auto minmax(0, 1fr); }
+  .heroBenefits li, .experienceBenefits small { font-size: 1rem; line-height: 1.5; }
+  .actions { align-items: stretch; }
+  .actions .primaryButton { width: 100%; }
+  .invitationContent, .heroContent, .roleCopy { padding: var(--nj-space-6) var(--nj-space-4); }
 }
 
 .tutorialPage {
