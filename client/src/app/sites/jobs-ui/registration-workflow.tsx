@@ -1,4 +1,5 @@
 "use client";
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { createContext, useContext, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, Check } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
@@ -18,7 +19,7 @@ export function RegistrationWorkflow({ current, paths, children, completedConten
 }) {
   return <WorkflowContext.Provider value={true}><main className={styles.page}>
     <header className={styles.header}><div>
-      <Anchor className={styles.brand} aria-label="NICEJOBS home" href={paths.home}><span aria-hidden="true">N</span>NICEJOBS</Anchor>
+      <Anchor className={styles.brand} aria-label="NICEJOBS home" href={paths.home}><NiceJobsLogo /></Anchor>
       <div className={styles.tools}><HeaderThemeSwitch label="Dark mode"/><Anchor className={styles.nav} href={signedIn ? paths.home : paths.login}>{signedIn ? "Home" : "Sign in"}</Anchor></div>
     </div></header>
     <div className={styles.content}>

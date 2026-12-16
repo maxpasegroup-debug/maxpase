@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { createParticipantManagement } from "../services/nicejobs/participant-management";
+import { createWorkforceCommandCenter } from "../services/nicejobs/command-center";
 import { participantAccounts } from "../services/nicejobs/participant-account";
 import { ApplicantContactConflict, createApplicantAccess } from "../services/nicejobs/applicant-access";
 import { createJobsEmailAuth } from "../services/auth/jobs-email-auth";
@@ -93,11 +94,19 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   await db.rolePermission.create({ data: grantRow });
   await assert.rejects(change("DELETE", draft.updatedAt.toISOString(), directorId));
   await db.session.create({ data: { userId: draft.id, expiresAt: new Date(Date.now() + 3600000) } });
+  const dashboard = createWorkforceCommandCenter(db);
+  const registeredTotal = async () => {
+    const { registration } = (await dashboard.executiveOverview(directorId, scope)).outcomes;
+    assert.ok(registration);
+    return registration.total;
+  };
+  const totalBeforeDeletion = await registeredTotal();
   const attempts = await Promise.allSettled([change("DEACTIVATE", draft.updatedAt.toISOString()), change("DEACTIVATE", draft.updatedAt.toISOString())]);
   assert.equal(attempts.filter(attempt => attempt.status === "fulfilled").length, 1);
   const readAccount = () => db.user.findUniqueOrThrow({ where: { id: draft.id } });
   const deactivated = await readAccount();
   assert.equal(deactivated.status, "SUSPENDED");
+  assert.equal(await registeredTotal(), totalBeforeDeletion);
   assert.equal(await db.session.count({ where: { userId: draft.id } }), 0);
   const applicants = createApplicantAccess(db);
   const signup = () => applicants.register({ ...contact, displayName: "Returning applicant", acknowledge: true }, false,
@@ -120,6 +129,10 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   await change("DELETE", (await readAccount()).updatedAt.toISOString());
   const deleted = await readAccount();
   assert.equal(deleted.status, "ARCHIVED");
+  assert.equal(await registeredTotal(), totalBeforeDeletion - 1);
+  const directory = await service.list(directorId, { ...scope, search: draftPerson.displayName });
+  assert.equal(directory.records.find(row => row.id === draft.id)?.status, "ARCHIVED",
+    "Deleted accounts remain visible in the participant directory");
   assert.equal(await db.user.findUnique({ where: { email: contact.email } }), null);
   assert.equal(await db.user.findUnique({ where: { jobsPhone: phone } }), null);
   assert.equal(await db.person.findUnique({ where: { email: contact.email } }), null);
@@ -130,6 +143,7 @@ export async function checkParticipantManagement(db: PrismaClient, directorId: s
   const attemptsAfterDeletion = await Promise.allSettled([signup(), signup()]);
   const successes = attemptsAfterDeletion.filter(result => result.status === "fulfilled");
   assert.equal(successes.length, 1);
+  assert.equal(await registeredTotal(), totalBeforeDeletion);
   assert.ok(attemptsAfterDeletion.some(result => result.status === "rejected" && result.reason instanceof ApplicantContactConflict));
   const replacement = await db.user.findUniqueOrThrow({ where: { id: successes[0].value.userId }, include: {
     person: { include: { memberships: { include: { roles: { include: { role: true } } } } } }, niceJobsRegistration: true } });

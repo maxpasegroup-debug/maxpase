@@ -1,4 +1,5 @@
 "use client";
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Dropdown, DropdownMenu, DropdownItem } from "@client/components/ui/primitives";
 import { NavigationMenuTrigger } from "@client/components/ui/navigation-menu-trigger";
@@ -42,7 +43,8 @@ export function LandingHeader({ paths, name }: { paths: ReturnType<typeof portal
   return <header className={styles.header}>
     <div className={styles.headerInner}>
       <Link className={styles.brand} href={home} aria-label="NICEJOBS home">
-        <span className={styles.brandMark} aria-hidden="true">N</span>NICEJOBS
+        <NiceJobsLogo className={styles.fullLogo} />
+        <NiceJobsLogo symbolOnly className={styles.compactLogo} />
       </Link>
       <nav aria-label="Main navigation" className={styles.nav}>
         {sections.map(({ id, label }) => <Anchor key={id} href={"#" + id} aria-current={active === id ? "location" : undefined}

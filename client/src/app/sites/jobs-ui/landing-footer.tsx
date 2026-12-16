@@ -1,3 +1,4 @@
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { AppearanceButton } from "@client/components/ui/appearance";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import type { portalPaths } from "@server/services/portals/sites";
@@ -20,7 +21,7 @@ export function LandingFooter({ paths, signedIn }: { paths: ReturnType<typeof po
     <div className={styles.inner}>
       <div className={styles.overview}>
         <div className={styles.identity}>
-          <Link className={styles.wordmark} href={paths.home} aria-label="NICEJOBS home">NICE<span>JOBS</span></Link>
+          <Link className={styles.wordmark} href={paths.home} aria-label="NICEJOBS home"><NiceJobsLogo /></Link>
           <p>Explore part-time roles with AIRA Career Hub. Your workspace brings your applications, training and assignments together.</p>
         </div>
         <section className={styles.intro} aria-labelledby="footer-intro-title">

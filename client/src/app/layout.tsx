@@ -11,6 +11,7 @@ import { AppMotion } from "../components/ui/app-motion";
 
 export const metadata: Metadata = {
   title: "Nice Jobs",
+  icons: { icon: "/favicon.ico", apple: "/images/nicejobs-open-door-mark.png" },
   description:
     "Explore approved opportunities and learn through practice with Nice Jobs.",
 };

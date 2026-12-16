@@ -1,5 +1,6 @@
 "use client";
 
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Button, Drawer, DrawerContent } from "@client/components/ui/primitives";
 import { overviewDetail, overviewLinks, overviewSection, primaryLinks, secondaryGroups, type OverviewView } from "@client/lib/overview-navigation";
@@ -37,7 +38,9 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
   const detail = overviewDetail(view);
 
   const brand = <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="NICEJOBS home">
-    <span aria-hidden="true">N</span><strong>NICEJOBS<small>Career Hub by AIRA Skill City</small></strong>
+    <NiceJobsLogo symbolOnly className={styles.compactLogo} />
+    <NiceJobsLogo className={styles.fullLogo} />
+    <small>Career Hub by AIRA Skill City</small>
   </Link>;
   const quickLinks = primaryLinks.map(({ key, shortLabel }) => {
     const Icon = icons[key];

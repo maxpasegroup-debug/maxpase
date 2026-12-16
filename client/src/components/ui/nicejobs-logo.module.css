@@ -1,0 +1,12 @@
+.wordmark, .symbol {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  filter: var(--nicejobs-logo-filter, none);
+}
+.wordmark { width: var(--nicejobs-logo-width, 8rem); }
+.symbol { width: 2rem; }
+:is(.wordmark, .symbol)[data-tone="sage"] { --nicejobs-logo-filter: none; }
+:global(.dark) :is(.wordmark, .symbol) {
+  filter: var(--nicejobs-logo-filter, brightness(0) invert(1));
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import type { PointerEvent } from "react";
 import styles from "./app-motion.module.css";
 
@@ -23,7 +24,7 @@ export function MainLoader({ label = "Loading" }: { label?: string }) {
       <span className={styles.north}>N</span>
       <span className={styles.bearing}><span className={styles.needle} /></span>
     </div>
-    <strong className={styles.wordmark} aria-hidden="true">NICEJOBS</strong>
+    <NiceJobsLogo alt="" />
     <span className={styles.caption}>{label}…</span>
   </div>;
 }

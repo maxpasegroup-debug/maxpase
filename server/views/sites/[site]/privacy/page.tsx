@@ -1,3 +1,4 @@
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Card } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import type { Metadata } from "next";
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ site: str
 export default async function NiceJobsPrivacy({ params }: { params: Promise<{ site: string }> }) {
   const { site, paths } = await requestPortal((await params).site);
   if (site.id !== "jobs") notFound();
-  return <main className={styles.page}><Link className={styles.brand} href={paths.home}>Nice Jobs</Link><Card as="article" shadow="none" className={styles.article}>
+  return <main className={styles.page}><Link className={styles.brand} href={paths.home} aria-label="NICEJOBS home"><NiceJobsLogo /></Link><Card as="article" shadow="none" className={styles.article}>
     <p className={styles.eyebrow}>VERSION {NICEJOBS_PRIVACY_VERSION}</p><h1>Privacy Policy</h1><p>Effective 9 November 2026</p>
     <h2>Who operates Nice Jobs</h2><p>Nice Jobs is operated by AIRA Skill City Private Limited through AIRA Career Hub. This policy describes information collected when you create and use a Nice Jobs account.</p>
     <h2>Information we use</h2><p>Registration collects your name, mobile number and email address. We also keep account identifiers, email verification and security events, your hashed PIN, consent records and information you submit in applications or while using the service. We do not store your PIN in readable form.</p>

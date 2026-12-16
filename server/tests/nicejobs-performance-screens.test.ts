@@ -67,6 +67,35 @@ describe("performance report, evidence and improvement plan",()=>{
     expect(await admin("Sample")).toMatch(/<details[^>]* open=""><summary>Find performance reports/);
     expect(await screen("worker-performance")).not.toContain("<summary>Find performance reports");
   });
+  it("shows the admin plan list, review date and links within the selected scope", async () => {
+    reads.pips.mockResolvedValue({ records: [plan], nextCursor: "page2" });
+    const html = renderToStaticMarkup(await PerformanceWorkspace({
+      userId: "viewer", base: "/admin", realm: "jobs", adminViews: ["performance", "pips"],
+      query: { view: "pips", companyId: "company1", divisionId: "division1" },
+    }));
+    expect(html).toContain("Search by plan title");
+    expect(html).toContain("Under review");
+    expect(html).toContain(plan.reviewAt.toISOString());
+    expect(html).toContain("Shared with participant");
+    expect(html).toContain("view=pip-detail&amp;companyId=company1&amp;divisionId=division1&amp;pipId=plan1");
+    expect(html).toContain("cursor=page2");
+  });
+  it("distinguishes an empty plan directory from an empty search and respects report access", async () => {
+    reads.pips.mockResolvedValue({ records: [], nextCursor: null });
+    const render = async (views: string[], search?: string) => renderToStaticMarkup(await PerformanceWorkspace({
+      userId: "viewer", base: "/admin", realm: "jobs", adminViews: views, query: { view: "pips", companyId: "company1", search },
+    }));
+    const first = await render(["performance", "pips"]);
+    expect(first).toContain("No improvement plans yet");
+    expect(first).toContain("View performance reports");
+    const restricted = await render(["pips"]);
+    expect(restricted).not.toContain("View performance reports");
+    expect(restricted).not.toContain("Frameworks");
+    const filtered = await render(["pips"], "unmatched");
+    expect(filtered).toContain("No matching plans");
+    expect(filtered).toContain("Clear filters");
+    expect(filtered).toContain('href="/admin?view=pips&amp;companyId=company1"');
+  });
   it("displays measured zero, target units, variance, sampling and insufficient history",async()=>{
     const zero = {...result,actual:0,variance:-2,evidenceCount:0,evidence:[]};
     const sampled = {...result,metric:{...metric,key:"CALLS",name:"Completed contacts",target:{min:32}},actual:30,variance:-2,evidenceCount:30,sampled:true};

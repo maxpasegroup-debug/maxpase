@@ -16,15 +16,6 @@
     <linearGradient id="card" x1=".02" y1="1" x2=".91" y2="0">
       <stop stop-color="#1b2b3b"/><stop offset=".56" stop-color="#263d50"/><stop offset="1" stop-color="#3c5970"/>
     </linearGradient>
-    <linearGradient id="left" x1="0" y1="1" x2=".8" y2="0">
-      <stop stop-color="#bbd774"/><stop offset=".65" stop-color="#dafa83"/><stop offset="1" stop-color="#e3fb9c"/>
-    </linearGradient>
-    <linearGradient id="bridge" x1="0" y1="0" x2="1" y2=".9">
-      <stop stop-color="#bbd774"/><stop offset=".48" stop-color="#869f59"/><stop offset="1" stop-color="#1b2b3b"/>
-    </linearGradient>
-    <linearGradient id="right" x1=".7" y1="0" x2=".3" y2="1">
-      <stop stop-color="#e3fb9c"/><stop offset=".48" stop-color="#dafa83"/><stop offset="1" stop-color="#bbd774"/>
-    </linearGradient>
     <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)">
       <path d="M0 .5h4" stroke="#c8d9e6" stroke-opacity=".27"/><path d="M1 0v4" stroke="#162535" stroke-opacity=".16"/>
     </pattern>
@@ -73,16 +64,12 @@
         <use href="#curve" y="35"/><use href="#curve" y="42"/><use href="#curve" y="49"/><use href="#curve" y="56"/>
         <use href="#curve" y="63"/><use href="#curve" y="70"/><use href="#curve" y="77"/>
       </g>
-      <!-- Three folded planes form the Nice Jobs monogram. -->
-      <g transform="translate(8 0)">
-        <path d="m259 379 24-116h39l-24 116z" fill="url(#left)"/>
-        <path d="m283 263 39 0 44 116h-40z" fill="url(#bridge)"/>
-        <path d="m326 379 29-116h39l-28 116z" fill="url(#right)"/>
-        <path d="m259 378 24-115h39m5 115 28-115h39" stroke="#f3ffdf" stroke-opacity=".55"/>
-      </g>
+      <!-- Open Door symbol printed on the participant pass. -->
+      <path transform="translate(290 251) scale(.4)" fill="#fff" fill-rule="evenodd"
+        d="M0 0h241v310h-28V29H25l120 50v196L0 320z M116 173a12 12 0 1 0 0 24 12 12 0 1 0 0-24z"/>
     </g>
     <g font-family="Arial, Helvetica, sans-serif" fill="#f8fafc">
-      <text x="231" y="216" font-size="18" font-weight="700" letter-spacing="-.8">Nice Jobs</text>
+      <text x="231" y="216" font-size="18" font-weight="700" letter-spacing="-.8">NiceJobs</text>
       <text x="231" y="448" font-size="22" font-weight="500" letter-spacing="-.8">Participant</text>
     </g>
     <path d="M231 414h214" stroke="#acc8da" stroke-opacity=".47"/>

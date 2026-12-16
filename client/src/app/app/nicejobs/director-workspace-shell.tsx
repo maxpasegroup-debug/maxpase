@@ -1,5 +1,6 @@
 "use client";
 
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Bell, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight,
@@ -35,10 +36,10 @@ const secondaryViews = new Set([
   "workforce-command", "admin-search", "admin-notifications",
 ]);
 
-function Brand({ href }: { href: string }) {
+function Brand({ href, symbolOnly }: { href: string; symbolOnly: boolean }) {
   return <Anchor className={shell.brand} href={href} aria-label="NICEJOBS home" title="Nice Jobs home">
-    <span className={shell.mark} aria-hidden="true">N</span>
-    <span className={shell.brandText}><strong>NICEJOBS</strong><small>Admin console</small></span>
+    {symbolOnly ? <NiceJobsLogo symbolOnly tone="sage" /> :
+      <span className={shell.brandText}><NiceJobsLogo tone="sage" /><small>Admin console</small></span>}
   </Anchor>;
 }
 
@@ -147,7 +148,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
       </Anchor>{rail && <span className={shell.railLabel} aria-hidden="true">{label}</span>}</>;
     }
     return <>
-      <div className={shell.brandRow}><Brand href={homeHref}/>
+      <div className={shell.brandRow}><Brand href={homeHref} symbolOnly={rail}/>
         {!mobile && <Button isIconOnly disableRipple type="button" variant="light" className={`${shell.iconButton} ${shell.desktopToggle}`} aria-controls={sidebarId}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}
             onPress={() => { setCollapsed(!collapsed); changePreference(sidebarPreference, collapsed ? "expanded" : "collapsed"); }}>

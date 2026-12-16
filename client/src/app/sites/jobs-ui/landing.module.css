@@ -12,8 +12,12 @@
 
 .header { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--nj-line); background: color-mix(in srgb, var(--nj-paper) 96%, transparent); backdrop-filter: blur(14px); }
 .headerInner { position: relative; width: var(--wrap); margin-inline: auto; min-height: clamp(3.75rem, 3rem + 2vw, 4.75rem); display: grid; grid-template-columns: minmax(max-content,1fr) auto minmax(max-content,1fr); align-items: center; gap: clamp(8px, 1.4vw, 18px); }
-.brand { min-height: var(--nj-target); display: inline-flex; width: fit-content; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -.065em; font-weight: 750; }
-.brandMark { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 12px 12px 12px 3px; color: var(--nj-lime); background: var(--nj-navy); font-size: 25px; font-style: italic; line-height: 1; }
+.brand { min-height: var(--nj-target); min-width: var(--nj-target); display: inline-flex; align-items: center; justify-content: center; width: fit-content; }
+.brand .compactLogo { display: none; }
+@media (max-width: 480px) {
+  .brand .fullLogo { display: none; }
+  .brand .compactLogo { display: block; }
+}
 .nav, .headerActions { display: flex; align-items: center; }
 .nav { isolation: isolate; gap: 3px; padding: 3px; border: 1px solid var(--nj-line); border-radius: 99px; background: var(--nj-canvas); }
 .nav a, .signIn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--nj-target); padding-inline: clamp(10px, 1.2vw, 17px); border-radius: 99px; color: var(--nj-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -145,8 +149,6 @@
 }
 @media (max-width: 760px) {
   .headerInner { display: flex; justify-content: space-between; }
-  .brand { font-size: clamp(1rem, .82rem + 1vw, 1.1875rem); gap: 6px; }
-  .brandMark { width: clamp(1.625rem, 7vw, 2rem); aspect-ratio: 1; height: auto; border-radius: 9px 9px 9px 3px; font-size: 1.15em; }
   .headerActions > .primaryButton { padding-inline: 12px; gap: 6px; }
   .headerActions > .primaryButton svg { width: 1rem; height: 1rem; }
   .profileAvatar { width: 1.75rem; height: 1.75rem; }

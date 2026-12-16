@@ -40,9 +40,9 @@ export async function niceJobsOtpEmail(message: OtpDelivery, secret = process.en
   <div style="display:none;max-height:0;overflow:hidden;opacity:0">Your Nice Jobs verification code expires in 10 minutes.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${theme.canvas};border-collapse:collapse"><tr><td align="center" style="padding:24px 16px 32px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;border-collapse:separate;border-spacing:0;background:${theme.surface};border:1px solid ${theme.border};border-radius:18px;overflow:hidden">
-      <tr><td style="padding:24px 32px;background:${theme.navy};border-bottom:4px solid ${theme.primary}">
-        <p style="margin:0;color:${theme.surface};font-size:13px;font-weight:700;letter-spacing:2px;line-height:1.5">NICE JOBS</p>
-        <p style="margin:3px 0 0;color:${theme.canvas};font-size:11px;letter-spacing:1px;line-height:1.5">AIRA CAREER HUB</p>
+      <tr><td style="padding:24px 32px;background:${theme.surface};border-bottom:4px solid ${theme.primary}">
+        <img src="https://nicejobs.online/images/nicejobs-open-door.png" alt="NiceJobs" width="148" height="36" style="display:block;color:${theme.ink}">
+        <p style="margin:6px 0 0;color:${theme.muted};font-size:11px;letter-spacing:1px;line-height:1.5">AIRA CAREER HUB</p>
       </td></tr>
       <tr><td style="padding:32px">
         <p style="margin:0 0 10px;color:${theme.primary};font-size:12px;font-weight:700;letter-spacing:1.2px;line-height:1.5">SECURE ACCOUNT ACCESS</p>

@@ -202,19 +202,12 @@
   padding: clamp(1rem, 2.6dvh, 2rem) 0 1rem;
 }
 .brandRow > button { position: absolute; inset: .25rem .25rem auto auto; }
-.brand { display: inline-flex; flex-direction: column; align-items: center; gap: .5rem; border-radius: .375rem; color: var(--admin-nav-text); text-decoration: none; }
-.mark {
-  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: .75rem .75rem .75rem .2rem;
-  color: #211912; background: var(--admin-navigation-accent);
-  font: italic 790 2rem/1 var(--nj-font); letter-spacing: -.16em; padding: 0 .14em .04em 0;
-}
+.brand { display: inline-flex; align-items: center; min-height: 2.75rem; justify-content: center; border-radius: .375rem; text-decoration: none; }
 .brandText { display: grid; gap: .125rem; text-align: center; }
-.brandText strong { color: var(--admin-nav-text); font-size: 1.05rem; line-height: 1.15; letter-spacing: .035em; font-weight: 760; }
 .brandText small { font-size: .72rem; line-height: 1.35; color: var(--admin-nav-muted); }
 [data-collapsed] > .sidebar .brandRow { padding: 1rem 0 .5rem; gap: .25rem; }
 [data-collapsed] > .sidebar .desktopToggle { position: static; }
 .desktopToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-[data-collapsed] > .sidebar .brandText { display: none; }
 .navigation {
   --nav-inset: clamp(1.125rem, 2.2vw, 2rem);
   --nav-icon: 1.0625rem;
@@ -398,7 +391,6 @@
 }
 @media (max-height: 36rem) {
   .brandRow { padding-block: .5rem; }
-  .brand { flex-direction: row; }
   .brandText { text-align: start; }
   .brandRow > button { position: static; }
   .brandRow { display: flex; align-items: center; justify-content: space-evenly; }

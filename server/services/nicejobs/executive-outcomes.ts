@@ -44,13 +44,14 @@ async function registrations(db: PrismaClient, divisionId: string, asOf: Date, p
   }
   const rows = await db.$queryRaw`
     WITH first_registration AS (
-      SELECT min("createdAt") AS first_at FROM "AuditEvent"
+      SELECT "entityId" AS user_id, min("createdAt") AS first_at FROM "AuditEvent"
       WHERE "organizationId" = ${divisionId} AND action = 'nicejobs.applicant.registered'
         AND "entityType" = 'User' AND result = 'SUCCESS' AND "entityId" IS NOT NULL AND "createdAt" <= ${asOf}
       GROUP BY "entityId"
     )
-    SELECT (SELECT jsonb_build_array(jsonb_build_object('total', count(*), 'thisMonth',
-              count(*) FILTER (WHERE first_at >= ${new Date(period.monthStart)}))) FROM first_registration) AS summary,
+    SELECT (SELECT jsonb_build_array(jsonb_build_object('total', count(u.id), 'thisMonth',
+              count(*) FILTER (WHERE f.first_at >= ${new Date(period.monthStart)})))
+            FROM first_registration f LEFT JOIN "User" u ON u.id = f.user_id AND u.status <> 'ARCHIVED') AS summary,
            ${groupedBuckets(period)} AS buckets, ${groupedBuckets(sixWeeks)} AS "recentWeeks"`;
   const result = registrationCounts.parse(rows)[0];
   function series(range: Period, records: { _id: string; count: number }[] = []) {

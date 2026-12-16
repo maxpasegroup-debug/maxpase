@@ -63,7 +63,6 @@
   from { transform: rotate(20deg); }
   to { transform: rotate(56deg); }
 }
-.wordmark { font-size: 1.15rem; letter-spacing: .11em; line-height: 1.25; }
 .caption { margin-top: 5px; font-size: .8125rem; color: var(--nj-muted); }
 .splash {
   position: fixed;

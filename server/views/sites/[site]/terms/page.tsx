@@ -1,3 +1,4 @@
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Card } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import type { Metadata } from "next";
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ site: str
 export default async function NiceJobsTerms({ params }: { params: Promise<{ site: string }> }) {
   const { site, paths } = await requestPortal((await params).site);
   if (site.id !== "jobs") notFound();
-  return <main className={styles.page}><Link className={styles.brand} href={paths.home}>Nice Jobs</Link><Card as="article" shadow="none" className={styles.article}>
+  return <main className={styles.page}><Link className={styles.brand} href={paths.home} aria-label="NICEJOBS home"><NiceJobsLogo /></Link><Card as="article" shadow="none" className={styles.article}>
     <p className={styles.eyebrow}>VERSION {NICEJOBS_TERMS_VERSION}</p><h1>Terms &amp; Conditions</h1><p>Effective 9 November 2026</p>
     <h2>Using Nice Jobs</h2><p>Nice Jobs is a service of AIRA Skill City Private Limited. You must provide accurate account details, protect your sign-in credentials and use the service lawfully. Do not impersonate another person, interfere with the service or submit information you are not authorized to share.</p>
     <h2>Opportunities and applications</h2><p>Creating an account does not create an employment relationship, guarantee an application outcome, job, work, payment or income. Each published opportunity has its own eligibility, responsibilities and terms. You can decide whether to apply after reviewing them.</p>

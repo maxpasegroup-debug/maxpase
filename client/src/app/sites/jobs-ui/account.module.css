@@ -15,8 +15,7 @@
 .header, .footer, .footer nav, .brand, .home { display: flex; align-items: center; }
 .header, .footer { justify-content: space-between; gap: 16px; }
 .header { padding-block: 28px; }
-.brand { min-height: var(--nj-target); gap: 9px; color: var(--ink); font-size: 18px; font-weight: 800; letter-spacing: -.04em; }
-.brandMark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--nj-control-radius); background: var(--nj-navy); color: var(--nj-lime); font-style: italic; font-size: 22px; font-weight: 800; }
+.brand { min-height: var(--nj-target); }
 .home { min-height: var(--nj-target); gap: 4px; color: var(--muted); font-size: 14px; }
 .page a { text-decoration: none; }
 .page a:not(.button):hover { color: var(--nj-link-hover); text-decoration: none; }
@@ -191,7 +190,6 @@
 }
 
 .page[data-admin-login] { background: var(--nj-surface); }
-.page[data-admin-login] .brandMark { background: var(--nj-button); color: var(--nj-button-ink, var(--nj-white)); }
 .page[data-admin-login] .formContent { border: 0; border-radius: 0; box-shadow: none; }
 .page[data-admin-login] .formContent h1 { font-size: clamp(2.1rem, 3.2vw, 3rem); }
 .page[data-admin-login] .footer { border-color: var(--nj-line); }

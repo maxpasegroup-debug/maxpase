@@ -250,7 +250,7 @@ async function main() {
     ] });
     const historical = createWorkforceCommandCenter(prisma, () => midnight);
     const defaultRegistration = (await historical.executiveOverview(director.id)).outcomes.registration;
-    assert.equal(defaultRegistration?.total, 2);
+    assert.equal(defaultRegistration?.total, 0, "Signup events without a surviving account count only in historical trends");
     assert.equal(defaultRegistration.thisMonth, 1);
     assert.equal(defaultRegistration.selectedCount, 1);
     assert.equal(defaultRegistration.recentWeeks.length, 6);
@@ -260,7 +260,7 @@ async function main() {
     assert.deepEqual(defaultRegistration.buckets, [{ from: "2001-01-01", to: "2001-01-01", count: 1 }]);
     const previous = (await historical.executiveOverview(director.id, {}, { from: "2000-12-30", to: "2000-12-31" })).outcomes.registration;
     assert.equal(previous?.selectedCount, 1);
-    assert.equal(previous.total, 2);
+    assert.equal(previous.total, 0);
     assert.deepEqual(previous.recentWeeks, defaultRegistration.recentWeeks);
     assert.deepEqual(previous.buckets, [
       { from: "2000-12-30", to: "2000-12-30", count: 0 },

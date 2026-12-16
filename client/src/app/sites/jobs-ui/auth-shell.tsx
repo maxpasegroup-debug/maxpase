@@ -1,3 +1,4 @@
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Card } from "@client/components/ui/primitives";
 import { Image } from "@client/components/ui/media";
 import { Link } from "@client/components/ui/navigation";
@@ -9,8 +10,8 @@ export type JobsAuthPaths = { home: string; login: string; signup: string };
 
 export function JobsAuthBrand({ href }: { href: string }) {
   return <Link className={styles.brand} href={href} aria-label="NICEJOBS home">
-    <span className={styles.brandMark} aria-hidden="true">N</span>
-    <span>NICEJOBS<small>Career Hub by AIRA Skill City</small></span>
+    <NiceJobsLogo />
+    <small>Career Hub by AIRA Skill City</small>
   </Link>;
 }
 

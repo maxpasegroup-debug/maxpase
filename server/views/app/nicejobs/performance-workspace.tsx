@@ -22,6 +22,7 @@ import { PerformanceEditor } from "@client/app/app/nicejobs/performance-form";
 import { PerformanceSnapshotForm } from "@client/app/app/nicejobs/performance-snapshot-form";
 import { Badge, Stamp, PerformanceEvidence, PerformanceReport, RecordPage } from "./performance-records";
 import { ImprovementPlan } from "./improvement-plan";
+import { AdminImprovementPlans } from "./admin-improvement-plans";
 import { Feedback } from "@client/components/ui/feedback";
 import layout from "@client/app/app/nicejobs/worker-activity.module.css";
 
@@ -70,6 +71,12 @@ export async function PerformanceWorkspace({ userId, realm, base, query, adminVi
         <Anchor key={key} aria-current={parent===key ? "page" : undefined} href={base+"?"+new URLSearchParams({view:key,...(value("workspaceId") && {workspaceId:value("workspaceId")!})})}>{name}</Anchor>)}</nav></>;
     if (detail && evidence) return <PerformanceReport report={detail} {...{management,realm,href,evidence,navigation}} frameworks={options?.frameworks ?? []} cursor={value("reviewCursor")}/>;
     if (plan && evidence) return <ImprovementPlan {...{plan,management,realm,href,evidence,navigation}} cursor={value("reviewCursor")}/>;
+    if (view === "pips" && realm === "jobs" && plans && options && adminViews) {
+      const canReadReports = adminViews.includes("performance");
+      return <AdminImprovementPlans {...{ plans, options, filters, href, base }} cursor={value("cursor")}
+        reportsHref={canReadReports ? niceJobsControlHref(base, "performance", query) : undefined}
+        frameworksHref={canReadReports ? niceJobsControlHref(base, "performance-frameworks", query) : undefined}/>;
+    }
     const filterForm = (list || plans) && <Form key={JSON.stringify(filters)} method="get" className={panel.filters}><HiddenField name="view" value={view} />{["companyId", "frameworkVersionId"].map(k => value(k) && <HiddenField key={k} name={k} value={value(k)} />)}{management && options && <>{[["divisionId", "Division", options.divisions], ["jobId", "Job", [...new Map(options.jobs.map(j => [j.templateId, { id: j.templateId, name: j.title }])).values()]], ["assignmentId", "Worker", options.workers]].map(([key, label, choices]) => <div key={String(key)} className="nj-field"><ChoiceField name={String(key)} defaultValue={value(String(key)) ?? ""} label={String(label)}
       options={[{ value: "", label: "All authorized" }, ...(choices as { id: string; name: string }[]).map(c => ({ value: c.id, label: c.name }))]} /></div>)}</>}<TextField name="search" defaultValue={value("search")} maxLength={200} label={management ? "Worker / plan search" : plans ? "Find a plan" : "Find reports"} />{(list || plans) && <><TextField type="date" name="from" defaultValue={value("from")} label={plans ? "Plan start from" : "Period start from"} /><TextField type="date" name="until" defaultValue={value("until")} label={plans ? "Plan start before" : "Period start before"} />{list && <ChoiceField name="sort" defaultValue={value("sort") ?? "PERIOD_DESC"} label="Order"
       options={[{ value: "PERIOD_DESC", label: "Newest period first" }, { value: "ID_ASC", label: "Record order" }]} />}{plans && <ChoiceField name="pipStatus" defaultValue={value("pipStatus") ?? ""} label="Plan status"

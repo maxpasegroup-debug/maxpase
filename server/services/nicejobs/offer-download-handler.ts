@@ -24,7 +24,7 @@ export async function offerDownload(reference: string, portal: boolean, format: 
     }
     await consumeSecurityBudget(securityKey("offer-download", userId), 30, 60);
     const document = await offerDocumentService.download(userId, reference, z.enum(["pdf", "html", "eml"]).parse(format));
-    return new Response(document.content, { headers: { "Content-Type": document.contentType, "Content-Disposition": `attachment; filename="${document.filename}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" } });
+    return new Response(document.content, { headers: { "Content-Type": document.contentType, "Content-Disposition": `attachment; filename="${document.filename}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'" } });
   } catch (error) {
     if (error instanceof RateLimitError) return new Response("Too many downloads. Try again later.", { status: 429, headers: { "Cache-Control": "no-store" } });
     return new Response(error instanceof AccessError || error instanceof z.ZodError ? "Offer unavailable" : "Offer download temporarily unavailable", { status: error instanceof AccessError || error instanceof z.ZodError ? 403 : 503, headers: { "Cache-Control": "no-store" } });

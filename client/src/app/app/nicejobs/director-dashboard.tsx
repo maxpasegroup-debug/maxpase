@@ -146,7 +146,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
   const directoryHref = cardHref("registered-participants");
   const metrics = [
     ...(registration ? [
-      { key: "registered", label: "Total registered participants", Icon: UsersRound, tone: "blue", value: numbers.format(registration.total), note: "Career Hub self-registrations", href: directoryHref },
+      { key: "registered", label: "Total registered participants", Icon: UsersRound, tone: "blue", value: numbers.format(registration.total), note: "Excludes deleted accounts", href: directoryHref },
       { key: "newRegistrations", label: registration.isMonthToDate ? "New registrations this month" : "New registrations in range", Icon: UserRoundPlus, tone: "mint", value: numbers.format(registration.selectedCount), note: registration.isMonthToDate ? "Month to date · UTC" : trendRangeLabel(registration.from, registration.to) + " · UTC", href: null },
     ] : []),
     ...(incompleteProfileCount !== null && directoryHref ? [{

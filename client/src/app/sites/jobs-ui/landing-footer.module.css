@@ -21,15 +21,10 @@
 
 .footer .wordmark {
   display: inline-flex;
-  gap: 0;
-  color: #fff;
-  font-size: clamp(46px, 5.4vw, 80px);
-  font-weight: 700;
-  letter-spacing: -.07em;
-  line-height: 1;
+  max-width: 100%;
+  --nicejobs-logo-width: clamp(12rem, 20vw, 19rem);
+  --nicejobs-logo-filter: brightness(0) invert(1);
 }
-
-.wordmark span { color: #b8d9f0; }
 .identity p, .intro p { color: var(--footer-text); line-height: 1.6; }
 .identity p { max-width: 42ch; margin: 18px 0 0; font-size: clamp(16px, 1.3vw, 19px); }
 

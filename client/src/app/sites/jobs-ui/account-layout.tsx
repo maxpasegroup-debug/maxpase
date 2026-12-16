@@ -1,4 +1,5 @@
 "use client";
+import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { Button, Card } from "@client/components/ui/primitives";
 import { MotionPanel } from "@client/components/ui/view-motion";
 import { Image } from "@client/components/ui/media";
@@ -45,8 +46,7 @@ export function AccountLayout({ paths, title, description, mode, recovery = fals
     <div className={styles.content}>
       <header className={styles.header}>
         <Link className={styles.brand} href={paths.home} aria-label="Nice Jobs home">
-          <span className={styles.brandMark} aria-hidden="true">N</span>
-          NICEJOBS
+          <NiceJobsLogo />
         </Link>
         {dismiss
           ? <Button isIconOnly type="button" variant="light" className={styles.drawerClose} aria-label="Close account drawer" onPress={dismiss}><X size={20} aria-hidden="true" /></Button>
