@@ -10,7 +10,7 @@ import { sendOfferEmail } from "./offer-email";
 import { readTransaction } from "@server/models/read-transaction";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { createOperationsService } from "@server/services/domain/operations-service";
 import { notify, operationalEvent } from "@server/services/domain/operational-events";
 import { createApplicationService } from "./applications";
@@ -69,7 +69,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
     const people = new Set<string>();
     const rows = [];
     for (const userId of ids) {
-      const ctx = await createAccessContext(userId, db, undefined, { organizationId: b.company.id });
+      const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: b.company.id });
       if (!ctx.active || !ctx.user?.personId || ctx.user.personId === a.candidateId || people.has(ctx.user.personId)) throw new AccessError("Invalid independent interviewer");
       for (const key of ["nicejobs.interview.read", "nicejobs.interview.evaluate", "nicejobs.application.read"]) await ctx.requireAccess(key, { organizationId: a.divisionId });
       people.add(ctx.user.personId); rows.push({ userId, personId: ctx.user.personId });
@@ -104,7 +104,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
     if (!r || r.resourceType !== "NICE_JOBS_RECRUITMENT" || r.resourceId !== a.id || r.organizationId !== a.divisionId || r.controlPointId !== p.id || !await operations.approvedAuthority(db, r.id)) throw new NiceJobsError("Current independent management approval required");
   }
   async function managerNotification(db: Prisma.TransactionClient, b: B, a: App, userId: string, title: string) {
-    const ctx = await createAccessContext(userId, db, undefined, { organizationId: b.company.id });
+    const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: b.company.id });
     const scope = { organizationId: a.divisionId };
     if (!ctx.active || !ctx.user?.personId || ctx.user.personId === a.candidateId || !(await ctx.decide("notification.read", scope)).allowed || !(await ctx.decide("nicejobs.application.read", scope)).allowed) return;
     await notify(db, b.ctx.user!.id, userId, { ...scope, resourceType: "NICE_JOBS_RECRUITMENT", resourceId: a.id }, "NICE_JOBS_RECRUITMENT", title, a.applicationId ?? "Application update", `recruitment:${a.reference}:${a.revision}:${userId}`);

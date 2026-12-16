@@ -5,7 +5,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import { linkedTrainingResource } from "./training-resource";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { activeMembershipWhere, ancestry } from "@server/services/authorization/business-scope";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { resolveResource } from "@server/services/domain/operations-scope";
@@ -37,7 +37,7 @@ function publicEvidence(raw: string) {
   const stored = JSON.parse(raw), evidence = stored.evidence ?? stored;
   return { ...(evidence.text ? { text: evidence.text } : {}), ...(stored.answers ? { answers: stored.answers } : {}), ...(evidence.attachment ? { attachment: { type: evidence.attachment.type, delivery: "NOT_CONFIGURED" } } : {}), ...(evidence.record ? { record: { type: evidence.record.type, access: "REVALIDATED_AT_REVIEW" } } : {}) };
 }
-export async function trainingNavigation(ctx: Awaited<ReturnType<typeof createAccessContext>>, divisionId: string) {
+export async function trainingNavigation(ctx: Awaited<ReturnType<typeof createNiceJobsAccessContext>>, divisionId: string) {
   const scope = { organizationId: divisionId };
   return {
     own: (await ctx.decide("nicejobs.onboarding.self", scope)).allowed && (await ctx.decide("nicejobs.application.self", scope)).allowed && (await ctx.decide("organization.read", scope)).allowed,
@@ -106,7 +106,7 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
     if ((readiness ? e.readinessReviewerUserId : e.reviewerUserId) !== b.ctx.user!.id || (readiness ? e.readinessReviewerPersonId : e.reviewerPersonId) !== b.personId || e.application.candidateId === b.personId) throw new AccessError("Review is assigned to a different human");
   }
   async function assignable(db: DB, b: Boundary, e: Enrollment, id: string, readiness: boolean) {
-    const ctx = await createAccessContext(id, db, undefined, { organizationId: b.company.id });
+    const ctx = await createNiceJobsAccessContext(id, db, undefined, { organizationId: b.company.id });
     if (!ctx.active || !ctx.user?.personId || ctx.user.personId === e.application.candidateId) throw new AccessError("Independent active reviewer required");
     await ctx.requireAccess(readiness ? "nicejobs.readiness.review" : "nicejobs.ojt.review", { organizationId: e.application.divisionId });
     return ctx.user.personId;
@@ -133,7 +133,7 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
     return operationalEvent(db, { actorUserId: b.ctx.user!.id, actorPersonId: b.personId, organizationId: e.application.divisionId, action: "nicejobs.onboarding." + data.operation.toLowerCase(), entityType: "NiceJobsOnboarding", entityId: e.id, result: "SUCCESS", reference: `onboarding:${e.id}:${data.idempotencyKey}`, metadata: { operation: data.operation, fingerprint, from, to: e.status, revision: e.revision, planFingerprint: e.plan.fingerprint } });
   }
   async function notice(db: DB, b: Boundary, e: Enrollment, title: string, reviewerId?: string) {
-    const recipientId = reviewerId ?? e.application.creatorUserId, ctx = await createAccessContext(recipientId, db, undefined, { organizationId: b.company.id });
+    const recipientId = reviewerId ?? e.application.creatorUserId, ctx = await createNiceJobsAccessContext(recipientId, db, undefined, { organizationId: b.company.id });
     const scope = { organizationId: reviewerId ? e.application.divisionId : b.product.division!.id };
     if (!ctx.active || !ctx.user?.personId || !(await ctx.decide("notification.read", scope)).allowed) return;
     if (!reviewerId && (ctx.user.personId !== e.application.candidateId || !(await ctx.decide("nicejobs.onboarding.self", scope)).allowed || !(await ctx.decide("nicejobs.application.self", scope)).allowed || !(await ctx.decide("organization.read", scope)).allowed)) return;
@@ -231,7 +231,7 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
           const d=data.controlDecision!,proposal=controlState.proposals.find(r=>r.id===d.proposalId);
           if(!proposal || proposal.status!=="PENDING" || proposal.requesterUserId===userId || proposal.requesterPersonId===b.personId)throw new AccessError("An independent pending control decision is required");
           if(d.decision==="APPROVED"){
-            const requester=await createAccessContext(proposal.requesterUserId,db,undefined,{organizationId:b.company.id});
+            const requester=await createNiceJobsAccessContext(proposal.requesterUserId,db,undefined,{organizationId:b.company.id});
             if(!requester.active || requester.user?.personId!==proposal.requesterPersonId)throw new AccessError("Control requester identity is no longer active");
             await requester.requireAccess("nicejobs.onboarding.manage",{organizationId:e.application.divisionId});
             const target=await validateControl(db,b,e,p,proposal.control,controlState);
@@ -441,7 +441,7 @@ export function createOnboardingService(client: PrismaClient = prisma, now: () =
     const q = pageInput.parse(raw);
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, own);
-      if(siaSelection){if(own)throw new AccessError("Manager assistance only");b.ctx=await createAccessContext(userId,db,siaSelection);if(!b.ctx.active || b.ctx.user?.personId!==b.personId)throw new AccessError("Assistance unavailable");await b.ctx.requireAccess("nicejobs.onboarding.read",siaSelection);}
+      if(siaSelection){if(own)throw new AccessError("Manager assistance only");b.ctx=await createNiceJobsAccessContext(userId,db,siaSelection);if(!b.ctx.active || b.ctx.user?.personId!==b.personId)throw new AccessError("Assistance unavailable");await b.ctx.requireAccess("nicejobs.onboarding.read",siaSelection);}
       if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Company unavailable");
       const filter: Prisma.NiceJobsOnboardingWhereInput = { AND: [
         visible(b, own, reviews, q), queueFilter(q.queue),

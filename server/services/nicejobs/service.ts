@@ -5,7 +5,7 @@ import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./adm
 import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { createAccessContext, AccessError } from "@server/services/authorization/engine";
+import { createNiceJobsAccessContext, AccessError } from "@server/services/authorization/engine";
 import { activeMembershipWhere, ancestry } from "@server/services/authorization/business-scope";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import * as input from "./input";
@@ -52,7 +52,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
     const company = await db.organization.findUniqueOrThrow({ where: { slug: "aira-skill-city" }, select: { id: true, type: true, status: true, company: { select: { status: true } } } });
     const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: company.id, slug: "nice-jobs" } }, select: { id: true, status: true, division: { select: { id: true, slug: true, parentId: true, status: true } } } });
     if (company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE" || product.status !== "ACTIVE" || product.division?.slug !== "aira-career-hub" || product.division.parentId !== company.id || product.division.status !== "ACTIVE") throw new input.NiceJobsUnavailable("Nice Jobs is unavailable");
-    const ctx = await createAccessContext(userId, db, undefined, { organizationId: company.id });
+    const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: company.id });
     if (!ctx.active) throw new AccessError("Access denied");
     return { company, product, ctx };
   }

@@ -4,7 +4,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { readTransaction } from "@server/models/read-transaction";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import { NiceJobsError } from "./input";
 import { opportunityCapacity } from "./capacity";
@@ -42,7 +42,7 @@ export function createNiceJobsSourceService(client: PrismaClient = prisma) {
   async function manage(userId: string, companyId: string, db: Prisma.TransactionClient) {
     const company = await db.organization.findFirst({ where: { id: companyId, type: "COMPANY", status: "ACTIVE", company: { status: "ACTIVE" } }, select: { id: true } });
     if (!company) throw new AccessError("Company unavailable");
-    const ctx = await createAccessContext(userId, db, undefined, { organizationId: companyId });
+    const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: companyId });
     await ctx.requireAccess("integration.manage", { organizationId: companyId });
     if (!ctx.user?.personId) throw new AccessError("Identified human required");
     return ctx;
@@ -142,7 +142,7 @@ export function createNiceJobsSourceService(client: PrismaClient = prisma) {
           if (division?.parentId !== connection.companyId || captured?.referral?.referralId !== referral.id) throw new AccessError("Destination attribution mismatch");
         }
       }
-      const ctx = await createAccessContext(userId, db, undefined, { organizationId: connection.companyId });
+      const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: connection.companyId });
       await ctx.requireAccess("nicejobs.finance.reconcile", { organizationId: referral.assignment.divisionId });
       if (!ctx.user?.personId) throw new AccessError("Identified human required");
       const admission = input.event.externalAdmissionId ? await db.niceJobsAdmission.findUnique({ where: { companyId_externalAdmissionId: { companyId: connection.companyId, externalAdmissionId: input.event.externalAdmissionId } } }) : null;
@@ -163,7 +163,7 @@ export function createNiceJobsSourceService(client: PrismaClient = prisma) {
     return client.$transaction(async db => {
       const row = await db.niceJobsSourceEvent.findUnique({ where: { id: input.id }, include: { submittedBy: { select: { personId: true } }, connection: { include: { creator: { select: { personId: true } }, approvedBy: { select: { personId: true } } } }, referral: { select: { assignment: { select: { divisionId: true,profile:{select:{personId:true}} } } } } } });
       if (!row || row.status !== "PENDING_REVIEW" || !row.referralId || !row.referral) throw new AccessError("Event is not reviewable");
-      const ctx = await createAccessContext(userId, db, undefined, { organizationId: row.companyId });
+      const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: row.companyId });
       await ctx.requireAccess("nicejobs.finance.reconcile", { organizationId: row.referral.assignment.divisionId });
       if (!ctx.user?.personId || !independentReviewer(ctx.user.personId, row.connection.creator.personId, row.connection.approvedBy?.personId, row.submittedBy?.personId,row.referral.assignment.profile.personId)) throw new AccessError("Independent human verification required");
       if (input.decision === "VERIFIED" && ["ADMISSION_APPROVED", "PAYMENT_RECEIVED", "PAYMENT_REFUNDED", "ADMISSION_CANCELLED"].includes(row.eventType) && !row.admissionId) throw new AccessError("Link the independently recorded admission before verifying this event");
@@ -189,7 +189,7 @@ export function createNiceJobsSourceService(client: PrismaClient = prisma) {
       if (event.opportunityId !== referral.versionId || event.referralToken && event.referralToken !== referral.token) throw new AccessError("Event attribution differs");
       const admission = row.externalAdmissionId ? await db.niceJobsAdmission.findUnique({ where: { companyId_externalAdmissionId: { companyId: row.companyId, externalAdmissionId: row.externalAdmissionId } } }) : null;
       if (admission && admission.referralId !== referral.id) throw new AccessError("Admission attribution differs");
-      const ctx = await createAccessContext(userId, db, undefined, { organizationId: row.companyId });
+      const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: row.companyId });
       await ctx.requireAccess("nicejobs.finance.reconcile", { organizationId: referral.assignment.divisionId });
       if (!ctx.user?.personId) throw new AccessError("Identified human required");
       if ((await db.niceJobsSourceEvent.updateMany({ where: { id: row.id, status: "UNMATCHED", referralId: null }, data: { referralId: referral.id, admissionId: admission?.id, status: "PENDING_REVIEW", reviewEvidence: input.evidenceReference } })).count !== 1) throw new NiceJobsError("Event changed; refresh before reconciliation");
@@ -201,7 +201,7 @@ export function createNiceJobsSourceService(client: PrismaClient = prisma) {
     const q = z.object({ companyId: id.optional(), divisionId: id.optional() }).strict().parse(raw);
     return readTransaction(client, async db => {
       const company = await db.organization.findUniqueOrThrow({ where: { slug: "aira-skill-city" }, select: { id: true } });
-      const ctx = await createAccessContext(userId, db, undefined, { organizationId: company.id });
+      const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: company.id });
       if (q.companyId && q.companyId !== company.id) throw new AccessError("Source events unavailable");
       const scopes = managementDivisionIds(ctx, company.id, q.divisionId, "nicejobs.finance.reconcile");
       const canManage = !q.divisionId && (await ctx.decide("integration.manage", { organizationId: company.id })).allowed;

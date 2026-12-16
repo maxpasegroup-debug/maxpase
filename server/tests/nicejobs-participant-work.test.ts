@@ -1,13 +1,13 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { createEmployeeService, employeeService, dayBounds } from "@server/services/nicejobs/employee";
-import { createAccessContext } from "@server/services/authorization/engine";
+import { createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { dailyMentor } from "@server/services/nicejobs/daily-mentor";
 import { readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { readAssignedWork } from "@server/services/nicejobs/participant-work";
 
-vi.mock("@server/services/authorization/engine",async load=>({...await load<typeof import("@server/services/authorization/engine")>(),createAccessContext:vi.fn()}));
+vi.mock("@server/services/authorization/engine",async load=>({...await load<typeof import("@server/services/authorization/engine")>(),createNiceJobsAccessContext:vi.fn()}));
 afterEach(()=>vi.restoreAllMocks());
 
 const clock=new Date("2026-11-27T18:00:00.000Z");
@@ -21,10 +21,10 @@ function assignment(id:string,divisionId:string,role:string) {
 }
 it("scopes tasks and exact local-day counts to the participant’s readable active assignments",async()=>{
   const allowed=["aira-area","nidus-area","closed-area"];
-  vi.mocked(createAccessContext).mockResolvedValue({
+  vi.mocked(createNiceJobsAccessContext).mockResolvedValue({
     active:true,user:{personId:"rahul"},nodes:[],grants:[],organizationIds:()=>allowed,
     requireAccess:vi.fn(),decide:async(key:string,scope:{organizationId:string})=>({allowed:allowed.includes(scope.organizationId) && !(key==="nicejobs.work.perform" && scope.organizationId==="nidus-area")})
-  } as unknown as Awaited<ReturnType<typeof createAccessContext>>);
+  } as unknown as Awaited<ReturnType<typeof createNiceJobsAccessContext>>);
   const db={organization:{findUnique:async()=>({id:"co",type:"COMPANY",status:"ACTIVE",company:{status:"ACTIVE"}})},
     product:{findUnique:async()=>({id:"jobs",status:"ACTIVE",division:{slug:"aira-career-hub",parentId:"co",status:"ACTIVE"}})},
     person:{findFirst:async()=>({id:"rahul"})},user:{findUniqueOrThrow:async()=>({timezone:"Asia/Kolkata"})},

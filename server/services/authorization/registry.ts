@@ -74,5 +74,5 @@ export const workforcePermissions: { key: string; name: string; scope: Permissio
   { key: "sia.access.manage", name: "Manage SIA access", scope: "GROUP" }
 ];
 
-// Only product permissions can be delegated through the NICEJOBS admin panel.
-export const niceJobsCompanyPermissions = workforcePermissions.filter(p => p.key.startsWith("nicejobs.") && p.scope !== "GLOBAL");
+// Platform ownership covers the NICEJOBS permission namespace.
+export const niceJobsPlatformPermissions = workforcePermissions.filter(p => p.key.startsWith("nicejobs.") && p.scope !== "GLOBAL");

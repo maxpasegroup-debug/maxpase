@@ -9,7 +9,7 @@ import { readTransaction } from "@server/models/read-transaction";
 import { createHash } from "node:crypto";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
 import { activeOrganizationMembershipWhere, ancestry } from "@server/services/authorization/business-scope";
 import { createExecutionService } from "@server/services/domain/execution-service";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
@@ -47,11 +47,11 @@ export function dayBounds(date: string, timezone: string) {
 }
 export function createEmployeeService(client: PrismaClient = prisma, now: () => Date = () => new Date(), attachments: PrivateAttachmentResolver = unavailableAttachments) {
   const onboarding = createOnboardingService(client, now, attachments).internal;
-  async function boundary(db: DB, userId: string, constraint?: AgentConstraint) {
+  async function boundary(db: DB, userId: string, constraint?: AgentConstraint, resolveAccess = createNiceJobsAccessContext) {
     const company = await db.organization.findUnique({ where: { slug: "aira-skill-city" }, include: { company: true } });
     const product = company && await db.product.findUnique({ where: { organizationId_slug: { organizationId: company.id, slug: "nice-jobs" } }, include: { division: true } });
     if (!company || company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE" || !product || product.status !== "ACTIVE" || product.division?.slug !== "aira-career-hub" || product.division.parentId !== company.id || product.division.status !== "ACTIVE") throw new AccessError("Nice Jobs unavailable");
-    const ctx = await createAccessContext(userId, db, constraint, { organizationId: company.id });
+    const ctx = await resolveAccess(userId, db, constraint, { organizationId: company.id });
     if (!ctx.active || !ctx.user?.personId) throw new AccessError("Active human account required");
     const account = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, person: { select: { metadata: true } } } });
     return { ctx, company, product, personId: ctx.user.personId, userId, timezone: account.timezone ?? "UTC", reportingTimezone: planTimezone(account.person?.metadata, account.timezone ?? "UTC") };
@@ -132,7 +132,7 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
     const accounts = await db.user.findMany({ where: { personId, status: "ACTIVE" }, select: { id: true }, take: 26 });
     if (accounts.length > 25) throw new NiceJobsError("Notification recipient limit exceeded");
     for (const u of accounts) {
-      const ctx = await createAccessContext(u.id, db, undefined, { organizationId: b.company.id });
+      const ctx = await createNiceJobsAccessContext(u.id, db, undefined, { organizationId: b.company.id });
       if (!(await ctx.decide("notification.read", { organizationId: a.divisionId })).allowed || !(await ctx.decide(manager ? "nicejobs.workspace.read" : "nicejobs.workspace.self", { organizationId: a.divisionId })).allowed) continue;
       await notify(db, b.userId, u.id, { organizationId: a.divisionId, resourceType: "NICE_JOBS_ASSIGNMENT", resourceId: a.id }, "NICE_JOBS_WORK", title, a.version.title, ref + ":" + u.id);
     }

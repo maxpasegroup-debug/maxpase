@@ -10,6 +10,7 @@ export type PermissionGrant = {
   membershipId?: string;
   roleId?: string;
   roleName?: string;
+  niceJobsOwner?: boolean;
 };
 
 export type AuthorizationRequest = {

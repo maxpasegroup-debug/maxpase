@@ -3,7 +3,7 @@ import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
 import { config } from "@server/config";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { createOperationsService } from "@server/services/domain/operations-service";
 import { resolveResource, type DB } from "@server/services/domain/operations-scope";
 import { notify, operationalEvent } from "@server/services/domain/operational-events";
@@ -65,7 +65,7 @@ export function createLeadService(client: PrismaClient = prisma, now: () => Date
     const accounts = await db.user.findMany({ where: { personId: recipient, status: "ACTIVE" }, select: { id: true }, take: 26 });
     if (accounts.length > 25) throw new NiceJobsError("Notification recipient limit exceeded");
     for (const u of accounts) {
-      const ctx = await createAccessContext(u.id, db, undefined, { organizationId: b.company.id });
+      const ctx = await createNiceJobsAccessContext(u.id, db, undefined, { organizationId: b.company.id });
       if (!(await ctx.decide("notification.read", { organizationId: l.divisionId })).allowed) continue;
       try { await resolveResource(db, ctx, "NICE_JOBS_LEAD", l.id); } catch (e) { if (e instanceof AccessError) continue; throw e; }
       await notify(db, b.userId, u.id, { organizationId: l.divisionId, resourceType: "NICE_JOBS_LEAD", resourceId: l.id }, "NICE_JOBS_LEAD", title, l.name, reference + ":" + u.id);

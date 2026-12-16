@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { customerMaterial } from "./customer-material";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { resolveResource } from "@server/services/domain/operations-scope";
 import { unavailableAttachments, type PrivateAttachmentResolver } from "@server/services/communications/providers";
@@ -137,7 +137,7 @@ export function createKnowledgeService(client:PrismaClient=prisma,now:()=>Date=(
         await db.niceJobsKnowledgeVersion.update({where:{id:v!.id,revision:("revision" in c ? c.revision : -1)},data:changes});
         if (c.operation === "PUBLISH" && v!.recipientUserId && v!.visibility === "WORKER") {
           const scope = {organizationId:v!.organizationId};
-          const recipient = await createAccessContext(v!.recipientUserId, db, undefined, scope);
+          const recipient = await createNiceJobsAccessContext(v!.recipientUserId, db, undefined, scope);
           if ((await b.ctx.decide("notification.generate",scope)).allowed && recipient.active &&
               (await recipient.decide("notification.read",scope)).allowed && (await recipient.decide("organization.read",scope)).allowed) {
             await notify(db,userId,v!.recipientUserId,{...scope,resourceType:"ORGANIZATION",resourceId:scope.organizationId},
@@ -148,7 +148,7 @@ export function createKnowledgeService(client:PrismaClient=prisma,now:()=>Date=(
       await operationalEvent(db,{actorUserId:userId,actorPersonId:b.personId,organizationId:v!.organizationId,action:"nicejobs.knowledge."+c.operation.toLowerCase(),entityType:"NiceJobsKnowledgeVersion",entityId:id!,result:"SUCCESS",reference,metadata:{fingerprint,kind:v!.content.kind,...("reason"in c&&c.reason?{reason:c.reason}:{})}});return {id:id!};
     });
   }
-  async function reviewed(db:DB,b:Boundary,v:Prisma.NiceJobsKnowledgeVersionGetPayload<{include:typeof include}>) {if(!v.reviewedByUserId||!v.reviewedAt||v.reviewedByUserId===v.ownerUserId)throw new NiceJobsError("Independent review required");const owner=await db.user.findUniqueOrThrow({where:{id:v.ownerUserId},select:{personId:true}});const ctx=await createAccessContext(v.reviewedByUserId,db,undefined,{organizationId:b.company.id});if(!ctx.active||ctx.user?.personId===b.personId||ctx.user?.personId===owner.personId)throw new AccessError("Independent active publisher required");await ctx.requireAccess("nicejobs.knowledge.review",{organizationId:v.organizationId});}
+  async function reviewed(db:DB,b:Boundary,v:Prisma.NiceJobsKnowledgeVersionGetPayload<{include:typeof include}>) {if(!v.reviewedByUserId||!v.reviewedAt||v.reviewedByUserId===v.ownerUserId)throw new NiceJobsError("Independent review required");const owner=await db.user.findUniqueOrThrow({where:{id:v.ownerUserId},select:{personId:true}});const ctx=await createNiceJobsAccessContext(v.reviewedByUserId,db,undefined,{organizationId:b.company.id});if(!ctx.active||ctx.user?.personId===b.personId||ctx.user?.personId===owner.personId)throw new AccessError("Independent active publisher required");await ctx.requireAccess("nicejobs.knowledge.review",{organizationId:v.organizationId});}
   async function workScope(db:DB,b:Boundary,type:string,id:string) {if(type==="TASK")return (await resolveResource(db,b.ctx,"TASK",id)).organizationId;const l=type==="FOLLOWUP"?(await db.niceJobsLeadFollowup.findUnique({where:{id},select:{leadId:true}}))?.leadId:id;if(!l)throw new AccessError("Work unavailable");return (await resolveResource(db,b.ctx,"NICE_JOBS_LEAD",l)).organizationId;}
   async function list(userId:string,raw:unknown,constraint?:AgentConstraint) {const q=knowledgeQuery.parse(raw);return client.$transaction(async db=>{const b=await employee.boundary(db,userId,constraint);let where:Prisma.NiceJobsKnowledgeVersionWhereInput;let assignmentId:string|undefined;if(q.management){if(constraint)throw new AccessError("Worker agent cannot manage content");const orgs=b.ctx.organizationIds("nicejobs.knowledge.read").filter(id=>id===b.company.id||b.ctx.nodes.some(n=>n.id===id&&n.parentId===b.company.id));if(!orgs.length)throw new AccessError("Content management unavailable");where={content:{companyId:b.company.id,kind:q.kind},organizationId:{in:orgs},...(q.status==="EXPIRED"?{status:"PUBLISHED",expiresAt:{lte:now()}}:q.status==="PUBLISHED"?{status:"PUBLISHED",OR:[{expiresAt:null},{expiresAt:{gt:now()}}]}:q.status?{status:q.status}:{})};}else{const a=await employee.own(db,b,q.assignmentId);assignmentId=a.id;where=workerKnowledgeWhere(b.ctx,a,b.company.id,q.kind,now());if(!(where.organizationId as {in:string[]}).in.length)throw new AccessError("Content source is not authorized");}
     const inbox = q.management && q.kind === "COMMUNICATION";

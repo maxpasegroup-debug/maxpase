@@ -10,10 +10,10 @@ export class AccessError extends Error {}
 export type ResourceScope = { organizationId: string; projectId?: string | null };
 export type AccessDecision = { allowed: boolean; reason: string; permission: string; scope: ResourceScope; via?: Pick<PermissionGrant, "membershipId" | "roleId" | "roleName" | "organizationId" | "projectId"> };
 export type AgentConstraint = { siaId: string; organizationId?: string; projectId?: string };
-export async function createAccessContext(userId: string, db: Prisma.TransactionClient = prisma, constraint?: AgentConstraint, requestedScope?: ResourceScope) {
+export async function createAccessContext(userId: string, db: Prisma.TransactionClient = prisma, constraint?: AgentConstraint, requestedScope?: ResourceScope, platform?: "nicejobs" | "nicejobs-finance") {
   const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, personId: true, status: true, person: { select: { status: true } } } });
   const budget = new AuthorizationReadBudget();
-  let grants = await getPermissionGrantsForUser(userId, db, undefined, budget);
+  let grants = await getPermissionGrantsForUser(userId, db, undefined, budget, platform);
   const window = constraint?.organizationId ? { organizationId: constraint.organizationId, projectId: constraint.projectId } : requestedScope;
   let nodes = await loadAncestry(db, [...new Set([...grants.map(g => g.organizationId!).filter(Boolean), ...(window ? [window.organizationId] : [])])], budget);
   const windowPath = window ? ancestry(nodes, window.organizationId) : [];
@@ -73,5 +73,15 @@ export async function createAccessContext(userId: string, db: Prisma.Transaction
     if (permission.scope === "GLOBAL") { requireGlobal(permission.key); if (scope.projectId) throw new AccessError("Global access cannot be assigned to a project"); return; }
     if (descendants && !grants.some(g => g.key === permission.key && !g.projectId && (g.scope === "GLOBAL" || g.includeDescendants === true && ancestry(nodes, scope.organizationId).some(n => n.id === g.organizationId)))) throw new AccessError("Cannot delegate broader descendant access");
   }
-  return { user, active, nodes, grants, decide, requireAccess, requireGlobal, requireDelegation, organizationIds };
+  return { user, active, isNiceJobsOwner: active && !constraint && grants.some(grant => grant.niceJobsOwner), nodes, grants, decide, requireAccess, requireGlobal, requireDelegation, organizationIds };
+}
+
+/** Use for product operations. Other applications use their own account permissions. */
+export function createNiceJobsAccessContext(userId: string, db: Prisma.TransactionClient = prisma, constraint?: AgentConstraint, scope?: ResourceScope) {
+  return createAccessContext(userId, db, constraint, scope, "nicejobs");
+}
+
+/** Used for NICEJOBS financial resources and their bound approval requests. */
+export function createNiceJobsFinanceAccessContext(userId: string, db: Prisma.TransactionClient = prisma, constraint?: AgentConstraint, scope?: ResourceScope) {
+  return createAccessContext(userId, db, constraint, scope, "nicejobs-finance");
 }

@@ -1,4 +1,5 @@
 import { registrationDirectory } from "@server/services/nicejobs/registration-directory";
+import { ProgrammeParticipants } from "./tracker-participants";
 import { AdminPermissions } from "./admin-permissions";
 import { adminWorkspaceLabel } from "@client/lib/admin-work-areas";
 import { RegistrationReview } from "./registration-review";
@@ -77,12 +78,16 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     const companiesHref = allowedHref("founder-companies");
     const productsHref = allowedHref("founder-programmes");
     const postingsHref = allowedHref("templates");
+    const param = (key: string) => typeof query[key] === "string" ? query[key] : "";
     const content = view === "participant-support-queue" ? <SupportRequests userId={userId} base={base} realm={realm} staff caseId={typeof query.caseId === "string" ? query.caseId : undefined} caseStatus={typeof query.caseStatus === "string" ? query.caseStatus : undefined} historyCursor={typeof query.historyCursor === "string" ? query.historyCursor : undefined} after={typeof query.after === "string" ? query.after : undefined}/> : directorData ? <DirectorDashboard groups={nav.groups} base={base} query={scopedQuery} data={directorData} registrationReviews={registrationReviews} incompleteProfileCount={incompleteProfileCount} division={nav.division} /> : view === "office-admin" ? <OfficeAdminDashboard groups={nav.groups} base={base} query={scopedQuery} /> : view === "intro-video" ? <IntroVideoSettings items={introMedia?.items ?? []} organizationId={introMedia?.organizationId ?? ""} base={base} realm={realm} />
       : view === "founder-companies" ? <CompanyRegistry base={base} selected={typeof query.registrySection === "string" ? query.registrySection : undefined} realm={realm} divisionId={scope.divisionId} data={await niceJobsControlPanel.companyRegistry(userId, scope)} productsHref={productsHref} postingsHref={postingsHref} />
       : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} postingsHref={postingsHref} />
       : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
        : view === "registration-review" ? <RegistrationReview {...props}/>
-      : view === "admin-permissions" ? <AdminPermissions userId={userId} realm={realm} notice={typeof query.railway === "string" ? query.railway : undefined}/>
+      : view === "programme-admissions" ? <ProgrammeParticipants userId={userId} base={base} realm={realm} admin
+        programmeId={param("programmeId")} after={param("participantAfter")} editId={param("editParticipant")}
+        adding={query.participantForm === "new"} saved={param("savedAdmission")}/>
+      : view === "admin-permissions" ? <AdminPermissions userId={userId}/>
        : ["registered-participants", "staff-access"].includes(view) ? <ParticipantManagementWorkspace {...props} view={view}/>
       : view === "admin-search" ? <AdminRecordSearch {...props}/>
       : view === "admin-notifications" ? <AdminNotifications {...props}/>
@@ -108,7 +113,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
     if (realm === "jobs") {
       const title = adminWorkspaceLabel(view, current.entries.find(entry => entry.view === view)?.label ?? current.label);
       return <DirectorWorkspaceShell preferenceScope={JSON.stringify([userId, nav.companyId, nav.divisionId])} hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
-        accountRole={accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
+        accountRole={nav.isNiceJobsOwner ? "NICEJOBS Owner" : accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
         <AdminWorkspaceBoundary key={view} title={title}>
           <Suspense fallback={<AdminWorkspaceLoading/>}>{controlContent}</Suspense>
         </AdminWorkspaceBoundary>

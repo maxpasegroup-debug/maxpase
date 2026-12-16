@@ -7,9 +7,11 @@ import { createNiceJobsControlPanel } from "@server/services/nicejobs/control-pa
 import { createNiceJobsIntroMedia } from "@server/services/nicejobs/intro-media";
 import { prepareNiceJobsAdmin } from "@server/services/nicejobs/provision-admin";
 import { requirePortalAccess } from "@server/services/portals/policy";
-import { createAccessContext } from "@server/services/authorization/engine";
-import { niceJobsCompanyPermissions } from "@server/services/authorization/registry";
-import { createAdminPermissions } from "@server/services/nicejobs/admin-permissions";
+import { createAccessContext, createNiceJobsAccessContext, createNiceJobsFinanceAccessContext } from "@server/services/authorization/engine";
+import { niceJobsPlatformPermissions } from "@server/services/authorization/registry";
+import { readFile } from "node:fs/promises";
+import { createFinanceService } from "@server/services/nicejobs/finance";
+import { createTrackerParticipants } from "@server/services/nicejobs/tracker-participants";
 import { createNiceJobsService } from "@server/services/nicejobs/service";
 
 export async function checkAdminInvitation(db: PrismaClient, divisionId: string, otherDivisionId: string, secret: string) {
@@ -75,62 +77,51 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   const session = await auth.loginJobsPin({ country: "US", nationalNumber: "2025550166", pin: fields.pin }, secret);
   assert.ok(session);
   const companyId = brands.companyId;
-  const permissions = createAdminPermissions(db);
-  const ownAccess = (await permissions.read(userId)).accounts[0];
-  assert.equal(ownAccess.canChange, false);
-  assert.deepEqual(ownAccess.approved, []);
   const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: companyId, slug: "nice-jobs" } } });
   const legacy = await db.niceJobsVersion.create({ data: { number: 1, title: "Academic Advisor archive fixture",
     template: { create: { companyId, productId: product.id, code: "LEGACY-ADMIN-TEST" } }, areas: { create: { divisionId } } } });
   const jobs = createNiceJobsService(db);
   const archiveJob = { id: legacy.id, revision: 0, to: "ARCHIVED", reason: "Close test draft" };
-  assert.equal((await jobs.detail(userId, legacy.id)).capabilities.archive, false);
-  await assert.rejects(jobs.changeJob(userId, archiveJob, true));
-  const grant = { membershipId: ownAccess.id, expected: ownAccess.expected, operation: "GRANT_COMPANY", confirmed: true, reason: "Test company-wide job administration" };
-  await assert.rejects(permissions.change(userId, grant));
-  const actor = await db.user.create({ data: { email: "permission-manager@example.invalid", person: { create: { displayName: "Permission manager" } } } });
-  const permissionKeys = [...niceJobsCompanyPermissions.map(p => p.key), "membership.manage", "membership.assign_role", "membership.scope.manage", "permission.assign"];
-  const authority = await db.role.create({ data: { name: "Company access manager", key: "test-company-access-manager", organizationId: companyId,
-    permissions: { create: permissionKeys.map(key => ({ permission: { connect: { key } } })) } } });
-  await db.membership.create({ data: { personId: actor.personId!, organizationId: companyId, scope: "DESCENDANTS", roles: { create: { roleId: authority.id } } } });
-  if (process.argv.includes("--railway-approval")) {
-    const { checkRailwayApproval } = await import("./test-railway-approval");
-    await checkRailwayApproval(db, userId, session.session.id, companyId, ownAccess.id, actor.id);
-    return;
-  }
-  assert.ok((await permissions.read(actor.id)).accounts.some(row => row.id === ownAccess.id && row.canChange));
-  await assert.rejects(permissions.change(actor.id, { ...grant, confirmed: false }));
-  // A partial manager cannot delegate the entire bundle.
-  const archive = await db.permission.findUniqueOrThrow({ where: { key: "nicejobs.job.archive" } });
-  await db.rolePermission.delete({ where: { roleId_permissionId: { roleId: authority.id, permissionId: archive.id } } });
-  await assert.rejects(permissions.change(actor.id, grant));
-  await db.rolePermission.create({ data: { roleId: authority.id, permissionId: archive.id } });
-  await permissions.change(actor.id, grant);
-  assert.equal((await jobs.detail(userId, legacy.id)).capabilities.archive, true);
-  await jobs.changeJob(userId, archiveJob, true);
-  assert.equal((await db.niceJobsTemplate.findUniqueOrThrow({ where: { id: legacy.templateId } })).status, "ARCHIVED");
-  const scoped = await createAccessContext(userId, db);
-  for (const { key } of niceJobsCompanyPermissions) await scoped.requireAccess(key, { organizationId: companyId });
-  await scoped.requireAccess("nicejobs.job.archive", { organizationId: otherDivisionId });
-  for (const key of ["boss.access", "membership.manage", "startup.finance.approve.all"]) {
+  const owner = await db.niceJobsPlatformOwner.findUniqueOrThrow({ where: { productId: product.id } });
+  assert.equal(owner.userId, userId);
+  // Exercise the upgrade path with an administrator created before platform ownership existed.
+  await db.niceJobsPlatformOwner.delete({ where: { productId: product.id } });
+  const migration = await readFile("models/prisma/migrations/20261217020000_nicejobs_platform_owner/migration.sql", "utf8");
+  await db.$executeRawUnsafe(migration.slice(migration.indexOf('INSERT INTO')));
+  assert.equal((await db.niceJobsPlatformOwner.findUniqueOrThrow({ where: { productId: product.id } })).membershipId, owner.membershipId);
+  const scoped = await createNiceJobsAccessContext(userId, db);
+  assert.ok(scoped.isNiceJobsOwner);
+  for (const { key } of niceJobsPlatformPermissions) await scoped.requireAccess(key, { organizationId: otherDivisionId });
+  const finance = await createNiceJobsFinanceAccessContext(userId, db);
+  await finance.requireAccess("nicejobs.finance.wallet.post", { organizationId: otherDivisionId });
+  await finance.requireAccess("approval.decide", { organizationId: otherDivisionId });
+  const options = await createFinanceService(db).options(userId);
+  assert.ok(options.capabilities[otherDivisionId].includes("wallet.adjust"));
+  const corporate = await createAccessContext(userId, db);
+  for (const key of ["membership.manage", "nicejobs.job.archive", "nicejobs.finance.wallet.post", "approval.decide"])
+    await assert.rejects(corporate.requireAccess(key, { organizationId: otherDivisionId }));
+  for (const key of ["boss.access", "membership.manage", "startup.finance.approve.all"])
     await assert.rejects(scoped.requireAccess(key, { organizationId: companyId }));
-  }
   const parent = (await db.organization.findUniqueOrThrow({ where: { id: companyId } })).parentId;
   if (parent) await assert.rejects(scoped.requireAccess("nicejobs.job.archive", { organizationId: parent }));
-  await assert.rejects(permissions.change(actor.id, { ...grant, operation: "REVOKE_COMPANY" }));
-  const [granted] = (await permissions.read(userId)).accounts;
-  assert.equal(granted.approved.length, niceJobsCompanyPermissions.length);
-  await permissions.change(actor.id, { ...grant, operation: "REVOKE_COMPANY", expected: granted.expected });
-  assert.equal((await (await createAccessContext(userId, db)).decide("nicejobs.job.archive", { organizationId: companyId })).allowed, false);
-  const [revoked] = (await permissions.read(userId)).accounts;
-  await permissions.change(actor.id, { ...grant, expected: revoked.expected });
-  assert.equal(await db.auditEvent.count({ where: { actorUserId: actor.id, entityId: ownAccess.id, action: { startsWith: "nicejobs.admin.company_access_" } } }), 3);
+  assert.equal((await jobs.detail(userId, legacy.id)).capabilities.archive, true);
+  await jobs.changeJob(userId, archiveJob, true);
+  const tracker = createTrackerParticipants(db);
+  const programme = await db.program.create({ data: { name: "Owner programme", slug: "test-owner-programme", companyOrganizationId: companyId,
+    organizationId: otherDivisionId, productId: product.id, status: "ACTIVE" } });
+  const author = await db.user.create({ data: { email: "register-author@example.invalid" } });
+  const learner = await db.niceJobsTrackerParticipant.create({ data: { programmeId: programme.id, ownerId: author.id,
+    requestId: crypto.randomUUID(), name: "Learner", status: "ENQUIRY" } });
+  assert.ok((await tracker.read(userId, { editId: learner.id })).editing);
+  await tracker.save(userId, { intent: "update", id: learner.id, revision: 0, programmeId: programme.id, name: "Learner",
+    phone: "", email: "", notes: "", status: "CONTACTED" });
+  assert.equal((await db.niceJobsTrackerParticipant.findUniqueOrThrow({ where: { id: learner.id } })).ownerId, author.id);
   const suspension = await db.membership.updateMany({ where: { personId: user.personId!, organizationId: divisionId,
     scopeKey: "hr-nicejobs-director", status: "ACTIVE" }, data: { status: "SUSPENDED" } });
   assert.equal(suspension.count, 1);
-  assert.equal((await (await createAccessContext(userId, db)).decide("nicejobs.job.archive", { organizationId: companyId })).allowed, false);
+  assert.equal((await (await createNiceJobsAccessContext(userId, db)).decide("nicejobs.job.archive", { organizationId: companyId })).allowed, false);
   await assert.rejects(prepareNiceJobsAdmin(db, contact));
   await assert.rejects(requirePortalAccess(db, userId, "jobs"));
   await assert.rejects(control.updateRegistry(userId, { kind: "create-brand", ...scope, name: "Suspended Admin Studio" }));
-  console.log("Verified administrator activation, company permission grants, revocation, audit history and appointment isolation.");
+  console.log("Verified administrator activation, platform ownership, programme admissions, Finance and suspension.");
 }

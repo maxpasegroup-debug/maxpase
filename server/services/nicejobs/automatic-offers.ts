@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { profileMatchesJob } from "@client/lib/job-offer-matching";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { createApplicationService } from "./applications";
 import { automaticOfferPolicy, matchedParticipantScope, matchOfferDays, matchOfferEvent } from "./automatic-offer-policy";
@@ -54,7 +54,7 @@ export async function matchJobOffer(client: PrismaClient, versionId: string, use
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { actorUserId: true } });
     const publisher = publication?.actorUserId;
     if (!publisher) return 0;
-    const issuer = await createAccessContext(publisher, db, undefined, { organizationId: companyId });
+    const issuer = await createNiceJobsAccessContext(publisher, db, undefined, { organizationId: companyId });
     if (!issuer.active || !issuer.user?.personId || issuer.user.personId === person.id ||
         !(await issuer.decide("nicejobs.offer.issue", { organizationId: division.id })).allowed) return 0;
     const canNotify = (await boundary.ctx.decide("notification.read", { organizationId: product.divisionId })).allowed;

@@ -32,13 +32,14 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
       b.ctx.organizationIds("organization.read").includes(careerId) && (await b.ctx.decide("nicejobs.job.publish", { organizationId: careerId })).allowed;
     const careerViews = new Set(["registration-review", "registered-participants", "staff-access", "admin-permissions", "mentor-control", "participant-support-queue"]);
     const groups = niceJobsControlGroups.map(g => ({ key: g.key, label: g.label, entries: g.entries.filter(([view, , ...permissions]) => {
+      if (view === "programme-admissions") return b.ctx.isNiceJobsOwner;
       if (view === "programme-management") return canReadProgrammeVersions || canArrangeJourney;
       const ids = divisionIds(...permissions);
       return careerViews.has(view) ? !!b.product.divisionId && ids.includes(b.product.divisionId) : ids.length > 0;
     }).map(([view, label]) => ({ view, label })) })).filter(g => g.entries.length);
     if (!groups.length) throw new AccessError("Management scope unavailable");
     const division = scope.divisionId ? await client.organization.findUniqueOrThrow({ where: { id: scope.divisionId }, select: { name: true } }) : null;
-    return { company: b.company.name, companyId: b.company.id, divisionId: scope.divisionId ?? null, division: division?.name ?? "Authorized business areas", groups, canReadProgrammeVersions, canArrangeJourney };
+    return { isNiceJobsOwner: b.ctx.isNiceJobsOwner, company: b.company.name, companyId: b.company.id, divisionId: scope.divisionId ?? null, division: division?.name ?? "Authorized business areas", groups, canReadProgrammeVersions, canArrangeJourney };
   }
   const { companyRegistry, updateRegistry } = createRegistryDetails(client);
   async function productRegistry(userId: string, raw: unknown = {}) {

@@ -1,8 +1,8 @@
 import type { Prisma } from "@prisma/client";
-import { AccessError, createAccessContext, type ResourceScope } from "@server/services/authorization/engine";
+import { AccessError, createAccessContext, createNiceJobsFinanceAccessContext, type ResourceScope } from "@server/services/authorization/engine";
 import type { resourceTypes } from "./operations-input";
 import { workerKnowledgeWhere, knowledgeCapability, type KnowledgeKind } from "@server/services/nicejobs/knowledge-access";
-import { financialRead, type FinancialResource } from "@server/services/nicejobs/finance-access";
+import { financialRead, financialResourceTypes, type FinancialResource } from "@server/services/nicejobs/finance-access";
 export type DB = Prisma.TransactionClient;
 export type Context = Awaited<ReturnType<typeof createAccessContext>>;
 export type Resource = ResourceScope & { resourceType: string; resourceId: string };
@@ -127,7 +127,8 @@ export async function boundResource(db: DB, ctx: Context, raw: Resource, permiss
   return actual;
 }
 export async function validRecipient(db: DB, userId: string, resource: Resource, permission = "notification.read") {
-  const ctx = await createAccessContext(userId, db, undefined, resource);
+  const resolve = financialResourceTypes.includes(resource.resourceType as FinancialResource) ? createNiceJobsFinanceAccessContext : createAccessContext;
+  const ctx = await resolve(userId, db, undefined, resource);
   if (!ctx.active || !ctx.user?.personId) throw new AccessError("Recipient unavailable");
   await boundResource(db, ctx, resource, permission);
   return ctx;

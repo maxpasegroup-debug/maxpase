@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { createOperationsService } from "@server/services/domain/operations-service";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import { toolAuthority } from "@server/services/sia/context";
@@ -100,7 +100,7 @@ export function createGoalService(client: PrismaClient = prisma, now: () => Date
         if (!a.managerId || !point || point.rules.length !== 1 || point.rules[0].approver.personId !== a.managerId || point.rules[0].requiredPermission !== "nicejobs.work.manage") throw new NiceJobsError("Configure a scoped independent approval for the assigned manager");
         // Only this owned proposal and this prevalidated control gain request preparation authority.
         const narrow = async (actor: string, transaction: DB = db) => {
-          const ctx = await createAccessContext(actor, transaction);
+          const ctx = await createNiceJobsAccessContext(actor, transaction);
           return { ...ctx, requireAccess: async (key: string, scope: { organizationId: string; projectId?: string | null }) => {
             if (actor === userId && ["request.manage", "control.read"].includes(key) && scope.organizationId === a.divisionId && !scope.projectId) return ctx.requireAccess("nicejobs.workspace.self", scope);
             return ctx.requireAccess(key, scope);

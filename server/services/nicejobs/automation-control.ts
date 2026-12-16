@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { createAutomationService } from "@server/services/communications/automation";
 import { ruleInput, jobInput } from "@server/services/communications/input";
 import { operationalEvent } from "@server/services/domain/operational-events";
@@ -50,7 +50,7 @@ export function createNiceJobsAutomationControl(client: PrismaClient = prisma, n
     return client.$transaction(async db => {
       const d = c.definition, b = await boundary(db, userId, d.organizationId, "nicejobs.automation.manage");
       await b.ctx.requireAccess("nicejobs.automation.read", { organizationId: d.organizationId });
-      const recipient = await createAccessContext(d.condition.recipientUserId, db);
+      const recipient = await createNiceJobsAccessContext(d.condition.recipientUserId, db);
       await recipient.requireAccess("notification.read", { organizationId: d.organizationId });
       if (!recipient.user?.personId) throw new AccessError("Recipient unavailable");
       let rule;
@@ -88,12 +88,12 @@ export function createNiceJobsAutomationControl(client: PrismaClient = prisma, n
       } else if (c.operation === "PUBLISH") {
         if (latest.status !== "REVIEW" || b.personId === rule.ownerPersonId || rule.lifecycle === "ARCHIVED") throw new AccessError("Independent review required");
         await b.ctx.requireAccess("automation.manage", scope);
-        const owner = await createAccessContext(rule.ownerUserId, db);
+        const owner = await createNiceJobsAccessContext(rule.ownerUserId, db);
         if (owner.user?.personId !== rule.ownerPersonId) throw new AccessError("Workflow owner identity changed");
         await owner.requireAccess("automation.manage", scope);
         await owner.requireAccess("nicejobs.automation.manage", scope);
         const d = definition.parse(JSON.parse(latest.definition));
-        const recipient = await createAccessContext(d.condition.recipientUserId, db);
+        const recipient = await createNiceJobsAccessContext(d.condition.recipientUserId, db);
         await recipient.requireAccess("notification.read", scope);
         if (!recipient.user?.personId) throw new AccessError("Recipient unavailable");
         await db.niceJobsAutomationVersion.updateMany({ where: { ruleId: rule.id, status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
@@ -180,7 +180,7 @@ export function createNiceJobsAutomationControl(client: PrismaClient = prisma, n
     const candidates = divisionId ? await client.user.findMany({ where: { status: "ACTIVE", person: { status: "ACTIVE", memberships: { some: { organizationId: divisionId, status: "ACTIVE" } } } }, select: { id: true, person: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: 51 }) : [];
     const recipients = [];
     for (const user of candidates.slice(0, 50)) {
-      const ctx = await createAccessContext(user.id, client);
+      const ctx = await createNiceJobsAccessContext(user.id, client);
       if ((await ctx.decide("notification.read", { organizationId: divisionId! })).allowed) recipients.push({ id: user.id, name: user.person?.displayName ?? "Account" });
     }
     return { divisions, recipients, truncated: candidates.length > 50 || divisions.length === 50 };

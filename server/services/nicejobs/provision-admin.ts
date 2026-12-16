@@ -86,8 +86,10 @@ export async function prepareNiceJobsAdmin(client: PrismaClient, raw: unknown) {
     const user = await db.user.create({ data: { personId: person.id, email, jobsPhone: phone, status: "INACTIVE" } });
     await db.employment.create({ data: { personId: person.id, companyId, status: "ACTIVE", designation: "Nice Jobs administrator",
       assignments: { create: { brandId: brand.id, designation: "Nice Jobs administrator", status: "ACTIVE", startDate: new Date() } } } });
-    await db.membership.create({ data: { organizationId: division.id, personId: person.id, scopeKey: "hr-nicejobs-director", status: "INVITED",
+    const membership = await db.membership.create({ data: { organizationId: division.id, personId: person.id, scopeKey: "hr-nicejobs-director", status: "INVITED",
       roles: { create: { roleId: role.id } } } });
+    const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: companyId, slug: "nice-jobs" } }, select: { id: true } });
+    await db.niceJobsPlatformOwner.create({ data: { productId: product.id, membershipId: membership.id, userId: user.id } });
     await operationalEvent(db, { organizationId: division.id, entityType: "User", entityId: user.id, action: "nicejobs.admin_appointment_created",
       result: "SUCCESS", metadata: { source: "OPERATOR_CLI", roleId: role.id } });
     return { userId: user.id, active: false };

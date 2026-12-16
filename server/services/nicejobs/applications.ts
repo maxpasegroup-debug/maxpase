@@ -7,7 +7,7 @@ import { readTransaction } from "@server/models/read-transaction";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
-import { createAccessContext, AccessError } from "@server/services/authorization/engine";
+import { createNiceJobsAccessContext, AccessError } from "@server/services/authorization/engine";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { applicationStates, formConfiguration, validateAnswers, evaluate, guidedLaunchApplication, type FormConfiguration, type Answers } from "./application-configuration";
 import { sanitizePlainText } from "@server/services/security/plain-text";
@@ -70,7 +70,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const company = await db.organization.findUniqueOrThrow({ where: { slug: "aira-skill-city" }, select: { id: true, name: true, type: true, status: true, company: { select: { status: true } } } });
     const product = await db.product.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: company.id, slug: "nice-jobs" } }, include: { division: true } });
     if (company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE" || product.status !== "ACTIVE" || product.division?.slug !== "aira-career-hub" || product.division.parentId !== company.id || product.division.status !== "ACTIVE") throw new NiceJobsUnavailable("Nice Jobs is unavailable");
-    const ctx = await createAccessContext(userId, db, undefined, { organizationId: company.id });
+    const ctx = await createNiceJobsAccessContext(userId, db, undefined, { organizationId: company.id });
     if (!ctx.active || !ctx.user?.personId) throw new AccessError("Access denied");
     if (own) {
       await ctx.requireAccess("organization.read", { organizationId: product.division.id });
@@ -173,7 +173,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
   }
   async function notification(db: Prisma.TransactionClient, b: Boundary, row: Row, message?: string, title = "Application update") {
     // Delivery is optional when the reviewed candidate membership lacks notification access.
-    const recipient = await createAccessContext(row.creatorUserId, db, undefined, { organizationId: b.product.division!.id });
+    const recipient = await createNiceJobsAccessContext(row.creatorUserId, db, undefined, { organizationId: b.product.division!.id });
     if (!recipient.active || recipient.user?.personId !== row.candidateId || !(await recipient.decide("notification.read", { organizationId: b.product.division!.id })).allowed || !(await recipient.decide("organization.read", { organizationId: b.product.division!.id })).allowed || !(await recipient.decide("nicejobs.application.self", { organizationId: b.product.division!.id })).allowed) return;
     await notify(db, b.ctx.user!.id, row.creatorUserId, { organizationId: b.product.division!.id, resourceType: "NICE_JOBS_APPLICATION", resourceId: row.id }, "NICE_JOBS_APPLICATION", title, message ?? `${row.applicationId ?? "Draft application"}: ${row.status.replaceAll("_", " ")}`, `nicejobs:${row.reference}:${row.revision}`);
   }

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
 import { activeMembershipWhere } from "@server/services/authorization/business-scope";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { createEmployeeService, dayBounds } from "./employee";
@@ -56,7 +56,7 @@ export function createPerformanceService(client: PrismaClient = prisma, now: () 
     const users = await db.user.findMany({ where: { personId: s.assignment.profile.personId, status: "ACTIVE" }, select: { id: true }, take: 26 });
     if (users.length > 25) throw new NiceJobsError("Notification recipient bound exceeded");
     for (const u of users) {
-      const ctx = await createAccessContext(u.id, db, undefined, { organizationId: b.company.id });
+      const ctx = await createNiceJobsAccessContext(u.id, db, undefined, { organizationId: b.company.id });
       if (!ctx.organizationIds("notification.read").includes(s.assignment.divisionId) || !ctx.organizationIds(type === "NICE_JOBS_PIP" ? "nicejobs.pip.self.read" : "nicejobs.performance.self.read").includes(s.assignment.divisionId)) continue;
       await notify(db, b.userId, u.id, { organizationId: s.assignment.divisionId, resourceType: type, resourceId: id }, "NICE_JOBS_PERFORMANCE", type === "NICE_JOBS_PIP" ? "Improvement plan available" : "Performance feedback available", "Open your authorized workforce workspace.", ref + ":" + u.id);
     }

@@ -5,7 +5,7 @@ import { IntroVideoSettings } from "@client/app/app/nicejobs/intro-video-setting
 import { AdminAuditHistory } from "@server/views/app/nicejobs/admin-audit-history";
 import { AdminRecordSearch } from "@server/views/app/nicejobs/admin-record-search";
 import { AdminPermissions } from "@server/views/app/nicejobs/admin-permissions";
-import { niceJobsCompanyPermissions } from "@server/services/authorization/registry";
+import { niceJobsPlatformPermissions } from "@server/services/authorization/registry";
 
 const reads = vi.hoisted(() => ({ audit: vi.fn(), search: vi.fn(), permissions: vi.fn() }));
 vi.mock("@server/services/nicejobs/admin-permissions", () => ({ adminPermissions: { read: reads.permissions } }));
@@ -16,37 +16,15 @@ vi.mock("next/navigation", async real => ({ ...await real<typeof import("next/na
 const base = "/sites/jobs/admin";
 const props = { base, realm: "jobs", userId: "staff" };
 
-it("shows the administrator's two permission scopes and only offers authorized changes", async () => {
-  const account = { id: "membership", name: "Admin", active: true, hasGrant: false, expected: new Date(0).toISOString(), careerKeys: ["nicejobs.job.archive"], approved: [] };
-  const render = async (changes: Record<string, unknown>) => {
-    reads.permissions.mockResolvedValue({ company: "AIRA Skill City", accounts: [{ ...account, ...changes }] });
-    return renderToStaticMarkup(await AdminPermissions(props));
-  };
-  const own = await render({ canChange: false });
-  expect(own).toContain("Job postings");
-  expect(own).toContain("Career Hub role");
-  expect(own).not.toContain("GRANT_COMPANY");
-  const editable = await render({ canChange: true });
-  expect(editable).toContain('value="GRANT_COMPANY"');
-  expect(editable).toContain('name="membershipId"');
-  const granted = await render({ canChange: true, hasGrant: true, approved: niceJobsCompanyPermissions.map(p => p.key) });
-  expect(granted).toContain('value="REVOKE_COMPANY"');
-  expect(granted).not.toContain('value="GRANT_COMPANY"');
-});
-
-it("offers Railway verification only for the pinned account and shows the Finance confirmation after verification", async () => {
-  const accounts = [{ id: "existing", name: "Admin", active: true, expected: new Date(0).toISOString(), careerKeys: [], approved: [] }];
-  async function render(membershipId: string, verified: boolean) {
-    reads.permissions.mockResolvedValue({ company: "AIRA Skill City", accounts, railway: { membershipId, configured: true, verified } });
-    return renderToStaticMarkup(await AdminPermissions(props));
-  }
-  expect(await render("another", false)).not.toContain("Verify with Railway");
-  const initial = await render("existing", false);
-  expect(initial).toContain("Verify with Railway");
-  expect(initial).not.toContain("Grant all permissions, including Finance");
-  const review = await render("existing", true);
-  expect(review).toContain("Railway administrator verified");
-  expect(review).toContain("Grant all permissions, including Finance");
+it("shows the platform owner and effective Finance access", async () => {
+  reads.permissions.mockResolvedValue({ name: "Admin", email: "owner@example.invalid", active: true, keys: niceJobsPlatformPermissions.map(p => p.key) });
+  const html = renderToStaticMarkup(await AdminPermissions(props));
+  expect(html).toContain("NICEJOBS Owner");
+  expect(html).toContain("Finance");
+  expect(html).toContain("Granted");
+  expect(html).not.toContain("Verify with Railway");
+  reads.permissions.mockResolvedValue({ name: "Admin", active: false, keys: [] });
+  expect(renderToStaticMarkup(await AdminPermissions(props))).not.toContain("Granted");
 });
 
 it("preserves the search scope when opening or clearing an admin result", async () => {

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsFinanceAccessContext, type AgentConstraint } from "@server/services/authorization/engine";
 import { createOperationsService } from "@server/services/domain/operations-service";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { createEmployeeService, dayBounds } from "./employee";
@@ -35,7 +35,8 @@ const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(valu
 function fail(message: string): never { throw new NiceJobsError(message); }
 
 export function createFinanceService(client: PrismaClient = prisma, now: () => Date = () => new Date()) {
-  const employee = createEmployeeService(client, now).internal, operations = createOperationsService(client);
+  const employee = createEmployeeService(client, now).internal, operations = createOperationsService(client, createNiceJobsFinanceAccessContext);
+  const financeBoundary = (db: DB, userId: string, constraint?: AgentConstraint) => employee.boundary(db, userId, constraint, createNiceJobsFinanceAccessContext);
   type Boundary = Awaited<ReturnType<typeof employee.boundary>>;
   async function requireScope(b: Boundary, divisionId: string, capability: string) {
     if (!b.ctx.nodes.some(n => n.id === divisionId && n.parentId === b.company.id && n.type === "DIVISION" && n.status === "ACTIVE")) throw new AccessError("Financial scope unavailable");
@@ -186,7 +187,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     const users = await db.user.findMany({ where: { personId: w.assignment.profile.personId, status: "ACTIVE" }, select: { id: true }, take: 26 });
     if (users.length > 25) fail("Financial notification recipient limit exceeded");
     for (const u of users) {
-      const ctx = await createAccessContext(u.id, db, undefined, { organizationId: b.company.id });
+      const ctx = await createNiceJobsFinanceAccessContext(u.id, db, undefined, { organizationId: b.company.id });
       if (!ctx.organizationIds("nicejobs.finance.self.read").includes(w.assignment.divisionId) || !ctx.organizationIds("notification.read").includes(w.assignment.divisionId)) continue;
       await notify(db, b.userId, u.id, { organizationId: w.assignment.divisionId, resourceType: "NICE_JOBS_WALLET", resourceId: w.id }, "NICE_JOBS_FINANCE", "Wallet activity available", "Open your wallet to review the recorded change.", reference + ":" + u.id);
     }
@@ -207,7 +208,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   async function mutate(userId: string, raw: unknown) {
     const c = financeCommand.parse(raw), fingerprint = hash(c), reference = "nicejobs.finance:" + userId + ":" + c.idempotencyKey;
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId);
+      const b = await financeBoundary(db, userId);
       let scope: string, id = "", walletId: string | undefined, outcome: "SUCCESS" | "FAILURE" = "SUCCESS";
       const v = "versionId" in c ? await version(db, b, c.versionId, c.operation === "POLICY_REVIEW" ? "nicejobs.finance.policy.review" : c.operation === "POLICY_PUBLISH" ? "nicejobs.finance.policy.publish" : "nicejobs.finance.policy.manage") : "policyVersionId" in c ? await version(db, b, c.policyVersionId, c.operation === "CALCULATE" || c.operation === "CALCULATE_ADMISSION" ? "nicejobs.finance.calculate" : c.operation === "SETTLEMENT_CREATE" ? "nicejobs.finance.settlement.create" : c.operation === "WALLET_OPEN" ? "nicejobs.finance.wallet.open" : "nicejobs.finance.wallet.adjust") : null;
       const earning = "earningId" in c ? await db.niceJobsIncentiveEarning.findUnique({ where: { id: c.earningId }, include: { policyVersion: { include: versionInclude } } }) : null;
@@ -251,7 +252,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
         if (c.operation === "POLICY_REVIEW") { if (v!.status !== "REVIEW" || (await db.user.findUniqueOrThrow({ where: { id: v!.ownerUserId }, select: { personId: true } })).personId === b.personId) fail("Independent human policy review required"); }
         if (c.operation === "POLICY_PUBLISH") {
           if (v!.status !== "REVIEW" || !v!.reviewerUserId || !v!.reviewedAt) fail("Reviewed policy required");
-          const reviewer = await createAccessContext(v!.reviewerUserId, db, undefined, { organizationId: b.company.id });
+          const reviewer = await createNiceJobsFinanceAccessContext(v!.reviewerUserId, db, undefined, { organizationId: b.company.id });
           await reviewer.requireAccess("nicejobs.finance.policy.review", { organizationId: scope });
           await validatePolicy(db, b, p);
           const last = await db.niceJobsIncentiveVersion.findFirst({ where: { policyId: v!.policyId, publishedAt: { not: null } }, orderBy: { number: "desc" } });
@@ -542,7 +543,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   async function wallet(userId: string, walletId: string, raw: unknown = {}, constraint?: AgentConstraint) {
     const q = financeQuery.parse(raw);
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint), t = await financialRead(db, b.ctx, "NICE_JOBS_WALLET", walletId, !q.management), w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: walletId } });
+      const b = await financeBoundary(db, userId, constraint), t = await financialRead(db, b.ctx, "NICE_JOBS_WALLET", walletId, !q.management), w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: walletId } });
       if (q.companyId && q.companyId !== t.companyId || q.divisionId && q.divisionId !== t.organizationId || q.assignmentId && q.assignmentId !== w.assignmentId) throw new AccessError("Wallet scope mismatch");
       if (q.status && q.status !== w.status) fail("Wallet does not match the selected status");
       const period = q.month ? {gte:dayBounds(q.month+"-01",b.reportingTimezone).start,lt:dayBounds(followingCalendarMonth(q.month)+"-01",b.reportingTimezone).start} : undefined;
@@ -557,7 +558,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     if (!q.management) throw new AccessError("The incentive liability view requires management access");
     if (q.approvedPayoutsAt || q.policyVersionId || q.entryId || q.month || q.ledgerType) fail("These filters do not apply to incentive liabilities");
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint);
+      const b = await financeBoundary(db, userId, constraint);
       if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Financial company unavailable");
       const divisionIds = managementDivisionIds(b.ctx, b.company.id, q.divisionId, ...dashboardLiabilityPermissions);
       if (!divisionIds.length) throw new AccessError("Financial workspace not authorized");
@@ -587,7 +588,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   }
   async function walletBalances(userId: string, q: z.infer<typeof financeQuery>, constraint?: AgentConstraint) {
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint);
+      const b = await financeBoundary(db, userId, constraint);
       if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Financial company unavailable");
       const scopes = b.ctx.organizationIds(q.management ? "nicejobs.finance.wallet.read" : "nicejobs.finance.self.read").filter(id => !q.divisionId || id === q.divisionId);
       const ids = q.management ? scopes.filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.workspace.read").includes(id)) : scopes;
@@ -623,7 +624,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     if (!financeKinds.includes(kind)) throw new AccessError("Financial view unavailable");
     const q = financeRecordQuery.parse(raw);
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint);
+      const b = await financeBoundary(db, userId, constraint);
       if (q.companyId && q.companyId !== b.company.id || !q.management && ["policies", "adjustments", "settlements", "exceptions"].includes(kind)) throw new AccessError("Financial view unavailable");
       const read = kind === "policies" ? "policy.read" : kind === "incentives" ? "incentive.read" : kind === "adjustments" ? "wallet.read" : kind === "payouts" ? "payout.read" : kind === "exceptions" ? "reconcile" : "settlement.read";
       const scopes = b.ctx.organizationIds(q.management ? "nicejobs.finance." + read : "nicejobs.finance.self.read").filter(id => !q.divisionId || id === q.divisionId);
@@ -696,7 +697,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   }
   async function options(userId: string) {
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId), orgs = b.ctx.organizationIds("nicejobs.finance.policy.read").filter(id => b.ctx.nodes.some(n => n.id === id && n.parentId === b.company.id && n.type === "DIVISION"));
+      const b = await financeBoundary(db, userId), orgs = b.ctx.organizationIds("nicejobs.finance.policy.read").filter(id => b.ctx.nodes.some(n => n.id === id && n.parentId === b.company.id && n.type === "DIVISION"));
       const divisions = await db.organization.findMany({ where: { id: { in: orgs }, status: "ACTIVE" }, select: { id: true, name: true }, take: 50, orderBy: { id: "asc" } });
       const frameworks = await db.niceJobsPerformanceVersion.findMany({ where: { status: "PUBLISHED", framework: { companyId: b.company.id, divisionId: { in: orgs.filter(id => b.ctx.organizationIds("nicejobs.performance.framework.read").includes(id)) }, jobVersion: { template: { productId: b.product.id } } } }, include: { framework: true }, take: 50, orderBy: { id: "asc" } });
       const points = await db.controlPoint.findMany({ where: { organizationId: { in: orgs.filter(id => b.ctx.organizationIds("control.read").includes(id)) }, status: "ACTIVE", allowSelfApproval: false, kind: { in: ["APPROVAL", "HUMAN_DECISION"] }, requiredPermission: { startsWith: "nicejobs.finance." } }, select: { id: true, name: true, organizationId: true, requiredPermission: true }, take: 50, orderBy: { id: "asc" } });
@@ -712,7 +713,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   }
   async function explanation(userId: string, earningId: string, constraint?: AgentConstraint, ownOnly = true) {
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint); await financialRead(db, b.ctx, "NICE_JOBS_EARNING", earningId, ownOnly);
+      const b = await financeBoundary(db, userId, constraint); await financialRead(db, b.ctx, "NICE_JOBS_EARNING", earningId, ownOnly);
       const e = await db.niceJobsIncentiveEarning.findUniqueOrThrow({ where: { id: earningId }, include: { policyVersion: { include: versionInclude } } });
       const p = incentivePolicy.parse(JSON.parse(e.policyVersion.definition));
       const proof = e.snapshotId ? await sourceProof(db, b, e.snapshotId, p, true) : null;
@@ -727,7 +728,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
   }
   async function statementDetail(userId: string, statementId: string, constraint?: AgentConstraint, ownOnly = true) {
     return client.$transaction(async db => {
-      const b = await employee.boundary(db, userId, constraint); await financialRead(db, b.ctx, "NICE_JOBS_STATEMENT", statementId, ownOnly);
+      const b = await financeBoundary(db, userId, constraint); await financialRead(db, b.ctx, "NICE_JOBS_STATEMENT", statementId, ownOnly);
       const s = await db.niceJobsSettlementStatement.findUniqueOrThrow({ where: { id: statementId }, include: { period: true, lines: { include: { ledger: { select: { type: true, description: true } } }, take: 251 }, payout: { include: { receipt: true } } } });
       if (s.lines.length > 250) fail("Statement detail bound exceeded");
       return { id: s.id, periodStart: s.period.from, periodEnd: s.period.until, amountMinor: s.amountMinor.toString(), currency: s.currency, status: s.status, approvedAt: s.period.approvedAt, walletId: s.walletId, lines: s.lines.map(l => ({ id: l.id, ledgerId: l.ledgerId, type: l.ledger.type, description: l.ledger.description, amountMinor: l.amountMinor.toString() })), deductions: "NOT_CONFIGURED", provider: "NOT_CONFIGURED", payoutStatus: s.payout?.receipt ? "PAID" : s.payout?.status ?? "NOT_REQUESTED", transferredMinor: s.payout?.receipt ? s.payout.amountMinor.toString() : null };

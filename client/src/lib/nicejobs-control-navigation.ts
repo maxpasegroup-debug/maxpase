@@ -94,6 +94,7 @@ export const niceJobsControlGroups = [
     key: "admissions",
     label: "Admissions",
     entries: [
+      ["programme-admissions", "Programme admissions", "nicejobs.staff.access.manage"],
       ["applications", "Applications and offers", "nicejobs.application.read"],
       [
         "finance-exceptions",
@@ -155,7 +156,7 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "admin-communications": "notifications communication participant messages",
   "participant-support-queue": "support dispute management tickets",
   "staff-access": "staff roles permissions management access",
-  "admin-permissions": "grant revoke administrator company permissions business areas",
+  "admin-permissions": "NICEJOBS owner platform permissions finance",
   "boss-system": "system settings health launch readiness",
   "admin-audit": "system settings audit logs history",
 };

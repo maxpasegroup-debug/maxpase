@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { canAccessOrganization } from "@server/services/authorization/business-scope";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { operationalEvent } from "@server/services/domain/operational-events";
 import { plainText } from "@server/services/security/plain-text";
 import { NiceJobsError } from "./input";
@@ -9,7 +9,7 @@ import { NiceJobsError } from "./input";
 type AreaScope = {
   company: { id: string };
   product: { division: { id: string } | null };
-  ctx: Awaited<ReturnType<typeof createAccessContext>>;
+  ctx: Awaited<ReturnType<typeof createNiceJobsAccessContext>>;
 };
 
 export function canAddBusinessArea({ company, product, ctx }: AreaScope) {
@@ -44,7 +44,7 @@ export async function addCompanyDivision(db: Prisma.TransactionClient, scope: Ar
     if (directory) throw new NiceJobsError("That division name is unavailable. Choose another name.");
     if (existing.status !== "ACTIVE") throw new NiceJobsError("An inactive business area already uses that name. Choose another name.");
     if (!ctx.organizationIds("nicejobs.job.create").includes(existing.id)) {
-      const refreshed = await createAccessContext(ctx.user!.id, db, undefined, { organizationId: company.id });
+      const refreshed = await createNiceJobsAccessContext(ctx.user!.id, db, undefined, { organizationId: company.id });
       await refreshed.requireAccess("nicejobs.job.create", { organizationId: existing.id });
     }
     return { id: existing.id, name: existing.name };

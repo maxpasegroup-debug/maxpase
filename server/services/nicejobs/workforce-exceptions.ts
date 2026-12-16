@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@server/models/db";
-import { AccessError, createAccessContext } from "@server/services/authorization/engine";
+import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { createEmployeeService } from "./employee";
 
@@ -38,7 +38,7 @@ export function createWorkforceExceptions(client: PrismaClient = prisma, now: ()
       let status = row.status, ownerUserId = row.ownerUserId, resolutionEvidence = row.resolutionEvidence;
       if (c.operation === "ASSIGN") {
         if (["RESOLVED", "DISMISSED"].includes(status) || !c.ownerUserId) throw new AccessError("Assignment unavailable");
-        const owner = await createAccessContext(c.ownerUserId, db);
+        const owner = await createNiceJobsAccessContext(c.ownerUserId, db);
         await owner.requireAccess("nicejobs.exception.read", { organizationId: row.divisionId });
         await owner.requireAccess("notification.read", { organizationId: row.divisionId });
         await owner.requireAccess("organization.read", { organizationId: row.divisionId });
@@ -80,7 +80,7 @@ export function createWorkforceExceptions(client: PrismaClient = prisma, now: ()
     const history = await client.operationalEvent.findMany({ where: { organizationId: row.divisionId, entityType: "NiceJobsOperationalException", entityId: row.id }, select: { id: true, eventType: true, actorUserId: true, createdAt: true, status: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 25 });
     const candidates = await client.user.findMany({ where: { status: "ACTIVE", person: { status: "ACTIVE", memberships: { some: { organizationId: row.divisionId, status: "ACTIVE" } } } }, select: { id: true, person: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: 26 });
     const owners = [];
-    if (b.ctx.organizationIds("nicejobs.exception.manage").includes(row.divisionId)) for (const user of candidates.slice(0, 25)) { const ctx = await createAccessContext(user.id, client); if ((await ctx.decide("nicejobs.exception.read", { organizationId: row.divisionId })).allowed && (await ctx.decide("notification.read", { organizationId: row.divisionId })).allowed && (await ctx.decide("organization.read", { organizationId: row.divisionId })).allowed) owners.push({ id: user.id, name: user.person?.displayName ?? "Account" }); }
+    if (b.ctx.organizationIds("nicejobs.exception.manage").includes(row.divisionId)) for (const user of candidates.slice(0, 25)) { const ctx = await createNiceJobsAccessContext(user.id, client); if ((await ctx.decide("nicejobs.exception.read", { organizationId: row.divisionId })).allowed && (await ctx.decide("notification.read", { organizationId: row.divisionId })).allowed && (await ctx.decide("organization.read", { organizationId: row.divisionId })).allowed) owners.push({ id: user.id, name: user.person?.displayName ?? "Account" }); }
     return { row, history, owners, canManage: b.ctx.organizationIds("nicejobs.exception.manage").includes(row.divisionId) };
   }
   return { recordFailedJob, mutate, list, detail };

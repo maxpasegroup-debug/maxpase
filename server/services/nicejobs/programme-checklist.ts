@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { createAccessContext } from "@server/services/authorization/engine";
+import { createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { configuration } from "./input";
 import { publicationIssues } from "./opportunity-configuration";
 import { requiresProgramme } from "./programme-configuration";
@@ -35,11 +35,11 @@ export async function programmeChecklist(db: Prisma.TransactionClient, companyId
     if (!brand) items[0].issues.push("Verify the active brand and its employer relationship.");
   }
   const setup = c?.programmeSetup;
-  const accountCache = new Map<string, Awaited<ReturnType<typeof createAccessContext>>>();
+  const accountCache = new Map<string, Awaited<ReturnType<typeof createNiceJobsAccessContext>>>();
   async function authorized(id: string | null | undefined, permission: string, personId?: string | null) {
     if (!id) return false;
     let ctx = accountCache.get(id);
-    if (!ctx) { ctx = await createAccessContext(id, db, undefined, { organizationId: companyId }); accountCache.set(id, ctx); }
+    if (!ctx) { ctx = await createNiceJobsAccessContext(id, db, undefined, { organizationId: companyId }); accountCache.set(id, ctx); }
     if (!ctx.active || !ctx.user?.personId || personId && ctx.user.personId !== personId) return false;
     if (permission === "nicejobs.job.publish" && !(await ctx.decide(permission, { organizationId: companyId })).allowed) return false;
     for (const area of version.areas) if (!(await ctx.decide(permission, { organizationId: area.divisionId })).allowed) return false;

@@ -114,6 +114,17 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   await assert.rejects(tracker.save(next.id, update), /updated elsewhere/);
   assert.deepEqual((await tracker.read(next.id, { programmeId: design.id })).rows, []);
   assert.equal((await tracker.read(next.id, { programmeId: media.id })).rows[0].status, "CONTACTED");
+  // A placement can manage another contributor's entry in its programme. Matching alone only opens personal entries.
+  const contributor = await participant("tracker-contributor");
+  const sharedId = await tracker.save(contributor.id, { ...create, requestId: randomUUID() });
+  assert.equal((await tracker.read(contributor.id, { editId: id })).editing, null);
+  assert.equal((await tracker.read(next.id, { editId: sharedId })).editing?.ownerId, contributor.id);
+  await tracker.save(next.id, { ...update, id: sharedId, programmeId: design.id });
+  await assert.rejects(tracker.save(next.id, { ...update, id: sharedId, revision: 1 }), /must stay/);
+  assert.equal((await tracker.read(next.id, { editId: tracked })).editing, null);
+  await assert.rejects(tracker.save(next.id, { ...update, id: tracked }), /unavailable/);
+  await db.person.update({ where: { id: contributor.personId! }, data: { metadata: null } });
+  assert.deepEqual(await programmesFor(contributor), []);
   await db.program.update({ where: { id: media.id }, data: { status: "ARCHIVED" } });
   const archived = await tracker.read(next.id, { editId: id });
   assert.deepEqual(archived.programmes.map(p => p.id), [design.id]);
@@ -131,6 +142,8 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   assert.equal(await matchJobOffer(db, expiryJob.id, replacement.id), 1);
   await db.niceJobsAssignment.updateMany({ where: { versionId: job.id, profile: { personId: next.personId! } }, data: { status: "ENDED" } });
   assert.deepEqual(await programmesFor(next), [design.id]);
+  assert.equal((await tracker.read(next.id, { editId: sharedId })).editing, null);
+  await assert.rejects(tracker.save(next.id, { ...update, id: sharedId, revision: 1, programmeId: design.id }), /unavailable/);
   await db.niceJobsTemplate.update({ where: { publishedVersionId: expiryJob.id }, data: { status: "ARCHIVED" } });
   assert.deepEqual(await programmesFor(next), []);
   await db.person.update({ where: { id: unavailable.personId! }, data: { metadata: null } });

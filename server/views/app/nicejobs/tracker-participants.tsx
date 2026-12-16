@@ -21,11 +21,11 @@ function EmptyRegister({ title, children, action }: { title: string; children: R
   </div>;
 }
 
-export async function ProgrammeParticipants({ userId, base, realm, programmeId, after, editId, adding, saved, leadParams }: {
+export async function ProgrammeParticipants({ userId, base, realm, programmeId, after, editId, adding, saved, leadParams, admin = false }: {
   userId: string; base: string; realm: string; programmeId: string; after: string; editId: string; adding: boolean;
-  saved?: string; leadParams?: Record<string, string>;
+  saved?: string; admin?: boolean; leadParams?: Record<string, string>;
 }) {
-  const rosterParams = new URLSearchParams({ view: "admission-tracker", ...leadParams });
+  const rosterParams = new URLSearchParams({ view: admin ? "programme-admissions" : "admission-tracker", ...leadParams });
   if (programmeId) rosterParams.set("programmeId", programmeId);
   if (after) rosterParams.set("participantAfter", after);
   const href = (changes: Record<string, string> = {}) => {
@@ -38,16 +38,16 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
   };
   const { data } = await dashboardRead(() => trackerParticipants.read(userId, { programmeId, after, editId }));
   const heading = <header className={styles.heading}><h1 className={ui.heading}>Admission Tracker</h1>
-    <p>Record learners and follow their admission status across your assigned programmes.</p></header>;
+    <p>{admin ? "Review learners and admissions across NICEJOBS programmes." : "Record learners and follow admissions for your assigned programmes."}</p></header>;
   if (!data) return <>{heading}<section className={styles.panel}><EmptyRegister title="Admissions could not be loaded"
     action={<Link href={href()}>Reload tracker <ArrowRight size={15}/></Link>}>Try opening your register again.</EmptyRegister></section></>;
 
   const { programmes, previousProgrammes, rows, editing } = data;
   const editable = (id: string) => programmes.some(p => p.id === id);
   const all = new Map([...programmes, ...previousProgrammes].map(p => [p.id, p.name]));
-  const unlinked = <EmptyRegister title="No programmes assigned yet" action={
+  const unlinked = <EmptyRegister title={admin ? "No active programmes" : "No programmes assigned yet"} action={!admin &&
     <Link href={base + "?view=worker-profile&section=about"}>Review my profile <ArrowRight size={15}/></Link>}>
-    Programmes appear automatically when your profile and completed Journey levels meet a linked role’s requirements.
+    {admin ? "Add a NICEJOBS programme or link a programme to a published job." : "Programmes appear automatically when your profile and completed Journey levels meet a linked role’s requirements."}
   </EmptyRegister>;
   if (editId || adding) {
     const historical = editing && !editable(editing.programme.id);
@@ -66,7 +66,7 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
       </section>
       : programmes.length ? <section className={styles.formPanel}><TrackerParticipantForm
         key={editing ? editing.id + "-" + editing.revision : "new"} realm={realm} requestId={randomUUID()}
-        cancelHref={href()} programmes={programmes} record={editing ?? undefined}
+        cancelHref={href()} programmes={editing && !data.owner && editing.ownerId !== userId ? programmes.filter(p => p.id === editing.programme.id) : programmes} record={editing ?? undefined}
         programmeId={editing?.programme.id ?? (editable(programmeId) ? programmeId : programmes.length === 1 ? programmes[0].id : "")}/></section>
       : <section className={styles.panel}>{unlinked}</section>}</>;
   }
@@ -76,7 +76,7 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
     <section className={styles.panel} aria-labelledby="admission-register">
       <header className={styles.toolbar}><div className={styles.registerTitle}>
         <span className={styles.registerIcon}><GraduationCap size={21} aria-hidden="true"/></span>
-        <h2 id="admission-register">My admissions</h2></div>
+        <h2 id="admission-register">Programme admissions</h2></div>
         {programmes.length > 0 && <Link className={ui.button} href={href({ participantForm: "new" })}><Plus size={16}/> Add admission</Link>}
       </header>
       {(all.size > 1 || programmeId) && <div className={styles.filter}><ProgrammeFilter key={programmeId} base={href({ participantAfter: "", programmeId: "" })}

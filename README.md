@@ -35,13 +35,11 @@ Select the intended repository and release branch when connecting the Railway se
 
 The production server listens on `PORT`, which defaults to `3001`. Railway checks `/api/ready` before routing traffic to a new release. It checks PostgreSQL, authentication settings, and the configured private bucket. For a launch with private files temporarily unavailable, see the [R2 setup options](client/README.md#database-and-private-file-storage). The image includes Chromium and Noto fonts for offer PDFs and runs the web server as the `node` user.
 
-### One-time Railway approval for the existing NICEJOBS admin
+### NICEJOBS ownership and admissions
 
-The Admin permissions panel can offer one initial company-wide NICEJOBS grant, including Finance. The database migration records the existing AIRA Skill City admin appointment when exactly one eligible account exists and the company has no previous grant. A new administrator cannot inherit the approval. A normal manager grant also closes it.
+The existing NICEJOBS portal administrator owns the platform. An active owner has all NICEJOBS permissions, including Finance, across its programmes. Settings → Admin permissions shows the owner and their effective access. New installations bind the owner during the administrator invitation. Activation and suspension still control whether the account can act.
 
-Register a confidential Railway OAuth client with the exact callback `https://nicejobs.online/api/jobs/admin/railway-approval/callback`. Set `NICEJOBS_RAILWAY_CLIENT_ID`, `NICEJOBS_RAILWAY_CLIENT_SECRET`, `NICEJOBS_RAILWAY_WORKSPACE_ID` and `NICEJOBS_RAILWAY_APPROVER_ID` on the production web service. Use the workspace ID that hosts NICEJOBS and the immutable Railway user ID of its designated admin. The client requests `openid email profile workspace:viewer`. Keep any client management token in operator secret storage.
-
-In **Settings → Admin permissions**, choose **Verify with Railway**, select the hosting workspace and return to the same NICEJOBS session. Review the account and choose **Grant all permissions, including Finance** within five minutes. The grant and audit event are recorded together. Revoking the grant keeps the one-time approval closed.
+Staff with an active placement can update admissions for their assigned programmes. A profile match lets a participant record their own learners. The tracker checks programme access again on each save and retains the original contributor when staff collaborate. The owner can manage the full register under **Jobs & applications → Programme admissions**.
 
 ## Participant registration
 

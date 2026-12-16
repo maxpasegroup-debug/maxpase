@@ -828,6 +828,7 @@ model HrAssignment {
 }
 
 model Membership {
+  niceJobsOwner NiceJobsPlatformOwner?
   id String @id @default(cuid())
   personId String
   organizationId String
@@ -849,6 +850,16 @@ model Membership {
   @@unique([personId, organizationId, scopeKey])
   @@index([projectId])
   @@index([organizationId])
+}
+
+model NiceJobsPlatformOwner {
+  productId String @id
+  userId String @unique
+  membershipId String @unique
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 }
 
 model NiceJobsAdminAccess {
@@ -994,6 +1005,7 @@ model Session {
 }
 
 model User {
+  niceJobsOwner NiceJobsPlatformOwner?
   admissionTrackerParticipants NiceJobsTrackerParticipant[]
   niceJobsDirectMessages NiceJobsKnowledgeVersion[] @relation("NiceJobsMessageRecipient")
   niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
@@ -2201,6 +2213,7 @@ model OwnershipRelationship {
 }
 
 model Product {
+  niceJobsOwner NiceJobsPlatformOwner?
   id String @id @default(cuid())
   organizationId String
   divisionId String?

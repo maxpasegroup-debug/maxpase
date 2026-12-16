@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
-import { AccessError,createAccessContext } from "@server/services/authorization/engine";
-type Context=Awaited<ReturnType<typeof createAccessContext>>;
+import { AccessError,createNiceJobsAccessContext } from "@server/services/authorization/engine";
+type Context=Awaited<ReturnType<typeof createNiceJobsAccessContext>>;
 export const trainingReminderPrefix=(id:string)=>"nicejobs-training:"+id+":";
 export async function trainingReminderGuard(db:Prisma.TransactionClient,actor:Context,r:{reference:string;resourceType:string;resourceId:string;organizationId:string;recipientUserId:string},phase:"SCHEDULE"|"PROCESS"|"CANCEL"="SCHEDULE"){
   if(!r.reference.startsWith("nicejobs-training:"))return;
@@ -13,7 +13,7 @@ export async function trainingReminderGuard(db:Prisma.TransactionClient,actor:Co
   if(phase!=="CANCEL" && ["READY","CANCELLED"].includes(e.status))throw new AccessError("Training reminder source is closed");
   if(r.resourceType!=="ORGANIZATION" || r.resourceId!==p.division.id || r.organizationId!==p.division.id || r.recipientUserId!==a.creatorUserId)throw new AccessError("Training reminder recipient or scope mismatch");
   if(phase==="CANCEL")return;
-  const recipient=await createAccessContext(r.recipientUserId,db,undefined,{organizationId:p.division.id});
+  const recipient=await createNiceJobsAccessContext(r.recipientUserId,db,undefined,{organizationId:p.division.id});
   if(!recipient.active || recipient.user?.personId!==a.candidateId)throw new AccessError("Training participant unavailable");
   for(const permission of ["nicejobs.application.self","nicejobs.onboarding.self","organization.read","notification.read"])await recipient.requireAccess(permission,{organizationId:p.division.id});
 }

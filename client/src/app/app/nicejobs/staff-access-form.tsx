@@ -11,9 +11,9 @@ import { Checkbox } from "@client/components/ui/primitives";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { TextField } from "@client/components/ui/form-fields";
 
-export function StaffAccessForm({ realm, appointmentId, membershipId, expected, operation, label, roles }: {
-  realm: string; expected: string; operation: string; label: string; roles?: {id:string;name:string;key:string;permissions:string[]}[];
-} & ({ appointmentId: string; membershipId?: never } | { membershipId: string; appointmentId?: never })) {
+export function StaffAccessForm({ realm, appointmentId, expected, operation, label, roles }: {
+  realm: string; appointmentId: string; expected: string; operation: string; label: string; roles?: {id:string;name:string;key:string;permissions:string[]}[];
+}) {
   const router=useRouter();
   const [state, action, pending]=useActionState(async (prior:{message?:string;error?:string}, form:FormData) => {
     const result=await updateStaffAccess(prior,form);
@@ -22,7 +22,7 @@ export function StaffAccessForm({ realm, appointmentId, membershipId, expected, 
   },{});
   return <NativeDisclosure title={label}><Form action={action} className="nj-form">
     <HiddenField name="realm" value={realm}/><HiddenField name="expected" value={expected}/>
-    {membershipId ? <HiddenField name="membershipId" value={membershipId}/> : <HiddenField name="appointmentId" value={appointmentId}/>}
+    <HiddenField name="appointmentId" value={appointmentId}/>
     <HiddenField name="operation" value={operation}/>
     {roles && <ChoiceField label="Role" name="roleId" placeholder="Select role" required options={roles.map(r => ({ value: r.id, label: r.name }))}/>}
     <TextField label="Reason for this change" name="reason" minLength={5} maxLength={400} isRequired/>
