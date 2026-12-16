@@ -10,7 +10,7 @@ export default function Loading() {
   const view = useSearchParams()?.get("view");
   const site = useParams()?.site;
   if (site === "jobs" && isGatewayRecordView(view)) {
-    return <main className={styles.page}><OpportunitiesSkeleton label={"Loading " + view}/></main>;
+    return <main className={styles.page}><OpportunitiesSkeleton label={"Loading " + view} branded /></main>;
   }
   return <WorkspaceLoading label="Loading your workspace" />;
 }

@@ -203,6 +203,7 @@
 }
 .brandRow > button { position: absolute; inset: .25rem .25rem auto auto; }
 .brand { display: inline-flex; align-items: center; min-height: 2.75rem; justify-content: center; border-radius: .375rem; text-decoration: none; }
+.brand [role="img"] { color: var(--admin-navigation-accent); }
 .brandText { display: grid; gap: .125rem; text-align: center; }
 .brandText small { font-size: .72rem; line-height: 1.35; color: var(--admin-nav-muted); }
 [data-collapsed] > .sidebar .brandRow { padding: 1rem 0 .5rem; gap: .25rem; }

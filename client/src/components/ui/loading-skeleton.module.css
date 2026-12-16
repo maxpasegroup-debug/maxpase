@@ -9,13 +9,21 @@
   white-space: nowrap;
 }
 .shapes, .lines, .record { display: grid; min-width: 0; }
+.loadingHeading {
+  --loading-door-size: 3rem;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block-end: 1rem;
+  color: var(--nj-ink);
+  font-weight: 600;
+}
 .shapes { gap: 16px; }
 .lines, .record { gap: 10px; }
-.line, .shortLine, .title, .heading { height: 12px; border-radius: 99px; }
+.line, .shortLine, .title { height: 12px; border-radius: 99px; }
 .line { width: 76%; }
 .shortLine { width: 30%; }
 .title { width: 49%; height: 16px; }
-.heading { width: min(280px, 70%); height: 32px; }
 .languages, .panels { display: grid; gap: 10px; }
 .languages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panels { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }

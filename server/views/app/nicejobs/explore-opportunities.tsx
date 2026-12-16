@@ -30,7 +30,7 @@ function ExploreState({ title, message, href, label, retry = false }: { title: s
 }
 
 export function ExploreLoading() {
-  return <div className={styles.explore}><ExploreHeading /><OpportunitiesSkeleton label="Loading opportunities..." /></div>;
+  return <div className={styles.explore}><ExploreHeading /><OpportunitiesSkeleton label="Loading opportunities…" branded /></div>;
 }
 
 export async function ExploreOpportunities({ userId, base, query }: { userId: string; base: string; query: Query }) {

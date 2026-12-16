@@ -1,18 +1,23 @@
 import { Image } from "./media";
 import styles from "./nicejobs-logo.module.css";
 
-export function NiceJobsLogo({ symbolOnly = false, tone, className = "", alt = "NiceJobs" }: {
+export function NiceJobsLogo({ symbolOnly = false, themed = false, className = "", alt = "NiceJobs" }: {
   symbolOnly?: boolean;
-  tone?: "sage";
+  themed?: boolean;
   className?: string;
   alt?: string;
 }) {
-  const asset = symbolOnly ? "nicejobs-open-door-mark" : "nicejobs-open-door";
+  const src = symbolOnly ? "/images/nicejobs-open-door-mark.png" : "/images/nicejobs-open-door.png";
+  const classes = `${symbolOnly ? styles.symbol : styles.wordmark} ${className}`;
+  if (themed) {
+    return <span className={`${classes} ${styles.themed}`} role={alt ? "img" : undefined}
+      aria-label={alt || undefined} aria-hidden={alt ? undefined : true}
+      style={{ maskImage: `url(${src})` }} />;
+  }
   return <Image
-    src={`/images/${asset}${tone ? `-${tone}` : ""}.png`}
+    src={src}
     width={symbolOnly ? 256 : 792} height={symbolOnly ? 256 : 193}
-    data-tone={tone}
-    className={`${symbolOnly ? styles.symbol : styles.wordmark} ${className}`}
+    className={classes}
     alt={alt} unoptimized loading="eager"
   />;
 }

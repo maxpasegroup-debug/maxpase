@@ -190,6 +190,7 @@
 }
 
 .page[data-admin-login] { background: var(--nj-surface); }
+.page[data-admin-login] .brand { color: var(--nj-primary); }
 .page[data-admin-login] .formContent { border: 0; border-radius: 0; box-shadow: none; }
 .page[data-admin-login] .formContent h1 { font-size: clamp(2.1rem, 3.2vw, 3rem); }
 .page[data-admin-login] .footer { border-color: var(--nj-line); }

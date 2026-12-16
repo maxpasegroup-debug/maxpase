@@ -17,6 +17,8 @@
   white-space: nowrap;
 }
 .preview { display: grid; gap: 1.25rem; }
+.loadingHeader { display: flex; align-items: center; gap: .875rem; --loading-door-size: 3rem; }
+.loadingHeader .heading { flex: 1; }
 .heading, .table { display: grid; gap: .625rem; }
 .preview i {
   display: block;

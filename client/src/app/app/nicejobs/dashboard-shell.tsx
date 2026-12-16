@@ -38,8 +38,8 @@ export function DashboardShell({ language, base, homeHref, view, name, email, no
   const detail = overviewDetail(view);
 
   const brand = <Link href={homeHref} prefetch={false} className={styles.brand} aria-label="NICEJOBS home">
-    <NiceJobsLogo symbolOnly className={styles.compactLogo} />
-    <NiceJobsLogo className={styles.fullLogo} />
+    <NiceJobsLogo themed symbolOnly className={styles.compactLogo} />
+    <NiceJobsLogo themed className={styles.fullLogo} />
     <small>Career Hub by AIRA Skill City</small>
   </Link>;
   const quickLinks = primaryLinks.map(({ key, shortLabel }) => {

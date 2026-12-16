@@ -46,7 +46,7 @@ export function AccountLayout({ paths, title, description, mode, recovery = fals
     <div className={styles.content}>
       <header className={styles.header}>
         <Link className={styles.brand} href={paths.home} aria-label="Nice Jobs home">
-          <NiceJobsLogo />
+          <NiceJobsLogo themed={mode === "admin"} />
         </Link>
         {dismiss
           ? <Button isIconOnly type="button" variant="light" className={styles.drawerClose} aria-label="Close account drawer" onPress={dismiss}><X size={20} aria-hidden="true" /></Button>

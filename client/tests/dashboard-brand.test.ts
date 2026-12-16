@@ -6,6 +6,7 @@ import { AppearanceProvider } from "@client/components/ui/appearance";
 import { DirectorWorkspaceShell } from "@client/app/app/nicejobs/director-dashboard";
 import { AdminThemeProvider } from "@client/app/app/nicejobs/admin-theme";
 import { AdminWorkspaceLoading } from "@client/app/app/nicejobs/admin-workspace-state";
+import { OpportunitiesSkeleton, ProfileSkeleton, WorkspaceSkeleton } from "@client/components/ui/loading-skeleton";
 import { niceJobsControlGroups } from "@client/lib/nicejobs-control-navigation";
 import { portalPaths, siteById } from "@server/services/portals/sites";
 
@@ -16,6 +17,17 @@ function directorWorkspace(props: ComponentProps<typeof DirectorWorkspaceShell>,
   return createElement(AdminThemeProvider, { savedTheme, children: createElement(DirectorWorkspaceShell, props) });
 }
 
+it.each([
+  ["Loading Today", createElement(WorkspaceSkeleton, { label: "Loading Today" })],
+  ["Loading your profile", createElement(ProfileSkeleton)],
+  ["Loading opportunities", createElement(OpportunitiesSkeleton, { label: "Loading opportunities", branded: true })],
+] as const)("shows the themed Open Door while announcing %s", (label, skeleton) => {
+  const html = renderToStaticMarkup(skeleton);
+  expect(html).toContain('role="status"');
+  expect(html).toContain(label);
+  expect(html.match(/<svg\b[^>]*viewBox="0 0 241 320"[^>]*fill="currentColor"/g)).toHaveLength(1);
+});
+
 it.each(["light", "dark"] as const)("renders the participant header switch in the saved %s mode", mode => {
   const dashboard = createElement(DashboardShell, {
     base: "/gateway", homeHref: "/", view: "home", name: "Alex", email: "alex@example.invalid",
@@ -23,6 +35,8 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   });
   const html = renderToStaticMarkup(createElement(AppearanceProvider, { initialPreference: mode, children: dashboard }));
   const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1] ?? "";
+  expect(header).toContain("mask-image:url(/images/nicejobs-open-door.png)");
+  expect(header).toContain("mask-image:url(/images/nicejobs-open-door-mark.png)");
   const switches = header.match(/<input\b[^>]*role="switch"[^>]*>/g) ?? [];
   expect(switches).toHaveLength(1);
   const [themeSwitch = ""] = switches;

@@ -38,8 +38,8 @@ const secondaryViews = new Set([
 
 function Brand({ href, symbolOnly }: { href: string; symbolOnly: boolean }) {
   return <Anchor className={shell.brand} href={href} aria-label="NICEJOBS home" title="Nice Jobs home">
-    {symbolOnly ? <NiceJobsLogo symbolOnly tone="sage" /> :
-      <span className={shell.brandText}><NiceJobsLogo tone="sage" /><small>Admin console</small></span>}
+    {symbolOnly ? <NiceJobsLogo symbolOnly themed /> :
+      <span className={shell.brandText}><NiceJobsLogo themed /><small>Admin console</small></span>}
   </Anchor>;
 }
 

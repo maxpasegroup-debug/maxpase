@@ -3,13 +3,14 @@
 import { Component, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { PageRecovery } from "@client/components/ui/page-recovery";
+import { LoadingDoor } from "@client/components/ui/loading-door";
 import styles from "./admin-workspace-state.module.css";
 
 export function AdminWorkspaceLoading() {
   return <div className={styles.loading} role="status" aria-live="polite">
     <span className={styles.srOnly}>Loading admin workspace</span>
     <div className={styles.preview} aria-hidden="true">
-      <div className={styles.heading}><i/><i/></div>
+      <div className={styles.loadingHeader}><LoadingDoor /><div className={styles.heading}><i/><i/></div></div>
       <div className={styles.tiles}>{[0, 1, 2, 3].map(key => <i key={key}/>)}</div>
       <div className={styles.table}>{[0, 1, 2, 3].map(key => <i key={key}/>)}</div>
     </div>

@@ -1,10 +1,12 @@
 import { Skeleton } from "@heroui/skeleton";
 import type { ReactNode } from "react";
+import { LoadingDoor } from "./loading-door";
 import styles from "./loading-skeleton.module.css";
 
-function Placeholder({ label, children }: { label: string; children: ReactNode }) {
+function Placeholder({ label, children, branded = false }: { label: string; children: ReactNode; branded?: boolean }) {
   return <div role="status">
-    <span className={styles.statusText}>{label}</span>
+    {branded ? <div className={styles.loadingHeading}><LoadingDoor themed />{label}</div> :
+      <span className={styles.statusText}>{label}</span>}
     <div className={styles.shapes} aria-hidden="true">{children}</div>
   </div>;
 }
@@ -35,8 +37,8 @@ export function IntroductionSkeleton({ player, count, label }: { player: boolean
   </Placeholder>;
 }
 
-export function OpportunitiesSkeleton({ label }: { label: string }) {
-  return <Placeholder label={label}>
+export function OpportunitiesSkeleton({ label, branded = false }: { label: string; branded?: boolean }) {
+  return <Placeholder label={label} branded={branded}>
     <Skeleton className={styles.filters} />
     {[0, 1, 2].map(row => <div className={styles.record} key={row}>
       <TextLines /><Skeleton className={styles.shortLine} />
@@ -46,8 +48,7 @@ export function OpportunitiesSkeleton({ label }: { label: string }) {
 
 export function WorkspaceSkeleton({ label }: { label: string }) {
   return <section className={styles.workspace}>
-    <Placeholder label={label}>
-      <Skeleton className={styles.heading} />
+    <Placeholder label={label} branded>
       <Skeleton className={styles.banner} />
       <div className={styles.panels}>
         {[0, 1, 2].map(panel => <div className={styles.record} key={panel}><TextLines /></div>)}
@@ -73,9 +74,8 @@ export function DashboardHeaderSkeleton() {
 }
 
 export function ProfileSkeleton() {
-  return <Placeholder label="Loading your profile">
+  return <Placeholder label="Loading your profile" branded>
     <div className={styles.profile}>
-      <Skeleton className={styles.heading} />
       <div className={styles.profileCard}>
         <div className={styles.identityRow}>
           <Skeleton className={styles.profileAvatar} />

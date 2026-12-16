@@ -1,0 +1,29 @@
+.badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--loading-door-size, 4.5rem);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: #171c27;
+}
+.badge svg { display: block; width: 39%; height: 52%; }
+.themed { color: var(--nj-primary); background: var(--nj-tint); }
+.badge::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid #ffffff28;
+  border-top-color: var(--admin-navigation-accent, var(--nj-primary, #b8d9f0));
+  border-radius: 50%;
+  animation: turn 1.4s linear infinite;
+}
+.themed::after { border-color: var(--nj-line); border-top-color: currentColor; }
+@keyframes turn {
+  from { transform: rotate(var(--steer, 0deg)); }
+  to { transform: rotate(calc(var(--steer, 0deg) + 1turn)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge::after { animation: none; }
+}

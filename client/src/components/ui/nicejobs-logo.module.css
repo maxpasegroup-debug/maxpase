@@ -6,7 +6,19 @@
 }
 .wordmark { width: var(--nicejobs-logo-width, 8rem); }
 .symbol { width: 2rem; }
-:is(.wordmark, .symbol)[data-tone="sage"] { --nicejobs-logo-filter: none; }
+.themed {
+  --nicejobs-logo-filter: none;
+  color: var(--nicejobs-logo-color, var(--nj-primary));
+  background-color: currentColor;
+  mask-size: contain;
+  mask-position: center;
+  mask-repeat: no-repeat;
+}
+.wordmark.themed { aspect-ratio: 792 / 193; }
+.symbol.themed { aspect-ratio: 1; }
+@media (forced-colors: active) {
+  .themed { forced-color-adjust: none; color: LinkText; }
+}
 :global(.dark) :is(.wordmark, .symbol) {
   filter: var(--nicejobs-logo-filter, brightness(0) invert(1));
 }

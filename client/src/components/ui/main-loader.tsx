@@ -1,7 +1,8 @@
 "use client";
 
-import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
+import { LoadingDoor } from "./loading-door";
 import type { PointerEvent } from "react";
+import { useSelectedLayoutSegments } from "next/navigation";
 import styles from "./app-motion.module.css";
 
 function steer(event: PointerEvent<HTMLDivElement>) {
@@ -17,14 +18,11 @@ function release(event: PointerEvent<HTMLDivElement>) {
 }
 
 export function MainLoader({ label = "Loading" }: { label?: string }) {
+  const segments = useSelectedLayoutSegments();
   return <div className={styles.loader} role="status"
     onPointerMove={steer} onPointerDown={steer} onPointerLeave={release}
     onPointerCancel={release} onPointerUp={event => { if (event.pointerType !== "mouse") release(event); }}>
-    <div className={styles.compass} aria-hidden="true">
-      <span className={styles.north}>N</span>
-      <span className={styles.bearing}><span className={styles.needle} /></span>
-    </div>
-    <NiceJobsLogo alt="" />
+    <LoadingDoor themed={segments?.includes("gateway")} />
     <span className={styles.caption}>{label}…</span>
   </div>;
 }
