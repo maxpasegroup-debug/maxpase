@@ -26,8 +26,15 @@ it("labels mission dates according to the event and keeps optional practice unda
   expect(renderMissions([], true)).not.toContain("<time");
 });
 
-it("distinguishes an empty day from zero progress and counts only matching missions in each tab", () => {
-  expect(renderMissions([{ ...mission, due: "2026-12-11" }])).toContain("No missions scheduled for today");
+it("counts upcoming missions in the appropriate tabs without showing the daily practice card", () => {
+  const upcoming = renderMissions([{ ...mission, due: "2026-12-11" }]);
+  expect(upcoming).toContain("Today (0)");
+  expect(upcoming).toContain("This Week (1)");
+  expect(upcoming).toContain("All missions (1)");
+  expect(upcoming).not.toContain("Current streak");
+});
+
+it("counts only matching missions when filtering by status", () => {
   filters.set("status", "Locked");
   try {
     const html = renderMissions([mission]);
