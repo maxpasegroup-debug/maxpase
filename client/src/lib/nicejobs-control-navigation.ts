@@ -9,6 +9,7 @@ export const niceJobsControlGroups = [
       ["admin-search", "Search records", "nicejobs.command.read"],
       ["admin-notifications", "My notifications", "nicejobs.command.read", "notification.read"],
       ["staff-access", "Staff access", "nicejobs.command.read", "membership.read", "person.read"],
+      ["admin-permissions", "Admin permissions", "nicejobs.staff.access.manage"],
     ],
   },
   {
@@ -154,6 +155,7 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "admin-communications": "notifications communication participant messages",
   "participant-support-queue": "support dispute management tickets",
   "staff-access": "staff roles permissions management access",
+  "admin-permissions": "grant revoke administrator company permissions business areas",
   "boss-system": "system settings health launch readiness",
   "admin-audit": "system settings audit logs history",
 };

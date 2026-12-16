@@ -51,6 +51,10 @@
 .facts { align-items: start; gap: .875rem 2rem; }
 .facts dd { font-weight: 600; }
 .facts dt { font-size: .8125rem; }
+.permissions { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .875rem; }
+.permissions :is(th, td) { padding: .5rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--nj-line); }
+.permissions thead th { color: var(--nj-muted); }
+.permissions tbody th { text-transform: capitalize; font-weight: 500; }
 @media (max-width: 47.99rem) {
   .page :is(input:not([type="checkbox"]), select, textarea) { font-size: 1rem; }
   .page :is(button, summary) { min-height: 2.75rem; }

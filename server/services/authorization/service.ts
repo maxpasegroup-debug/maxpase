@@ -1,4 +1,5 @@
-import { operationalStaffRole, staffRoleMembership } from "./nicejobs-staff";
+import { niceJobsPortalAdminRole, operationalStaffRole, staffRoleMembership } from "./nicejobs-staff";
+import { niceJobsCompanyPermissions } from "./registry";
 import { activeDirectorMembership } from "@server/services/portals/nicejobs-director-access";
 import { prisma } from "@server/models/db";
 import type { PermissionGrant } from "@server/services/authorization/permissions";
@@ -10,7 +11,7 @@ import { READ_BUDGET, QueryBudgetError } from "@server/services/domain/query-bou
 export async function getPermissionGrantsForUser(userId: string, db: Prisma.TransactionClient = prisma, existingNodes?: ScopeNode[], budget = new AuthorizationReadBudget()): Promise<PermissionGrant[]> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, personId: true, person: { select: { status: true } } } });
   if (!user?.personId || user.status !== "ACTIVE" || user.person?.status !== "ACTIVE") return [];
-  const memberships = budget.consume(await db.membership.findMany({ where: { ...activeMembershipWhere(), personId: user.personId }, select: { id: true, organizationId: true, projectId: true, scopeKey: true, scope: true, organization: { select: { type: true } }, project: { select: { organizationId: true } } }, take: budget.take, orderBy: { id: "asc" } }));
+  const memberships = budget.consume(await db.membership.findMany({ where: { ...activeMembershipWhere(), personId: user.personId }, select: { id: true, organizationId: true, projectId: true, scopeKey: true, scope: true, niceJobsAdminAccess: true, organization: { select: { type: true, parentId: true } }, project: { select: { organizationId: true } } }, take: budget.take, orderBy: { id: "asc" } }));
   const nodes = await loadAncestry(db, memberships.map(m => m.organizationId), budget, existingNodes);
   const director = memberships.find(m => m.scopeKey === "hr-nicejobs-director" && !m.projectId);
   const directorId = director ? await activeDirectorMembership(db, userId, director.organizationId) : null;
@@ -30,6 +31,17 @@ export async function getPermissionGrantsForUser(userId: string, db: Prisma.Tran
   for (const m of valid) for (const a of byMembership.get(m.id) ?? []) {
     if (m.scopeKey === staffRoleMembership && (a.role.organizationId !== m.organizationId || !operationalStaffRole(a.role.key, byRole.get(a.roleId) ?? []))) continue;
     if (a.role.organizationId !== null && a.role.organizationId !== m.organizationId) continue;
+    const approval = m.niceJobsAdminAccess;
+    if (approval && m.id === directorId && a.role.key === niceJobsPortalAdminRole && approval.roleId === a.roleId &&
+        approval.userId === userId && approval.companyId === m.organization.parentId) {
+      const approved = new Set(approval.permissionKeys);
+      for (const { key, scope } of niceJobsCompanyPermissions) {
+        if (!approved.has(key)) continue;
+        if (grants.length === READ_BUDGET) throw new QueryBudgetError();
+        grants.push({ key, scope, organizationId: approval.companyId, organizationType: "COMPANY", includeDescendants: true,
+          membershipId: m.id, roleId: a.roleId, roleName: a.role.name });
+      }
+    }
     for (const p of byRole.get(a.roleId) ?? []) {
       if ((m.projectId || m.id === directorId) && p.permission.scope === "GLOBAL") continue;
       if (grants.length === READ_BUDGET) throw new QueryBudgetError();

@@ -4,14 +4,35 @@ import { expect, it, vi } from "vitest";
 import { IntroVideoSettings } from "@client/app/app/nicejobs/intro-video-settings";
 import { AdminAuditHistory } from "@server/views/app/nicejobs/admin-audit-history";
 import { AdminRecordSearch } from "@server/views/app/nicejobs/admin-record-search";
+import { AdminPermissions } from "@server/views/app/nicejobs/admin-permissions";
+import { niceJobsCompanyPermissions } from "@server/services/authorization/registry";
 
-const reads = vi.hoisted(() => ({ audit: vi.fn(), search: vi.fn() }));
+const reads = vi.hoisted(() => ({ audit: vi.fn(), search: vi.fn(), permissions: vi.fn() }));
+vi.mock("@server/services/nicejobs/admin-permissions", () => ({ adminPermissions: { read: reads.permissions } }));
 vi.mock("@server/services/nicejobs/admin-history", () => ({ adminHistory: { audit: reads.audit } }));
 vi.mock("@server/services/nicejobs/admin-workspace-tools", () => ({ adminWorkspaceTools: { search: reads.search } }));
-vi.mock("@server/view-actions/ssr-function", () => ({ manageNiceJobsIntroMedia: vi.fn() }));
+vi.mock("@server/view-actions/ssr-function", () => ({ manageNiceJobsIntroMedia: vi.fn(), updateStaffAccess: vi.fn() }));
 vi.mock("next/navigation", async real => ({ ...await real<typeof import("next/navigation")>(), useRouter: () => ({ refresh: vi.fn() }) }));
 const base = "/sites/jobs/admin";
 const props = { base, realm: "jobs", userId: "staff" };
+
+it("shows the administrator's two permission scopes and only offers authorized changes", async () => {
+  const account = { id: "membership", name: "Admin", active: true, hasGrant: false, expected: new Date(0).toISOString(), careerKeys: ["nicejobs.job.archive"], approved: [] };
+  const render = async (changes: Record<string, unknown>) => {
+    reads.permissions.mockResolvedValue({ company: "AIRA Skill City", accounts: [{ ...account, ...changes }] });
+    return renderToStaticMarkup(await AdminPermissions(props));
+  };
+  const own = await render({ canChange: false });
+  expect(own).toContain("Job postings");
+  expect(own).toContain("Career Hub role");
+  expect(own).not.toContain("GRANT_COMPANY");
+  const editable = await render({ canChange: true });
+  expect(editable).toContain('value="GRANT_COMPANY"');
+  expect(editable).toContain('name="membershipId"');
+  const granted = await render({ canChange: true, hasGrant: true, approved: niceJobsCompanyPermissions.map(p => p.key) });
+  expect(granted).toContain('value="REVOKE_COMPANY"');
+  expect(granted).not.toContain('value="GRANT_COMPANY"');
+});
 
 it("preserves the search scope when opening or clearing an admin result", async () => {
   reads.search.mockResolvedValue([{ kind: "Enquiry", id: "record", title: "Sample referral", description: "Pending", link: { view: "lead-detail", reference: "record" } }]);

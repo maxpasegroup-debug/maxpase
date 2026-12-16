@@ -30,7 +30,7 @@ export function createNiceJobsControlPanel(client: PrismaClient = prisma) {
     const canReadProgrammeVersions = divisionIds("nicejobs.job.read", "nicejobs.onboarding.read").length > 0;
     const canArrangeJourney = !!careerId && divisionIds("nicejobs.job.read").length > 0 &&
       b.ctx.organizationIds("organization.read").includes(careerId) && (await b.ctx.decide("nicejobs.job.publish", { organizationId: careerId })).allowed;
-    const careerViews = new Set(["registration-review", "registered-participants", "staff-access", "mentor-control", "participant-support-queue"]);
+    const careerViews = new Set(["registration-review", "registered-participants", "staff-access", "admin-permissions", "mentor-control", "participant-support-queue"]);
     const groups = niceJobsControlGroups.map(g => ({ key: g.key, label: g.label, entries: g.entries.filter(([view, , ...permissions]) => {
       if (view === "programme-management") return canReadProgrammeVersions || canArrangeJourney;
       const ids = divisionIds(...permissions);
