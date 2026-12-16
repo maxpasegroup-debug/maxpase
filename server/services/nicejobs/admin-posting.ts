@@ -17,6 +17,7 @@ export const postingResource = z.discriminatedUnion("kind", [
 export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({
   id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
+  programmeIds: z.array(z.string().trim().min(1).max(120)).max(40).refine(ids => new Set(ids).size === ids.length).optional(),
   completionIncentiveINR: z.string().regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/).optional(),
   bonus: z.object({ amountINR: z.string().refine(validJobBonusAmount, "Enter a positive bonus in INR with up to two decimal places."),
     condition: z.string().trim().max(1000) }).strict().optional(),

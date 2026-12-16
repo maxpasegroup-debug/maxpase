@@ -11,12 +11,13 @@ vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn()}));
 it("opens a blank posting form and offers no job templates in the catalogue", () => {
   const area = { id: "area", name: "Career Hub", slug: "aira-career-hub" };
   const options = { companyId: "company", divisions: [area], createIds: [area.id], levelJobs: [],
-    postingPublishIds: [], offerIssueIds: [], readJobs: true };
+    postingPublishIds: [], offerIssueIds: [], admissionProgrammes: [], readJobs: true };
   const page = (compose: boolean) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
     base: "/admin", mode: "templates", query: {}, jobs: null, href: () => "/admin", compose, options,
   }));
   const posting = page(true);
   expect(posting).toContain("Posting details");
+  expect(posting).toContain("Admission programmes");
   expect(posting).not.toMatch(/Start from a launch role|create-launch-draft|Academic Advisor|Defence Career Mentor/);
   const catalogue = page(false);
   expect(catalogue).toContain("Post a job");
@@ -112,7 +113,7 @@ it("keeps a published version tied to its results page and offers a return to th
   };
   const html = renderToStaticMarkup(createElement(JobTemplateLibrary, {
     mode: "published", base: "/admin", compose: false, query: { cursor: "page-two" }, jobs: { records: [job], nextCursor: null },
-    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], offerIssueIds: [], readJobs: true },
+    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], offerIssueIds: [], admissionProgrammes: [], readJobs: true },
     href: changes => {
       const query = new URLSearchParams({ view: "published" });
       for (const [key, value] of Object.entries(changes)) if (value) query.set(key, value);

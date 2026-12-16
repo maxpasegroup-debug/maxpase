@@ -1,3 +1,4 @@
+import { ProgrammeParticipants } from "./tracker-participants";
 import { PlanningHeading, TargetSummary } from "./planning-summary";
 import planning from "@client/app/app/nicejobs/participant-planning.module.css";
 import { AdmissionCalculator } from "@client/app/app/nicejobs/admission-calculator";
@@ -51,7 +52,13 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
   const cursor = typeof query.cursor === "string" && query.cursor.length <= 120 ? query.cursor : undefined;
   const str=(key:string)=>typeof query[key]==="string"?String(query[key]).trim().slice(0,120):"";
   const filters=Object.fromEntries(["search","stage","opportunity","reviewAfter"].map(key=>[key,str(key)]).filter(([,value])=>value));
-  const listParams = { ...filters, filter: tab, ...(cursor ? {cursor} : {}) };
+  const registerParams: Record<string, string> = {};
+  for (const key of ["programmeId", "participantAfter"]) {
+    const value = str(key);
+    if (value) registerParams[key] = value;
+  }
+  const leadFilters = { ...filters, ...registerParams };
+  const listParams = { ...leadFilters, filter: tab, ...(cursor ? {cursor} : {}) };
   if (str("admissionId") || str("admission")) {
     const result = await dashboardRead(() => readOwnedAdmission(userId,str("opportunity"),str("admissionId") || str("admission")));
     const row = result.data;
@@ -63,30 +70,36 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
         <p>{row.verifiedEligible ? "The independent verification and qualifying payment requirements are met." : row.status === "VERIFIED" ? "The admission is verified. The published qualifying-payment requirement has not been met or the admission was cancelled." : "Only independently verified, eligible admissions count toward performance."}</p>
         <Link href={pageLink(base,"earnings-overview")}>View posted earnings</Link></article> : <Feedback>This admission could not be opened for this assignment.</Feedback>}</section>;
   }
+  const participants = <ProgrammeParticipants base={base} realm={realm} userId={userId} programmeId={str("programmeId")}
+    after={str("participantAfter")} editId={str("editParticipant")} adding={query.participantForm === "new"}
+    saved={str("savedAdmission")} leadParams={{ ...filters, ...(tab !== "all" && { filter: tab }), ...(cursor && { cursor }) }}/>;
+  if (str("editParticipant") || query.participantForm === "new") return <div className={ui.page}>{participants}</div>;
   const result = await dashboardRead(() => readAdmissionTracker(userId, tab, cursor, filters));
   const tracker = result?.data;
   const referral = tracker && !tracker.intake.length && !tracker.canCreate ? await dashboardRead(() => referralService.own(userId,tracker.assignmentId)) : null;
   const unavailable = result?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE";
   const filtered = Boolean(filters.search || filters.stage);
-  const clearHref = pageLink(base, "admission-tracker", { filter: tab, ...(tracker ? { opportunity: tracker.assignmentId } : {}) });
-  const emptyTitle = filtered && tracker ? "No matching leads" : !tracker ? "Your admission leads" : tab === "all" ? "No assigned leads yet" : tab === "completed" ? "No completed leads" : "No leads in progress";
+  const clearHref = pageLink(base, "admission-tracker", { ...registerParams, filter: tab, ...(tracker ? { opportunity: tracker.assignmentId } : {}) });
+  const emptyTitle = filtered ? "No matching leads" : tab === "all" ? "No assigned leads yet" : tab === "completed" ? "No completed leads" : "No leads in progress";
   const emptyNote = unavailable ? "Your leads could not be loaded. Try opening the tracker again."
     : !tracker ? worker ? "Your assignment needs lead access to open this tracker." : "Your assigned leads will appear here when your work assignment is active."
     : filtered ? "Try a different learner name or workflow stage." : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
   return <div className={ui.page}>
-    <PlanningHeading title="Admission Tracker" context="Find your enquiries, follow their progress and review admissions."/>
-    {tracker && <nav className={ui.actions} aria-label="Admission actions">
+    {participants}
+    {(tracker || worker || unavailable) && <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
+      <div className={styles.pageHeader}><h2>Assigned enquiries</h2>
+      {tracker && <nav className={ui.actions} aria-label="Admission actions">
       {tracker.intake.length > 0 && <Link href="#add-enquiry">Add enquiry</Link>}
       <Link href="#admission-reviews">Admission reviews</Link>
-    </nav>}
-    <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
-      <AdmissionFilters base={base} tab={tab} counts={tracker?.counts} filters={filters}/>
-      {(tracker || worker) && <Form action={base} method="get" className="nj-filters" key={JSON.stringify([filters.search, filters.stage, tracker?.assignmentId])}><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>
+      </nav>}</div>
+      {tracker && <AdmissionFilters base={base} tab={tab} counts={tracker.counts} filters={leadFilters}/>}
+      {tracker && <NativeDisclosure title="Filter enquiries" defaultOpen={filtered}><Form action={base} method="get" className="nj-filters" key={JSON.stringify([filters.search, filters.stage, tracker.assignmentId])}><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>
+        {Object.entries(registerParams).map(([name, value]) => <HiddenField key={name} name={name} value={value}/>)}
         <TextField type="search" name="search" label="Find learner name or reference" defaultValue={filters.search} maxLength={120}/>
         <TextField name="stage" label="Workflow stage" defaultValue={filters.stage} maxLength={120}/>
-        {tracker && <ChoiceField name="opportunity" label="Opportunity" defaultValue={tracker.assignmentId} options={tracker.assignments.map(a=>({value:a.id,label:a.title}))}/>}
+        <ChoiceField name="opportunity" label="Opportunity" defaultValue={tracker.assignmentId} options={tracker.assignments.map(a=>({value:a.id,label:a.title}))}/>
         <Button type="submit">Search</Button>{filtered && <Link href={clearHref}>Clear filters</Link>}
-        <Link href={pageLink(base,"admission-tracker",{...filters,filter:tab})}>Refresh</Link></Form>}
+        <Link href={pageLink(base,"admission-tracker",{...leadFilters,filter:tab})}>Refresh</Link></Form></NativeDisclosure>}
       {tracker?.rows.length ? <ul className={styles.leads}>{tracker.rows.map(lead => {
         const state = lead.workflowInstance?.currentState;
         const label = state?.key.toLowerCase().replaceAll("_", " ").replaceAll("-", " ") ?? "Awaiting update";
@@ -96,10 +109,11 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
             <Chip size="sm" variant="flat" className={styles.status}>{label}</Chip></div>
           <LinkButton isIconOnly variant="light" className={styles.contact} href={href} aria-label={`Contact details for ${lead.name}`}><Phone size={17} /></LinkButton>
         </li>;
-      })}</ul> : <div className={styles.empty}><span className={styles.emptyIcon}><Users size={29} /></span>
-        <h2>{emptyTitle}</h2><p>{emptyNote}</p>{unavailable && <Anchor href={pageLink(base,"admission-tracker",listParams)}>Try again</Anchor>}</div>}
-      {tracker?.next && <Link href={pageLink(base, "admission-tracker", { ...filters, filter: tab, cursor: tracker.next })}>More leads <ChevronRight size={15}/></Link>}
-      <div className={styles.trackerActions}>
+      })}</ul> : tracker ? <div className={styles.empty}><span className={styles.emptyIcon}><Users size={29} /></span>
+        <h3>{emptyTitle}</h3><p>{emptyNote}</p></div> : <p className={ui.muted}>{emptyNote}</p>}
+      {unavailable && <Anchor href={pageLink(base,"admission-tracker",listParams)}>Try again</Anchor>}
+      {tracker?.next && <Link href={pageLink(base, "admission-tracker", { ...leadFilters, filter: tab, cursor: tracker.next })}>More leads <ChevronRight size={15}/></Link>}
+      {tracker && <div className={styles.trackerActions}>
         {tracker?.intake.length ? <section id="add-enquiry"><h2>Add enquiry</h2><LeadCommand realm={realm} command={{operation:"CREATE_OWN",assignmentId:tracker.assignmentId,idempotencyKey:randomUUID()}} label="Save new enquiry" fields={[
           {name:"policyId",label:"Enquiry workflow",type:"select",choices:tracker.intake,required:true,value:tracker.intake[0].id},{name:"name",label:"Learner name",required:true},
           {name:"phone",label:"Agreed contact number with country code",required:true},{name:"notes",label:"Learner’s question and agreed next step",type:"textarea",required:true},
@@ -110,12 +124,12 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
           : <><Button isDisabled variant="bordered" className={ui.secondary} startContent={<Plus size={16} />}>Add New Enquiry</Button>
             {tracker && <span className={ui.muted}>{referral?.status === "UNAVAILABLE" ? "Your enquiry link could not be loaded." : "Your manager can enable an approved enquiry link."}</span>}</>}
         {!worker && <Link href={pageLink(base, "opportunity-details")}>View opportunity <ArrowRight size={15}/></Link>}
-      </div>
+      </div>}
       {tracker && <section id="admission-reviews"><h2>Applications and admission reviews</h2>
         {tracker.admissions.length?<ul>{tracker.admissions.map(a=><li key={a.id}><strong>{a.externalAdmissionId}</strong> <Link href={pageLink(base,"admission-tracker",{...listParams,opportunity:tracker.assignmentId,admissionId:a.id})}>View verification</Link>{a.externalApplicationId && " · Application "+a.externalApplicationId}
           <p>{a.status.replaceAll("_"," ").toLowerCase()} · {a.verifiedAt ? "Reviewed "+a.verifiedAt.toISOString().slice(0,10) : "Submitted "+a.recordedAt.toISOString().slice(0,10)}</p></li>)}</ul>:<p>No admission reviews attributed to this assignment.</p>}
         {tracker.hasMoreAdmissions && <Link href={pageLink(base,"admission-tracker",{...listParams,opportunity:tracker.assignmentId,reviewAfter:tracker.admissions[tracker.admissions.length-1].id})}>Older admission reviews</Link>}</section>}
-    </Card>
+    </Card>}
     {realm === "jobs" && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
   </div>;
 }

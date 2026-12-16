@@ -18,7 +18,7 @@ import type { niceJobsService } from "@server/services/nicejobs/service";
 
 type Library = Awaited<ReturnType<typeof niceJobsService.jobs>>;
 type Options = Pick<Awaited<ReturnType<typeof niceJobsService.options>>, "companyId" | "divisions" | "createIds" |
-  "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs">;
+  "admissionProgrammes" | "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs">;
 type Version = Library["records"][number];
 type Query = Record<string, string | string[] | undefined>;
 type Href = (changes: Record<string, string | undefined>) => string;
@@ -54,7 +54,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
         <h1>Post a job</h1>
       </header>
-      <AdminJobPosting offerIssueIds={options.offerIssueIds} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
+      <AdminJobPosting programmes={options.admissionProgrammes} offerIssueIds={options.offerIssueIds} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>

@@ -968,6 +968,7 @@ model Session {
 }
 
 model User {
+  admissionTrackerParticipants NiceJobsTrackerParticipant[]
   niceJobsDirectMessages NiceJobsKnowledgeVersion[] @relation("NiceJobsMessageRecipient")
   niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
   registrationDecisions NiceJobsRegistration[] @relation("NiceJobsRegistration_reviewer")
@@ -2199,6 +2200,7 @@ model Product {
 }
 
 model Program {
+  admissionTrackerParticipants NiceJobsTrackerParticipant[]
   writeSequence Int @default(0)
   id String @id @default(cuid())
   companyOrganizationId String
@@ -2234,6 +2236,26 @@ model NiceJobsProgrammeVacancy {
   programmeId String @id
   count Int
   programme Program @relation("NiceJobsProgrammeVacancy_programme", fields: [programmeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model NiceJobsTrackerParticipant {
+  id          String   @id @default(cuid())
+  ownerId     String
+  programmeId String
+  requestId   String
+  name        String
+  phone       String?
+  email       String?
+  notes       String?
+  status      String
+  revision    Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  programme   Program  @relation(fields: [programmeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([ownerId, requestId])
+  @@index([ownerId, id])
+  @@index([ownerId, programmeId, id])
 }
 
 model ProgressUpdate {

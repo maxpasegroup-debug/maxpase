@@ -15,6 +15,6 @@ export function matchQualifications(criteria: JobMatchCriteria) {
   return requirements.join(" · ") || "Open to all participants.";
 }
 
-export function profileMatchesJob(criteria: JobMatchCriteria, profile: { education: string; minutes: number }) {
-  return (!criteria.education || criteria.education === profile.education) && profile.minutes >= criteria.minimumDailyMinutes;
+export function profileMatchesJob(criteria: JobMatchCriteria, profile: { education: string; minutes: number } | null) {
+  return (!criteria.education || criteria.education === profile?.education) && (profile?.minutes ?? 0) >= criteria.minimumDailyMinutes;
 }

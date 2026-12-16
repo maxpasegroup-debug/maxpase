@@ -66,7 +66,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
         <header className={templateStyles.detailHeader}><AdminNavLink back href={href({cursor: value("cursor")})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting offerIssueIds={options.offerIssueIds} base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
+        <AdminJobPosting programmes={options.admissionProgrammes} offerIssueIds={options.offerIssueIds} base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>

@@ -29,9 +29,9 @@ const types = [
 const arrangements = [["PENDING", "Select an arrangement"], ["ONSITE", "On-site"], ["REMOTE", "Remote"], ["HYBRID", "Hybrid"]];
 const levels = Array.from({ length: journeyLevelCount }, (_, i) => i + 1);
 
-export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, offerIssueIds, initial, id, code, library = [], levelJobs = initialJourneyJobs, revision = 0 }: {
+export function AdminJobPosting({ base, postingKey, divisions, selectedDivision, publishIds, offerIssueIds, initial, id, code, library = [], programmes = [], levelJobs = initialJourneyJobs, revision = 0 }: {
   base: string; postingKey: string; divisions: { id: string; name: string }[]; selectedDivision?: string; publishIds: string[]; offerIssueIds: string[];
-  code?: string; levelJobs?: (string | null)[]; library?: PostingLibraryChoice[];
+  code?: string; levelJobs?: (string | null)[]; library?: PostingLibraryChoice[]; programmes?: { id: string; name: string }[];
   initial?: Partial<PostingValues> & { roles?: PostingRole[]; incentives?: string; matching?: JobMatchCriteria; programmeDuration?: ProgrammeDuration }; id?: string; revision?: number;
 }) {
   const [state, action, pending] = useActionState(niceJobsAction, {});
@@ -55,7 +55,7 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const issues = postingIssues(review ? "publish" : "draft", values, division, roles, levelJobs, library, code);
   const canPublish = publishIds.includes(division) && (!automatic || canIssueOffers);
-  const updateRole = (roleId: string, field: Exclude<keyof RoleFields,"id"|"resources">, value: string) =>
+  const updateRole = (roleId: string, field: Exclude<keyof RoleFields,"id"|"resources"|"programmeIds">, value: string) =>
     setRoles(current => current.map(row => row.id === roleId ? { ...row, [field]: value } : row));
   const field = (name: keyof PostingValues) => ({ id: name, name, value: values[name], onValueChange: (value: string) => setValues(previous => ({ ...previous, [name]: value })) });
   function openReview() {
@@ -148,6 +148,15 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
                     {levels.map(n => <option key={n} value={n}>{n} completed {n === 1 ? "level" : "levels"}</option>)}
                   </NativeSelect>
                 </label>
+                <div className={styles.full}>
+                  <ChoiceField label="Admission programmes" multiple name={"programmes-" + role.id} value={role.programmeIds ?? []}
+                    placeholder={programmes.length ? "Choose programmes for this role" : "No active programmes available"}
+                    options={[...programmes.map(p => ({ value: p.id, label: p.name })),
+                      ...(role.programmeIds ?? []).filter(id => !programmes.some(p => p.id === id)).map(id => ({ value: id, label: "Unavailable programme" }))]}
+                    onValueChange={(_, programmeIds) => setRoles(current => current.map(row => row.id === role.id ? { ...row, programmeIds } : row))}/>
+                  <small>{automatic ? "These programmes appear in the Admission Tracker when a user meets this role’s profile and Journey level requirements."
+                    : "These programmes appear in the Admission Tracker when a user holds this role."}</small>
+                </div>
               </div>
               <PostingResourceEditor base={base} division={division} roleId={role.id} resources={role.resources} library={library}
                 onChange={update => setRoles(current => current.map(row => row.id === role.id ? { ...row, resources: update(row.resources) } : row))}/>
@@ -198,6 +207,7 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
           <dl>
             <div><dt>Appears in</dt><dd>{role.placement === "0" ? "Missions" : "Journey · Level " + role.placement}</dd></div>
             <div><dt>Levels needed to qualify</dt><dd>{role.minimumCompletedLevels === "0" ? "None required" : role.minimumCompletedLevels + (role.minimumCompletedLevels === "1" ? " completed level" : " completed levels")}</dd></div>
+            {!!role.programmeIds?.length && <div><dt>Admission programmes</dt><dd>{role.programmeIds.map(id => programmes.find(p => p.id === id)?.name ?? "Unavailable programme").join(", ")}</dd></div>}
             <div><dt>Vacancies</dt><dd>{role.slots || "To be set"}</dd></div>
             <div><dt>Incentive per completed task</dt><dd>{role.incentive || "To be set"}</dd></div>
             {role.bonusAmount && <div><dt>One-time bonus</dt><dd>{formatJobBonus({ amountINR: role.bonusAmount, condition: role.bonusCondition ?? "" })}</dd></div>}

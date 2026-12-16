@@ -1,4 +1,5 @@
 import { headers } from "@server/http/context";
+import { trackerParticipants } from "@server/services/nicejobs/tracker-participants";
 import { monthlyActivityPlans } from "@server/services/nicejobs/monthly-activity-plans";
 import { revalidatePath } from "@server/http/context";
 import { redirect } from "@server/http/context";
@@ -49,6 +50,16 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
   await consumeSecurityBudget(securityKey("authenticated", userId), 300, 60);
   try {
     const operation = String(form.get("operation"));
+    if (operation === "TRACKER_PARTICIPANT") {
+      const intent = form.get("intent");
+      const reference = await trackerParticipants.save(userId, {
+        intent, name: form.get("name"), programmeId: form.get("programmeId"), status: form.get("status"),
+        phone: form.get("phone") ?? "", email: form.get("email") ?? "", notes: form.get("notes") ?? "",
+        ...(intent === "create" ? { requestId: form.get("requestId") } : { id: form.get("id"), revision: Number(form.get("revision") ?? NaN) }),
+      });
+      revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); revalidatePath("/gateway");
+      return { success: "Admission saved", reference };
+    }
     if (operation === "BOSS_SIA") {
       if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs");
       await consumeSecurityBudget(securityKey("sia", userId), 30, 60);

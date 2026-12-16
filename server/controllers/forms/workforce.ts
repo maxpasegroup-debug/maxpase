@@ -43,6 +43,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         if (materials.length && materials.length !== titles.length) throw new NiceJobsError("Check the resources for each job.");
         const roles = form.getAll("jobRoleId").map((roleId, index) => ({
           id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
+          ...(form.has("programmes-" + roleId) && { programmeIds: form.getAll("programmes-" + roleId) }),
           ...(levels.length && { journeyLevel: levels[index] === "" ? undefined : Number(levels[index]) }),
           minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],
           ...((bonuses[index] || conditions[index]) && { bonus: { amountINR: bonuses[index], condition: conditions[index] } }),

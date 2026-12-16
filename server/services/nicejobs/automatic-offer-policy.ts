@@ -23,14 +23,20 @@ export function automaticOfferPolicy(version: Version) {
 export const matchOfferDays = 7;
 export const matchOfferEvent = (reference: string) => "nicejobs.offer.match:" + reference;
 
-export function matchedParticipantScope(careerId: string, divisionId: string): Prisma.UserWhereInput {
-  const membership = { ...activeMembershipWhere(), scopeKey: "organization", scope: "ORGANIZATION", projectId: null };
+const organizationMembership = () => ({ ...activeMembershipWhere(), scopeKey: "organization", scope: "ORGANIZATION", projectId: null });
+
+// The same membership check can run from a posting's division or from the candidate.
+export function matchingDivisionAccess(scope: { personId: string } | { organizationId: string }) {
+  return { OR: [
+    { memberships: { none: { ...scope, scopeKey: "organization" } } },
+    { memberships: { some: { ...scope, ...organizationMembership() } } },
+  ] };
+}
+
+export function matchedParticipantScope(careerId: string, divisionId?: string): Prisma.UserWhereInput {
   return { status: "ACTIVE", OR: [{ niceJobsRegistration: null }, { niceJobsRegistration: { status: "APPROVED", divisionId: careerId } }],
     person: { status: "ACTIVE", AND: [
-      { memberships: { some: { ...membership, organizationId: careerId, roles: { some: { role: { key: applicantRoleKey, status: "ACTIVE", organizationId: careerId } } } } } },
-      { OR: [
-        { memberships: { none: { organizationId: divisionId, scopeKey: "organization" } } },
-        { memberships: { some: { ...membership, organizationId: divisionId } } },
-      ] },
+      { memberships: { some: { ...organizationMembership(), organizationId: careerId, roles: { some: { role: { key: applicantRoleKey, status: "ACTIVE", organizationId: careerId } } } } } },
+      ...(divisionId ? [matchingDivisionAccess({ organizationId: divisionId })] : []),
     ] } };
 }

@@ -9,7 +9,7 @@ export type PostingValues = {
 };
 export type RoleFields = {
   id: string; title: string; incentive: string; slots: string; placement: string; bonusAmount?: string; bonusCondition?: string;
-  minimumCompletedLevels: string; resources: PostingResource[];
+  minimumCompletedLevels: string; resources: PostingResource[]; programmeIds?: string[];
 };
 export type PostingIssue = { field: string; label: string };
 

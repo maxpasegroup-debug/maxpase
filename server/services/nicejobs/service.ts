@@ -16,6 +16,10 @@ import { programmeChecklist, storedConfiguration } from "./programme-checklist";
 import { sanitizePlainText } from "@server/services/security/plain-text";
 
 type DB = Prisma.TransactionClient;
+function postingProgrammes(companyId: string, readable: string[]): Prisma.ProgramWhereInput {
+  return { companyOrganizationId: companyId, organizationId: { in: readable }, status: "ACTIVE",
+    division: { status: "ACTIVE", type: "DIVISION", parentId: companyId } };
+}
 type JobListingText = { title: string; description: string | null };
 
 export function currentPartnerApproval(
@@ -219,6 +223,11 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
             resource.title = sanitizePlainText(resource.title);
           if (!resource.title) throw new input.NiceJobsError("Enter a title for each job resource.");
         }
+      }
+      const programmeIds = [...new Set(data.terms.roles.flatMap(role => role.programmeIds ?? []))];
+      if (programmeIds.length) {
+        const count = await db.program.count({ where: { ...postingProgrammes(b.company.id, b.ctx.organizationIds("program.read")), id: { in: programmeIds } } });
+        if (count !== programmeIds.length) throw new input.NiceJobsError("Choose active admission programmes available to your account.");
       }
       const libraryLinks = data.terms.roles.flatMap(role => (role.resources ?? []).filter(item => item.kind === "library"));
       if (libraryLinks.length) {
@@ -523,7 +532,10 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const createIds = b.ctx.organizationIds("nicejobs.job.create"), canCreate = (await b.ctx.decide("nicejobs.job.create", { organizationId: b.company.id })).allowed && divisions.some(d => createIds.includes(d.id));
       const setting = await db.niceJobsPortalSetting.findFirst({ where: { id: "nice-jobs", companyId: b.company.id }, select: { futureChapters: true } });
       const levelJobs = readJourneyPublication(setting?.futureChapters).levelJobs ?? defaultLevelJobs;
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), offerIssueIds: b.ctx.organizationIds("nicejobs.offer.issue"), canCreate, canAddBusinessArea: canAddBusinessArea(b), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      const admissionProgrammes = (createIds.length || b.ctx.organizationIds("nicejobs.job.edit").length) ? await db.program.findMany({
+        where: postingProgrammes(b.company.id, b.ctx.organizationIds("program.read")), select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }],
+      }) : [];
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, admissionProgrammes, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), offerIssueIds: b.ctx.organizationIds("nicejobs.offer.issue"), canCreate, canAddBusinessArea: canAddBusinessArea(b), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   async function people(userId: string, divisionId: string, search = "", after?: string) {
