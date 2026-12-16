@@ -9,6 +9,7 @@ import { adminReportCsv, dashboardReportRows } from "@server/services/nicejobs/a
 import { adminCommandQueues, financeQueueLabels } from "@client/lib/admin-command-queues";
 import { dashboardPeriod } from "@server/services/nicejobs/dashboard-period";
 import { ActivityChart, AssignmentGauge } from "./dashboard-overview-charts";
+import { WeeklyRegistrations } from "./weekly-registrations";
 import { DirectorWorkQueue } from "./director-work-queue";
 import { DashboardCalendar } from "./dashboard-calendar";
 import styles from "./director-dashboard.module.css";
@@ -213,7 +214,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
   const active = data.metrics.find(metric => metric.key === "active" && metric.state === "AVAILABLE");
   const assigned = workers?.value, activeAssignments = active?.value;
   const hasAssignments = assigned != null && activeAssignments != null && activeAssignments <= assigned;
-  const activityChart = registration ? <ActivityChart title="Weekly registrations" scope="Last 6 weeks · Career Hub" measure="registrations" weekly buckets={registration.recentWeeks}/>
+  const activityChart = registration ? <WeeklyRegistrations weeks={registration.recentWeeks}/>
     : admissionTrend ? <ActivityChart title="Verified admissions" scope={trendRangeLabel(admissionTrend.from, admissionTrend.to) + " · " + opportunityName} measure="eligible admissions" buckets={admissionTrend.buckets}/>
     : analytics.mission ? <ActivityChart title="Mission completions" scope={trendRangeLabel(analytics.from, analytics.to) + " · " + opportunityName} measure="mission completions" buckets={analytics.mission.buckets.map(b => ({ ...b, count: b.completions }))}/>
     : null;

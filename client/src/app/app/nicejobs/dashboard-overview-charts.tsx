@@ -1,7 +1,8 @@
 "use client";
 
 import { useChartCursor } from "./use-chart-cursor";
-import { ChevronDown, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { countAxis } from "./count-axis";
 import { reportDate, trendRangeLabel } from "./trend-range-label";
 import styles from "./director-dashboard.module.css";
 
@@ -10,29 +11,15 @@ const percent = new Intl.NumberFormat("en-IN", { style: "percent", maximumFracti
 
 type Bucket = { from: string; to: string; count: number };
 
-function WeeklyChange({ current, previous }: { current: number; previous: number }) {
-  const change = current - previous;
-  const Icon = change > 0 ? TrendingUp : change < 0 ? TrendingDown : Minus;
-  const direction = change > 0 ? "up" : change < 0 ? "down" : "steady";
-  const amount = previous ? percent.format(Math.abs(change / previous)) : numbers.format(Math.abs(change));
-  const label = change ? (change > 0 ? "Up " : "Down ") + amount : "No change";
-  return <div className={styles.comparison}>
-    <span data-direction={direction}><Icon size={14} aria-hidden="true" />{label}</span>
-    <small>vs. previous 7 days</small>
-  </div>;
-}
-
-export function ActivityChart({ buckets, title, scope, measure, weekly = false }: {
-  buckets: Bucket[]; title: string; scope: string; measure: string; weekly?: boolean;
+export function ActivityChart({ buckets, title, scope, measure }: {
+  buckets: Bucket[]; title: string; scope: string; measure: string;
 }) {
   const cursor = useChartCursor(buckets.length);
   const last = buckets.length - 1;
   if (last < 0) return null;
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
   const peak = Math.max(0, ...buckets.map(b => b.count));
-  const step = Math.max(1, Math.ceil(peak / 4));
-  const top = step * Math.min(4, Math.max(1, Math.ceil(peak / step)));
-  const ticks = Array.from({ length: 1 + top / step }, (_, index) => top - index * step);
+  const { top, ticks } = countAxis(peak);
   const labelEvery = Math.max(1, Math.ceil(last / 5));
   const { index, selected } = cursor;
   const bucket = buckets[index];
@@ -41,9 +28,7 @@ export function ActivityChart({ buckets, title, scope, measure, weekly = false }
   return <section className={styles.barPanel} aria-labelledby="activity-chart-title">
     <header className={styles.chartHeading}><div><h2 id="activity-chart-title">{title}</h2><p>{scope}</p></div></header>
     <div className={styles.barSummary}>
-      <div><strong>{numbers.format(weekly ? buckets[last].count : total)}</strong>
-        <span>{weekly ? "in the last 7 days" : "in this period"}</span></div>
-      {weekly && last > 0 && <WeeklyChange current={buckets[last].count} previous={buckets[last - 1].count}/>}
+      <div><strong>{numbers.format(total)}</strong><span>in this period</span></div>
     </div>
     <div className={styles.barChart}>
       <div className={styles.barScale} aria-hidden="true">{ticks.map(tick => <span key={tick}>{numbers.format(tick)}</span>)}</div>

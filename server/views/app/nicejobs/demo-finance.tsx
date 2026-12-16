@@ -38,7 +38,7 @@ function Command({ revision, command, returnTo, label, children }: { revision: n
 
 export function DemoPlan({ state, revision, base, view }: Pick<DemoViewProps, "state" | "revision" | "base" | "view">) {
   const monthly = monthSummary(state), remaining = Math.max(0,monthly.target-monthly.earned);
-  const targetUrl = base + "?view=" + view;
+  const targetUrl = base + "?view=" + view + (view === "worker-profile" ? "&section=target" : "");
   const progress = <Progress value={Math.min(100, Math.max(0, 100 * monthly.earned / monthly.target))} aria-label="Monthly earning goal" />;
   const Editor = view === "vision" ? NativeDisclosure : Disclosure;
   const editor = <Editor title="Edit target"><Command revision={revision} command={{ type: "set-target", target: monthly.target }} returnTo={targetUrl} label="Save target">
@@ -94,7 +94,7 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
           {label:"Monthly target",value:money(summary.target)},{label:"Remaining to target",value:money(Math.max(0,summary.target-summary.earned))}]}
         note="Figures follow verified demo credits and recorded corrections.">
         <div className={planning.actions}><Link href={path({view:"earnings-overview"})}>View earnings</Link>
-          <Link href={base+"?view=worker-profile#nicejobs-monthly-target"}>Manage current target</Link></div>
+          <Link href={base+"?view=worker-profile&section=target#nicejobs-monthly-target"}>Manage current target</Link></div>
       </TargetSummary></> : <><PlanningHeading title="My Earnings" context={monthLabel(requested) + " · Demo earnings · " + summary.policy.timezone} controls={picker}/>
       <EarningsCard base={base} label="Monthly goal" goal={money(summary.target)} percent={percent}
         value={BigInt(summary.earned)*100n} admissions={summary.verifiedAdmissions} remaining={BigInt(Math.max(summary.target-summary.earned,0))*100n}

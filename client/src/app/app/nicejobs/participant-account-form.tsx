@@ -14,7 +14,7 @@ export function ParticipantAccountForm({
   label,
 }: {
   realm: string;
-  type: "profile" | "request" | "resolve" | "route" | "pin" | "reassign" | "escalate";
+  type: "profile" | "language" | "request" | "resolve" | "route" | "pin" | "reassign" | "escalate";
   children: ReactNode;
   label: string;
 }) {

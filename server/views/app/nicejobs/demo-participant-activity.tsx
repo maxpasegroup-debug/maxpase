@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
-import { opportunities } from "@demo/catalog";
+import { opportunities, participant } from "@demo/catalog";
 import { derive } from "@demo/engine";
 import { demoProfile } from "@demo/participant-activity";
 import { bundledIntroductions } from "@server/services/nicejobs/bundled-introductions";
@@ -18,6 +18,7 @@ import { ActivityCalendar } from "./participant-calendar";
 import type { DemoViewProps } from "./demo-finance";
 import styles from "@client/app/app/nicejobs/overview.module.css";
 import accountStyles from "@client/app/app/nicejobs/overview-account.module.css";
+import profileStyles from "@client/app/app/nicejobs/participant-profile.module.css";
 
 function Command({
   revision,
@@ -42,34 +43,32 @@ function Command({
     </Form>
   );
 }
-export function DemoProfileEditor({ state, base, revision }: DemoViewProps) {
+export function DemoProfileEditor({ state, base, revision, languageOnly = false }: DemoViewProps & { languageOnly?: boolean }) {
   const profile = demoProfile(state);
   const overviewHref = base + "?view=worker-profile";
   return (
-    <section className={`${styles.card} ${accountStyles.editor}`} id="profile-preference" aria-labelledby="edit-profile-heading" tabIndex={-1}>
-      <h2 id="edit-profile-heading">Edit personal details</h2>
+    <section className={`${styles.card} ${accountStyles.editor}`} aria-labelledby="edit-profile-heading" tabIndex={-1}>
+      <h2 id="edit-profile-heading">{languageOnly ? "Introduction language" : "Personal details"}</h2>
+      {!languageOnly && <dl className={profileStyles.facts}><div><dt>Current situation</dt><dd>{participant.situation}</dd></div></dl>}
       <Command
-        href={overviewHref}
+        href={overviewHref + "&section=" + (languageOnly ? "language" : "edit")}
         revision={revision}
         command={{ type: "save-profile" }}
         label="Save changes"
       >
-        <TextField
-          name="name"
-          label="Display name"
-          defaultValue={profile.name}
-          isRequired
-          minLength={2}
-          maxLength={80}
-        />
-        <TextField name="timezone" label="Timezone" defaultValue={profile.timezone} isRequired maxLength={64} />
-        <ChoiceField
+        {languageOnly ? <>
+          <HiddenField name="name" value={profile.name}/><HiddenField name="timezone" value={profile.timezone}/>
+        </> : <>
+          <TextField name="name" label="Display name" defaultValue={profile.name} isRequired minLength={2} maxLength={80}/>
+          <TextField name="timezone" label="Timezone" defaultValue={profile.timezone} isRequired maxLength={64}/>
+        </>}
+        {languageOnly ? <ChoiceField
           name="language"
           label="Introduction recording language"
           defaultValue={profile.language}
           required
           options={bundledIntroductions.map((r) => ({ label: r.languageName, value: r.languageCode }))}
-        />
+        /> : <HiddenField name="language" value={profile.language}/>}
       </Command>
       <Link href={overviewHref}>Cancel</Link>
     </section>

@@ -8,7 +8,7 @@ import { LaunchDemo, ScenarioControls } from "@admin/scenario-controls";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
 import { Feedback } from "@client/components/ui/feedback";
 import { Link } from "@client/components/ui/navigation";
-import { Bell, CircleHelp, FileCheck2, Languages, UserRound } from "lucide-react";
+import { Languages, Pencil, Target, UserRound } from "lucide-react";
 import { demoCookie } from "@server/services/demo/access";
 import { readDemoSession } from "@server/services/demo/storage";
 import { exitDemoAction } from "@server/view-actions/ssr-function";
@@ -18,7 +18,7 @@ import { TodayDashboard } from "./today-dashboard";
 import { OverviewSupport } from "./overview-support";
 import { DemoJourney } from "./demo-journey";
 import { DemoAdmissions, DemoEarnings, DemoPlan, type DemoViewProps } from "./demo-finance";
-import { AccountOverview } from "./account-overview";
+import { AccountOverview, type ProfileGroup } from "./account-overview";
 import { ProfileSetting } from "./participant-profile";
 import ui from "@client/app/app/nicejobs/overview.module.css";
 import profile from "@client/app/app/nicejobs/participant-profile.module.css";
@@ -43,35 +43,29 @@ function DemoToday({ state, base }: DemoViewProps) {
 
 function DemoProfile(props: DemoViewProps) {
   const identity = demoProfile(props.state);
-  const editHref = props.base + "?view=worker-profile&section=edit#profile-preference";
   const portalBase = props.base.startsWith("/sites/") ? "/sites/jobs" : "";
-  const groups = [
-    { title: "Preferences", items: [
-      { label: "Introduction language", href: editHref, Icon: Languages, value: identity.language.toUpperCase() },
-      { label: "Notifications", href: props.base + "?view=notifications", Icon: Bell },
+  const groups: ProfileGroup[] = [
+    { title: "My profile", items: [
+      { section: "about", label: "About you", Icon: UserRound,
+        panel: <ProfileSetting id="about-you-profile-title" title="About you" icon={<UserRound size={20}/>}>
+          <dl className={profile.facts}>
+            <div><dt>Education</dt><dd>{participant.education}</dd></div>
+            <div><dt>Location</dt><dd>{participant.location}</dd></div>
+            <div><dt>Availability</dt><dd>{participant.availability}</dd></div>
+          </dl>
+        </ProfileSetting> },
+      { section: "edit", label: "Personal details", Icon: Pencil, panel: <DemoProfileEditor {...props}/> },
+      { section: "target", label: "Monthly earning target", Icon: Target, panel: <DemoPlan {...props}/> },
     ] },
-    { title: "Workspace & support", items: [
-      { label: "My assignments", href: props.base + "?view=my-applications", Icon: FileCheck2 },
-      { label: "Support requests", href: props.base + "?view=worker-help&topic=request", Icon: CircleHelp },
+    { title: "Account settings", items: [
+      { section: "language", label: "Introduction language", Icon: Languages, value: identity.language.toUpperCase(),
+        panel: <DemoProfileEditor {...props} languageOnly/> },
     ] },
   ];
-
-  return <AccountOverview
-    name={identity.name} email={participant.email} timezone={identity.timezone} participantId={participant.id}
+  return <AccountOverview base={props.base} selection={props.query.section} name={identity.name}
+    email={participant.email} timezone={identity.timezone} participantId={participant.id}
     status={props.state.assignments.length ? "Active assignment" : "Participant account"}
-    editHref={editHref} groups={groups} termsHref={portalBase + "/terms"} privacyHref={portalBase + "/privacy"}
-    editor={props.query.section === "edit" ? <DemoProfileEditor {...props} /> : undefined}
-  >
-    <ProfileSetting id="about-you-profile-title" title="About you" icon={<UserRound size={20} />}>
-      <dl className={`${profile.facts} sm:grid-cols-2!`}>
-        <div><dt>Current situation</dt><dd>{participant.situation}</dd></div>
-        <div><dt>Education</dt><dd>{participant.education}</dd></div>
-        <div><dt>Location</dt><dd>{participant.location}</dd></div>
-        <div><dt>Availability</dt><dd>{participant.availability}</dd></div>
-      </dl>
-    </ProfileSetting>
-    <DemoPlan {...props} />
-  </AccountOverview>;
+    groups={groups} termsHref={portalBase + "/terms"} privacyHref={portalBase + "/privacy"}/>;
 }
 
 function content(props: DemoViewProps) {

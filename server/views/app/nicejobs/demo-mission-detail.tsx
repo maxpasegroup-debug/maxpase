@@ -158,7 +158,7 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
         {next && <Link href={missionUrl(base,next.mission,next.task.id)}>Next task</Link>}</nav>
       {task.id === "l1-m02-t1" && <Link className={s.textLink} href={dest(base, "worker-profile")}>View Rahul’s profile <ArrowRight size={15}/></Link>}
       {task.id === "l1-m03-t1" && task.status === "Completed" &&
-        <Link className={s.textLink} href={dest(base, "worker-profile") + "#nicejobs-monthly-target"}>Current monthly target · {money.format(data.monthly.target)} <ArrowRight size={15}/></Link>}
+        <Link className={s.textLink} href={dest(base, "worker-profile") + "&section=target#nicejobs-monthly-target"}>Current monthly target · {money.format(data.monthly.target)} <ArrowRight size={15}/></Link>}
       {task.type === "watch-video" && <RecordedLesson src={base + "/demo-media/welcome.mp4"}
         captions={base + "/demo-media/welcome.vtt"} title="NICEJOBS participant orientation"
         completion={task.status !== "Completed" && <TaskForm task={task} revision={revision} returnTo={missionUrl(base, mission.id, task.id)}/>}/>}

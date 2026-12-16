@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { createWorkforceCommandCenter } from "@server/services/nicejobs/command-center";
 import { DirectorDashboard } from "@client/app/app/nicejobs/director-dashboard";
 import { AssignmentGauge } from "@client/app/app/nicejobs/dashboard-overview-charts";
+import { WeeklyRegistrations } from "@client/app/app/nicejobs/weekly-registrations";
 import { EnquiryFunnel } from "@client/app/app/nicejobs/enquiry-funnel";
 import { OpportunityComparison } from "@client/app/app/nicejobs/opportunity-comparison";
 import { dashboardPeriod } from "@server/services/nicejobs/dashboard-period";
@@ -40,6 +41,24 @@ vi.mock("@server/services/nicejobs/employee", () => ({
     },
   }) } }),
 }));
+
+it("reports a shared busiest week and a count change when the previous week had no registrations", () => {
+  const weeks = [
+    { from: "2026-11-26", to: "2026-12-02", count: 4 },
+    { from: "2026-12-03", to: "2026-12-09", count: 0 },
+    { from: "2026-12-10", to: "2026-12-16", count: 4 },
+  ];
+  const renderWeeks = (data: typeof weeks) => renderToStaticMarkup(createElement(WeeklyRegistrations, { weeks: data }));
+  const html = renderWeeks(weeks);
+  expect(html).toContain("<dd>8</dd>");
+  expect(html).toContain("Up 4</span>");
+  expect(html).toContain("Joint busiest week");
+  expect(html).toContain("10 – 16 Dec 2026");
+  expect(html).toContain("50% of total");
+  const empty = renderWeeks(weeks.map(week => ({ ...week, count: 0 })));
+  expect(empty).toContain("No registrations during this period.");
+  expect(empty).not.toContain("of total");
+});
 
 it("reads recent activity only for the selected division even when the administrator can audit both", async () => {
   const findMany = vi.fn().mockResolvedValue([]);

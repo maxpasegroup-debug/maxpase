@@ -30,6 +30,7 @@ const reply = z.object({ type: z.literal("resolve"), id: z.string().min(1).max(1
 const caseCommand = z.object({ id: z.string().min(1).max(128), expectedAt: z.iso.datetime(), reason: text(3, 500) });
 const queueStatus = z.enum(["OPEN", "ESCALATED", "RESOLVED"]);
 const reviewerEmail = route.shape.reviewerEmail;
+const recordingLanguage = z.string().regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/);
 export const accountCommand = z.discriminatedUnion("type", [
   request,
   reply,
@@ -40,11 +41,9 @@ export const accountCommand = z.discriminatedUnion("type", [
     type: z.literal("profile"),
     name: text(2, 80),
     timezone: z.string().refine(isTimezone),
-    language: z
-      .string()
-      .regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/)
-      .optional(),
+    language: recordingLanguage.optional(),
   }),
+  z.object({ type: z.literal("language"), language: recordingLanguage }),
 ]);
 
 export function participantAccounts(client: PrismaClient = prisma) {
@@ -133,22 +132,29 @@ export function participantAccounts(client: PrismaClient = prisma) {
         auditMetadata = { previousReviewerId: previous?.supportAssigneeUserId ?? null, reviewerId: assigned };
         entityType = "NiceJobsPortalSetting";
         entityId = row.id;
-      } else if (input.type === "profile") {
+      } else if (input.type === "profile" || input.type === "language") {
         if (input.language && !languages.includes(input.language))
           throw new AccessError("Choose a published recording language.");
         const person = await tx.person.findUniqueOrThrow({
           where: { id: ctx.user!.personId! },
           select: { id: true, metadata: true },
         });
-        const metadata = JSON.parse(person.metadata ?? "{}");
-        if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
-          throw new AccessError("Profile requires review.");
-        if (input.language) metadata.niceJobsIntroLanguagePreference = input.language;
+        const changes: Prisma.PersonUpdateInput = {};
+        if (input.language) {
+          const metadata = JSON.parse(person.metadata ?? "{}");
+          if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
+            throw new AccessError("Profile requires review.");
+          metadata.niceJobsIntroLanguagePreference = input.language;
+          changes.metadata = JSON.stringify(metadata);
+        }
+        if (input.type === "profile") {
+          changes.displayName = input.name;
+          await tx.user.update({ where: { id: userId }, data: { timezone: input.timezone } });
+        }
         await tx.person.update({
           where: { id: person.id },
-          data: { metadata: JSON.stringify(metadata), displayName: input.name },
+          data: changes,
         });
-        await tx.user.update({ where: { id: userId }, data: { timezone: input.timezone } });
         entityType = "Person";
         entityId = person.id;
       } else if (input.type === "request") {

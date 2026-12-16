@@ -33,7 +33,7 @@ export async function saveParticipantAccount(form: FormData): Promise<{ message?
       return { message: "PIN changed. Your other sessions have been signed out." };
     }
     const languages =
-      form.get("type") === "profile" && form.has("language")
+      (form.get("type") === "profile" || form.get("type") === "language") && form.has("language")
         ? (await niceJobsIntroMedia.publicCatalog()).items.map((r) => r.languageCode)
         : [];
     await participantAccount.save(session.userId, Object.fromEntries(form), languages);
