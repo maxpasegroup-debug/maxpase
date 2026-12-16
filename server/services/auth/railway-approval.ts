@@ -29,28 +29,43 @@ export function beginRailwaySignIn(settings: RailwaySettings, sessionId: string)
   return { url: url.href, stateHash: digest(state) };
 }
 
-async function railwayRequest(path: string, options: RequestInit, transport: typeof fetch) {
-  const response = await transport(railwayOrigin + path, { ...options, method: "POST", cache: "no-store",
-    redirect: "error", signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new AccessError("Railway verification failed. Start a new approval.");
-  return response.json() as Promise<unknown>;
+type ApprovalFailure = "session" | "exchange" | "workspace_lookup" | "account" | "workspace" | "role";
+
+export class RailwayApprovalError extends AccessError {
+  constructor(readonly reason: ApprovalFailure) {
+    super("Railway administrator verification failed.");
+  }
+}
+
+async function railwayRequest<T>(path: string, options: RequestInit, transport: typeof fetch,
+  schema: z.ZodType<T>, failure: "exchange" | "workspace_lookup") {
+  try {
+    const response = await transport(railwayOrigin + path, { ...options, method: "POST", cache: "no-store",
+      redirect: "error", signal: AbortSignal.timeout(10000) });
+    if (response.ok) return schema.parse(await response.json());
+  } catch {
+    // Provider responses can include credentials. Only return the stage that failed.
+  }
+  throw new RailwayApprovalError(failure);
 }
 
 export async function verifyRailwayAdmin(settings: RailwaySettings, sessionId: string, state: string, code: string, transport = fetch) {
   const credentials = Buffer.from(settings.clientId + ":" + settings.secret).toString("base64");
-  const tokens = z.object({ access_token: z.string().min(1), token_type: z.string().regex(/^bearer$/i) }).parse(
-    await railwayRequest("/oauth/token", { headers: { Authorization: "Basic " + credentials },
-      body: new URLSearchParams({ grant_type: "authorization_code", redirect_uri: approvalOrigin + callbackPath, code,
-        code_verifier: verifier(settings, state, sessionId) }) }, transport));
-  const result = z.object({ errors: z.never().optional(), data: z.object({ me: z.object({ id: z.string() }),
-    workspace: z.object({ id: z.string(), members: z.array(z.object({ id: z.string(), role: z.string() })) }) }) }).parse(
-    await railwayRequest("/graphql/v2", { headers: { Authorization: "Bearer " + tokens.access_token, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: "query Approval($workspaceId:String!){me{id} workspace(workspaceId:$workspaceId){id members{id role}}}",
-        variables: { workspaceId: settings.workspaceId } }) }, transport));
-  const { me, workspace } = result.data;
-  if (me.id !== settings.approverId || workspace.id !== settings.workspaceId ||
-      !workspace.members.some(member => member.id === me.id && member.role === "ADMIN")) {
-    throw new AccessError("Sign in with the designated administrator of the NICEJOBS Railway workspace.");
-  }
+  const tokens = await railwayRequest("/oauth/token", { headers: { Authorization: "Basic " + credentials },
+    body: new URLSearchParams({ grant_type: "authorization_code", redirect_uri: approvalOrigin + callbackPath, code,
+      code_verifier: verifier(settings, state, sessionId) }) }, transport,
+    z.object({ access_token: z.string().min(1), token_type: z.string().regex(/^bearer$/i) }), "exchange");
+  const workspaceSchema = z.object({ id: z.string(), members: z.array(z.object({ id: z.string(), role: z.string() })) });
+  const result = await railwayRequest("/graphql/v2", {
+    headers: { Authorization: "Bearer " + tokens.access_token, "Content-Type": "application/json" },
+    body: JSON.stringify({ query: "query Approval { me { id workspaces { id members { id role } } } }" }),
+  }, transport, z.object({ errors: z.never().optional(), data: z.object({
+    me: z.object({ id: z.string(), workspaces: z.array(workspaceSchema) }),
+  }) }), "workspace_lookup");
+  const { me } = result.data;
+  if (me.id !== settings.approverId) throw new RailwayApprovalError("account");
+  const workspace = me.workspaces.find(entry => entry.id === settings.workspaceId);
+  if (!workspace) throw new RailwayApprovalError("workspace");
+  if (!workspace.members.some(member => member.id === me.id && member.role === "ADMIN")) throw new RailwayApprovalError("role");
   return me.id;
 }

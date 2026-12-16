@@ -24,7 +24,12 @@ export async function checkRailwayApproval(db: PrismaClient, userId: string, ses
       return Response.json({ token_type: "Bearer", access_token: "test-access" });
     }
     assert.equal(new Headers(init!.headers).get("Authorization"), "Bearer test-access");
-    return Response.json({ data: { me: { id: account }, workspace: { id: selectedWorkspace, members: [{ id: account, role }] } } });
+    const { query } = JSON.parse(String(init!.body));
+    assert.equal(query.replace(/\s/g, ""), "queryApproval{me{idworkspaces{idmembers{idrole}}}}");
+    return Response.json({ data: { me: { id: account, workspaces: [
+      { id: "another-selected-workspace", members: [{ id: account, role: "ADMIN" }] },
+      { id: selectedWorkspace, members: [{ id: "another-member", role: "ADMIN" }, { id: account, role }] },
+    ] } } });
   });
   const start = async () => {
     const url = new URL(await permissions.startRailway(userId, sessionId));
@@ -42,13 +47,13 @@ export async function checkRailwayApproval(db: PrismaClient, userId: string, ses
   await assert.rejects(permissions.verifyRailway(managerId, sessionId, state, "provider-code"));
   await assert.rejects(verify("x".repeat(43)));
   assert.equal(calls, 0);
-  await assert.rejects(verify(state));
+  await assert.rejects(verify(state), { reason: "role" });
   role = "ADMIN";
   account = "another-admin";
-  await assert.rejects(verify(state));
+  await assert.rejects(verify(state), { reason: "account" });
   account = owner;
   selectedWorkspace = "another-workspace";
-  await assert.rejects(verify(state));
+  await assert.rejects(verify(state), { reason: "workspace" });
   selectedWorkspace = workspace;
   const previous = state;
   state = await start();

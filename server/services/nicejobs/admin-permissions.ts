@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@server/models/db";
-import { beginRailwaySignIn, digest, railwaySettings, verifyRailwayAdmin } from "@server/services/auth/railway-approval";
+import { beginRailwaySignIn, digest, RailwayApprovalError, railwaySettings, verifyRailwayAdmin } from "@server/services/auth/railway-approval";
 import { buildAuditEventData } from "@server/services/audit/audit-service";
 import { AccessError } from "@server/services/authorization/engine";
 import { niceJobsPortalAdminRole, staffAccessPermission } from "@server/services/authorization/nicejobs-staff";
@@ -87,11 +87,11 @@ export function createAdminPermissions(client: PrismaClient = prisma, railwayTra
     const pending = { userId, sessionId, stateHash: digest(state), workspaceId: settings.workspaceId, permissionDigest,
       closedAt: null, railwayUserId: null };
     const attempt = await client.niceJobsRailwayApproval.findFirst({ where: { ...pending, expiresAt: { gt: new Date() } } });
-    if (!attempt) throw unavailable();
+    if (!attempt) throw new RailwayApprovalError("session");
     const railwayUserId = await verifyRailwayAdmin(settings, sessionId, state, code, railwayTransport);
     const saved = await client.niceJobsRailwayApproval.updateMany({ where: { ...pending, expiresAt: { gt: new Date() } },
       data: { stateHash: null, railwayUserId, expiresAt: new Date(Date.now() + 300_000) } });
-    if (saved.count !== 1) throw unavailable();
+    if (saved.count !== 1) throw new RailwayApprovalError("session");
   }
 
   async function confirmRailway(userId: string, sessionId: string) {

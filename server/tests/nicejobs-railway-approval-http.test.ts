@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { callback, confirm, start } from "@server/controllers/http/api/nicejobs/railway-approval";
-import { approvalOrigin, callbackPath, permissionPanel } from "@server/services/auth/railway-approval";
+import { approvalOrigin, callbackPath, permissionPanel, RailwayApprovalError } from "@server/services/auth/railway-approval";
 
 const mocks = vi.hoisted(() => ({ identity: vi.fn(), verify: vi.fn(), grant: vi.fn(), start: vi.fn() }));
 vi.mock("@server/services/portals/session", () => ({ getAuthorizedPortalSession: mocks.identity }));
@@ -47,4 +47,15 @@ it("requires a separate explicit confirmation after a valid callback", async () 
   expect(mocks.grant).not.toHaveBeenCalled();
   expect((await confirm(request("/confirm", "POST", { "x-nicejobs-approval": "confirm-including-finance" }))).status).toBe(200);
   expect(mocks.grant).toHaveBeenCalledWith("existing", "session");
+});
+
+it("reports the failed verification step without returning raw provider details", async () => {
+  const url = callbackPath + "?code=private-code&state=private-state";
+  for (const reason of ["exchange", "workspace_lookup", "workspace", "role", "account", "session"] as const) {
+    mocks.verify.mockRejectedValueOnce(new RailwayApprovalError(reason));
+    expect((await callback(request(url))).headers.get("location")).toBe(permissionPanel + "?railway=" + reason);
+  }
+  mocks.verify.mockRejectedValueOnce(new Error("sensitive provider details"));
+  expect((await callback(request(url))).headers.get("location")).toBe(permissionPanel + "?railway=failed");
+  expect(mocks.grant).not.toHaveBeenCalled();
 });

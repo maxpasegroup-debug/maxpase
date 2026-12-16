@@ -1,4 +1,4 @@
-import { approvalOrigin, permissionPanel, railwayOrigin, railwaySettings } from "@server/services/auth/railway-approval";
+import { approvalOrigin, permissionPanel, RailwayApprovalError, railwayOrigin, railwaySettings } from "@server/services/auth/railway-approval";
 import { AccessError } from "@server/services/authorization/engine";
 import { adminPermissions } from "@server/services/nicejobs/admin-permissions";
 import { getAuthorizedPortalSession } from "@server/services/portals/session";
@@ -32,13 +32,15 @@ export async function callback(request: Request) {
   try {
     const { userId, sessionId } = await actor(request);
     const query = new URL(request.url).searchParams;
-    if (query.has("error")) result = "cancelled";
+    if (query.has("error")) result = query.get("error") === "access_denied" ? "cancelled" : "failed";
     else {
       if (query.has("iss") && query.get("iss") !== railwayOrigin) throw new AccessError("Invalid issuer");
       await adminPermissions.verifyRailway(userId, sessionId, query.get("state") ?? "", query.get("code") ?? "");
       result = "review";
     }
-  } catch { /* Keep provider errors and authorization codes out of URLs and logs. */ }
+  } catch (error) {
+    if (error instanceof RailwayApprovalError) result = error.reason;
+  }
   return new Response(null, { status: 303, headers: { ...noStore, Location: permissionPanel + "?railway=" + result } });
 }
 
