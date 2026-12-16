@@ -1,5 +1,6 @@
 import { educationLevels } from "@client/lib/job-offer-matching";
 import { journeyLevelCount } from "@client/lib/job-level-requirement";
+import { durationUnits, validJobBonusAmount } from "@client/lib/posting-terms";
 import { z } from "zod";
 import { isHttpsResource } from "@server/services/security/urls";
 import { isPublicInHouseOpportunity } from "./in-house-opportunity";
@@ -11,12 +12,14 @@ const resourceFields = { id: z.uuid(), title: z.string().trim().min(1).max(200),
 export const postingResource = z.discriminatedUnion("kind", [
   z.object({ ...resourceFields, kind: z.literal("link"), url: z.url().max(2000).refine(isHttpsResource) }).strict(),
   z.object({ ...resourceFields, kind: z.literal("file"), fileId: z.uuid() }).strict(),
-  z.object({ ...resourceFields, kind: z.literal("library"), category: z.literal("Training material"), contentId: z.string().min(1).max(120) }).strict(),
+  z.object({ ...resourceFields, kind: z.literal("library"), contentId: z.string().min(1).max(120) }).strict(),
 ]);
 export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({
   id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
   completionIncentiveINR: z.string().regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/).optional(),
+  bonus: z.object({ amountINR: z.string().refine(validJobBonusAmount, "Enter a positive bonus in INR with up to two decimal places."),
+    condition: z.string().trim().max(1000) }).strict().optional(),
   // Draft intent only. Published placement is owned by the five journey slots.
   journeyLevel: z.number().int().min(0).max(journeyLevelCount).optional(),
   slots: z.number().int().positive().max(2147483647).nullable(),
@@ -24,11 +27,12 @@ export const postingRole = z.object({
   resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
 }).strict();
 export type PostingRole = z.infer<typeof postingRole>;
-export function publicPostingRole({ id, title, incentive, slots, minimumCompletedLevels }: PostingRole) {
-  return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0 };
+export function publicPostingRole({ id, title, incentive, slots, minimumCompletedLevels, bonus }: PostingRole) {
+  return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0, ...(bonus && { bonus }) };
 }
 
 export const postingTerms = z.object({
+  programmeDuration: z.object({ amount: z.number().int().positive(), unit: z.enum(durationUnits) }).strict().optional(),
   matching: z.object({ education: z.enum(educationLevels).nullable(), minimumDailyMinutes: z.number().int().min(0).max(720) }).strict().optional(),
   companyName: z.string().trim().max(200).optional(),
   roles: z.array(postingRole).min(1).max(40).refine(rows => new Set(rows.map(row => row.id)).size === rows.length).optional(),

@@ -4,6 +4,7 @@ import { createContentFiles } from "../services/nicejobs/content-files";
 import { openTestBucket } from "./test-r2-bucket";
 import type { PrismaClient } from "@prisma/client";
 import { createApplicationService } from "../services/nicejobs/applications";
+import { createAdvisorTraining } from "../services/nicejobs/advisor-training";
 import { createNiceJobsService } from "../services/nicejobs/service";
 import { createNiceJobsControlPanel } from "../services/nicejobs/control-panel";
 import { createFutureChapters } from "../services/nicejobs/future-chapters";
@@ -51,7 +52,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   const publishedVersion = (await jobs.detail(editorId, live.id)).version;
   assert.equal(JSON.parse(publishedVersion.configuration!).posting.roles[0].completionIncentiveINR, "24");
   assert.deepEqual(await postedIds(), [live.id]);
-  assert.ok((await applications.create(candidate.id, { versionId: live.id, divisionId, postingRoleId: posting.terms.roles[0].id })).reference);
+  const singleRoleDraft = await applications.create(candidate.id, { versionId: live.id, divisionId, postingRoleId: posting.terms.roles[0].id });
+  assert.deepEqual(await applications.applicationForPosting(candidate.id, live.id), { reference: singleRoleDraft.reference });
   assert.equal(await db.auditEvent.count({ where: { entityId: live.id, action: { in: ["nicejobs.job.approved", "nicejobs.job.pending_verification"] } } }), 0);
   const scopedRole = await db.role.create({ data: { organizationId: divisionId, name: "Posting author", key: "posting-author-test",
     permissions: { create: permissions(["nicejobs.job.create", "nicejobs.job.edit", "nicejobs.job.read"]) } } });
@@ -74,15 +76,19 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   } } } });
   const { storage, close } = await openTestBucket();
   const files = createContentFiles(db, storage);
-  let uploadedFile: string | undefined;
+  const uploadedFiles: string[] = [];
   try {
     const advisorId = randomUUID(), tutorId = randomUUID();
     const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
     const upload = { organizationId: divisionId, postingRoleId: advisorId, idempotencyKey: randomUUID(), filename: "guide.pdf", mime: "application/pdf" };
     await assert.rejects(files.upload(candidate.id, upload, pdf));
     const file = await files.upload(editorId, upload, pdf);
-    uploadedFile = file.id;
+    uploadedFiles.push(file.id);
     const guide = { kind: "file", id: randomUUID(), fileId: file.id, title: "Advisor brochure", category: "Marketing material" };
+    const wav = Buffer.from("524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000", "hex");
+    const audio = await files.upload(editorId, { ...upload, idempotencyKey: randomUUID(), filename: "introduction.wav", mime: "audio/wav" }, wav);
+    uploadedFiles.push(audio.id);
+    const recording = { kind: "file", id: randomUUID(), fileId: audio.id, title: "Advisor introduction", category: "Resource" };
     const tutorLink = { kind: "link", id: randomUUID(), title: "Tutor handbook", category: "Training material", url: "https://example.org/tutors" };
     const library = await db.niceJobsKnowledge.create({ data: { companyId, kind: "RESOURCE", createdByUserId: editorId } });
     const source = await db.niceJobsKnowledgeVersion.create({ data: {
@@ -93,11 +99,12 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const training = { kind: "library", category: "Training material", id: randomUUID(), title: source.title, contentId: library.id };
     assert.ok((await jobs.postingLibrary(editorId)).some(item => item.contentId === library.id));
     const roles = [
-      { id: advisorId, title: "Advisor", journeyLevel: 4, incentive: "500 per admission", slots: 1, resources: [guide, training] },
+      { id: advisorId, title: "Advisor", journeyLevel: 4, incentive: "500 per admission", slots: 1, resources: [guide, training, recording],
+        bonus: { amountINR: "250", condition: "Complete five admissions" } },
       { id: tutorId, title: "Tutor", incentive: "250 per session", slots: 1, minimumCompletedLevels: 1, resources: [tutorLink] },
     ];
     const companyPosting = { ...posting, postingKey: randomUUID(), title: "Campus hiring", description: "Education services",
-      terms: { ...posting.terms, companyName: "Campus team", roles } };
+      terms: { ...posting.terms, companyName: "Campus team", programmeDuration: { amount: 6, unit: "weeks" }, roles } };
     await assert.rejects(jobs.savePosting(editorId, { ...companyPosting, terms: { ...companyPosting.terms,
       roles: [{ ...roles[1], resources: [guide] }] } }), /Upload each file/);
     const companyDraft = await jobs.savePosting(editorId, companyPosting);
@@ -107,6 +114,7 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const opening = await jobs.savePosting(editorId, { ...companyPosting, id: companyDraft.id, revision: savedCompanyDraft.version.revision, intent: "publish" });
     const available = async () => (await applications.opportunities(candidate.id, { versionId: opening.id })).records[0];
     const advisorKey = savedCompanyDraft.version.template.code + "/" + advisorId;
+    const tutorKey = savedCompanyDraft.version.template.code + "/" + tutorId;
     assert.equal((await placement())[3], advisorKey);
     assert.deepEqual(missionJobOpenings([await available()], await placement()).map(row => row.title), ["Tutor"]);
     assert.ok(!JSON.parse((await jobs.detail(editorId, opening.id)).version.configuration!).posting.roles.some((role: {journeyLevel?: number}) => role.journeyLevel !== undefined));
@@ -129,6 +137,9 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const publicRecord = (await applications.publicOpportunities({ kind: "all", code: savedCompanyDraft.version.template.code })).records[0];
     for (const record of [publicRecord, await available()]) {
       assert.ok(record);
+      assert.deepEqual(record.disclosure?.posting?.programmeDuration, companyPosting.terms.programmeDuration);
+      assert.deepEqual(record.roles?.find(role => role.id === advisorId)?.bonus, roles[0].bonus);
+      assert.equal(record.roles?.find(role => role.id === tutorId)?.bonus, undefined);
       assert.ok(!JSON.stringify(record).includes(tutorLink.url) && !JSON.stringify(record).includes(file.id));
     }
     const apply = (userId: string, roleId: string) => applications.create(userId, { versionId: opening.id, divisionId, postingRoleId: roleId });
@@ -139,6 +150,11 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     assert.equal((await available()).roles?.find(role => role.id === tutorId)?.completedLevels, 0);
     await assert.rejects(apply(candidate.id, tutorId), /Requires 1 completed level/);
     const drafts = await Promise.all(applicants.map(id => apply(id, roles[0].id)));
+    for (const [index, id] of applicants.entries()) {
+      assert.deepEqual(await applications.applicationForPosting(id, opening.id, roles[0].id), { reference: drafts[index].reference });
+      assert.equal(await applications.applicationForPosting(id, opening.id, tutorId), null);
+      assert.equal(await applications.applicationForPosting(id, opening.id), null);
+    }
     assert.deepEqual((await available()).roles?.map(role => role.remaining), [1, 1]);
     const submissions = await Promise.allSettled(applicants.map((id, index) => submit(id, drafts[index])));
     assert.equal(submissions.filter(result => result.status === "fulfilled").length, 1);
@@ -162,20 +178,47 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     await db.person.update({ where: { id: participant.id }, data: { metadata: completedSetup } });
     const filled = await submit(applicants[loser], otherRole);
     assert.equal(await available(), undefined);
+    assert.deepEqual(await applications.applicationForPosting(applicants[loser], opening.id, tutorId), { reference: filled.reference });
     await applications.mutate(applicants[loser], { reference: filled.reference, revision: filled.revision, action: "WITHDRAW" });
+    assert.equal(await applications.applicationForPosting(applicants[loser], opening.id, tutorId), null);
     assert.deepEqual((await available()).roles?.map(role => role.remaining), [0, 1]);
     const winner = 1 - loser, acceptedRef = drafts[winner].reference;
+    const trainerRole = await db.role.create({ data: { name: "Training editor", key: "posting-training-editor", organizationId: divisionId,
+      permissions: { create: permissions(["organization.read", "nicejobs.orientation.manage", "nicejobs.onboarding.read"]) } } });
+    const trainer = await db.user.create({ data: { email: "posting-trainer@example.invalid", person: { create: { displayName: "Training editor",
+      memberships: { create: { organizationId: divisionId, roles: { create: { roleId: trainerRole.id } } } } } } } });
+    const lessons = createAdvisorTraining(db);
+    const choices = (await lessons.management(trainer.id, divisionId, undefined, true)).jobs;
+    assert.ok(choices.some(job => job.key === advisorKey && job.title === "Advisor"));
+    assert.ok(choices.some(job => job.key === tutorKey && job.title === "Tutor"));
+    const reading = { id: randomUUID(), divisionId, jobKey: advisorKey, title: "Admissions briefing",
+      resources: [{ kind: "text", title: "First conversation", value: "Ask about the learner’s goals." }] };
+    await assert.rejects(lessons.publish(trainer.id, { ...reading, jobKey: "unknown" }), /Choose a published job/);
+    await lessons.publish(trainer.id, reading);
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), jobKey: tutorKey, title: "Tutor briefing" });
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), jobKey: null, title: "Area welcome" });
+    const titles = async (id: string) => (await lessons.assigned(id)).lessons.map(row => [row.title, row.jobTitle]);
+    assert.deepEqual(await titles(applicants[winner]), [["Area welcome", null]]);
     assert.deepEqual(await applications.jobResources(applicants[winner], acceptedRef), []);
     await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
     const accepted = await db.niceJobsApplication.update({ where: { reference: acceptedRef }, data: { status: "OFFER_ACCEPTED" } });
     await db.niceJobsOffer.create({ data: { applicationId: accepted.id, activeKey: accepted.id, number: 1, status: "ACCEPTED", acceptedAt: new Date(), createdByUserId: editorId, snapshot: "{}" } });
-    assert.deepEqual((await applications.jobResources(applicants[winner])).flatMap(group => group.resources.map(item => item.title)), [guide.title, source.title]);
+    assert.deepEqual(await titles(applicants[winner]), [["Area welcome", null], ["Admissions briefing", "Advisor"]]);
+    assert.deepEqual(await titles(applicants[loser]), [["Area welcome", null]]);
+    await assert.rejects(lessons.submit(applicants[winner], { lessonId: reading.id, attempt: 1, response: "Read" }), /unavailable/);
+    const materials = (await applications.jobResources(applicants[winner])).flatMap(group => group.resources);
+    assert.deepEqual(materials.map(item => item.title), [guide.title, source.title, recording.title]);
+    assert.deepEqual(materials.filter(item => item.kind === "file").map(item => [item.mediaType, item.category]), [["PDF", "Marketing material"], ["AUDIO", "Resource"]]);
+    const playable = await applications.jobResourceFile(applicants[winner], acceptedRef, recording.id);
+    assert.deepEqual(Buffer.from(await (await storage.serve(playable, new Headers(), null)).arrayBuffer()), wav);
+    await assert.rejects(applications.jobResourceFile(applicants[loser], acceptedRef, recording.id));
     assert.equal((await applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id)).body, source.body);
+    assert.equal((await applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id)).jobTitle, "Advisor");
     await assert.rejects(applications.jobTrainingMaterial(applicants[loser], acceptedRef, training.id));
     await db.niceJobsKnowledgeVersion.update({ where: { id: source.id }, data: { current: false, status: "ARCHIVED" } });
     await assert.rejects(applications.jobTrainingMaterial(applicants[winner], acceptedRef, training.id));
     assert.ok(!(await jobs.postingLibrary(editorId)).some(item => item.contentId === library.id));
-    await assert.rejects(jobs.savePosting(editorId, { ...companyPosting, postingKey: randomUUID() }), /published training resource/);
+    await assert.rejects(jobs.savePosting(editorId, { ...companyPosting, postingKey: randomUUID() }), /published library resource/);
     const latest = await db.niceJobsKnowledgeVersion.create({ data: {
       contentId: library.id, number: 2, status: "PUBLISHED", current: true, publishedAt: new Date(), organizationId: divisionId,
       audience: "DIVISION", visibility: "WORKER", ownerUserId: editorId, title: "Updated introduction", summary: "", purpose: "",
@@ -189,20 +232,23 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const publishedPosting = (await jobs.detail(editorId, opening.id)).version;
     const nextDraft = await jobs.newVersion(editorId, opening.id, publishedPosting.template.revision, true);
     const republished = await jobs.savePosting(editorId, { ...companyPosting, id: nextDraft.id, revision: nextDraft.revision,
-      terms: { ...companyPosting.terms, roles: [{ ...roles[0], journeyLevel:undefined, title: "Senior advisor", slots: 2, resources: [{ ...tutorLink, id: randomUUID(), title: "New advisor guide", url: "https://example.org/advisors" }] }, roles[1]] }, intent: "publish" });
+      terms: { ...companyPosting.terms, roles: [{ ...roles[0], journeyLevel:undefined, title: "Senior advisor", slots: 2, resources: [
+        { ...tutorLink, id: randomUUID(), title: "New advisor guide", url: "https://example.org/advisors" }, { ...training, category: "Marketing material" },
+      ] }, roles[1]] }, intent: "publish" });
     assert.deepEqual(await placement(), moved, "Editing a job must preserve the latest published level order");
     const nextOpening = (await applications.opportunities(candidate.id, { versionId: republished.id })).records[0];
     assert.deepEqual(nextOpening.roles?.map(role => [role.title, role.remaining]), [["Senior advisor", 1], ["Tutor", 1]]);
     await assert.rejects(applications.create(applicants[winner], { versionId: republished.id, divisionId, postingRoleId: advisorId }), /already have a submitted application/);
-    assert.deepEqual((await applications.jobResources(applicants[winner], acceptedRef))[0].resources.map(item => item.title), ["New advisor guide"]);
+    assert.deepEqual(await applications.applicationForPosting(applicants[winner], republished.id, advisorId), { reference: acceptedRef });
+    assert.equal(await applications.applicationForPosting(applicants[loser], republished.id, advisorId), null);
+    const updatedMaterials = (await applications.jobResources(applicants[winner], acceptedRef))[0];
+    assert.equal(updatedMaterials.title, "Senior advisor");
+    assert.deepEqual(updatedMaterials.resources.map(item => [item.title, item.category]), [["New advisor guide", "Training material"], [latest.title, "Marketing material"]]);
     await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
   } finally {
-    try { if (uploadedFile) await storage.rollback(uploadedFile); } finally { await close(); }
+    try { await Promise.all(uploadedFiles.map(id => storage.rollback(id))); } finally { await close(); }
   }
 
-  const scopedRoleSetup = (await jobs.availableLaunchDrafts(author.id, divisionId)).find(role => role.code === "JOB-DCM")!;
-  assert.deepEqual(scopedRoleSetup.areas.map(area => area.id), [divisionId]);
-  assert.deepEqual(await jobs.availableLaunchDrafts(author.id, "another-division"), []);
   const control = createNiceJobsControlPanel(db);
   const nav = await control.navigation(editorId, {companyId, divisionId});
   assert.equal(nav.canArrangeJourney, true);
@@ -210,14 +256,10 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   assert.ok(nav.groups.some(group => group.entries.some(entry => entry.view === "programme-management")));
   const authorNav = await control.navigation(author.id, {companyId, divisionId});
   assert.ok(!authorNav.groups.some(group => group.entries.some(entry => entry.view === "programme-management")));
-  await assert.rejects(jobs.createLaunchDraft(candidate.id, "JOB-DCM", [divisionId]));
-  await assert.rejects(jobs.createLaunchDraft(author.id, "JOB-001", [divisionId]));
-  const launch = await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId]);
-  assert.equal((await jobs.createLaunchDraft(author.id, "JOB-DCM", [divisionId])).id, launch.id);
-  assert.ok(!(await jobs.availableLaunchDrafts(author.id)).some(role => role.code === "JOB-DCM"));
-  await jobs.editListing(author.id, launch.id, launch.revision, {title:"Updated launch role", description:"Updated listing details"});
-  await assert.rejects(jobs.editListing(author.id, launch.id, launch.revision, {title:"Stale title"}));
-  assert.equal((await jobs.detail(author.id,launch.id)).version.configuration, launch.configuration);
+  const listingDraft = (await jobs.detail(author.id, privatePosting.id)).version;
+  await jobs.editListing(author.id, listingDraft.id, listingDraft.revision, {title:"Updated listing", description:"Updated listing details"});
+  await assert.rejects(jobs.editListing(author.id, listingDraft.id, listingDraft.revision, {title:"Stale title"}));
+  assert.equal((await jobs.detail(author.id,listingDraft.id)).version.configuration, listingDraft.configuration);
   const working = await jobs.newVersion(author.id, live.id, (await jobs.detail(author.id,live.id)).version.template.revision, true);
   assert.equal((await jobs.newVersion(author.id, live.id, (await jobs.detail(author.id,live.id)).version.template.revision,true)).id, working.id);
   assert.deepEqual(await postedIds(), [live.id]);

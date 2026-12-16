@@ -1,6 +1,6 @@
 import { READ_BUDGET } from "@server/services/domain/query-bounds";
 import { randomUUID } from "node:crypto";
-import { ArrowRight, ArrowUpRight, BookOpen, FileText, Headphones } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, FileText, Headphones, ListChecks } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Feedback } from "@client/components/ui/feedback";
@@ -13,8 +13,9 @@ import { OnboardingCommand } from "@client/app/app/nicejobs/onboarding-form";
 import { MissionBack, MissionList, PracticeDetail, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { employeeService, localDay } from "@server/services/nicejobs/employee";
-import { readMissionJobs, readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
-import { PostedJobList } from "./posted-job-list";
+import { latestJobPostings, readMissionJobs, readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
+import { JobBoard } from "./posted-job-list";
+import board from "@client/app/app/nicejobs/participant-job-board.module.css";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
 import { dailyMentor, participantNextStep } from "@server/services/nicejobs/daily-mentor";
 import { currentEarningsMonth, readTodayPipeline, readMonthlyEarnings } from "@server/services/nicejobs/overview-progress";
@@ -32,7 +33,7 @@ function value(props: OverviewPageProps, key: string) {
   return typeof item === "string" ? item : undefined;
 }
 
-async function Today({ userId, context, base, worker }: OverviewPageProps) {
+async function Today({ userId, context, base, worker, realm }: OverviewPageProps) {
   const { account, navigation } = context;
   const [space, finance, pipeline] = await Promise.all([
     readParticipantJourney(userId, account.journey, !!account.target, navigation.data?.training.own),
@@ -53,6 +54,8 @@ async function Today({ userId, context, base, worker }: OverviewPageProps) {
   const description = application?.status === "DRAFT" ? "Finish your answers and submit when you’re ready."
     : application ? "Open your application to see its status and any steps waiting for you." : next.description;
   return <TodayDashboard base={base} name={account.name} greeting={greeting}
+    jobBoard={realm === "jobs" && space.published.status !== "UNAUTHORIZED" && <JobBoard base={base} title="Latest jobs"
+      timezone={account.timezone} retryHref={href(base, "home")} openings={space.published.data ? latestJobPostings(space.published.data.records) : null}/>}
     date={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: account.timezone }).format(new Date())}
     levels={space.error ? [] : space.levels.map(level => ({ name: level.name, state: level.status,
       href: href(base, "level-details", { level: level.id, ...(level.assignment && { assignmentId: level.assignment.id }) }) }))}
@@ -108,16 +111,21 @@ async function Missions(props: OverviewPageProps) {
     props.realm === "jobs" && props.context.navigation.status === "AVAILABLE" ? dashboardRead(() => readMissionJobs(props.userId)) : null,
   ]);
   const filters = Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return <div className={s.page}><header className={s.heading}><h1>My Missions</h1><p>Find jobs, continue your training and review your assigned work.</p></header>
-    {openings && openings.status !== "UNAUTHORIZED" && <section className={s.panel} aria-labelledby="mission-jobs"><h2 id="mission-jobs">Jobs in Missions</h2>
-      {openings.data?.length ? <PostedJobList base={props.base} openings={openings.data}/> : openings.status === "UNAVAILABLE"
-        ? <Feedback>Jobs could not be loaded. <Anchor href={href(props.base, "missions", filters)}>Retry jobs</Anchor></Feedback>
-        : <p>No jobs are currently posted to Missions.</p>}
-      <Link className={s.textLink} href={href(props.base, "opportunities")}>Explore all opportunities <ArrowRight size={15}/></Link>
-    </section>}
-    {unavailable && <Feedback tone="warning">Some assigned missions could not be loaded. <Anchor className={s.inlineAction} href={href(props.base, "missions", filters)}>Retry mission list</Anchor></Feedback>}
-    {(!unavailable || missions.length > 0) && <MissionList userId={props.userId} base={props.base} today={localDay(new Date(), props.context.account.timezone)} missions={missions}
-      showPractice={!missions.length} tab={value(props, "tab") ?? "today"} truncated={incomplete} partial={unavailable}/>}</div>;
+  const showJobs = openings && openings.status !== "UNAUTHORIZED";
+  return <div className={s.page}><header className={board.hero}>
+    <h1>{showJobs ? "Jobs & missions" : "My missions"}</h1>
+    <nav aria-label="On this page">{showJobs && <a href="#job-openings"><BriefcaseBusiness size={16} aria-hidden="true"/>Job openings</a>}
+      <a href="#mission-board"><ListChecks size={17} aria-hidden="true"/>My missions</a></nav>
+  </header>
+    {showJobs && <JobBoard base={props.base} title="Job openings" timezone={props.context.account.timezone}
+      retryHref={href(props.base, "missions", filters)} openings={openings.data}/>}
+    <section id="mission-board" aria-labelledby="my-missions" className={board.missions}>
+      <header className={board.boardHead}><h2 id="my-missions"><ListChecks size={23} aria-hidden="true"/>My missions</h2>
+        <Link href={href(props.base, "training-resources")}>Training resources <ArrowRight size={16} aria-hidden="true"/></Link></header>
+      {unavailable && <Feedback tone="warning">Some assigned missions could not be loaded. <Anchor className={s.inlineAction} href={href(props.base, "missions", filters)}>Retry mission list</Anchor></Feedback>}
+      {(!unavailable || missions.length > 0) && <MissionList userId={props.userId} base={props.base} today={localDay(new Date(), props.context.account.timezone)} missions={missions}
+        showPractice={!missions.length} tab={value(props, "tab") ?? "today"} truncated={incomplete}/>}
+    </section></div>;
 }
 
 function Resources({ base }: { base: string }) {

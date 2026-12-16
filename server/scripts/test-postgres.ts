@@ -86,6 +86,16 @@ async function main() {
       await checkAutomaticOffers(prisma, director.id, role.id, career.id);
       return;
     }
+    if (process.argv.includes("--participant-finance")) {
+      const { checkParticipantFinance } = await import("./test-participant-finance");
+      const grants = await prisma.permission.findMany({ where: { key: { in: ["person.read", "nicejobs.finance.reconcile",
+        "nicejobs.finance.payout.read", "nicejobs.finance.wallet.read", "nicejobs.finance.incentive.read",
+        "nicejobs.finance.wallet.adjust", "nicejobs.finance.settlement.read"] } } });
+      await prisma.rolePermission.createMany({ data: grants.map(p => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+      const finance = await checkParticipantFinance(prisma, career.parentId!, career.id, foundation.id, director.id);
+      await finance.checkReceiptAndReconciliation();
+      return;
+    }
     if (process.argv.includes("--public-job-template")) {
       const { checkPublicJobTemplate } = await import("./test-public-job-template");
       await checkPublicJobTemplate(prisma, director.id, person.id, role.id, career.parentId!, career.id);
@@ -513,7 +523,7 @@ async function main() {
         method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
         body: new URLSearchParams()
       });
-      assert.match((await introResult.json()).state.error, /choose Skip/);
+      assert.match((await introResult.json()).state.error, /introduction session is unavailable/);
       const profileResult = await internalForm(origin + "/api/jobs/forms/about-you/save-about-you", {
         method: "POST", redirect: "manual", headers: { origin, cookie: welcomeCookie.split(";")[0] },
         body: new URLSearchParams({

@@ -25,16 +25,33 @@ function readPublishedParticipantJobs(userId: string, includeFilledRoles = false
 }
 
 type PublishedJob = Awaited<ReturnType<typeof readPublishedParticipantJobs>>["records"][number];
-export type MissionOpening = { versionId: string; title: string; company: string; role?: NonNullable<PublishedJob["roles"]>[number] };
+export type MissionOpening = { versionId: string; title: string; company: string; division?: string; publishedAt?: Date | null;
+  location?: string; slots?: number; role?: NonNullable<PublishedJob["roles"]>[number] };
+
+function newestFirst(jobs: PublishedJob[]) {
+  return [...jobs].sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0) || b.id.localeCompare(a.id));
+}
+
+function postingCard(job: PublishedJob): MissionOpening {
+  return { versionId: job.id, title: job.title, company: job.disclosure?.posting?.companyName || job.company,
+    division: job.areas?.map(area => area.division.name).join(" · "), publishedAt: job.publishedAt,
+    location: job.disclosure?.location === "Pending confirmation" ? undefined : job.disclosure?.location ?? undefined,
+    slots: job.roles?.reduce((total, role) => total + role.remaining, 0) };
+}
+
+export function latestJobPostings(jobs: PublishedJob[]) {
+  return newestFirst(jobs.filter(job => !job.roles || job.roles.some(role => role.remaining > 0)))
+    .slice(0, 3).map(job => ({ ...postingCard(job), role: job.roles?.length === 1 ? job.roles[0] : undefined }));
+}
 
 export function missionJobOpenings(jobs: PublishedJob[], levelJobs = defaultLevelJobs): MissionOpening[] {
   const onJourney = new Set(levelJobs);
-  return jobs.flatMap<MissionOpening>(job => {
-    const posting = { versionId: job.id, title: job.title, company: job.disclosure?.posting?.companyName ?? job.company };
+  return newestFirst(jobs).flatMap<MissionOpening>(job => {
+    const posting = postingCard(job);
     if (!job.roles) return onJourney.has(job.code) ? [] : [posting];
     // Older maps stored only a posting code. Its first role occupies the level.
     return job.roles.filter((role, index) => role.remaining > 0 && !(index === 0 && onJourney.has(job.code)) && !onJourney.has(journeyJobKey(job.code, role.id)))
-      .map(role => ({ ...posting, title: role.title, role }));
+      .map(role => ({ ...posting, title: role.title, slots: role.remaining, role }));
   });
 }
 
@@ -77,5 +94,5 @@ export async function readParticipantJourney(userId:string, profile:ReturnType<t
     ?? [...levels].reverse().find(level => level.status === "Completed") ?? levels[0];
   const error = published.status === "UNAVAILABLE" || applications.status === "UNAVAILABLE" || learning.status === "UNAVAILABLE"
     || teasers?.status === "UNAVAILABLE" || assignments.status === "UNAVAILABLE" || checks.some(([,result]) => result.status === "UNAVAILABLE");
-  return {levels,active,error,applications,learning,assignments:assignments.data ?? []};
+  return {levels,active,error,published,applications,learning,assignments:assignments.data ?? []};
 }

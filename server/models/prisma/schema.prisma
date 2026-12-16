@@ -677,6 +677,7 @@ model NiceJobsWallet {
 
 model NiceJobsWalletAdjustment {
   id String @id @default(cuid())
+  jobBonus Boolean @default(false)
   walletId String
   policyVersionId String
   direction String
@@ -3214,6 +3215,8 @@ model TaskEvidence {
 model NiceJobsAdvisorLesson {
   id String @id @default(uuid())
   divisionId String
+  jobKey String? @default("JOB-001")
+  jobTitle String? @default("Academic Advisor")
   authorId String
   title String
   instructions String

@@ -6,7 +6,7 @@ import { Feedback } from "@client/components/ui/feedback";
 import { JobForm } from "@client/app/app/nicejobs/job-form";
 import { ResourceShare } from "@client/app/app/nicejobs/resource-share";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
-import { PostingMaterials } from "./posting-materials";
+import { JobMaterialDetail, PostingMaterials } from "./posting-materials";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { knowledgeService } from "@server/services/nicejobs/knowledge";
 import { resourceKinds } from "@server/services/nicejobs/knowledge-input";
@@ -17,6 +17,9 @@ import { knowledgeDetailHref } from "./participant-knowledge";
 import { PbaDemoShare } from "./pba-demo";
 
 export async function ShareResources({userId, base, query, realm}:OverviewPageProps) {
+  if (typeof query.application === "string" && typeof query.material === "string") {
+    return JobMaterialDetail({ userId, base, view: "share-resources", application: query.application, material: query.material });
+  }
   const search=typeof query.search==="string"?query.search.trim().slice(0,120):"";
   const category=resourceKinds.find(r=>r===query.category);
   const cursor=typeof query.cursor==="string"?query.cursor.slice(0,120):undefined;
@@ -35,8 +38,10 @@ export async function ShareResources({userId, base, query, realm}:OverviewPagePr
   ]) : [null,null];
   const ref=referral?.data, url=ref?.available && ref.link ? linkUrl(ref.link.destination,ref.link.token):null;
   const retry = href({ ...filterFields, ...(cursor && { cursor }), ...(typeof query.assignmentId === "string" && {assignmentId:query.assignmentId}) });
-  return <DiscoveryPage title="Share & Resources" context="Find materials for your assignment and share its approved referral link.">
-    {jobMaterials.data?.map(group => <div className={ui.card} key={group.reference}><PostingMaterials {...group} base={base} access={{jobApplication:group.reference}}/></div>)}
+  return <DiscoveryPage title="Job materials" context="Find brochures, audio, links and other resources for your jobs.">
+    {jobMaterials.data?.map(group => <div className={ui.card} key={group.reference}><PostingMaterials {...group} base={base} view="share-resources" access={{jobApplication:group.reference}}/></div>)}
+    {jobMaterials.status === "AVAILABLE" && !jobMaterials.data?.length &&
+      <section className={ui.card}><h2>Materials from your jobs</h2><p>Materials appear here when you accept a job that has files or links attached.</p></section>}
     {jobMaterials.status === "UNAVAILABLE" && <Feedback tone="warning">Job resources could not be loaded. <Anchor href={retry}>Try again</Anchor></Feedback>}
     {choices.status === "UNAVAILABLE" && <Feedback tone="warning">Your assignments could not be loaded. <Anchor href={retry}>Try again</Anchor></Feedback>}
     {assignments.length > 1 && <nav className={styles.tabs} aria-label="Resource opportunity">{assignments.map(a =>

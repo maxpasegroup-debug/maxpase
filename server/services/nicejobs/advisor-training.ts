@@ -11,6 +11,8 @@ import { managementDivisionIds } from "./management-scope";
 import { trainingNavigation } from "./onboarding";
 import { createContentFiles } from "./content-files";
 import { NiceJobsError } from "./input";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
+import { storedConfiguration } from "./programme-checklist";
 
 const resource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), title: plainText(160, 1), value: plainText(6000, 1) }),
@@ -18,7 +20,8 @@ const resource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("file"), title: plainText(160, 1), value: z.string().uuid() }),
 ]);
 const resources = z.array(resource).min(1).max(12);
-const lessonInput = z.object({ id: z.string().uuid(), divisionId: z.string().min(1).max(200), title: plainText(200, 1), instructions: plainText(4000, 1), resources });
+const lessonInput = z.object({ id: z.string().uuid(), divisionId: z.string().min(1).max(200), jobKey: z.string().min(1).max(77).nullable().optional(),
+  title: plainText(200, 1), instructions: plainText(4000).default(""), resources });
 const practiceInput = z.object({ lessonId: z.string().uuid(), attempt: z.number().int().positive(), response: plainText(4000, 1) });
 const reviewInput = z.object({ id: z.string().uuid(), status: z.enum(["COMPLETE", "REVISION"]), feedback: plainText(2000, 1) });
 const lessonOrder = [{ createdAt: "desc" }, { id: "desc" }] as const;
@@ -36,21 +39,49 @@ export function createAdvisorTraining(client: PrismaClient = prisma, files = cre
     return managementDivisionIds(b.ctx, b.company.id, divisionId, read, permission);
   }
 
-  async function learnerAreas(db: DB, b: Boundary) {
+  async function jobChoices(db: DB, b: Boundary, divisionIds: string[], jobKey?: string) {
+    const versions = await db.niceJobsVersion.findMany({
+      where: { publishedAt: { not: null }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id,
+        status: "PUBLISHED", ...(jobKey && { code: jobKey.split("/")[0] }) } },
+        areas: { some: { divisionId: { in: divisionIds }, division: { status: "ACTIVE" } } } },
+      select: { title: true, configuration: true, template: { select: { code: true } },
+        areas: { where: { divisionId: { in: divisionIds }, division: { status: "ACTIVE" } }, select: { divisionId: true } } },
+      orderBy: [{ title: "asc" }, { id: "asc" }],
+    });
+    return versions.flatMap(version => {
+      const areas = version.areas.map(area => area.divisionId);
+      const roles = storedConfiguration(version.configuration)?.posting?.roles;
+      return roles?.length ? roles.map(role => ({ key: journeyJobKey(version.template.code, role.id), title: role.title, areas }))
+        : [{ key: version.template.code, title: version.title, areas }];
+    });
+  }
+
+  async function learnerScope(db: DB, b: Boundary): Promise<Prisma.NiceJobsAdvisorLessonWhereInput> {
     const assignments = await workspaceAssignments(db, employee, b);
-    const ids = new Set(assignments.filter(a => a.version.template.code === "JOB-001").map(a => a.divisionId));
-    if ((await trainingNavigation(b.ctx, b.product.division!.id)).own) {
-      const enrolled = await db.niceJobsOnboarding.findMany({
-        where: { status: { not: "CANCELLED" }, assignment: null, offer: { status: "ACCEPTED", acceptedAt: { not: null } },
-          application: { candidateId: b.personId, status: "OFFER_ACCEPTED", companyId: b.company.id,
-            area: { division: { status: "ACTIVE", parentId: b.company.id }, version: { template: { code: "JOB-001", companyId: b.company.id, productId: b.product.id } } } } },
-        select: { application: { select: { id: true, versionId: true, divisionId: true } }, offer: { select: { applicationId: true } }, plan: { select: { versionId: true } } },
+    const jobs = assignments.map(row => ({ divisionId: row.divisionId, jobKey: row.version.template.code }));
+    const participantAreas = managementDivisionIds(b.ctx, b.company.id, undefined, "nicejobs.application.self", "organization.read");
+    const areas = new Set([...participantAreas, ...jobs.map(row => row.divisionId)]);
+    const registrationArea = b.product.division!.id;
+    if (participantAreas.includes(registrationArea)) {
+      const canLearn = (await trainingNavigation(b.ctx, registrationArea)).own;
+      const accepted = await db.niceJobsApplication.findMany({
+        where: { candidateId: b.personId, status: "OFFER_ACCEPTED", companyId: b.company.id, offers: { some: { status: "ACCEPTED", acceptedAt: { not: null } } },
+          area: { division: { parentId: b.company.id, status: "ACTIVE" }, version: { template: { productId: b.product.id, companyId: b.company.id, status: { not: "ARCHIVED" } } } } },
+        select: { id: true, postingRoleId: true, divisionId: true, versionId: true, area: { select: { version: { select: { template: { select: { code: true } } } } } },
+          onboarding: { select: { status: true, assignment: { select: { id: true } },
+            offer: { select: { applicationId: true, status: true, acceptedAt: true } }, plan: { select: { versionId: true } } } } },
       });
-      for (const { application, offer, plan } of enrolled) {
-        if (offer.applicationId === application.id && plan.versionId === application.versionId) ids.add(application.divisionId);
+      const activeAssignments = new Set(assignments.map(a => a.id));
+      for (const row of accepted) {
+        const enrollment = row.onboarding;
+        if (enrollment && (enrollment.status === "CANCELLED" || enrollment.offer.applicationId !== row.id || enrollment.offer.status !== "ACCEPTED" ||
+          !enrollment.offer.acceptedAt || enrollment.plan.versionId !== row.versionId || enrollment.assignment && !activeAssignments.has(enrollment.assignment.id))) continue;
+        if (!row.postingRoleId && (!canLearn || !enrollment)) continue;
+        areas.add(row.divisionId);
+        jobs.push({ divisionId: row.divisionId, jobKey: journeyJobKey(row.area.version.template.code, row.postingRoleId) });
       }
     }
-    return [...ids];
+    return { division: { status: "ACTIVE" }, OR: [{ divisionId: { in: [...areas] }, jobKey: null }, ...jobs] };
   }
 
   function pagination(after?: string) {
@@ -61,7 +92,7 @@ export function createAdvisorTraining(client: PrismaClient = prisma, files = cre
       next: rows.length > pageSize ? rows[pageSize - 1].id : undefined };
   }
 
-  async function management(userId: string, divisionId?: string, after?: string) {
+  async function management(userId: string, divisionId?: string, after?: string, composing = false) {
     return readTransaction(client, async db => {
       const b = await employee.boundary(db, userId);
       const areas = adminAreas(b, divisionId);
@@ -75,14 +106,14 @@ export function createAdvisorTraining(client: PrismaClient = prisma, files = cre
         orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20,
       });
       return { ...page(rows), pending, canReview: reviewers.length > 0,
+        jobs: composing && editors.length ? await jobChoices(db, b, editors) : [],
         areas: await db.organization.findMany({ where: { id: { in: editors }, status: "ACTIVE" }, select: { id: true, name: true }, orderBy: { name: "asc" } }) };
     });
   }
   async function assigned(userId: string, after?: string) {
     return readTransaction(client, async db => {
       const b = await employee.boundary(db, userId);
-      const areas = await learnerAreas(db, b);
-      const rows = await db.niceJobsAdvisorLesson.findMany({ where: { divisionId: { in: areas } },
+      const rows = await db.niceJobsAdvisorLesson.findMany({ where: await learnerScope(db, b),
         include: { attempts: { where: { advisorId: userId }, orderBy: { attempt: "desc" }, take: 2 } }, ...pagination(after) });
       return page(rows);
     });
@@ -92,16 +123,22 @@ export function createAdvisorTraining(client: PrismaClient = prisma, files = cre
     return client.$transaction(async db => {
       const b = await employee.boundary(db, userId);
       if (!adminAreas(b, input.divisionId, manage).length) throw new AccessError("You cannot assign lessons in this business area.");
+      let jobTitle = input.jobKey === undefined ? "Academic Advisor" : null;
+      if (input.jobKey) {
+        const choices = await jobChoices(db, b, [input.divisionId], input.jobKey);
+        const job = choices.find(row => row.key === input.jobKey);
+        if (!job) throw new NiceJobsError("Choose a published job in this business area.");
+        jobTitle = job.title;
+      }
       for (const r of input.resources) if (r.kind === "file") await files.authorizeIn(db, userId, input.divisionId, r.value);
-      await db.niceJobsAdvisorLesson.create({ data: { ...input, authorId: userId } });
+      await db.niceJobsAdvisorLesson.create({ data: { ...input, jobTitle, authorId: userId } });
     }, { timeout: 30000 });
   }
   async function submit(userId: string, raw: unknown) {
     const input = practiceInput.parse(raw);
     return client.$transaction(async db => {
       const b = await employee.boundary(db, userId);
-      const areas = await learnerAreas(db, b);
-      const lesson = await db.niceJobsAdvisorLesson.findFirst({ where: { id: input.lessonId, divisionId: { in: areas } }, select: { id: true } });
+      const lesson = await db.niceJobsAdvisorLesson.findFirst({ where: { id: input.lessonId, instructions: { not: "" }, ...await learnerScope(db, b) }, select: { id: true } });
       if (!lesson) throw new AccessError("This lesson is unavailable for your account.");
       const last = await db.niceJobsAdvisorPractice.findFirst({ where: { lessonId: lesson.id, advisorId: userId }, orderBy: { attempt: "desc" } });
       if (input.attempt !== (last?.attempt ?? 0) + 1 || last && last.status !== "REVISION") throw new NiceJobsError("Your practice status changed. Refresh this lesson to see the latest response.");
@@ -122,8 +159,8 @@ export function createAdvisorTraining(client: PrismaClient = prisma, files = cre
   async function attachment(userId: string, lessonId: string, fileId: string, admin: boolean) {
     return readTransaction(client, async db => {
       const b = await employee.boundary(db, userId);
-      const areas = admin ? adminAreas(b) : await learnerAreas(db, b);
-      const lesson = await db.niceJobsAdvisorLesson.findFirst({ where: { id: lessonId, divisionId: { in: areas } } });
+      const scope = admin ? { divisionId: { in: adminAreas(b) } } : await learnerScope(db, b);
+      const lesson = await db.niceJobsAdvisorLesson.findFirst({ where: { id: lessonId, ...scope } });
       if (!lesson || !resources.parse(lesson.resources).some(r => r.kind === "file" && r.value === fileId)) throw new AccessError("Training file unavailable.");
       const file = await db.niceJobsContentFile.findFirst({ where: { id: fileId, organizationId: lesson.divisionId, companyId: b.company.id } });
       if (!file) throw new AccessError("Training file unavailable.");

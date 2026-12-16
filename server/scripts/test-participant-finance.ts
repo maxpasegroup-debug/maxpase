@@ -66,10 +66,10 @@ export async function checkParticipantFinance(db: PrismaClient, companyId:string
   const creditPoint=await control("Fixture credit review","nicejobs.finance.incentive.approve");
   const adjustPoint=await control("Fixture adjustment review","nicejobs.finance.adjustment.approve");
   const settlementPoint=await control("Fixture settlement review","nicejobs.finance.settlement.approve");
-  async function activateVersion(versionId: string, participant = earner) {
+  async function activateVersion(versionId: string, participant = earner, postingRoleId?: string) {
     const identity = { companyId, personId: participant.personId };
     const profile = await db.niceJobsWorkerProfile.upsert({ where: { companyId_personId: identity }, create: identity, update: {} });
-    const application=await db.niceJobsApplication.create({data:{versionId,companyId,divisionId,candidateId:participant.personId,creatorUserId:participant.userId,status:"OFFER_ACCEPTED"}});
+    const application=await db.niceJobsApplication.create({data:{versionId,companyId,divisionId,postingRoleId,candidateId:participant.personId,creatorUserId:participant.userId,status:"OFFER_ACCEPTED"}});
     const offer=await db.niceJobsOffer.create({data:{applicationId:application.id,number:1,status:"ACCEPTED",acceptedAt:publishedAt,snapshot:"{}",createdByUserId:creator.userId}});
     const plan=await db.niceJobsTrainingPlan.create({data:{versionId,configuration:JSON.stringify({orientation:null,ojt:null,readiness:null}),fingerprint:"fixture-"+versionId}});
     const onboarding=await db.niceJobsOnboarding.create({data:{applicationId:application.id,offerId:offer.id,planId:plan.id,status:"READY",readinessStatus:"READY",completedAt:publishedAt}});
@@ -84,13 +84,19 @@ export async function checkParticipantFinance(db: PrismaClient, companyId:string
       activatedAt:publishedAt,startDate:publishedAt,readinessReviewId:readiness.id,onboardingId:onboarding.id}});
   }
   const jobs: { job: NiceJobsVersion; assignment: NiceJobsAssignment; referral: NiceJobsReferralLink; wallet: NiceJobsWallet }[] = [];
+  const advisorRole = { id: randomUUID(), title: "Advisor", incentive: "Per admission", slots: 2,
+    bonus: { amountINR: "12.50", condition: "Complete the induction" } };
   for(const code of ["JOB-001","JOB-DCM"]){
     const template = await db.niceJobsTemplate.upsert({
       where: { companyId_code: { companyId, code } }, create: { companyId, productId, code }, update: {},
       include: { versions: { select: { number: true }, orderBy: { number: "desc" }, take: 1 } },
     });
     const number = (template.versions[0]?.number ?? 0) + 1;
-    const configuration=JSON.stringify({opportunity:{
+    const posting = code === "JOB-001" ? { companyName: "Fixture", location: "Remote", workArrangement: "REMOTE",
+      eligibility: "", compensation: "Verified performance", incentives: "", roles: [
+        { ...advisorRole, id: randomUUID(), title: "Supervisor", bonus: { amountINR: "105", condition: "Lead the induction" } }, advisorRole,
+      ] } : undefined;
+    const configuration=JSON.stringify({schemaVersion: 1, posting, opportunity:{
       legalEmployer:{organizationId:companyId,label:"Fixture",legalName:"Fixture",status:"CONFIRMED",evidence:"integration"},
       divisionLabel:"Fixture",divisionStatus:"CONFIRMED",employmentType:"INDEPENDENT_PARTNER",eligibility:"Approved test eligibility",
       compensation:{status:"CONFIRMED",text:"Verified performance"},incentives:{status:"CONFIRMED",text:"Published fixture table"},
@@ -99,7 +105,7 @@ export async function checkParticipantFinance(db: PrismaClient, companyId:string
     }});
     const job=await db.niceJobsVersion.create({data:{templateId:template.id,number,title:code,configuration,status:"PUBLISHED",publishedAt,engagement:"INDEPENDENT_PARTNER",
       areas:{create:{divisionId}}}});
-    const assignment=await activateVersion(job.id);
+    const assignment=await activateVersion(job.id, earner, posting ? advisorRole.id : undefined);
     const referral=await db.niceJobsReferralLink.create({data:{companyId,versionId:job.id,assignmentId:assignment.id,token:randomUUID(),destination:"https://example.invalid/fixture"}});
     const wallet=await db.niceJobsWallet.create({data:{assignmentId:assignment.id,currency:"INR",creatorUserId:creator.userId}});
     jobs.push({job,assignment,referral,wallet});
@@ -213,7 +219,7 @@ export async function checkParticipantFinance(db: PrismaClient, companyId:string
   assert.equal(await db.niceJobsPaymentReceipt.count({ where: { intentId: intent.id! } }), 0);
   const advisorReferralId = jobs[0].referral.id;
   const advisorAssignmentId = jobs[0].assignment.id;
-  const advisorPolicy = versions[0];
+  const [advisorPolicy, mentorPolicy] = versions;
   async function postApprovedAdjustment(adjustmentId: string) {
     const load = () => db.niceJobsWalletAdjustment.findUniqueOrThrow({ where: { id: adjustmentId } });
     await act("ADJUSTMENT_SUBMIT", { adjustmentId, revision: (await load()).revision });
@@ -236,10 +242,52 @@ export async function checkParticipantFinance(db: PrismaClient, companyId:string
       direction: "CREDIT", amountMinor: "250", description: "Fixture foreign currency incentive" });
     assert.ok(bonus.id);
     await postApprovedAdjustment(bonus.id);
-    const extraRupees = await act("ADJUSTMENT_CREATE", { walletId: wallets[0], policyVersionId: advisorPolicy.id,
-      direction: "CREDIT", amountMinor: "1250", description: "Fixture credit after settlement" });
-    assert.ok(extraRupees.id);
-    await postApprovedAdjustment(extraRupees.id);
+    const award = { walletId: wallets[0], policyVersionId: advisorPolicy.id, reason: "Induction completion verified" };
+    const adminWallet = () => settlement.wallet(creator.userId, wallets[0], { management: true });
+    const listing = (await adminWallet()).jobBonus;
+    assert.equal(listing?.title, advisorRole.title);
+    assert.equal(listing?.amountINR, advisorRole.bonus.amountINR);
+    assert.deepEqual(listing?.policies.map(policy => policy.id), [advisorPolicy.id]);
+    assert.equal((await settlement.wallet(earner.userId, wallets[0])).jobBonus, null);
+    await assert.rejects(settlement.mutate(earner.userId, command("JOB_BONUS_CREATE", award)));
+    await assert.rejects(act("JOB_BONUS_CREATE", { ...award, amountMinor: "9000" }));
+    await assert.rejects(act("JOB_BONUS_CREATE", { ...award, walletId: usdWallet.id, policyVersionId: usdVersion }), /INR/);
+    await assert.rejects(act("JOB_BONUS_CREATE", { ...award, policyVersionId: mentorPolicy.id }), /same-job/);
+    await assert.rejects(act("JOB_BONUS_CREATE", { ...award, walletId: wallets[1], policyVersionId: mentorPolicy.id }), /listed job bonus/);
+
+    const firstRequest = await act("JOB_BONUS_CREATE", award);
+    const firstAward = await db.niceJobsWalletAdjustment.findUniqueOrThrow({ where: { id: firstRequest.id } });
+    const review = await db.siaApproval.findFirstOrThrow({ where: { requestId: firstAward.requestId!, approverUserId: reviewer.userId } });
+    const decision = { requestId: firstAward.requestId!, approvalId: review.id, decision: "REJECTED" };
+    await assert.rejects(act("DECIDE", decision));
+    await settlement.mutate(reviewer.userId, command("DECIDE", decision));
+    assert.equal(await db.niceJobsWalletLedger.count({ where: { adjustmentId: firstAward.id } }), 0);
+    assert.equal((await adminWallet()).jobBonus?.policies[0]?.id, advisorPolicy.id);
+
+    const requests = [command("JOB_BONUS_CREATE", award), command("JOB_BONUS_CREATE", award)];
+    const results = await Promise.allSettled(requests.map(request => settlement.mutate(creator.userId, request)));
+    const winner = results.findIndex(result => result.status === "fulfilled");
+    assert.notEqual(winner, -1, "One award request must succeed");
+    const duplicate = results[1 - winner];
+    assert.ok(duplicate.status === "rejected" && /already been requested/.test(String(duplicate.reason)));
+    const submitted = results[winner];
+    assert.ok(submitted.status === "fulfilled" && submitted.value.id);
+    const adjustmentId = submitted.value.id;
+    assert.equal((await settlement.mutate(creator.userId, requests[winner])).id, adjustmentId);
+    const loadBonus = () => db.niceJobsWalletAdjustment.findUniqueOrThrow({ where: { id: adjustmentId } });
+    const pending = await loadBonus();
+    assert.deepEqual([pending.status, pending.jobBonus, pending.amountMinor], ["UNDER_REVIEW", true, 1250n]);
+    assert.equal((await adminWallet()).jobBonus?.status, "UNDER_REVIEW");
+    assert.equal(await db.niceJobsWalletLedger.count({ where: { adjustmentId } }), 0);
+    await assert.rejects(act("ADJUSTMENT_POST", { adjustmentId, revision: pending.revision }));
+    await approve(pending.requestId!);
+    const credit = command("ADJUSTMENT_POST", { adjustmentId, revision: (await loadBonus()).revision });
+    await settlement.mutate(creator.userId, credit);
+    await settlement.mutate(creator.userId, credit);
+    const participantHistory = await settlement.wallet(earner.userId, wallets[0]);
+    assert.deepEqual(participantHistory.ledger.filter(row => row.adjustmentId === adjustmentId)
+      .map(row => [row.amountMinor, row.description]), [["1250", "Job bonus · Advisor · Complete the induction"]]);
+    console.log("Verified the listed role bonus, independent approval, rejected and concurrent requests, and a single participant credit.");
     const dollarBalance: WalletBalance = [usdWallet.id, "USD", "250"];
     await checkLiabilities(undefined, [advisorBalance("2401250"), mentorBalance("0"), dollarBalance]);
     await checkLiabilities("JOB-DCM", [mentorBalance("0")]);

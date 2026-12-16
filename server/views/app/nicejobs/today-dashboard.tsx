@@ -3,6 +3,7 @@ import { Anchor, Link } from "@client/components/ui/navigation";
 import { Image } from "@client/components/ui/media";
 import { Progress } from "@client/components/ui/primitives";
 import { formatOverviewMoney } from "@server/services/nicejobs/overview-progress";
+import type { ReactNode } from "react";
 import s from "@client/app/app/nicejobs/today-dashboard.module.css";
 
 type TodayProps = {
@@ -11,6 +12,7 @@ type TodayProps = {
   target: number | null; earned: bigint | null; remaining: bigint | null; percentage: number | null;
   admissionLabel?: string; earningsUnavailable?: boolean; active?: number; pipeline?: string;
   title: string; description: string; button: string; missionHref: string; progress?: number; retry?: boolean;
+  jobBoard?: ReactNode;
 };
 
 const tools = [
@@ -22,7 +24,7 @@ const tools = [
 ];
 
 export function TodayDashboard({ base, name, greeting, date, intro, applicationsLabel = "My applications", levels = [], target, earned, remaining, percentage,
-  admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry }: TodayProps) {
+  admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry, jobBoard }: TodayProps) {
   const href = (view: string) => base + "?" + new URLSearchParams({ view });
   const firstName = name.trim().split(/\s+/)[0];
   const reached = percentage !== null && earned !== null && target ? Math.max(0, Math.min(100, percentage)) : null;
@@ -37,14 +39,17 @@ export function TodayDashboard({ base, name, greeting, date, intro, applications
         sizes="(max-width: 480px) 12rem, (max-width: 840px) min(43vw, 18rem), min(23vw, 18rem)" preload/>
     </header>
 
-    <section className={s.mission} aria-labelledby="today-mission">
+    {jobBoard ? <div className={s.latestJobs}>{jobBoard}
+      <div className={s.nextLink}><Flag size={15} aria-hidden="true"/><span>Your next step</span><strong>{title}</strong>
+        <Anchor href={missionHref}>{button}<ArrowRight size={15} aria-hidden="true"/></Anchor></div>
+    </div> : <section className={s.mission} aria-labelledby="today-mission">
       <div className={s.sectionHead}><p className={s.kicker}><Flag size={16} aria-hidden="true"/>Your next step</p>
         {missionHref !== href("missions") && <Link className={s.textLink} href={href("missions")}>All missions <ChevronRight size={15} aria-hidden="true"/></Link>}</div>
       <div className={s.missionBody}><div><h2 id="today-mission">{retry ? "Your next step couldn’t load" : title}</h2>{!retry && <p>{description}</p>}</div>
         {retry ? <Anchor className={s.primary} href={missionHref}>{button}</Anchor>
           : <Link className={s.primary} href={missionHref} prefetch={false}>{button}<ArrowRight size={17} aria-hidden="true"/></Link>}</div>
       {progress != null && <Progress label="Mission progress" size="sm" value={progress} showValueLabel/>}
-    </section>
+    </section>}
 
     <section className={s.goal} aria-labelledby="today-goal">
       <div className={s.sectionHead}><h2 id="today-goal"><Target size={18} aria-hidden="true"/>Monthly earning goal</h2>

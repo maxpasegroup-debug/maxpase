@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import type { ParticipantLevel } from "@server/services/nicejobs/participant-levels";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { ParticipantLevels } from "@server/views/app/nicejobs/participant-levels";
+import { JourneyMonthlyPlan } from "@server/views/app/nicejobs/journey-monthly-plan";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const readJourney = vi.hoisted(() => vi.fn());
@@ -36,6 +37,18 @@ function destination(html: string, label: string) {
   return anchor?.[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&");
 }
 
+it("shows recorded zeros and offers target setup when monthly figures are unavailable", () => {
+  const recorded = renderToStaticMarkup(JourneyMonthlyPlan({ base, target: "₹25,000", earnings: "₹0", admissions: 0 }));
+  expect(recorded).toContain("<dd>₹0</dd>");
+  expect(recorded).toContain("<dd>0</dd>");
+  expect(recorded).not.toContain("unavailable");
+
+  const missing = renderToStaticMarkup(JourneyMonthlyPlan({ base }));
+  expect(missing).toContain("Verified earnings and admissions are unavailable");
+  expect(destination(missing, "Set a target")).toBe(base + "?view=worker-profile&section=target");
+  expect(destination(missing, "View earnings")).toBe(base + "?view=earnings-overview");
+});
+
 it("links an accepted role to its own materials in My Training", async () => {
   const reference = "advisor-application";
   const read = vi.spyOn(applicationService, "jobResources").mockResolvedValue([{reference, title: "Advisor",
@@ -65,14 +78,51 @@ function requirementLinks(html: string, title: string) {
     .map(match => match[1].match(/\bhref="([^"]*)"/)?.[1].replaceAll("&amp;", "&"));
 }
 
-it("opens the prerequisite assignment's practical jobs and admission tracker from both unlock panels", async () => {
+it("shows the selected level’s checklist once and makes unfinished practical work the next step", async () => {
   const source: ParticipantLevel = { ...aira, code: "JOB-001", assignment: { id: "advisor-placement", total: 3, completed: 1 } };
   const html = await page([complete, source, prerequisiteLevel], source, prerequisiteLevel);
   const practical = base + "?view=level-details&level=level-2&assignmentId=advisor-placement#level-small-jobs";
   const admissions = base + "?view=admission-tracker&opportunity=advisor-placement";
-  expect(requirementLinks(html, "Practical jobs or approved readiness")).toEqual([practical, practical]);
-  expect(requirementLinks(html, "Verified eligible admissions")).toEqual([admissions, admissions]);
+  expect(requirementLinks(html, "Practical jobs or approved readiness")).toEqual([practical]);
+  expect(requirementLinks(html, "Verified eligible admissions")).toEqual([admissions]);
+  expect(destination(html, "Open practical jobs")).toBe(practical);
   expect(html).toContain("1 of 3");
+});
+
+it("recommends the remaining admissions after readiness is approved", async () => {
+  const source = { ...aira, code: "JOB-001", assignment: { id: "advisor", completed: 3, total: 3 } };
+  const locked = { ...prerequisiteLevel, access: { ready: true, verified: 2, eligible: false } };
+  const html = await page([complete, source, locked], source, locked);
+  expect(destination(html, "Open admission tracker")).toBe(base + "?view=admission-tracker&opportunity=advisor");
+  expect(html).toContain("1 more verified admission");
+  expect(html).toContain("2 of 3 verified");
+});
+
+it("keeps unknown prerequisite progress distinct from an unmet requirement", async () => {
+  const source = { ...aira, code: "JOB-001", training: undefined, application: { reference: "app" } as ParticipantLevel["application"] };
+  const locked = { ...prerequisiteLevel, access: null };
+  const html = await page([complete, source, locked], source, locked);
+  expect(destination(html, "Review application")).toBe(base + "?view=my-applications&reference=app");
+  expect(html).toContain("Progress unavailable");
+  expect(html).not.toContain("0 of 3 verified");
+});
+
+it("shows the application’s own next step when the prerequisite is still in recruitment", async () => {
+  const source = { ...aira, code: "JOB-001", training: undefined, application: {
+    reference: "invited", status: "ORIENTATION_INVITED", nextStep: "Complete role orientation",
+  } as ParticipantLevel["application"] };
+  const html = await page([complete, source, prerequisiteLevel], source, prerequisiteLevel);
+  expect(html).toContain("Complete role orientation");
+  expect(destination(html, "Review application")).toBe(base + "?view=my-applications&reference=invited");
+});
+
+it("points to other openings when every role is full", async () => {
+  const full = { ...nidus, status: "Locked" as const, job: {
+    roles: [{ id: "role", title: "Advisor", remaining: 0, minimumCompletedLevels: 1, completedLevels: 1 }],
+  } as ParticipantLevel["job"] };
+  const html = await page([complete, full], complete, full);
+  expect(html).toContain("All places filled");
+  expect(destination(html, "Explore other jobs")).toBe(base + "?view=opportunities");
 });
 
 it("opens the prerequisite application before assignment and the readiness record after enrollment", async () => {

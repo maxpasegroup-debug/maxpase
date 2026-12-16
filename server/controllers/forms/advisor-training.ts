@@ -19,15 +19,17 @@ export async function advisorLessonForm(form: FormData) {
     await consumeSecurityBudget(securityKey("authenticated", session.userId), 300, 60);
     let message: string;
     if (workspace === "admin" && operation === "publish") {
+      const audience = form.get("jobKey");
       await advisorTraining.publish(session.userId, { id: form.get("id"), divisionId: form.get("divisionId"),
+        ...(audience !== null && { jobKey: audience === "general" ? null : audience }),
         title: form.get("title"), instructions: form.get("instructions"), resources: JSON.parse(String(form.get("resources"))) });
-      message = "Lesson assigned to Academic Advisors.";
+      message = "Training published to the selected audience.";
     } else if (workspace === "participant" && operation === "submit") {
       await advisorTraining.submit(session.userId, { lessonId: form.get("id"), attempt: Number(form.get("attempt")), response: form.get("response") });
       message = "Practice submitted for review.";
     } else if (workspace === "admin" && operation === "review") {
       await advisorTraining.decide(session.userId, { id: form.get("id"), status: form.get("decision"), feedback: form.get("feedback") });
-      message = "Feedback sent to the advisor.";
+      message = "Feedback sent to the participant.";
     } else return { error: "Open this action from your training dashboard." };
     revalidatePath(paths.admin);
     revalidatePath(paths.gateway);
@@ -35,7 +37,7 @@ export async function advisorLessonForm(form: FormData) {
   } catch (error) {
     if (error instanceof NiceJobsError || error instanceof AccessError || error instanceof RateLimitError) return { error: error.message };
     if (error instanceof SyntaxError || error instanceof z.ZodError) {
-      if (operation === "review") return { error: "Add feedback for the advisor, then choose Mark complete or Request revision." };
+      if (operation === "review") return { error: "Add feedback for the participant, then choose Mark complete or Request revision." };
       if (operation === "submit") return { error: "Enter a practice response of up to 4,000 characters." };
       return { error: "Check the lesson title, practice task and resources. Each resource needs a title and either text, an HTTPS link or a file." };
     }

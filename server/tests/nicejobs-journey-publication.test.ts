@@ -62,6 +62,30 @@ describe("future chapter publication",() => {
     expect(html).not.toContain("Opportunity versions");
     expect(niceJobsControlPanel.programmes).not.toHaveBeenCalled();
   });
+  it("keeps version details, editing actions and pagination in the selected workspace", async () => {
+    vi.mocked(niceJobsControlPanel.programmes).mockResolvedValueOnce({
+      careerVisible: true, opportunityChapters: [], next: "v2",
+      rows: [{
+        id: "v2", code: "ADVISOR", title: "Advisor", number: 2, status: "DRAFT", draft: true, journey: undefined,
+        lessons: 1, activities: 3, modules: 1, stages: 1, curriculum: false, curriculumIssues: null,
+        readiness: false, durationDays: null, stageTitles: [],
+      }],
+    });
+    vi.spyOn(futureChapters, "read").mockResolvedValueOnce({
+      welcome: defaultWelcome, chapters: defaultChapters, canPublish: true, expected: null, jobChoices: [], levelJobs: undefined,
+    });
+    const html = renderToStaticMarkup(await ProgrammeManagement({
+      userId: "director", realm: "jobs", base: "/sites/jobs/admin", query: { companyId: "co", section: "versions" },
+      canReadVersions: true, canArrangeJourney: true,
+    }));
+    expect(html).toContain("Entry requirements");
+    expect(html).toContain("1 orientation lesson");
+    expect(html).toContain("3 training activities");
+    expect(html).toContain("editor=opportunity-setup#opportunity-setup");
+    expect(html).toContain("editor=training-setup#training-setup");
+    expect(html).toContain("companyId=co&amp;section=versions&amp;after=v2");
+    expect(html).not.toContain("Publish journey levels");
+  });
   it("reads two coming-soon teasers without granting publication rights",async () => {
     const f=fixture(false);
     expect(await f.service.read("candidate")).toMatchObject({chapters:defaultChapters,canPublish:false});

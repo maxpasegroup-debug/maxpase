@@ -19,16 +19,17 @@ function Result({ state }: { state: TrainingFormState }) {
 }
 
 type DraftResource = LessonResource & { key: string };
-type EditorProps = { areas: { id: string; name: string }[]; base: string };
+type EditorProps = { areas: { id: string; name: string }[]; jobs: { key: string; title: string; areas: string[] }[]; base: string };
 
-export function AdvisorLessonEditor({ areas, base, initialId }: EditorProps & { initialId: string }) {
+export function AdvisorLessonEditor({ areas, jobs, base, initialId }: EditorProps & { initialId: string }) {
   const [id, setId] = useState(initialId);
-  return <LessonEditor key={id} id={id} areas={areas} base={base} onAnother={() => setId(crypto.randomUUID())}/>;
+  return <LessonEditor key={id} id={id} areas={areas} jobs={jobs} base={base} onAnother={() => setId(crypto.randomUUID())}/>;
 }
 
-function LessonEditor({ areas, base, id, onAnother }: EditorProps & { id: string; onAnother: () => void }) {
+function LessonEditor({ areas, jobs, base, id, onAnother }: EditorProps & { id: string; onAnother: () => void }) {
   const [state, action, pending] = useActionState(saveAdvisorTraining, {});
   const [area, setArea] = useState(areas[0]?.id ?? "");
+  const [jobKey, setJobKey] = useState("");
   const [title, setTitle] = useState(""), [instructions, setInstructions] = useState("");
   const [items, setItems] = useState<DraftResource[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -43,17 +44,20 @@ function LessonEditor({ areas, base, id, onAnother }: EditorProps & { id: string
   return <Form action={action} className={styles.form}>
     <HiddenField name="id" value={id}/><HiddenField name="operation" value="publish"/>
     <HiddenField name="divisionId" value={area}/>
+    <HiddenField name="jobKey" value={jobKey}/>
     <HiddenField name="resources" value={JSON.stringify(items.map(({title, kind, value}) => ({title, kind, value})))}/>
     <fieldset disabled={pending} className={styles.stack}>
-      <legend>Assign a lesson to Academic Advisors</legend>
-      <ChoiceField label="Business area" value={area} onValueChange={setArea} disabled={uploading || items.some(r => r.kind === "file")}
+      <legend>Training audience</legend>
+      <ChoiceField label="Business area" value={area} onValueChange={value => { setArea(value); setJobKey(""); }} disabled={uploading || items.some(r => r.kind === "file")}
         options={areas.map(a => ({ value: a.id, label: a.name }))}/>
+      <ChoiceField label="Job type" value={jobKey} onValueChange={setJobKey} required placeholder="Choose a job or general training"
+        options={[{value:"general", label:"General training · everyone in this area"}, ...jobs.filter(job => job.areas.includes(area)).map(job => ({value:job.key, label:job.title}))]}/>
       <Button type="button" isDisabled={!!title || !!instructions || !!items.length || uploading} onPress={() => {
         setTitle(pbaPracticeLesson.title); setInstructions(pbaPracticeLesson.instructions);
         setItems(pbaPracticeLesson.resources.map(r => ({ ...r, key: crypto.randomUUID() })));
       }}>Use PBA example</Button>
       <TextField name="title" label="Lesson title" value={title} onValueChange={setTitle} maxLength={200} isRequired/>
-      <TextAreaField name="instructions" label="Practice task" description="Describe what the advisor should submit." value={instructions} onValueChange={setInstructions} maxLength={4000} isRequired/>
+      <TextAreaField name="instructions" label="Practice task (optional)" description="Add a task if participants should submit a response." value={instructions} onValueChange={setInstructions} maxLength={4000}/>
       <h3>Lesson resources</h3>
       {items.map((r, index) => <div className={styles.resource} key={r.key}>
         <TextField label={`Resource ${index + 1} title`} maxLength={160} value={r.title} onValueChange={title => update(r.key, { title })} isRequired/>
@@ -66,8 +70,8 @@ function LessonEditor({ areas, base, id, onAnother }: EditorProps & { id: string
         <Button type="button" isDisabled={uploading} onPress={() => add({ kind: "link", title: "", value: "" })}>Add resource link</Button>
       </div><ContentUpload key={uploadKey} realm="jobs" base={base} organizationId={area} legend="Attach a file" successMessage="File attached."
         onBusy={setUploading} onUpload={file => { add({ kind: "file", title: file.filename, value: file.id }); setUploadKey(n => n + 1); }}/></>}
-      <p>Publishing assigns this lesson to current and future Academic Advisors in this business area.</p>
-      <SubmitButton color="primary" pending={pending} isDisabled={uploading || !items.length}>Publish and assign</SubmitButton>
+      {jobKey && <p>{jobKey === "general" ? "Participants in this business area will see these resources under General training." : "Participants with this job will see these resources in My Training."}</p>}
+      <SubmitButton color="primary" pending={pending} isDisabled={uploading || !items.length || !jobKey}>Publish and assign</SubmitButton>
     </fieldset>
     {state.error && <Result state={state}/>}
   </Form>;
@@ -89,7 +93,7 @@ export function AdvisorReviewForm({ id }: { id: string }) {
   const [feedback, setFeedback] = useState("");
   return <Form action={action} className={styles.form}>
     <HiddenField name="operation" value="review"/><HiddenField name="id" value={id}/>
-    <TextAreaField name="feedback" label="Feedback for the advisor" value={feedback} onValueChange={setFeedback} maxLength={2000} isRequired/>
+    <TextAreaField name="feedback" label="Feedback for the participant" value={feedback} onValueChange={setFeedback} maxLength={2000} isRequired/>
     <div className={styles.actions}>
       <SubmitButton name="decision" value="COMPLETE" color="primary" pending={pending}>Mark complete</SubmitButton>
       <SubmitButton name="decision" value="REVISION" pending={pending}>Request revision</SubmitButton>

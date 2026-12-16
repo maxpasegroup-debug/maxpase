@@ -97,6 +97,21 @@ describe("wallet, incentive detail, statement and payout screens",()=>{
     const back=await screen("worker-incentive-detail",{earningId:"earning1",fromRecords:"view=worker-wallet&companyId=org&walletId=w1&month=2026-12&cursor=after"});
     expect(back).toMatch(/href="[^"]*walletId=w1[^"]*cursor=after"/);expect(back).toContain("Back to wallet transactions");
   });
+  it("shows the agreed role bonus and replaces the award form with its status after submission", async () => {
+    const jobBonus = { title: "Induction advisor", amountINR: "12.50", condition: "Finish induction",
+      policies: [{ id: "policy", name: "Advisor payments" }] };
+    reads.wallet.mockResolvedValue({ ...wallet, currency: "INR", canAdjust: true, jobBonus });
+    const available = await screen("finance-wallets", { walletId: "w1" });
+    expect(available).toContain("Request bonus approval");
+    expect(available).toContain("₹12.50 · Finish induction");
+    expect(available).toContain("How did the participant earn this bonus?");
+    reads.wallet.mockResolvedValue({ ...wallet, jobBonus: { ...jobBonus, status: "UNDER_REVIEW", policies: [] } });
+    const pending = await screen("finance-wallets", { walletId: "w1" });
+    expect(pending).toContain("under review");
+    expect(pending).toContain("View in Corrections");
+    expect(pending).not.toContain("Request bonus approval");
+    expect(await screen("worker-wallet", { walletId: "w1" })).not.toContain("Request bonus approval");
+  });
   it("distinguishes missing wallets from filtered results and handles role-specific denied reads",async()=>{
     reads.list.mockResolvedValue({records:[],nextCursor:null});expect(await screen("worker-wallet")).toContain("No wallet available");
     expect(await screen("worker-wallet",{search:"unknown"})).toContain("No matching wallets");

@@ -15,7 +15,7 @@ export const secondaryGroups = [
   { title: "Opportunities", links: [
     { key: "opportunities", label: "Opportunities" },
     { key: "admission-tracker", label: "My Admissions" },
-    { key: "share-resources", label: "Share & Resources" },
+    { key: "share-resources", label: "Job materials" },
   ] },
 ] as const;
 

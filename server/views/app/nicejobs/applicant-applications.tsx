@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Building2, FileText, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, FileText, Search, Signpost } from "lucide-react";
 import type { applicationService } from "@server/services/nicejobs/applications";
 import { applicationStates } from "@server/services/nicejobs/application-configuration";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
@@ -128,21 +128,24 @@ export function ApplicantDetail({ detail, materials, back, nextStep, task, quest
 
   return <div className={styles.page + " " + styles.recordPage}>
     <ApplicationFragment reference={detail.reference}/>
+    <Anchor className={styles.back} href={back}><ArrowLeft size={16} aria-hidden="true"/>My applications</Anchor>
     <header className={styles.recordHeading}>
-      <Anchor className={styles.back} href={back}><ArrowLeft size={16} aria-hidden="true"/>My applications</Anchor>
-      <div className={styles.recordTitle}><h1>{detail.title}</h1><Status value={detail.status}/></div>
-      <p className={styles.employer}><Building2 size={16} aria-hidden="true"/><span>{detail.company}{detail.division && <> · {detail.division}</>}</span></p>
+      <div className={styles.recordSummary}>
+        <div className={styles.recordTitle}><h1>{detail.title}</h1>
+          <p className={styles.employer}><Building2 size={16} aria-hidden="true"/><span>{detail.company}{detail.division && <> · {detail.division}</>}</span></p>
+        </div>
+        <div className={styles.recordStatus}><span>Current status</span><Status value={detail.status}/></div>
+      </div>
+      <div className={styles.guidance}>
+        <Signpost size={21} aria-hidden="true"/>
+        <div><h2>Your next step</h2><p>{nextStep}</p></div>
+      </div>
     </header>
-
-    <section id={task ? "application-" + task : undefined} tabIndex={task ? -1 : undefined}
-      className={styles.currentTask} aria-labelledby="current-application-step">
-      <header className={styles.taskHeading}>
-        <h2 id="current-application-step">{nextStep}</h2>
-        {detail.status === "ORIENTATION_INVITED" && task === "orientation" && <p className={styles.note}>This is part of your application. A hiring decision comes after review.</p>}
-        {detail.candidateMessage && <p className={styles.reviewer}><strong>Reviewer message</strong>{detail.candidateMessage}</p>}
-      </header>
-      {task && <div className={styles.taskBody} role={task === "orientation" ? undefined : "group"} aria-label={task === "orientation" ? undefined : sections[task].title}>{sections[task].body}</div>}
-    </section>
+    {detail.candidateMessage && <p className={styles.reviewer}><strong>Reviewer message</strong>{detail.candidateMessage}</p>}
+    {task && <section id={"application-" + task} tabIndex={-1} className={styles.currentTask} aria-label={sections[task].title}>
+      {task !== "training" && task !== "recruitment" && <h2>{sections[task].title}</h2>}
+      {sections[task].body}
+    </section>}
     {materials}
     {earningGoal}
     {showJourney && <div className={styles.panel}>{journey}</div>}

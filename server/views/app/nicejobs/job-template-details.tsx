@@ -118,7 +118,7 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
           </section>
           {posting?.roles?.filter(role => role.resources?.length).map(role => <div key={role.id} className={styles.card}>
             <PostingMaterials library={library} title={role.title} resources={role.resources!} base={base} access={{jobVersion:job.id, role:role.id}}/></div>)}
-          <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}>{!disclosure && posting?.roles && <PostingJobs companyName={posting.companyName} roles={posting.roles}/>}<OpportunityDisclosure disclosure={disclosure}/></div></section>
+          <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}>{!disclosure && posting?.roles && <PostingJobs companyName={posting.companyName} programmeDuration={posting.programmeDuration} roles={posting.roles}/>}<OpportunityDisclosure disclosure={disclosure}/></div></section>
         </>}
         {section === "setup" && <>
           {editors && <section className={styles.card} id="job-setup" aria-label="Edit posting">{editors}</section>}

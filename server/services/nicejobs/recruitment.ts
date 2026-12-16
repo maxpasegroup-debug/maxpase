@@ -1,6 +1,7 @@
 import { automaticOfferPolicy, matchedParticipantScope, matchOfferEvent } from "./automatic-offer-policy";
 import { profileMatchesJob } from "@client/lib/job-offer-matching";
 import { journeyProfile } from "./journey-profile";
+import { formatJobBonus, formatProgrammeDuration } from "@client/lib/posting-terms";
 import { lockPublishedPosting } from "./posting-vacancies";
 import { acceptedOfferEvidence } from "./offer-acceptance";
 import { renderIssuedOffer } from "./offer-document";
@@ -262,8 +263,10 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
           } else if (active) throw new NiceJobsError("An active offer already exists");
           const last = await db.niceJobsOffer.findFirst({ where: { applicationId: a.id }, select: { number: true }, orderBy: { number: "desc" } });
           const profile = opportunityProfile(a.area.version.configuration);
-          const job = config(a)?.posting?.roles?.find(role => role.id === a.postingRoleId);
-          const snapshot = { termsFormat: 2, classification: profile?.employmentType, title: c.title, reference: c.reference ?? null, documentKind: c.documentKind, partnerAgreement: partnerMission ? agreement : null, company: profile?.legalEmployer.legalName ?? a.company.name, division: profile?.divisionLabel ?? a.area.division.name, jobTitle: job?.title ?? a.area.version.title, jobVersion: a.area.version.number, engagement: a.area.version.engagement, ...c.content, compensation: c.content.compensation ?? profile?.compensation.text ?? null, incentives: c.content.incentives ?? job?.incentive ?? profile?.incentives.text ?? null, ...(prior ? JSON.parse(prior.snapshot) : {}), ...(data.content ?? {}), validityDays: c.validityDays, declineReasonRequired: c.declineReasonRequired };
+          const posting = config(a)?.posting;
+          const job = posting?.roles?.find(role => role.id === a.postingRoleId);
+          const snapshot = { programmeDuration: posting?.programmeDuration && formatProgrammeDuration(posting.programmeDuration),
+            bonus: job?.bonus && formatJobBonus(job.bonus), termsFormat: 2, classification: profile?.employmentType, title: c.title, reference: c.reference ?? null, documentKind: c.documentKind, partnerAgreement: partnerMission ? agreement : null, company: profile?.legalEmployer.legalName ?? a.company.name, division: profile?.divisionLabel ?? a.area.division.name, jobTitle: job?.title ?? a.area.version.title, jobVersion: a.area.version.number, engagement: a.area.version.engagement, ...c.content, compensation: c.content.compensation ?? profile?.compensation.text ?? null, incentives: c.content.incentives ?? job?.incentive ?? profile?.incentives.text ?? null, ...(prior ? JSON.parse(prior.snapshot) : {}), ...(data.content ?? {}), validityDays: c.validityDays, declineReasonRequired: c.declineReasonRequired };
           if (partnerMission) snapshot.terms = agreement!.text!;
           const offer = await db.niceJobsOffer.create({ data: { applicationId: a.id, number: (last?.number ?? 0) + 1, snapshot: JSON.stringify(snapshot), activeKey: a.id, createdByUserId: userId } });
           updated = await advance(db, b, a, op, "APPROVED", data.reason, { offerReference: offer.reference, number: offer.number, ...(prior ? { previousOfferReference: prior.reference, previousStatus: "WITHDRAWN" } : {}) });

@@ -3,12 +3,10 @@ import { firstCycleDraft } from "@server/services/nicejobs/first-cycle";
 import { curriculumIssues, curriculumSchedule, emptyCurriculum } from "@server/services/nicejobs/curriculum";
 import { sendOfferEmail } from "@server/services/nicejobs/offer-email";
 import { chooseMentorAction, type MentorAction } from "@server/services/nicejobs/daily-mentor";
-import { initialOpportunities } from "@server/services/nicejobs/initial-opportunities";
 import { participantLabels, participantLanguage, participantPlanCopy } from "@client/lib/participant-language";
 
 describe("launch journey", () => {
-  it("offers only the two launch drafts and requires review of every day", () => {
-    expect(initialOpportunities("company", "AIRA").map(r => r.code)).toEqual(["JOB-001", "JOB-DCM"]);
+  it("requires review of each day in the existing programme curriculum", () => {
     for (const role of ["JOB-001", "JOB-DCM"] as const) {
       const plan = firstCycleDraft(role);
       plan.curriculum = { dayMode: "CALENDAR", timezone: "Asia/Kolkata", workingWeekdays: [], pauseRule: "HUMAN_REVIEW_FIXED_CALENDAR", rescheduleRule: "HUMAN_REVIEW_EXTENSION" };

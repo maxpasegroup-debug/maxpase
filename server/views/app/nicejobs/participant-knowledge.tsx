@@ -22,7 +22,7 @@ type List = Awaited<ReturnType<typeof knowledgeService.list>>;
 type Detail = Awaited<ReturnType<typeof knowledgeService.detail>>;
 const origins = {
   "worker-resources": "resources", "worker-messages": "messages", "worker-sops": "work instructions",
-  "share-resources": "Share & Resources", "job-space": "job resources", search: "search results",
+  "share-resources": "Job materials", "job-space": "job resources", search: "search results",
 };
 type Origin = keyof typeof origins;
 const filters = ["search", "priority", "resourceType", "required", "unread", "status", "category"];

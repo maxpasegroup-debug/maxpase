@@ -15,7 +15,7 @@ import { NiceJobsError, NiceJobsUnavailable, configuration } from "./input";
 import { opportunityProfile, publicationIssues } from "./opportunity-configuration";
 import { publicPostingRole } from "./admin-posting";
 import { attachedPostingFile, postingLibraryScope, visibleResource } from "./posting-resources";
-import { postingVacancies, requirePostingVacancy } from "./posting-vacancies";
+import { findPostingApplication, postingVacancies, requirePostingVacancy } from "./posting-vacancies";
 import { programmeChecklist, storedConfiguration } from "./programme-checklist";
 import { opportunityCapacity } from "./capacity";
 import { partnerProgrammeIssues } from "./partner-programme";
@@ -102,15 +102,24 @@ export function createApplicationService(client: PrismaClient = prisma) {
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
       const groups = await acceptedRoles(db, b, reference);
-      const ids = groups.flatMap(({role}) => role.resources!.flatMap(item => item.kind === "library" ? [item.contentId] : []));
-      const sources = ids.length ? await db.niceJobsKnowledgeVersion.findMany({
-        where: { ...postingLibraryScope(b.company.id, groups.map(group => group.divisionId)), contentId: { in: ids } },
+      const items = groups.flatMap(({role}) => role.resources!);
+      const libraryIds = items.flatMap(item => item.kind === "library" ? [item.contentId] : []);
+      const fileIds = items.flatMap(item => item.kind === "file" ? [item.fileId] : []);
+      const sources = libraryIds.length ? await db.niceJobsKnowledgeVersion.findMany({
+        where: { ...postingLibraryScope(b.company.id, groups.map(group => group.divisionId)), contentId: { in: libraryIds } },
         select: { contentId: true, title: true, organizationId: true, audience: true },
       }) : [];
       const byId = new Map(sources.map(source => [source.contentId, source]));
+      const files = fileIds.length ? await db.niceJobsContentFile.findMany({ where: { companyId: b.company.id, id: { in: fileIds } },
+        select: { id: true, organizationId: true, postingRoleId: true, mediaType: true } }) : [];
+      const filesById = new Map(files.map(file => [file.id, file]));
       return groups.flatMap(({ reference, role, divisionId }) => {
         const resources = role.resources!.flatMap<ReturnType<typeof visibleResource>>(item => {
-          if (item.kind !== "library") return [visibleResource(item)];
+          if (item.kind === "link") return [item];
+          if (item.kind === "file") {
+            const file = filesById.get(item.fileId);
+            return file?.postingRoleId === role.id && file.organizationId === divisionId ? [visibleResource(item, file.mediaType)] : [];
+          }
           const source = byId.get(item.contentId);
           return source && (source.audience === "COMPANY" || source.organizationId === divisionId) ? [{ ...item, title: source.title }] : [];
         });
@@ -133,7 +142,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       });
       if (!source) throw new AccessError("Training resource unavailable");
       const { privateReference, ...material } = source;
-      return { ...material, hasFile: Boolean(privateReference) };
+      return { ...material, jobTitle: entry.role.title, hasFile: Boolean(privateReference) };
     });
   }
   async function jobResourceFile(userId: string, reference: string, resourceId: string) {
@@ -170,7 +179,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
   }
   async function publishedJobs(db: Prisma.TransactionClient, b: Boundary, q: z.infer<typeof pageInput>, codes?: string[], includeFilledRoles = false) {
     if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Access denied");
-    const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", ...(codes && { code: { in: codes } }) } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
+    const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", ...(codes && { code: { in: codes } }) } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, publishedAt: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
     const ready = [];
     for (const v of records.slice(0, q.limit)) {
       const profile = opportunityProfile(v.configuration);
@@ -182,7 +191,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       if (v.engagement === "INTERNSHIP" && !roles) continue;
       if (includeFilledRoles || !roles || roles.some(role => role.remaining > 0)) ready.push({ ...v, roles });
     }
-    return { records: ready.map(v => ({ id: v.id, title: v.title, description: v.description, engagement: v.engagement, code: v.template.code, company: v.template.company.name, ...(v.roles && { roles: v.roles }), areas: v.areas, disclosure: candidateDisclosure(v.configuration), form: formConfiguration(parseConfig(v.configuration)) })), nextCursor: records.length > q.limit ? records[q.limit - 1].id : null };
+    return { records: ready.map(v => ({ id: v.id, publishedAt: v.publishedAt, title: v.title, description: v.description, engagement: v.engagement, code: v.template.code, company: v.template.company.name, ...(v.roles && { roles: v.roles }), areas: v.areas, disclosure: candidateDisclosure(v.configuration), form: formConfiguration(parseConfig(v.configuration)) })), nextCursor: records.length > q.limit ? records[q.limit - 1].id : null };
   }
   async function completedLevels(db: Prisma.TransactionClient, b: Boundary): Promise<number> {
     const { readCompletedPostingLevels } = await import("./posting-level-progress");
@@ -199,6 +208,16 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const completed = gated ? await completedLevels(db, b) : undefined;
       return { ...page, records: page.records.map(job => ({ ...job, roles: job.roles?.map(role =>
         ({ ...role, completedLevels: role.minimumCompletedLevels ? completed : undefined })) })) };
+    });
+  }
+  async function applicationForPosting(userId: string, versionId: string, postingRoleId?: string) {
+    return readTransaction(client, async db => {
+      const b = await boundary(db, userId, true);
+      const version = await db.niceJobsVersion.findFirst({
+        where: { id: versionId, publishedAt: { not: null }, template: { companyId: b.company.id, productId: b.product.id } },
+        select: { id: true, templateId: true, configuration: true },
+      });
+      return version && findPostingApplication(db, version, b.personId, b.company.id, postingRoleId);
     });
   }
   async function requireJourneyEligibility(db: Prisma.TransactionClient, b: Boundary, version: { configuration: string | null; template: { code: string } }) {
@@ -497,12 +516,12 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { ...common, management: { ...(facts && { adminFacts: facts }), candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
     });
   }
-  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels } };
+  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, applicationForPosting, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels } };
 }
 export function candidateDisclosure(configuration: string | null) {
   const profile = opportunityProfile(configuration);
   const posting = profile && storedConfiguration(configuration)?.posting;
-  return profile ? { ...(posting?.roles && { posting: { companyName: posting.companyName, roles: posting.roles.map(publicPostingRole) } }), journey: profile.journey, qualifyingPayment: profile.capacity ? { minor: profile.capacity.qualifyingPaymentMinor, currency: profile.capacity.currency } : null, legalEmployer: profile.legalEmployer.status === "CONFIRMED" ? profile.legalEmployer.legalName : null, employerLabel: profile.legalEmployer.label, brand: profile.brandLabel, division: profile.divisionLabel, employmentType: profile.employmentType, partnerAgreement: profile.employmentType === "INDEPENDENT_PARTNER" && profile.partnerAgreement?.status === "CONFIRMED" ? { version: profile.partnerAgreement.version, text: profile.partnerAgreement.text } : null, programme: profile.programme ?? null, eligibility: profile.eligibility, compensation: profile.compensation.status === "CONFIRMED" ? profile.compensation.text : "Pending confirmation", incentives: profile.incentives.status === "NOT_APPLICABLE" ? "Not applicable" : profile.incentives.status === "CONFIRMED" ? profile.incentives.text : "Pending confirmation", location: profile.location.status === "CONFIRMED" ? profile.location.text : "Pending confirmation", workArrangement: profile.workArrangement, reportingManager: profile.reportingManager.roleLabel } : null;
+  return profile ? { ...(posting?.roles && { posting: { companyName: posting.companyName, programmeDuration: posting.programmeDuration, roles: posting.roles.map(publicPostingRole) } }), journey: profile.journey, qualifyingPayment: profile.capacity ? { minor: profile.capacity.qualifyingPaymentMinor, currency: profile.capacity.currency } : null, legalEmployer: profile.legalEmployer.status === "CONFIRMED" ? profile.legalEmployer.legalName : null, employerLabel: profile.legalEmployer.label, brand: profile.brandLabel, division: profile.divisionLabel, employmentType: profile.employmentType, partnerAgreement: profile.employmentType === "INDEPENDENT_PARTNER" && profile.partnerAgreement?.status === "CONFIRMED" ? { version: profile.partnerAgreement.version, text: profile.partnerAgreement.text } : null, programme: profile.programme ?? null, eligibility: profile.eligibility, compensation: profile.compensation.status === "CONFIRMED" ? profile.compensation.text : "Pending confirmation", incentives: profile.incentives.status === "NOT_APPLICABLE" ? "Not applicable" : profile.incentives.status === "CONFIRMED" ? profile.incentives.text : "Pending confirmation", location: profile.location.status === "CONFIRMED" ? profile.location.text : "Pending confirmation", workArrangement: profile.workArrangement, reportingManager: profile.reportingManager.roleLabel } : null;
 }
 function isUnique(e: unknown) { return !!e && typeof e === "object" && "code" in e && e.code === "P2002"; }
 export const applicationService = createApplicationService();

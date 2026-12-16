@@ -27,6 +27,7 @@ export const financeCommand = z.discriminatedUnion("operation", [
   z.object({ ...base, operation: z.enum(["EARNING_SUBMIT", "EARNING_POST", "EARNING_VOID", "EARNING_REPRICE"]), earningId: id, revision, reason: text }).strict(),
   z.object({ ...base, operation: z.literal("WALLET_OPEN"), assignmentId: id, policyVersionId: id, reason: text }).strict(),
   z.object({ ...base, operation: z.literal("ADJUSTMENT_CREATE"), walletId: id, policyVersionId: id, direction: z.enum(["CREDIT", "DEBIT"]), amountMinor: minorInput.refine(v => BigInt(v) > 0n), reason: text, description: text, privateNote: text.optional() }).strict(),
+  z.object({ ...base, operation: z.literal("JOB_BONUS_CREATE"), walletId: id, policyVersionId: id, reason: text }).strict(),
   z.object({ ...base, operation: z.enum(["ADJUSTMENT_SUBMIT", "ADJUSTMENT_POST"]), adjustmentId: id, revision, reason: text }).strict(),
   z.object({ ...base, operation: z.literal("REVERSAL_CREATE"), ledgerId: id, policyVersionId: id, reason: text }).strict(),
   z.object({ ...base, operation: z.literal("SETTLEMENT_CREATE"), policyVersionId: id, from: instant, until: instant, reason: text }).strict(),

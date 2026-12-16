@@ -275,3 +275,9 @@
   .toolCard { aspect-ratio: auto; }
   .page p, .toolContent small { font-size: 1rem; line-height: 1.5; }
 }
+
+.latestJobs { grid-area: mission; display: grid; min-width: 0; gap: 14px; }
+.nextLink { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 15px; border: 1px solid var(--nj-line); border-radius: 10px; background: var(--nj-surface); font-size: .84rem; }
+.nextLink > svg, .nextLink > span { color: var(--nj-muted); }
+.nextLink > strong { overflow-wrap: anywhere; }
+.nextLink a { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; min-height: 32px; color: var(--nj-primary); font-weight: 650; }

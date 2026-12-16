@@ -1,19 +1,24 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunity-training";
+import { ShareResources } from "@server/views/app/nicejobs/share-resources";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const assignments = vi.hoisted(() => vi.fn());
+const jobResources = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/referrals", () => ({ referralService: { assignments: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@server/services/nicejobs/applications", async importOriginal => ({
   ...await importOriginal<typeof import("@server/services/nicejobs/applications")>(),
-  applicationService: { jobResources: vi.fn().mockResolvedValue([]) },
+  applicationService: { jobResources },
 }));
 vi.mock("@server/services/nicejobs/participant-assignments", () => ({ readParticipantAssignments: assignments }));
 const list = vi.hoisted(() => vi.fn());
 const assigned = vi.hoisted(() => vi.fn());
 vi.mock("@server/services/nicejobs/advisor-training", () => ({ advisorTraining: { assigned } }));
 vi.mock("@server/view-actions/ssr-function", () => ({ saveAdvisorTraining: vi.fn() }));
-vi.mock("@server/services/nicejobs/onboarding", () => ({ onboardingService: { list } }));
+vi.mock("@server/services/nicejobs/onboarding", async importOriginal => ({
+  ...await importOriginal<typeof import("@server/services/nicejobs/onboarding")>(), onboardingService: { list },
+}));
 vi.mock("@server/services/nicejobs/training-sessions", () => ({ trainingSessions: { upcoming: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@server/services/nicejobs/participant-dashboard", () => ({
   dashboardRead: async (read: () => unknown) => ({ status: "AVAILABLE", data: await read() }),
@@ -27,19 +32,54 @@ async function page(topic?: string, authorized = true, worker = false) {
 }
 
 beforeEach(() => {
+  jobResources.mockReset().mockResolvedValue([]);
   assignments.mockReset().mockResolvedValue([]);
   list.mockReset().mockResolvedValue({ records: [], nextCursor: null });
   assigned.mockReset().mockResolvedValue({ lessons: [] });
 });
 
 it("shows the advisor’s assigned lesson and current review status above the general guides", async () => {
-  assigned.mockResolvedValue({ lessons: [{ id: "lesson", title: "Explain the PBA programme", instructions: "Reply to the student.", resources: [],
+  assigned.mockResolvedValue({ lessons: [{ id: "lesson", title: "Explain the PBA programme", jobTitle: "Academic Advisor", instructions: "Reply to the student.", resources: [],
     attempts: [{ id: "practice", attempt: 1, status: "COMPLETE", response: "My reply", feedback: "Clear explanation." }] }] });
   const library = await page();
   expect(library).toContain("Explain the PBA programme · Complete");
-  expect(library.indexOf("Your advisor lessons")).toBeLessThan(library.indexOf("Onboarding &amp; Basics"));
+  expect(library).toContain("Job · Academic Advisor");
+  expect(library).toContain("Training resources");
+  expect(library.indexOf("Training resources")).toBeLessThan(library.indexOf("Onboarding &amp; Basics"));
   expect(library).not.toContain("No opportunity training has been assigned");
   expect(assigned).toHaveBeenCalledWith("learner", undefined);
+});
+
+it("shows standalone reading and posting materials with their audiences on the same training page", async () => {
+  assigned.mockResolvedValue({ lessons: [{ id: "general", title: "Welcome guide", jobTitle: null, instructions: "",
+    resources: [{ kind: "text", title: "Getting started", value: "Read the welcome guide." }], attempts: [] }] });
+  jobResources.mockResolvedValue([{ reference: "accepted", title: "PBA Programme Counsellor", resources: [
+    { kind: "link", id: "brief", category: "Training material", title: "Admissions briefing", url: "https://example.org/brief" },
+    { kind: "link", id: "promo", category: "Marketing material", title: "Promotional flyer", url: "https://example.org/flyer" },
+  ] }]);
+  const library = await page();
+  for (const label of ["Welcome guide", "General training", "Training by job", "PBA Programme Counsellor resources", "Admissions briefing"]) {
+    expect(library).toContain(label);
+  }
+  expect(library).not.toContain("Submit for review");
+  expect(library).not.toContain("Promotional flyer");
+  expect(library).not.toContain("No opportunity training has been assigned");
+});
+
+it("opens job files, plays audio and keeps library links in Job materials before a worker assignment starts", async () => {
+  jobResources.mockResolvedValue([{ reference: "accepted", title: "Programme Counsellor", resources: [
+    { kind: "file", id: "brochure", category: "Marketing material", mediaType: "PDF", title: "PBA brochure" },
+    { kind: "file", id: "pitch", category: "Resource", mediaType: "AUDIO", title: "Programme introduction" },
+    { kind: "link", id: "website", category: "Resource", title: "Programme website", url: "https://example.org/pba" },
+    { kind: "library", id: "brief", category: "Marketing material", title: "Campaign brief" },
+  ] }]);
+  const html = renderToStaticMarkup(await ShareResources({ userId: "participant", base: "/gateway", realm: "corporate", query: {} } as OverviewPageProps));
+  for (const text of ["Programme Counsellor resources", "PBA brochure", "Marketing material · PDF", "Campaign brief", "https://example.org/pba",
+    "/content/brochure?jobApplication=accepted", "/content/pitch?jobApplication=accepted&amp;preview=true", "view=share-resources&amp;application=accepted&amp;material=brief"]) {
+    expect(html).toContain(text);
+  }
+  expect(html).toContain("<audio");
+  expect(jobResources).toHaveBeenCalledWith("participant");
 });
 
 it("offers general learning to an unassigned participant and protects a direct role training link", async () => {

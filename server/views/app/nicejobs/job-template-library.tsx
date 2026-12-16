@@ -12,15 +12,13 @@ import { ChoiceField } from "@client/components/ui/choice-field";
 import { Button } from "@client/components/ui/primitives";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { WorkspaceReturnFields } from "@client/components/ui/workspace-return-fields";
-import { Disclosure } from "@client/components/ui/disclosure";
-import { JobForm } from "@client/app/app/nicejobs/job-form";
 import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
 import styles from "@client/app/app/nicejobs/job-templates.module.css";
 import type { niceJobsService } from "@server/services/nicejobs/service";
 
 type Library = Awaited<ReturnType<typeof niceJobsService.jobs>>;
 type Options = Pick<Awaited<ReturnType<typeof niceJobsService.options>>, "companyId" | "divisions" | "createIds" |
-  "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs" | "canCreate" | "canSeed" | "canSeedOpportunities">;
+  "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs">;
 type Version = Library["records"][number];
 type Query = Record<string, string | string[] | undefined>;
 type Href = (changes: Record<string, string | undefined>) => string;
@@ -38,8 +36,7 @@ export function TemplateStatus({ job }: { job: Version }) {
   return <span className={styles.status} data-status={status}>{statusLabels[status] ?? status}</span>;
 }
 
-export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose, library, launchDrafts = [] }: {
-  launchDrafts?: Awaited<ReturnType<typeof niceJobsService.availableLaunchDrafts>>;
+export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose, library }: {
   mode: string; jobs: Library | null; options: Options; query: Query; href: Href; base: string; compose: boolean; library?: PostingLibraryChoice[];
 }) {
   const selectedDivision = typeof query.divisionId === "string" ? query.divisionId : "";
@@ -57,12 +54,6 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
         <h1>Post a job</h1>
       </header>
-      {launchDrafts.length > 0 && <Disclosure title="Start from a launch role">
-        {launchDrafts.map(role => <JobForm key={role.code} realm="jobs" operation="create-launch-draft" id={role.code} label={"Create " + role.title + " draft"}>
-          <small>{role.areas.map(area => area.name).join(" · ")}</small>
-          {role.areas.map(area => <HiddenField key={area.id} name="divisionIds" value={area.id}/>)}
-        </JobForm>)}
-      </Disclosure>}
       <AdminJobPosting offerIssueIds={options.offerIssueIds} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
@@ -77,11 +68,11 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
     {typeof query.savedJob === "string" && jobs?.records.some(job => job.id === query.savedJob) &&
       <Feedback tone="success">{mode === "published" ? "Job published." : "Draft saved."}</Feedback>}
     <section className={styles.library} aria-label="Job library">
-      <AdminTabNav className={styles.tabs} aria-label="Job template views">
+      <AdminTabNav className={styles.tabs} aria-label="Job posting views">
         {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
           <Anchor key={view} href={href({view, status: undefined})} aria-current={mode === view ? "page" : undefined}>{label}</Anchor>)}
       </AdminTabNav>
-      <AdminDirectoryFilters title="Find job postings" active={filtered}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job templates" className={styles.filters}>
+      <AdminDirectoryFilters title="Find job postings" active={filtered}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job postings" className={styles.filters}>
         <WorkspaceReturnFields query={query}/><HiddenField name="view" value={mode}/><HiddenField name="companyId" value={options.companyId}/>
         {typeof query.jobId === "string" && <HiddenField name="jobId" value={query.jobId}/>}
         <TextField className={styles.search} label="Search jobs" name="search" type="search" maxLength={200} defaultValue={search} placeholder="Job title or code" startContent={<Search size={16} aria-hidden="true"/>}/>
@@ -115,8 +106,5 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         {jobs?.nextCursor && <Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15} aria-hidden="true"/></Anchor>}
       </nav>}
     </section>
-    {mode === "templates" && options.canCreate && (options.canSeed || options.canSeedOpportunities) && <Disclosure title="Catalogue setup">
-      <JobForm realm="jobs" operation="seed-opportunities" label="Configure initial catalogue" confirm/>
-    </Disclosure>}
   </div>;
 }

@@ -6,6 +6,7 @@ import { operationalEvent, notify } from "@server/services/domain/operational-ev
 import { createApplicationService } from "./applications";
 import { automaticOfferPolicy, matchedParticipantScope, matchOfferDays, matchOfferEvent } from "./automatic-offer-policy";
 import { journeyProfile } from "./journey-profile";
+import { formatJobBonus, formatProgrammeDuration } from "@client/lib/posting-terms";
 import { lockPublishedPosting, postingVacancies } from "./posting-vacancies";
 
 const versionInclude = { template: { include: { product: true } }, areas: { include: { division: true } } } as const;
@@ -68,6 +69,8 @@ export async function matchJobOffer(client: PrismaClient, versionId: string, use
       const snapshot = { automaticMatch: true, documentKind: "EMPLOYMENT_OFFER", title: role.title + " offer",
         candidateName: person.displayName, company: policy.profile.legalEmployer.legalName, division: division.name,
         classification: policy.profile.employmentType, engagement: version.engagement, jobTitle: role.title, jobVersion: version.number,
+        programmeDuration: policy.programmeDuration && formatProgrammeDuration(policy.programmeDuration),
+        bonus: role.bonus && formatJobBonus(role.bonus),
         expectations: version.description, compensation: policy.profile.compensation.text, incentives: role.incentive,
         location: policy.profile.location.text, workArrangement: policy.profile.workArrangement, terms: policy.profile.eligibility,
         minimumCompletedLevels: role.minimumCompletedLevels, validityDays: matchOfferDays, declineReasonRequired: false };

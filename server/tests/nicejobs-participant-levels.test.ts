@@ -4,7 +4,7 @@ import { buildParticipantLevels } from "@server/services/nicejobs/participant-le
 import { evaluateLevelRule, readLevelEligibility } from "@server/services/nicejobs/level-eligibility";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
-import { missionJobOpenings, readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
+import { latestJobPostings, missionJobOpenings, readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
 import { journeyProfile } from "@server/services/nicejobs/journey-profile";
 import { applyCommand, derive } from "@demo/engine";
 import { demoQuizPolicy, quizzes } from "@demo/catalog";
@@ -33,6 +33,16 @@ describe("live participant journey",()=>{
     expect(levels[0]).toMatchObject({id:"level-1",name:"Field practice",status:"Available",job:{id:"latest"}});
     expect(levels[1].status).toBe("Coming soon");
     expect(levels[2].status).toBe("Locked");
+  });
+  it("shows the three latest open postings by publication date and counts a multi-role posting once", () => {
+    const posting = (id: string, day: number) => ({ ...aira, id, publishedAt: new Date(Date.UTC(2026, 11, day)) });
+    const role = { id: "advisor", title: "Advisor", incentive: "", slots: 2, remaining: 1, minimumCompletedLevels: 0, completedLevels: undefined };
+    const postings = [posting("old", 4), posting("second", 14), { ...posting("latest", 16), roles: [role, { ...role, id: "mentor" }] },
+      { ...posting("full", 17), roles: [{ ...role, remaining: 0 }] }, posting("third", 12)];
+    const latest = latestJobPostings(postings);
+    expect(latest.map(job => job.versionId)).toEqual(["latest", "second", "third"]);
+    expect(latest[0]).toMatchObject({ slots: 2, role: undefined });
+    expect(latestJobPostings([])).toEqual([]);
   });
   it("shows each role in its published destination and evaluates its eligibility independently of its position", () => {
     const role = (id: string, minimumCompletedLevels: number, remaining: number) => ({

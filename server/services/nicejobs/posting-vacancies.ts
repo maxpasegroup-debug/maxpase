@@ -9,6 +9,28 @@ import { publicPostingRole } from "./admin-posting";
 type PostingVersion = { id: string; templateId: string; configuration: string | null };
 const released = ["WITHDRAWN", "REJECTED", "CLOSED", "OFFER_DECLINED"];
 
+function submittedRoleApplication(templateId: string, postingRoleId: string): Prisma.NiceJobsApplicationWhereInput {
+  return { postingRoleId, area: { version: { templateId } }, status: { notIn: released },
+    OR: [{ submittedAt: { not: null } }, { status: { in: ["OFFER", "OFFER_ACCEPTED"] } }] };
+}
+
+export async function findPostingApplication(db: Prisma.TransactionClient, version: PostingVersion, candidateId: string,
+  companyId: string, selectedRoleId?: string) {
+  const roles = storedConfiguration(version.configuration)?.posting?.roles;
+  if (selectedRoleId && !roles?.some(role => role.id === selectedRoleId)) return null;
+  if (!selectedRoleId && roles && roles.length > 1) return null;
+  const postingRoleId = selectedRoleId ?? roles?.[0]?.id ?? null;
+  // Drafts belong to one version. A submitted application follows its role across republication.
+  return db.niceJobsApplication.findFirst({
+    where: { candidateId, companyId, area: { division: { parentId: companyId, status: "ACTIVE" } }, OR: [
+      { versionId: version.id, postingRoleId, OR: [{ activeKey: { not: null } }, { status: { notIn: released } }] },
+      ...(postingRoleId ? [submittedRoleApplication(version.templateId, postingRoleId)] : []),
+    ] },
+    orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }, { id: "desc" }],
+    select: { reference: true },
+  });
+}
+
 export async function postingVacancies(db: Prisma.TransactionClient, version: PostingVersion,
   roles = storedConfiguration(version.configuration)?.posting?.roles) {
   if (!roles) return undefined;
@@ -52,7 +74,6 @@ export async function requirePostingVacancy(db: Prisma.TransactionClient, versio
     if (!profile || !profileMatchesJob(posting.matching, profile))
       throw new NiceJobsError("Your participant profile must meet the published qualifications for this job.");
   }
-  const existing = await db.niceJobsApplication.findFirst({ where: { candidateId, postingRoleId: role.id,
-    area: { version: { templateId: version.templateId } }, OR: [{ submittedAt: { not: null } }, { status: { in: ["OFFER", "OFFER_ACCEPTED"] } }], status: { notIn: released } }, select: { id: true } });
+  const existing = await db.niceJobsApplication.findFirst({ where: { candidateId, ...submittedRoleApplication(version.templateId, role.id) }, select: { id: true } });
   if (existing) throw new NiceJobsError("You already have a submitted application for this job.");
 }

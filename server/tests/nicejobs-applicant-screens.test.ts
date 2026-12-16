@@ -4,9 +4,10 @@ import { ApplicationWorkspace } from "@server/views/app/nicejobs/application-wor
 import { AccessError } from "@server/services/authorization/engine";
 
 const data = vi.hoisted(() => ({
-  navigation: vi.fn(), opportunities: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(), preOffer: vi.fn(),
+  navigation: vi.fn(), opportunities: vi.fn(), applicationForPosting: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(), preOffer: vi.fn(),
 }));
 vi.mock("@server/services/nicejobs/applications", () => ({ applicationService: data }));
+vi.mock("@server/services/nicejobs/participant-dashboard", () => ({ dashboardRead: vi.fn() }));
 vi.mock("@server/services/nicejobs/onboarding", () => ({
   onboardingService: { navigation: async () => ({ own: false, reviews: false, manage: false }) },
 }));
@@ -38,6 +39,13 @@ describe("applicant screens", () => {
     data.preOffer.mockResolvedValue(null);
     data.list.mockResolvedValue({ records: [], nextCursor: null });
     data.opportunities.mockResolvedValue({ records: [], nextCursor: null });
+  });
+  it("redirects an applicant from a role link to their own record even when the posting is full", async () => {
+    data.applicationForPosting.mockResolvedValue({ reference: "my-record" });
+    await expect(render({ view: "apply", versionId: "job", postingRoleId: "advisor", search: "coordinator" }))
+      .rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/gateway?view=my-applications&reference=my-record;") });
+    expect(data.applicationForPosting).toHaveBeenCalledWith("applicant", "job", "advisor");
+    expect(data.opportunities).not.toHaveBeenCalled();
   });
   it("keeps the selected job version and search on the start-application route", async () => {
     data.opportunities.mockResolvedValue({ records: [{ id: "job", title: row.title, company: row.company,
@@ -95,10 +103,23 @@ describe("applicant screens", () => {
     data.detail.mockResolvedValue(record("SUBMITTED", false));
     const html = await render({ view: "my-applications", reference: "record", status: "SUBMITTED", cursor: "page2" });
     expect(html).toMatch(/<h1>Programme coordinator<\/h1>/);
-    expect(html.indexOf("Application under review")).toBeLessThan(html.indexOf("Your application journey"));
+    expect(html).toContain("Current status");
+    expect(html).toContain("Your next step");
+    expect(html).toContain("Your application is with the hiring team. Wait for their review.");
+    expect(html.indexOf("Your next step")).toBeLessThan(html.indexOf("Your application journey"));
     expect(html.indexOf("Your application journey")).toBeLessThan(html.indexOf("Withdraw application"));
     expect(html).toContain("status=SUBMITTED&amp;cursor=page2");
     expect(html).not.toContain("Save draft");
+  });
+  it("explains a closed application and identifies an outstanding appeal", async () => {
+    const detail = record("CLOSED", false);
+    const query = { view: "my-applications", reference: "record" };
+    data.detail.mockResolvedValue(detail);
+    expect(await render(query)).toContain("This application is closed. No further action is required.");
+    data.detail.mockResolvedValue({ ...detail, appeals: [
+      { action: "APPEAL", revision: 2, createdAt: new Date("2026-12-02"), internalReason: "Review requested" },
+    ] });
+    expect(await render(query)).toContain("Your review request is with the hiring team. Wait for their response.");
   });
   it("opens the invited applicant’s current task ahead of the timeline and keeps old notification links usable", async () => {
     data.detail.mockResolvedValue({ ...record("ORIENTATION_INVITED", true), guided: true, submittedAt: null,
@@ -109,6 +130,7 @@ describe("applicant screens", () => {
     data.preOffer.mockResolvedValue(orientation);
     const query = { view: "my-applications", reference: "record" };
     const invited = await render(query);
+    expect(invited).toContain("Watch the role video, then answer the orientation questions.");
     expect(invited).toContain('<section id="application-orientation" tabindex="-1"');
     expect(invited).toContain('aria-label="Orientation progress"');
     expect(invited).toContain("Continue to questions");
@@ -126,6 +148,7 @@ describe("applicant screens", () => {
     expect(exhausted).not.toContain("Continue to questions");
     data.preOffer.mockResolvedValue({ ...orientation, passed: true, accepted: false });
     const policies = await render(query);
+    expect(policies).toContain("Read and acknowledge the role policies.");
     expect(policies).toContain("Agree to policies");
     expect(policies).not.toContain("Submit orientation check");
     data.preOffer.mockResolvedValue({ ...orientation, passed: true, accepted: true });

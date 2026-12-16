@@ -28,6 +28,10 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
         const titles = form.getAll("jobTitle"), incentives = form.getAll("jobIncentive"), slots = form.getAll("vacancySlots");
         const minimums = form.getAll("minimumCompletedLevels");
+        const bonuses = form.getAll("jobBonusAmount").map(v => String(v).trim());
+        const conditions = form.getAll("jobBonusCondition").map(v => String(v).trim());
+        if ((bonuses.length || conditions.length) && (bonuses.length !== titles.length || conditions.length !== titles.length))
+          throw new NiceJobsError("Check the bonus for each role.");
         if (minimums.length && (minimums.length !== titles.length || minimums.some(value => !/^\d+$/.test(String(value)))))
           throw new NiceJobsError("Choose who can apply for each job.");
         const levels = form.getAll("journeyLevel");
@@ -41,8 +45,10 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
           id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
           ...(levels.length && { journeyLevel: levels[index] === "" ? undefined : Number(levels[index]) }),
           minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],
+          ...((bonuses[index] || conditions[index]) && { bonus: { amountINR: bonuses[index], condition: conditions[index] } }),
         }));
         const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
+          ...(form.get("durationAmount") && { programmeDuration: { amount: Number(form.get("durationAmount")), unit: form.get("durationUnit") } }),
           ...(form.get("offerMode") === "automatic" && { matching: { education: form.get("matchEducation") || null, minimumDailyMinutes: Number(form.get("matchHours")) * 60 } }),
           companyName: form.get("companyName"), roles, incentives: "" };
         const result = await service.savePosting(userId, { expectedJourney: form.has("expectedJourney") ? form.getAll("expectedJourney").map(key => key || null) : undefined, intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
@@ -59,12 +65,10 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         const prior = (await service.detail(userId, id)).version;
         await service.edit(userId, id, revision, { ...version, configuration: prior.configuration ? JSON.parse(prior.configuration) : null }); break;
       }
-      case "create-launch-draft":
       case "edit-published-job":
       case "edit-listing": {
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
         if (action === "edit-listing") await service.editListing(userId,id,revision,{title:version.title,description:version.description});
-        else if (action === "create-launch-draft") createdVersionId = (await service.createLaunchDraft(userId,id,form.getAll("divisionIds").map(String))).id;
         else createdVersionId = (await service.newVersion(userId,id,revision,true)).id;
         revalidatePath("/sites/jobs/admin"); revalidatePath("/admin");
         break;
@@ -86,9 +90,6 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         break;
       }
       case "job-visibility": await service.visibility(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
-      case "seed": await service.seedKnown(userId); break;
-      case "seed-opportunities": await service.seedInitialOpportunities(userId); break;
-      case "seed-launch": await service.seedInitialOpportunities(userId); break;
       case "assign": await service.assign(userId, { personId: form.get("personId"), versionId: form.get("versionId"), divisionId: form.get("divisionId"), managerId: String(form.get("managerId") ?? "") || null }); break;
       case "lifecycle": await service.transition(userId, { id, revision, to: form.get("to"), reason: form.get("reason") }); break;
       case "referral-link": await referralService.create(userId, id || undefined); break;

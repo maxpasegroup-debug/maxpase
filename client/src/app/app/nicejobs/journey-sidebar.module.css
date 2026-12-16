@@ -1,0 +1,45 @@
+.card {
+  display: grid;
+  min-width: 0;
+  gap: .85rem;
+  padding: clamp(1rem, 1.65vw, 1.35rem);
+  border: 1px solid var(--nj-line);
+  border-radius: 16px;
+  background: var(--nj-surface);
+  overflow-wrap: anywhere;
+}
+.card h2 {
+  display: flex; align-items: center; gap: .5rem;
+  margin: 0; font-size: 1rem; font-weight: 650; line-height: 1.35;
+}
+.card h2 svg { flex: none; color: var(--nj-primary); }
+.card .target {
+  display: grid; gap: .25rem; margin: 0;
+  padding: .75rem .9rem; border-radius: 10px;
+  background: light-dark(#edf6f2, #203936);
+}
+.target dt, .figures dt, .unlockHeading span, .card .note { color: var(--nj-muted); font-size: .8125rem; line-height: 1.45; }
+.target dd { margin: 0; color: light-dark(#205749, #a7ddc8); font-size: 1.75rem; font-weight: 650; letter-spacing: -.04em; line-height: 1.15; }
+.target dd a { color: var(--nj-primary); font-size: 1rem; letter-spacing: normal; text-decoration: underline; }
+.target dd, .figures dd { font-variant-numeric: tabular-nums; }
+.figures { display: grid; gap: .45rem; margin: 0; }
+.figures > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .15rem .5rem; }
+.figures dd { margin: 0; font-size: .875rem; font-weight: 600; }
+.card .footer {
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+  min-height: var(--nj-target); border-top: 1px solid var(--nj-line); margin-bottom: -.45rem;
+  color: var(--nj-primary); font-size: .85rem; font-weight: 650; text-decoration: none;
+}
+.card .footer:hover { text-decoration: underline; }
+.unlockHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem; }
+.unlockHeading span { white-space: nowrap; }
+.card .unlockName { font-size: 1.1rem; line-height: 1.3; letter-spacing: -.02em; }
+.requirements { display: grid; list-style: none; margin: 0; padding: 0; }
+.requirements li { border-top: 1px solid var(--nj-line); }
+.requirements a { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: var(--nj-target); padding-block: .6rem; color: var(--nj-ink); }
+.requirements a:hover strong { color: var(--nj-primary); text-decoration: underline; }
+.requirements a > span { display: grid; gap: .15rem; }
+.requirements strong { font-size: .85rem; font-weight: 550; line-height: 1.4; }
+.requirements small { color: var(--nj-muted); font-size: .78rem; line-height: 1.4; }
+.requirements svg, .footer svg { flex: none; color: var(--nj-primary); }
+.card .note { margin: 0; }

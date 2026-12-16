@@ -22,3 +22,4 @@ a.create:hover { background: var(--nj-button-hover); }
 .empty { display: grid; justify-items: center; gap: 5px; padding: 32px 8px; text-align: center; }
 .empty svg { margin-bottom: 5px; color: var(--nj-brand); }
 .empty p { margin: 0; }
+.lessonAudience { display: block; margin-top: .2rem; color: var(--nj-muted); font-size: .82rem; font-weight: 500; }

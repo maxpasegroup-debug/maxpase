@@ -1,4 +1,5 @@
 import { hasAvailableRole } from "@client/lib/job-level-requirement";
+import { redirect } from "next/navigation";
 import { AvailableJobs } from "./available-jobs";
 import { participantWorkspaceHref } from "@client/lib/job-application-navigation";
 import { PostingRolePicker } from "./posting-role-picker";
@@ -36,6 +37,21 @@ import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import { PostingMaterials } from "./posting-materials";
 import { CandidateJourney } from "@client/app/app/nicejobs/candidate-journey";
 
+const applicantGuidance: Record<string, string> = {
+  SUBMITTED: "Your application is with the hiring team. Wait for their review.",
+  ELIGIBILITY_REVIEW: "The hiring team is checking your eligibility. Wait for their decision.",
+  SCREENING: "The hiring team is reviewing your answers. Wait for their decision.",
+  SHORTLISTED: "Wait for the hiring team to confirm the next stage.",
+  MANAGEMENT_REVIEW: "Wait for management to review your application.",
+  APPROVED: "Wait for your offer. You can review it here once it is issued.",
+  ORIENTATION_INVITED: "Wait for the hiring team to make the next application step available.",
+  OFFER_ACCEPTED: "Contact the hiring team for your onboarding details.",
+  OFFER_DECLINED: "You declined this offer. No further action is required.",
+  REJECTED: "The hiring team has finished its review. No further action is required.",
+  WITHDRAWN: "You withdrew this application. No further action is required.",
+  CLOSED: "This application is closed. No further action is required.",
+};
+
 export async function ApplicationWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const view = value("view") ?? "my-applications", own = view !== "applications";
@@ -48,6 +64,12 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     return participantWorkspaceHref(base, p);
   };
   try {
+    const versionId = value("versionId");
+    if (applicant && view === "apply" && versionId && !value("reference")) {
+      const application = await service.applicationForPosting(userId, versionId, value("postingRoleId"));
+      if (application) redirect(href({ view: "my-applications", reference: application.reference, versionId: undefined,
+        search: undefined, status: undefined, divisionId: undefined, interviewFrom: undefined, interviewTo: undefined }));
+    }
     const navigation = await service.navigation(userId);
     const training = await onboardingService.navigation(userId);
     const filters = { ...(value("companyId") ? { companyId: value("companyId") } : {}), ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), ...(value("versionId") ? { versionId: value("versionId") } : {}), ...(value("status") ? { status: value("status") } : {}), ...(value("interviewFrom") ? { interviewFrom: value("interviewFrom") } : {}), ...(value("interviewTo") ? { interviewTo: value("interviewTo") } : {}), search: value("search") ?? "", ...(value("cursor") ? { after: value("cursor") } : {}) };
@@ -69,7 +91,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
         ["opportunities", applicant ? "Explore opportunities" : "Available jobs", navigation.own && query.control !== "boss"],
         ["my-applications", "My Applications", navigation.own && query.control !== "boss" && !(applicant && (detail || view === "my-applications"))],
         ["applications", "Applications", navigation.manage && query.control === "boss"],
-        ["templates", "Job Templates", navigation.templates && query.control === "boss"],
+        ["templates", "Job postings", navigation.templates && query.control === "boss"],
       ].filter(([, , allowed]) => allowed).map(([key, name]) => <NavLink key={String(key)}
         href={href({ view: String(key), versionId: undefined, status: undefined, divisionId: undefined, search: undefined })}
         aria-current={view === key && (!applicant || !detail) ? "page" : undefined}>{name}</NavLink>)}
@@ -109,20 +131,42 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
         ? enrolled.status === "CANCELLED" ? "Contact your manager about cancelled training" : "Open your recorded training enrollment"
         : invited && preOffer?.passed && preOffer.accepted ? "Submit your detailed application for human review" : detail.nextStep;
       if (applicant) {
-        const orientationDue = orientation && preOffer?.actionable && !preOffer.accepted;
-        const questions = profileLink || questionForm || closedDraft;
         let task: ApplicationTask | undefined;
-        if (profileLink || questionForm) task = "questions";
-        else if (orientationDue) task = "orientation";
-        else if (trainingSection && enrolled?.status !== "CANCELLED") task = "training";
-        else if (detail.status === "INTERVIEW" || detail.status === "OFFER") task = "recruitment";
-        const guidance = detail.status === "DRAFT" && !detail.canEdit ? detail.levelLock || "This opening is closed to new submissions."
-          : task === "questions" && profileLink ? "Complete your application profile"
-          : task === "orientation" && preOffer && !preOffer.passed && preOffer.attempts >= preOffer.maxAttempts ? "Orientation attempts used"
-          : task === "orientation" ? preOffer?.passed ? "Review the role policies" : "Role orientation"
-          : nextStep;
+        let guidance = applicantGuidance[detail.status] ?? detail.nextStep;
+        const reviewPending = detail.appeals[0]?.action === "APPEAL";
+        const waitingForReview = "Your review request is with the hiring team. Wait for their response.";
+        if (profileLink || questionForm) {
+          task = "questions";
+          guidance = profileLink ? "Complete your profile to continue your application."
+            : invited ? "Submit your detailed answers for review." : "Answer the application questions and submit when you’re ready.";
+        } else if ((detail.status === "DRAFT" || invited) && !detail.canEdit) {
+          guidance = detail.levelLock || (detail.roleFull ? "All openings for this job are filled." : "This job is closed to submissions.");
+        } else if (orientation && preOffer?.actionable && !preOffer.accepted) {
+          task = "orientation";
+          guidance = preOffer.passed ? "Read and acknowledge the role policies." : "Watch the role video, then answer the orientation questions.";
+          if (!preOffer.passed && preOffer.attempts >= preOffer.maxAttempts) {
+            guidance = reviewPending ? waitingForReview : "You’ve used your orientation attempts. You can request a review under Manage application.";
+          }
+        } else if (detail.status === "OFFER") {
+          if (offer && !offer.expired && ["ISSUED", "VIEWED"].includes(offer.status)) {
+            task = "recruitment";
+            guidance = "Read the offer terms, then accept or decline the offer.";
+          } else {
+            guidance = offer?.expired ? "This offer has expired. Contact the hiring team about your options." : "Wait for an updated offer from the hiring team.";
+          }
+        } else if (detail.status === "INTERVIEW") {
+          task = "recruitment";
+          guidance = "Check your interview details below for the schedule and instructions.";
+        } else if (trainingSection) {
+          if (enrolled?.status === "CANCELLED") guidance = "Contact your manager about your cancelled training.";
+          else {
+            task = "training";
+            guidance = enrolled ? "Open My Onboarding to see your training progress and next activity." : "Restore your training enrollment to open My Onboarding.";
+          }
+        }
+        if (!task && reviewPending) guidance = waitingForReview;
         return <ApplicantDetail materials={materials} detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
-          nextStep={guidance} task={task} questions={questions} journey={journey} orientation={orientation}
+          nextStep={guidance} task={task} questions={profileLink || questionForm || closedDraft} journey={journey} orientation={orientation}
           training={trainingSection} earningGoal={earningGoal} profile={profile}
           recruitment={recruitmentSection} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
       }

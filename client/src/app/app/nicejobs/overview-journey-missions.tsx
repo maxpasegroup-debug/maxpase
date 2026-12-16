@@ -77,12 +77,12 @@ function dayOffset(day: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function MissionList({ base, userId, today, missions, showPractice, tab, truncated, partial = false }: {
-  base: string; userId: string; today: string; missions: MissionSummary[]; showPractice: boolean; tab: string; truncated: boolean; partial?: boolean;
+export function MissionList({ base, userId, today, missions, showPractice, tab, truncated }: {
+  base: string; userId: string; today: string; missions: MissionSummary[]; showPractice: boolean; tab: string; truncated: boolean;
 }) {
   const { saved } = usePractice(userId);
   const rows = showPractice ? practice.map((item): MissionSummary => ({
-    ...item, required:false, group: item.key, due: saved[item.key] || today, completed: !!saved[item.key], completedDay: saved[item.key] ?? null,
+    ...item, title: item.heading, subtitle: item.description, required:false, group: item.key, due: saved[item.key] || today, completed: !!saved[item.key], completedDay: saved[item.key] ?? null,
     href: href(base, "mission-details", { practice: item.key }),
   })) : missions;
   const params = useSearchParams();
@@ -108,10 +108,6 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
   const monday = dayOffset(today, -((new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7));
   const sunday = dayOffset(monday, 6);
   const completed = rows.filter(item => item.completed);
-  const days = new Set(completed.map(item => item.completedDay).filter(Boolean));
-  let streak = 0;
-  let cursor = days.has(today) ? today : dayOffset(today, -1);
-  while (days.has(cursor)) { streak++; cursor = dayOffset(cursor, -1); }
   const daily = rows.filter(item => item.completed ? item.completedDay === today : stateOf(item) !== "Locked" && (!item.due || item.due <= today));
   const weekly = rows.filter(item => {
     const date = item.completedDay ?? item.due;
@@ -127,52 +123,38 @@ export function MissionList({ base, userId, today, missions, showPractice, tab, 
   ];
   const chosen = buckets.find(item => item.key === tab) ?? buckets[0];
   const visible = chosen.rows.filter(matches);
-  const done = daily.filter(item => item.completed).length;
-  const percent = daily.length ? Math.round(100 * done / daily.length) : 0;
-  return <div className={s.split}>
-    <section className={s.stack} aria-label="Mission list">
-      {showPractice && <p className={s.note}>Optional self-guided practice. Your checklist is saved on this device.</p>}
-      <nav className={s.tabs} aria-label="Mission period">{buckets.slice(0, 3).map(bucket =>
-        <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
+  return <section id="mission-list" className={s.missionList} aria-label="Mission list">
+    <nav className={s.periods} aria-label="Mission period">{buckets.slice(0, 3).map(bucket =>
+      <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters }) + "#mission-list"} prefetch={false} size="sm"
+        aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.filter(matches).length})</LinkButton>)}</nav>
+    <Disclosure title={Object.keys(filters).length ? "Mission filters (" + Object.keys(filters).length + ")" : "Mission filters"}
+      defaultOpen={Object.keys(filters).length > 0 || buckets.indexOf(chosen) > 2}>
+      <nav className={s.tabs} aria-label="More mission views">{buckets.slice(3).map(bucket =>
+        <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters }) + "#mission-list"} prefetch={false} size="sm"
           aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.filter(matches).length})</LinkButton>)}</nav>
-      <Disclosure title={Object.keys(filters).length ? "Mission filters (" + Object.keys(filters).length + ")" : "Mission filters"}
-        defaultOpen={Object.keys(filters).length > 0 || buckets.indexOf(chosen) > 2}>
-        <nav className={s.tabs} aria-label="More mission views">{buckets.slice(3).map(bucket =>
-          <LinkButton key={bucket.key} href={href(base, "missions", { tab: bucket.key, ...filters })} prefetch={false} size="sm"
-            aria-current={chosen.key === bucket.key ? "page" : undefined}>{bucket.name} ({bucket.rows.filter(matches).length})</LinkButton>)}</nav>
-        <div className={s.filterFields}><ChoiceField label="Status" value={status} onValueChange={value => updateFilters({ status: value })} options={options(statuses)}/>
-          <ChoiceField label="Opportunity" value={opportunity} onValueChange={value => updateFilters({ opportunity: value })} options={options(opportunities)}/>
-          <ChoiceField label="Category" value={category} onValueChange={value => updateFilters({ category: value })} options={options(categories)}/></div>
-      </Disclosure>
-      <div className={s.panelHeading}><h2 aria-live="polite">{chosen.name} · {visible.length} {visible.length === 1 ? "mission" : "missions"}</h2>
-        {Object.keys(filters).length > 0 && <Button className={s.resetFilters} size="sm" variant="light" onPress={() => updateFilters({ status: "", opportunity: "", category: "" })}>Reset filters</Button>}</div>
-      {visible.map(row => {
-        const Icon = row.completed ? CheckCircle2 : icons[row.group];
-        const date = row.completed ? row.completedDay : row.due;
-        return <article className={s.task} key={row.key}><span className={s.tileIcon}><Icon size={20} aria-hidden="true"/></span>
-          <div className={s.taskBody}><span className={s.missionStatus} data-status={stateOf(row)}>{stateOf(row)}</span>
-            <h3>{row.title}</h3><p>{row.subtitle}</p>
-            <small>{[row.opportunity, row.category, row.minutes ? row.minutes+" min" : undefined, row.required === undefined ? undefined : row.required ? "Required" : "Optional"].filter(Boolean).join(" · ")}</small>
-            {date && (!showPractice || row.completed) && <time dateTime={date}>{row.completed ? "Completed" : row.scheduled ? "Scheduled" : "Due"} {displayDay.format(new Date(date + "T12:00:00Z"))}</time>}
-            {row.progress !== undefined && <Progress size="sm" aria-label={row.title+" progress"} showValueLabel value={row.progress}/>}</div>
-          <LinkButton href={row.href} aria-label={`${row.actionLabel ?? (row.completed ? "Review" : "Start")} ${row.title}`} size="sm" prefetch={false} className={s.primary}>{row.actionLabel ?? (row.completed ? "Review" : "Start")}</LinkButton>
-        </article>;
-      })}
-      {!visible.length && <div className={s.empty}><p>{Object.keys(filters).length ? "No missions match these filters." : "No missions in this view."}</p>
-        {chosen.key !== "all" && <Link className={s.inlineAction} href={href(base, "missions", { tab: "all" })}>Browse all missions <ArrowRight size={14}/></Link>}</div>}
-      {truncated && <Link href={href(base, "my-onboarding", {section:"records"})}>Open all training records <ArrowRight size={14}/></Link>}
-    </section>
-    <aside className={s.stack}>
-      <section className={s.panel}><h2>{showPractice ? "Today’s practice" : "Today’s progress"}</h2>
-        {(partial || truncated) && <p className={s.note}>Based on the missions shown.</p>}
-        {daily.length > 0 ? <><div className={s.progressValue}><strong>{percent}%</strong><span>{done} of {daily.length} completed</span></div>
-          <Progress size="sm" aria-label={showPractice ? "Local practice progress" : "Today’s mission progress"} value={percent}/>
-          {done === daily.length && <p>All done today.</p>}</> : <p>No missions scheduled for today in this list.</p>}
-        <div className={s.streak}><span>Current streak</span><strong>{streak} {streak === 1 ? "day" : "days"}</strong></div>
-        <Link className={s.inlineAction} href={href(base, "journey-map")}>View my journey <ArrowRight size={14} aria-hidden="true"/></Link>
-      </section>
-    </aside>
-  </div>;
+      <div className={s.filterFields}><ChoiceField label="Status" value={status} onValueChange={value => updateFilters({ status: value })} options={options(statuses)}/>
+        <ChoiceField label="Opportunity" value={opportunity} onValueChange={value => updateFilters({ opportunity: value })} options={options(opportunities)}/>
+        <ChoiceField label="Category" value={category} onValueChange={value => updateFilters({ category: value })} options={options(categories)}/></div>
+    </Disclosure>
+    <div className={s.panelHeading}><h2 aria-live="polite">{chosen.name} · {visible.length} {visible.length === 1 ? "mission" : "missions"}</h2>
+      {Object.keys(filters).length > 0 && <Button className={s.resetFilters} size="sm" variant="light" onPress={() => updateFilters({ status: "", opportunity: "", category: "" })}>Reset filters</Button>}</div>
+    {showPractice && <p className={s.note}>Optional practice · Progress is saved on this device.</p>}
+    <div className={s.missionRows}>{visible.map(row => {
+      const Icon = row.completed ? CheckCircle2 : icons[row.group];
+      const date = row.completed ? row.completedDay : row.due;
+      return <article className={s.task} data-group={row.group} key={row.key}><span className={s.tileIcon}><Icon size={20} aria-hidden="true"/></span>
+        <div className={s.taskBody}><span className={s.missionStatus} data-status={stateOf(row)}>{stateOf(row)}</span>
+          <h3>{row.title}</h3><p>{row.subtitle}</p>
+          <small>{[row.opportunity, row.category, row.minutes ? row.minutes+" min" : undefined, row.required === undefined ? undefined : row.required ? "Required" : "Optional"].filter(Boolean).join(" · ")}</small>
+          {date && (!showPractice || row.completed) && <time dateTime={date}>{row.completed ? "Completed" : row.scheduled ? "Scheduled" : "Due"} {displayDay.format(new Date(date + "T12:00:00Z"))}</time>}
+          {row.progress !== undefined && <Progress size="sm" aria-label={row.title+" progress"} showValueLabel value={row.progress}/>}</div>
+        <LinkButton href={row.href} aria-label={`${row.actionLabel ?? (row.completed ? "Review" : "Start")} ${row.title}`} size="sm" prefetch={false} className={s.primary}>{row.actionLabel ?? (row.completed ? "Review" : "Start")}</LinkButton>
+      </article>;
+    })}</div>
+    {!visible.length && <div className={s.empty}><p>{Object.keys(filters).length ? "No missions match these filters." : "No missions in this view."}</p>
+      {chosen.key !== "all" && <Link className={s.inlineAction} href={href(base, "missions", { tab: "all" }) + "#mission-list"}>Browse all missions <ArrowRight size={14}/></Link>}</div>}
+    {truncated && <Link href={href(base, "my-onboarding", {section:"records"})}>Open all training records <ArrowRight size={14}/></Link>}
+  </section>;
 }
 
 export function PracticeDetail({ base, userId, today, practiceId, media, worker }: {

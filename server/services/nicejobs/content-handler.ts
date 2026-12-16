@@ -98,8 +98,8 @@ export async function downloadContent(request: Request, versionId: string, porta
       if (!portal || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel");
       file = await (await import("./service")).niceJobsService.postingFile(userId, z.string().min(1).max(200).parse(jobVersion),
         z.uuid().parse(url.searchParams.get("role")), z.uuid().parse(versionId));
-    } else file = portal && lessonId
-      ? await (await import("./advisor-training")).advisorTraining.attachment(userId, lessonId, versionId, await requestJobsWorkspace() === "admin")
+    } else file = lessonId
+      ? await (await import("./advisor-training")).advisorTraining.attachment(userId, lessonId, versionId, portal && await requestJobsWorkspace() === "admin")
       : await contentFiles.authorizeDownload(userId, versionId, management, reference);
     if (!contentFiles.storage.configured) throw new ContentStorageUnavailable();
     const preview = url.searchParams.get("preview") === "true" && file.mediaType !== "PDF";

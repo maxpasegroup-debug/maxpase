@@ -1,11 +1,12 @@
 import { recommendedMission } from "@demo/participant-activity";
-import { ArrowRight, BookOpen, ChevronRight, Flag, GraduationCap, Headphones, LockKeyhole, Mountain, Target } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight, Flag, GraduationCap, Headphones, LockKeyhole, Mountain } from "lucide-react";
 import { opportunities, participant, practiceScenarios, resources, trainingModules } from "@demo/catalog";
 import { derive, type DemoState } from "@demo/engine";
 import { JourneyMapView } from "@client/app/app/nicejobs/journey-map-view";
-import { LevelSummary } from "./level-summary";
+import { LevelSummary, type LevelStep } from "./level-summary";
 import u from "@client/app/app/nicejobs/training-detail.module.css";
 import { JourneyHeading } from "./journey-heading";
+import { JourneyMonthlyPlan } from "./journey-monthly-plan";
 import { MissionList, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Feedback } from "@client/components/ui/feedback";
@@ -18,6 +19,7 @@ import { browseContext } from "./opportunity-browse";
 import { AgreementHeader, OpportunityBack, OpportunityCard } from "./overview-opportunity";
 import s from "@client/app/app/nicejobs/overview-journey.module.css";
 import d from "@client/app/app/nicejobs/demo-level.module.css";
+import sidebar from "@client/app/app/nicejobs/journey-sidebar.module.css";
 
 type DemoPageProps = {
   base: string; view: string; query: Record<string, string | string[] | undefined>; state: DemoState; revision: number;
@@ -41,12 +43,9 @@ function SidePanel({ base, data, level, showProgress = true }: JourneyProps & { 
     {showProgress && <section className={s.panel}><h2 className={s.withIcon}><Flag size={18}/> Level progress</h2>
       <Progress size="sm" showValueLabel value={level.progress} aria-label="Required mission progress"/>
       <small className={s.note}>Counts required missions in this level.</small></section>}
-    <section className={s.panel}><h2 className={s.withIcon}><Target size={18}/> Monthly plan</h2>
-      <dl className={d.metrics}><div><dt>Monthly target</dt><dd>{money.format(active.target)}</dd></div>
-        <div><dt>Verified earnings</dt><dd>{money.format(active.earned)}</dd></div><div><dt>Verified admissions</dt><dd>{active.verifiedAdmissions}</dd></div></dl>
-      <Link className={s.textLink} href={dest(base, "earnings-overview")}>View earnings <ArrowRight size={14}/></Link></section>
-    <section className={s.panel}><h2>Next milestone</h2><p><MilestoneNext data={data}/></p>
-      <Link className={s.textLink} href={dest(base, "practice-room")}><Headphones size={15}/> Open conversation practice</Link></section>
+    <JourneyMonthlyPlan base={base} target={money.format(active.target)} earnings={money.format(active.earned)} admissions={active.verifiedAdmissions}/>
+    <section className={sidebar.card}><h2><Flag size={17} aria-hidden="true"/>Next milestone</h2><p className={sidebar.note}><MilestoneNext data={data}/></p>
+      <Link className={sidebar.footer} href={dest(base, "practice-room")}>Open conversation practice <ArrowRight size={15} aria-hidden="true"/></Link></section>
   </aside>;
 }
 function Journey({ base, data }: JourneyProps) {
@@ -56,7 +55,7 @@ function Journey({ base, data }: JourneyProps) {
   const flagStates = { Completed: "completed", Active: "active", Available: "available", Locked: "locked", "Coming Soon": "locked" } as const;
   const rows = data.levels.map(level => ({ name: level.title, role: level.role || "Future chapter", state: level.status, progress: level.progress, visualState: flagStates[level.status],
     link: levelUrl(base, level.id), action: level.status === "Coming Soon" ? "Preview chapter" : "Open level" }));
-  return <div className={s.page}><JourneyHeading base={base} levelNumber={current + 1} name={rows[current].name} status={rows[current].state}
+  return <div className={s.page}><JourneyHeading base={base} levelNumber={current + 1} levelCount={rows.length} name={rows[current].name} status={rows[current].state}
     actionHref={next ? missionUrl(base,next.id,task?.id) : levelUrl(base,data.levels[current].id)}
     actionLabel={next ? "Continue journey" : "Review level"}/>
     <div className={s.split}><JourneyMapView current={current} milestones={rows}/><SidePanel base={base} data={data} level={data.levels[current]}/></div></div>;
@@ -95,12 +94,20 @@ function LevelDetail({ base, data, level, filter }: JourneyProps & { level: Leve
   const admissionTasks = missions.flatMap(m => m.tasks.filter(t => t.type === "verify-admission").map(task => ({ mission: m, task })));
   const ids = new Set(missions.flatMap(m => m.resourceIds));
   const nextMission = missions.find(mission => mission.status === "In Progress") ?? missions.find(mission => mission.status === "Available");
+  const previous = data.levels[data.levels.indexOf(level) - 1];
+  const nextChapter = data.levels.slice(data.levels.indexOf(level) + 1).find(item => item.status === "Active" || item.status === "Available");
+  let step: LevelStep = { href: dest(base, "journey-map"), label: "View journey map", description: "Choose an available level to continue." };
+  if (level.status === "Locked" && previous) {
+    step = { href: levelUrl(base, previous.id), label: "View prerequisite level", description: "Complete " + previous.title + " to unlock this level." };
+  } else if (level.status === "Completed" && nextChapter) {
+    step = { href: levelUrl(base, nextChapter.id), label: "Continue to next level", description: nextChapter.title };
+  } else if (nextMission && level.status !== "Completed" && level.status !== "Coming Soon") {
+    step = { href: missionUrl(base, nextMission.id), label: nextMission.status === "In Progress" ? "Continue mission" : "Open mission", description: nextMission.title };
+  }
   return <div className={s.page + " " + u.page}>
     <Back href={dest(base, "journey-map")}>My Journey</Back>
-    <LevelSummary number={level.number} title={level.title} status={level.status} description={level.role}
-      progress={level.status === "Coming Soon" ? undefined : level.progress}>
-      {nextMission && <LinkButton className={s.primary} href={missionUrl(base, nextMission.id)}>{nextMission.status === "In Progress" ? "Continue" : "Open"} {nextMission.title}</LinkButton>}
-    </LevelSummary>
+    <LevelSummary number={level.number} title={level.title} status={level.status} role={level.role} step={step}
+      progress={level.status === "Coming Soon" || level.status === "Locked" ? undefined : level.progress}/>
     {level.status === "Coming Soon" ? <section className={d.mystery}>
       <span className={d.mysteryIcon}><LockKeyhole size={24}/></span><h2>Opportunity under wraps</h2><p>{level.teaser}</p>
     </section> : <div className={s.split}><div className={s.stack}>

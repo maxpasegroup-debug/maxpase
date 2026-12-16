@@ -33,6 +33,6 @@ export async function attachedPostingFile(db: Prisma.TransactionClient, companyI
   return file;
 }
 
-export function visibleResource(item: PostingResource) {
-  return item.kind === "file" ? { id: item.id, kind: item.kind, category: item.category, title: item.title } : item;
+export function visibleResource(item: PostingResource, mediaType?: string) {
+  return item.kind === "file" ? { id: item.id, kind: item.kind, category: item.category, title: item.title, ...(mediaType && { mediaType }) } : item;
 }

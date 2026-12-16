@@ -26,7 +26,9 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   const post = { intent: "publish", postingKey: randomUUID(), revision: 0, divisionId, engagement: "INTERNSHIP",
     title: "Studio", description: "Work in the studio.", terms: { companyName: "Test studio", eligibility: "", incentives: "",
       location: "Remote", workArrangement: "REMOTE", compensation: "INR 500 per task", matching: { minimumDailyMinutes: 60, education: "Diploma or ITI" },
-      roles: [{ id: postingRoleId, title: "Studio assistant", incentive: "INR 500", slots: 1 },
+      programmeDuration: { amount: 1, unit: "months" },
+      roles: [{ id: postingRoleId, title: "Studio assistant", incentive: "INR 500", slots: 1,
+        bonus: { amountINR: "125.50", condition: "Complete the studio induction" } },
         { id: randomUUID(), title: "Senior assistant", incentive: "INR 600", slots: 1, minimumCompletedLevels: 5 }] } };
   const job = await createNiceJobsService(db).savePosting(publisher, post);
   assert.equal(await matchJobOffer(db, job.id, unavailable.id), 0);
@@ -39,6 +41,9 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   assert.equal(app.submittedAt, null);
   assert.equal(app.status, "OFFER");
   assert.equal(app.offers.length, 1);
+  const offeredTerms = JSON.parse(app.offers[0].snapshot);
+  assert.equal(offeredTerms.programmeDuration, "1 month");
+  assert.equal(offeredTerms.bonus, "₹125.50 · Complete the studio induction");
   assert.equal(await db.niceJobsAssignment.count({ where: { versionId: job.id } }), 0);
   assert.equal(await db.notification.count({ where: { resourceId: app.id, recipientUserId: winner.id } }), 1);
   await assert.rejects(applications.create(next.id, { versionId: job.id, postingRoleId, divisionId }), /filled/);

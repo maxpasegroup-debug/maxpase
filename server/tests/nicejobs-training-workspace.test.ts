@@ -44,7 +44,10 @@ function contentRow() {
 }
 
 function setup() {
-  lessonPage.mockResolvedValue({ areas: [{ id: "division", name: "Skill City" }], canReview: true, lessons: [], pending: [], next: null });
+  lessonPage.mockResolvedValue({ areas: [{ id: "division", name: "Skill City" }],
+    jobs: [{ key: "posting/counsellor", title: "Programme Counsellor", areas: ["division"] },
+      { key: "posting/tutor", title: "Other division tutor", areas: ["other"] }],
+    canReview: true, lessons: [], pending: [], next: null });
   sessionsPage.mockResolvedValue({ rows: [session()], next: null, canManage: true, areas: [{ id: "division", name: "Skill City" }], versions: [] });
   sessionDetail.mockResolvedValue(null);
   programmes.mockResolvedValue({ rows: [contentRow()], next: null });
@@ -56,6 +59,11 @@ async function render(query: Record<string, string>) {
 }
 
 describe("consolidated admin training workspace", () => {
+  it("lets an admin assign resources without a practice task to a job in the chosen area or to everyone there", async () => {
+    const html = await render({ trainingTab: "create" });
+    for (const label of ["Job type", "General training", "Programme Counsellor", "Practice task (optional)"]) expect(html).toContain(label);
+    expect(html).not.toContain("Other division tutor");
+  });
   it("shows a single training workspace with content, sessions, lessons and reviews", async () => {
     const html = await render({ view: "training-management" });
     expect(html).toContain(">Training<");

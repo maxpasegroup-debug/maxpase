@@ -11,7 +11,8 @@ import { createEmployeeService, dayBounds } from "./employee";
 import { followingCalendarMonth } from "./monthly-target-history";
 import { NiceJobsError } from "./input";
 import { financeCommand, financeQuery, financeRecordQuery, walletListQuery, financeKinds, incentivePolicy, calculateAmount, type IncentivePolicy } from "./finance-input";
-import { boundedMoney, compareDecimal } from "./money";
+import { boundedMoney, compareDecimal, toMinor } from "./money";
+import { assignmentJobBonus } from "./job-bonus";
 import { approvedPayoutsWhere, dashboardPayoutPermissions } from "./approved-payouts";
 import { financeAttentionPermissions, pendingEarningFilter, pendingAdjustmentFilter, pendingSettlementFilter, pendingPayoutFilter } from "./finance-attention";
 import { failedReconciliationIds } from "./failed-reconciliations";
@@ -190,6 +191,12 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       await notify(db, b.userId, u.id, { organizationId: w.assignment.divisionId, resourceType: "NICE_JOBS_WALLET", resourceId: w.id }, "NICE_JOBS_FINANCE", "Wallet activity available", "Open your wallet to review the recorded change.", reference + ":" + u.id);
     }
   }
+  async function submitAdjustment(db: DB, b: Boundary, id: string, revision: number, policy: IncentivePolicy, key: string, reason: string) {
+    if (!policy.adjustmentControlPointId || !policy.settlement.allowAdjustments) fail("Adjustment approval is not configured");
+    const request = await approval(db, b, "NICE_JOBS_ADJUSTMENT", id, policy.adjustmentControlPointId, key, reason);
+    await db.niceJobsWalletAdjustment.update({ where: { id, revision }, data: { status: "UNDER_REVIEW", requestId: request.id, revision: { increment: 1 } } });
+    await operations.submitRequest(b.userId, request.id, db);
+  }
   async function recordException(db: DB, b: Boundary, divisionId: string, code: string, summary: string, reference: string, walletId?: string) {
     const existing = await db.niceJobsFinanceException.findUnique({ where: { reference } });
     if (existing) return existing;
@@ -222,6 +229,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       else if (c.operation === "DECIDE") { const r = await db.operationalRequest.findUniqueOrThrow({ where: { id: c.requestId } }); if (!["NICE_JOBS_EARNING", "NICE_JOBS_ADJUSTMENT", "NICE_JOBS_SETTLEMENT"].includes(r.resourceType) || !await db.siaApproval.findFirst({ where: { id: c.approvalId, requestId: r.id, approverUserId: userId } })) throw new AccessError("Assigned financial approval required"); scope = (await target(db, b, r.resourceType as FinancialResource, r.resourceId, r.resourceType === "NICE_JOBS_EARNING" ? "nicejobs.finance.incentive.approve" : r.resourceType === "NICE_JOBS_SETTLEMENT" ? "nicejobs.finance.settlement.approve" : "nicejobs.finance.adjustment.approve")).organizationId; id = r.resourceId; }
       else throw new AccessError("Financial resource unavailable");
       if ("privateNote" in c && c.privateNote) await requireScope(b, scope, "nicejobs.finance.private");
+      if (c.operation === "JOB_BONUS_CREATE") await db.$queryRaw`SELECT id FROM "NiceJobsWallet" WHERE id = ${c.walletId} FOR UPDATE`;
       const previous = await db.operationalEvent.findUnique({ where: { reference } });
       if (previous) { const metadata = JSON.parse(previous.metadata ?? "{}"); if (metadata.fingerprint !== fingerprint) fail("Financial replay mismatch"); return { id: previous.entityId, status: metadata.outcome === "FAILURE" ? "FAILURE" as const : "SUCCESS" as const }; }
       if ("revision" in c && (earning ?? adjustment ?? period ?? v)?.revision !== c.revision) fail("Record changed; refresh before saving");
@@ -369,6 +377,20 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       } else if (c.operation === "EARNING_VOID") {
         if (earning!.status !== "CALCULATED") fail("Only an unsubmitted calculation may be voided");
         await db.niceJobsIncentiveEarning.update({ where: { id, revision: c.revision }, data: { status: "VOIDED", revision: { increment: 1 } } });
+      } else if (c.operation === "JOB_BONUS_CREATE") {
+        const wallet = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: c.walletId } });
+        const policy = await applicable(db, v!, wallet.assignmentId, now());
+        if (wallet.status !== "OPEN" || wallet.currency !== "INR" || policy.currency !== wallet.currency || v!.status !== "PUBLISHED")
+          fail("Choose an open INR wallet and a published INR policy for this job.");
+        const bonus = await assignmentJobBonus(db, wallet.assignmentId);
+        if (!bonus) fail("This assignment does not have a listed job bonus.");
+        if (await currentJobBonus(db, wallet.id))
+          fail("This job bonus has already been requested.");
+        const row = await db.niceJobsWalletAdjustment.create({ data: { walletId: wallet.id, policyVersionId: v!.id,
+          jobBonus: true, direction: "CREDIT", amountMinor: BigInt(toMinor(bonus.amountINR, "INR")), reason: c.reason,
+          description: "Job bonus · " + bonus.title + " · " + bonus.condition, creatorUserId: userId } });
+        id = row.id;
+        await submitAdjustment(db, b, id, row.revision, policy, c.idempotencyKey, c.reason);
       } else if (c.operation === "ADJUSTMENT_CREATE" || c.operation === "REVERSAL_CREATE") {
         const w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: walletId! } }), p = await applicable(db, v!, w.assignmentId);
         if (!p.settlement.allowAdjustments || !p.adjustmentControlPointId || p.currency !== w.currency) fail("Approved adjustment policy is not configured for this wallet");
@@ -379,9 +401,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
         if (original) await db.niceJobsWalletReversalProposal.create({ data: { adjustmentId: id, ledgerId: original.id } });
       } else if (c.operation === "ADJUSTMENT_SUBMIT") {
         if (adjustment!.status !== "DRAFT") fail("Draft adjustment required");
-        const p = incentivePolicy.parse(JSON.parse(adjustment!.policyVersion.definition)); if (!p.adjustmentControlPointId || !p.settlement.allowAdjustments) fail("Adjustment approval is not configured");
-        const r = await approval(db, b, "NICE_JOBS_ADJUSTMENT", id, p.adjustmentControlPointId, c.idempotencyKey, c.reason);
-        await db.niceJobsWalletAdjustment.update({ where: { id, revision: c.revision }, data: { status: "UNDER_REVIEW", requestId: r.id, revision: { increment: 1 } } }); await operations.submitRequest(userId, r.id, db);
+        await submitAdjustment(db, b, id, c.revision, incentivePolicy.parse(JSON.parse(adjustment!.policyVersion.definition)), c.idempotencyKey, c.reason);
       } else if (c.operation === "ADJUSTMENT_POST") {
         if (adjustment!.status !== "APPROVED") fail("Unposted approved adjustment required"); walletId = adjustment!.walletId;
         const monthlySource=adjustment!.description.match(/^Monthly cumulative correction \[([a-f0-9]{64})\] (.+)$/);
@@ -495,6 +515,30 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     const totals = await balance(db, walletId); if (BigInt(totals.availableMinor) < 0n) exceptions.push("Negative available funds");
     return { walletId, ...totals, status: exceptions.length ? "FAILED" : "RECONCILED", exceptions, asOf: now() };
   }
+  function currentJobBonus(db: DB, walletId: string) {
+    return db.niceJobsWalletAdjustment.findFirst({
+      where: { walletId, jobBonus: true, status: { notIn: ["REJECTED", "CANCELLED", "EXPIRED"] } }, select: { status: true },
+    });
+  }
+  async function walletBonus(db: DB, wallet: { id: string; assignmentId: string; currency: string; status: string }) {
+    if (wallet.currency !== "INR" || wallet.status !== "OPEN") return null;
+    const bonus = await assignmentJobBonus(db, wallet.assignmentId);
+    if (!bonus) return null;
+    const award = await currentJobBonus(db, wallet.id);
+    const at = now();
+    const approvedPolicies = award ? [] : await db.niceJobsIncentivePolicy.findMany({
+      where: { jobVersionId: bonus.versionId, divisionId: bonus.divisionId },
+      select: { name: true, versions: { where: { publishedAt: { not: null }, effectiveAt: { lte: at } },
+        orderBy: { number: "desc" }, take: 1, select: { id: true, number: true, status: true, currency: true, expiresAt: true, definition: true } } },
+      orderBy: { name: "asc" },
+    });
+    const policies = approvedPolicies.flatMap(({ name, versions: [version] }) => {
+      if (!version || version.status !== "PUBLISHED" || version.currency !== wallet.currency || (version.expiresAt && version.expiresAt <= at)) return [];
+      const policy = incentivePolicy.parse(JSON.parse(version.definition));
+      return policy.adjustmentControlPointId && policy.settlement.allowAdjustments ? [{ id: version.id, name: name + " / v" + version.number }] : [];
+    });
+    return { ...bonus, status: award?.status, policies };
+  }
   async function wallet(userId: string, walletId: string, raw: unknown = {}, constraint?: AgentConstraint) {
     const q = financeQuery.parse(raw);
     return client.$transaction(async db => {
@@ -503,7 +547,10 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       if (q.status && q.status !== w.status) fail("Wallet does not match the selected status");
       const period = q.month ? {gte:dayBounds(q.month+"-01",b.reportingTimezone).start,lt:dayBounds(followingCalendarMonth(q.month)+"-01",b.reportingTimezone).start} : undefined;
       const ledger = await db.niceJobsWalletLedger.findMany({ where: { walletId, ...(q.entryId ? {id:q.entryId} : q.after ? { id: { gt: q.after } } : {}), ...(period ? {createdAt:period} : {}), ...(q.ledgerType ? { type: q.ledgerType } : {}), ...(q.search ? { description: { contains: q.search } } : {}), ...(q.policyVersionId ? { OR: [{ earning: { policyVersionId: q.policyVersionId } }, { adjustment: { policyVersionId: q.policyVersionId } }, { statement: { period: { policyVersionId: q.policyVersionId } } }] } : {}) }, select: { id: true, type: true, status: true, amountMinor: true, currency: true, description: true, earningId: true, adjustmentId: true, statementId: true, reversesId: true, createdAt: true, earning: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, adjustment: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, statement: { select: { period: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
-      return { id: w.id, assignmentId: w.assignmentId, currency: w.currency, status: w.status, ...await balance(db, w.id), ledger: ledger.slice(0, q.limit).map(l => ({ ...l, amountMinor: l.amountMinor.toString() })), nextCursor: ledger.length > q.limit ? ledger[q.limit - 1].id : null, companyId: b.company.id, divisionId: t.organizationId, canReconcile: b.ctx.organizationIds("nicejobs.finance.reconcile").includes(t.organizationId), canAdjust: b.ctx.organizationIds("nicejobs.finance.wallet.adjust").includes(t.organizationId), canReverse: b.ctx.organizationIds("nicejobs.finance.wallet.reverse").includes(t.organizationId), canPrivate: b.ctx.organizationIds("nicejobs.finance.private").includes(t.organizationId), provider: "NOT_CONFIGURED", asOf: now() };
+      const canAward = q.management && b.ctx.organizationIds("nicejobs.finance.wallet.adjust").includes(t.organizationId)
+        && b.ctx.organizationIds("nicejobs.finance.policy.read").includes(t.organizationId);
+      const jobBonus = canAward ? await walletBonus(db, w) : null;
+      return { jobBonus, id: w.id, assignmentId: w.assignmentId, currency: w.currency, status: w.status, ...await balance(db, w.id), ledger: ledger.slice(0, q.limit).map(l => ({ ...l, amountMinor: l.amountMinor.toString() })), nextCursor: ledger.length > q.limit ? ledger[q.limit - 1].id : null, companyId: b.company.id, divisionId: t.organizationId, canReconcile: b.ctx.organizationIds("nicejobs.finance.reconcile").includes(t.organizationId), canAdjust: b.ctx.organizationIds("nicejobs.finance.wallet.adjust").includes(t.organizationId), canReverse: b.ctx.organizationIds("nicejobs.finance.wallet.reverse").includes(t.organizationId), canPrivate: b.ctx.organizationIds("nicejobs.finance.private").includes(t.organizationId), provider: "NOT_CONFIGURED", asOf: now() };
     });
   }
   async function liabilityWallets(userId: string, q: z.infer<typeof walletListQuery>, constraint?: AgentConstraint) {

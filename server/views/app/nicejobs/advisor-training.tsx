@@ -15,9 +15,10 @@ type Query = Record<string, string | string[] | undefined>;
 type Props = { userId: string; base: string; query: Query };
 
 function LessonResources({ items, id, base }: { items: LessonResource[]; id: string; base: string }) {
+  const fileBase = base === "/app/nicejobs" ? "/api/nicejobs" : base.replace(/\/gateway$/, "");
   return <div className={styles.stack}><h3>Resources</h3>{items.map((r, i) => <div key={i}>
     {r.kind === "text" ? <><strong>{r.title}</strong><p className={styles.prose}>{r.value}</p></> :
-      <Anchor href={r.kind === "link" ? r.value : base.replace(/\/gateway$/, "") + "/content/" + encodeURIComponent(r.value) + "?advisorLesson=" + encodeURIComponent(id)}>{r.title}</Anchor>}
+      <Anchor href={r.kind === "link" ? r.value : fileBase + "/content/" + encodeURIComponent(r.value) + "?advisorLesson=" + encodeURIComponent(id)}>{r.title}</Anchor>}
   </div>)}</div>;
 }
 
@@ -29,7 +30,7 @@ function older(base: string, query: Query, view: string, cursor: string) {
 
 export async function AdvisorTrainingManagement({ userId, base, query }: Props) {
   const page = await advisorTraining.management(userId, typeof query.divisionId === "string" ? query.divisionId : undefined,
-    typeof query.lessonAfter === "string" ? query.lessonAfter : undefined);
+    typeof query.lessonAfter === "string" ? query.lessonAfter : undefined, query.trainingTab === "create");
   const current = query.trainingTab === "create" && page.areas.length ? "create" :
     query.trainingTab === "reviews" && page.canReview ? "reviews" :
     query.trainingTab === "content" ? "content" :
@@ -49,28 +50,28 @@ export async function AdvisorTrainingManagement({ userId, base, query }: Props) 
   const panel = current === "content" ? await (await import("./training-content")).TrainingContentPanel({ userId, base, query })
     : current === "sessions" ? await (await import("./training-sessions")).TrainingSessionsPanel({ userId, base, query }) : null;
   return <section id="advisor-lessons" className={styles.management} aria-label="Training">
-    <header className={styles.header}><div><h1>Training</h1><p>Programme content, live sessions and advisor practice in one place.</p></div>
+    <header className={styles.header}><div><h1>Training</h1><p>Manage programme content, live sessions and resources by job type.</p></div>
       {page.areas.length > 0 && current === "lessons" && <Link href={href("create")} className={styles.create}><Plus size={17} aria-hidden="true"/>Create lesson</Link>}
     </header>
     {current === "create" ? <section className={styles.panel}>
       <AdminNavLink back href={href("lessons")}>Back to assigned lessons</AdminNavLink><h2>Create a lesson</h2>
-      <AdvisorLessonEditor base={base} areas={page.areas} initialId={randomUUID()}/>
+      <AdvisorLessonEditor base={base} areas={page.areas} jobs={page.jobs} initialId={randomUUID()}/>
     </section> : <>
       <div className={styles.tabs}>{tabs}</div>
       {current === "content" || current === "sessions" ? panel
         : <section className={styles.panel}>
           {current === "reviews" ? <>
             {!page.pending.length && <div className={styles.empty}><ClipboardCheck aria-hidden="true"/><h2>No practice responses to review</h2><p>Submitted responses appear here for feedback.</p></div>}
-            {page.pending.map(row => <Disclosure key={row.id} title={row.lesson.title + " · " + (row.advisor.person?.displayName ?? "Advisor")}>
+            {page.pending.map(row => <Disclosure key={row.id} title={row.lesson.title + " · " + (row.advisor.person?.displayName ?? "Participant")}>
               <div className={styles.stack}><strong>Practice task</strong><p className={styles.prose}>{row.lesson.instructions}</p>
-                <strong>Advisor response · Attempt {row.attempt}</strong><p className={styles.prose}>{row.response}</p><AdvisorReviewForm id={row.id}/></div>
+                <strong>Participant response · Attempt {row.attempt}</strong><p className={styles.prose}>{row.response}</p><AdvisorReviewForm id={row.id}/></div>
             </Disclosure>)}
           </> : <>
             {!page.lessons.length && <div className={styles.empty}><BookOpen aria-hidden="true"/><h2>{query.lessonAfter ? "End of assigned lessons" : "No assigned lessons yet"}</h2>
               <p>{query.lessonAfter ? "Return to the latest lessons." : "Published lessons appear here with their resources and practice tasks."}</p></div>}
-            {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + lesson.division.name}>
+            {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + (lesson.jobTitle ?? "General training") + " · " + lesson.division.name}>
               <div className={styles.stack}><LessonResources items={lesson.resources} id={lesson.id} base={base}/>
-                <h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></div>
+                {lesson.instructions && <><h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></>}</div>
             </Disclosure>)}
             {query.lessonAfter && <AdminNavLink back href={href("lessons")}>Latest lessons</AdminNavLink>}
             {page.next && <AdminNavLink href={older(base, query, "training-management", page.next)}>Older lessons</AdminNavLink>}
@@ -82,22 +83,22 @@ export async function AdvisorTrainingManagement({ userId, base, query }: Props) 
 
 export async function AdvisorAssignedLessons({ userId, base, query }: Props) {
   const result = await dashboardRead(() => advisorTraining.assigned(userId, typeof query.lessonAfter === "string" ? query.lessonAfter : undefined));
-  if (result.status === "UNAVAILABLE") return <Feedback>Your assigned advisor lessons could not be loaded. Refresh to try again.</Feedback>;
+  if (result.status === "UNAVAILABLE") return <Feedback>Your training resources could not be loaded. Refresh to try again.</Feedback>;
   const page = result.data;
   if (!page?.lessons.length) return null;
-  return <section id="advisor-lessons" className={styles.section} aria-label="Assigned advisor lessons"><h2>Your advisor lessons</h2>
+  return <section id="advisor-lessons" className={styles.section} aria-label="Training resources"><h2>Training resources</h2>
     {page.lessons.map(lesson => {
       const latest = lesson.attempts[0];
       const status = latest ? ({ COMPLETE: "Complete", SUBMITTED: "Awaiting review", REVISION: "Revision requested" }[latest.status]) : "Ready to start";
-      return <Disclosure key={lesson.id} title={lesson.title + " · " + status}>
+      return <Disclosure key={lesson.id} title={<span>{lesson.title}{lesson.instructions && " · " + status}<small className={styles.lessonAudience}>{lesson.jobTitle ? "Job · " + lesson.jobTitle : "General training"}</small></span>}>
         <div className={styles.stack}>
           <LessonResources items={lesson.resources} id={lesson.id} base={base}/>
-          <h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p>
+          {lesson.instructions && <><h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></>}
           {lesson.attempts.map(a => <div className={styles.resource} key={a.id}>
             <strong>Your response · Attempt {a.attempt}</strong><p className={styles.prose}>{a.response}</p>
             {a.feedback && <><strong>Admin feedback</strong><p className={styles.prose}>{a.feedback}</p></>}
           </div>)}
-          {(!latest || latest.status === "REVISION") && <AdvisorPracticeForm key={latest?.id ?? "first"} lessonId={lesson.id} attempt={(latest?.attempt ?? 0) + 1} lastResponse={latest?.response}/>}
+          {lesson.instructions && (!latest || latest.status === "REVISION") && <AdvisorPracticeForm key={latest?.id ?? "first"} lessonId={lesson.id} attempt={(latest?.attempt ?? 0) + 1} lastResponse={latest?.response}/>}
         </div>
       </Disclosure>;
     })}

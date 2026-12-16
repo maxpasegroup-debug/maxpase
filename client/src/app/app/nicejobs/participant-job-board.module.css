@@ -1,0 +1,51 @@
+.board, .missions { min-width: 0; scroll-margin-top: 6rem; }
+.board { display: grid; gap: 14px; }
+.boardHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.boardHead h2, .boardHead a { display: inline-flex; align-items: center; gap: 9px; }
+.boardHead h2 { margin: 0; font-size: clamp(1.25rem, 1.9vw, 1.6rem); line-height: 1.2; letter-spacing: -.035em; }
+.boardHead h2 svg { color: var(--nj-primary); }
+.boardHead a { min-height: var(--nj-target); color: var(--nj-primary); font-size: .86rem; font-weight: 650; text-decoration: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); list-style: none; gap: 12px; margin: 0; padding: 0; }
+.cards > li { min-width: 0; display: grid; --accent: light-dark(#19635f, #86cfc6); --wash: light-dark(#edf7f3, #1b3433); }
+.cards > li:nth-child(3n + 2) { --accent: light-dark(#695087, #c9adeb); --wash: light-dark(#f4eff9, #312c3d); }
+.cards > li:nth-child(3n) { --accent: light-dark(#375b83, #a8c6eb); --wash: light-dark(#edf3fa, #233446); }
+.cards .card {
+  min-width: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: start; gap: 10px;
+  padding: clamp(16px, 1.6vw, 22px); border: 1px solid var(--nj-line); border-radius: 14px;
+  color: var(--nj-ink); background: linear-gradient(150deg, var(--wash), var(--nj-surface) 72%);
+  text-decoration: none; overflow-wrap: anywhere;
+}
+.card:is(:hover, :focus-visible) { border-color: var(--accent); box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 12%, transparent); }
+.card:focus-visible, .hero a:focus-visible { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
+.cardTop, .cardFoot, .facts, .facts span, .cardFoot time, .cardAction { display: flex; align-items: center; gap: 6px; }
+.cardTop { gap: 9px; color: var(--accent); font-size: .78rem; font-weight: 650; }
+.cardIcon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--accent) 19%, transparent); background: var(--wash); border-radius: 9px; }
+.cards h3 { margin: 0; font-size: clamp(1.05rem, 1.35vw, 1.35rem); line-height: 1.25; letter-spacing: -.025em; font-weight: 670; }
+.facts { flex-wrap: wrap; align-items: baseline; gap: 5px 13px; color: var(--nj-muted); font-size: .8rem; }
+.facts:empty { display: none; }
+.facts svg, .cardFoot svg { flex: none; }
+.cardFoot { flex-wrap: wrap; justify-content: space-between; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--nj-line); font-size: .76rem; color: var(--nj-muted); }
+.cardAction { margin-inline-start: auto; color: var(--accent); font-size: .83rem; font-weight: 650; }
+.more { border-bottom: 1px solid var(--nj-line); padding-bottom: 8px; }
+.more summary { cursor: pointer; color: var(--nj-primary); font-size: .9rem; font-weight: 650; padding: 10px 0; }
+.empty { background: var(--nj-surface); border: 1px dashed var(--nj-line); padding: 1.25rem; border-radius: 12px; }
+.empty a { text-decoration: underline; }
+.hero {
+  display: grid; align-content: center; gap: 20px; min-height: 156px; padding: clamp(22px, 3vw, 42px);
+  position: relative; isolation: isolate; border-radius: 18px; color: #fff; background-color: #162d43;
+}
+.hero::before {
+  content: ""; position: absolute; inset: 0 0 0 auto; z-index: -1; pointer-events: none;
+  height: 100%; aspect-ratio: 3 / 1; max-width: 100%; border-radius: inherit;
+  background: url('/images/nicejobs-missions-path.webp') right center / auto 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 25%);
+}
+.hero h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.65rem); line-height: 1.08; letter-spacing: -.045em; }
+.hero nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.hero a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 13px; border-radius: 9px; font-size: .85rem; font-weight: 650; background: #182f46; border: 1px solid #7991a3; color: white; text-decoration: none; }
+.hero a:first-child { background: white; color: #203f51; border-color: white; }
+.missions { display: grid; gap: 12px; border-top: 1px solid var(--nj-line); padding-block: 12px; }
+@media (max-width: 42rem) {
+  .hero::before { mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / 22%) 50%, black 88%); }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+}

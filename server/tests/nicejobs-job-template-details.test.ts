@@ -8,19 +8,19 @@ import { JobTemplateLibrary } from "@server/views/app/nicejobs/job-template-libr
 
 vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn()}));
 
-it("offers first drafts alongside the posting form only for available launch roles", () => {
-  type Props = Parameters<typeof JobTemplateLibrary>[0];
+it("opens a blank posting form and offers no job templates in the catalogue", () => {
   const area = { id: "area", name: "Career Hub", slug: "aira-career-hub" };
-  const options: Props["options"] = { companyId: "company", divisions: [area], createIds: [area.id], levelJobs: [],
-    postingPublishIds: [], offerIssueIds: [], readJobs: true, canCreate: true, canSeed: false, canSeedOpportunities: false };
-  const page = (launchDrafts: Props["launchDrafts"]) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
-    base: "/admin", mode: "templates", query: {}, jobs: null, href: () => "/admin?view=templates", compose: true, options, launchDrafts,
+  const options = { companyId: "company", divisions: [area], createIds: [area.id], levelJobs: [],
+    postingPublishIds: [], offerIssueIds: [], readJobs: true };
+  const page = (compose: boolean) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
+    base: "/admin", mode: "templates", query: {}, jobs: null, href: () => "/admin", compose, options,
   }));
-  const initial = page([{code: "JOB-DCM", title: "Defence Career Mentor", areas: [area]}]);
-  expect(initial).toContain("Create Defence Career Mentor draft");
-  expect(initial).toContain('name="divisionIds" value="area"');
-  expect(initial).toContain("Posting details");
-  expect(page([])).not.toContain("Start from a launch role");
+  const posting = page(true);
+  expect(posting).toContain("Posting details");
+  expect(posting).not.toMatch(/Start from a launch role|create-launch-draft|Academic Advisor|Defence Career Mentor/);
+  const catalogue = page(false);
+  expect(catalogue).toContain("Post a job");
+  expect(catalogue).not.toMatch(/Catalogue setup|seed-opportunities/);
 });
 
 it.each([
@@ -112,8 +112,7 @@ it("keeps a published version tied to its results page and offers a return to th
   };
   const html = renderToStaticMarkup(createElement(JobTemplateLibrary, {
     mode: "published", base: "/admin", compose: false, query: { cursor: "page-two" }, jobs: { records: [job], nextCursor: null },
-    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], offerIssueIds: [], readJobs: true,
-      canCreate: false, canSeed: false, canSeedOpportunities: false },
+    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], offerIssueIds: [], readJobs: true },
     href: changes => {
       const query = new URLSearchParams({ view: "published" });
       for (const [key, value] of Object.entries(changes)) if (value) query.set(key, value);

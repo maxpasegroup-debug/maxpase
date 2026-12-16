@@ -76,3 +76,8 @@
 @media (max-width: 36rem) { .agreementTerms fieldset button { width: 100%; } }
 
 .practice .session :is(button, a[href]) { display: inline-flex; align-items: center; min-height: var(--nj-target); }
+.materialAudio {
+  display: block;
+  width: min(100%, 22rem);
+  margin-block: var(--nj-space-2);
+}

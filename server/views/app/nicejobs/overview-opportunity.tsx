@@ -109,7 +109,9 @@ async function Agreement({ base, query, realm, userId }: OverviewPageProps) {
   const snapshot = offer?.snapshot;
   const fields = [
     ["Role & Responsibilities", snapshot?.expectations],
+    ["Programme duration", snapshot?.programmeDuration],
     ["Compensation", snapshot?.compensation],
+    ["One-time bonus", snapshot?.bonus],
     ["Incentive Policy", snapshot?.incentives],
     ["Training requirements", snapshot?.trainingRequirements],
     ["Rest and leave", snapshot?.restLeave],

@@ -33,11 +33,13 @@ import type { SiaResponse } from "@server/services/sia/registry";
 export type ApplicationActionState = { success?: string; error?: string; reference?: string; applicationId?: string | null; response?: SiaResponse; duplicates?: { matches: { id: string; name: string }[]; token: string } };
 export async function applicationAction(_state: ApplicationActionState, form: FormData): Promise<ApplicationActionState> {
   let userId: string;
+  let participantGateway: string | undefined;
   if (form.get("realm") === "jobs") {
     const { site, paths } = await requestPortal("jobs", true);
     const session = await getWorkspacePortalSession(site);
     if (!session) redirect(await requestJobsWorkspace() === "admin" ? paths.admin : paths.login);
     userId = session.userId;
+    participantGateway = paths.gateway;
   } else {
     const h = await headers();
     if (siteByHost(h.get("host"))) throw new AccessError("Access denied");
@@ -84,7 +86,15 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
       return { success: "Monthly activity plan updated.", reference: result.id };
     }
     if (operation === "WORKFORCE_EXCEPTION") { if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs"); const result = await workforceExceptions.mutate(userId, JSON.parse(String(form.get("command")))); revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); return { success: "Recorded", reference: result.id }; }
-    if (operation === "FINANCE") { if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs"); const result = await financeService.mutate(userId, JSON.parse(String(form.get("command")))); revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); return { success: result.status === "FAILURE" ? "Reconciliation found discrepancies. Review Exceptions." : "Recorded", reference: result.id }; }
+    if (operation === "FINANCE") {
+      if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs");
+      const command = JSON.parse(String(form.get("command")));
+      const result = await financeService.mutate(userId, command);
+      for (const path of ["/app/nicejobs", "/sites/jobs/gateway", "/sites/jobs/admin", "/admin"]) revalidatePath(path);
+      const success = result.status === "FAILURE" ? "Reconciliation found discrepancies. Review Exceptions."
+        : command.operation === "JOB_BONUS_CREATE" ? "Bonus sent for approval." : "Recorded";
+      return { success, reference: result.id };
+    }
     if (operation === "PERFORMANCE") { if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs"); const result = await performanceService.mutate(userId, JSON.parse(String(form.get("command")))); revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); return { success: "Saved", reference: result.id }; }
     if (operation === "KNOWLEDGE") { if (form.get("realm") === "jobs") await requirePortalAccess(prisma, userId, "jobs"); const result = await knowledgeService.mutate(userId, JSON.parse(String(form.get("command")))); revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); return { success: "Saved", reference: result.id }; }
     if (form.get("realm") === "jobs" && ["EMPLOYEE", "EMPLOYEE_SIA", "LEAD"].includes(operation)) await requirePortalAccess(prisma, userId, "jobs");
@@ -130,6 +140,14 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
     revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway");
     return { success: operation === "START" ? "Orientation invitation recorded. This is not an offer." : ["SUBMIT", "COMPLETE_DETAILS"].includes(operation) ? "Application submitted for review: " + result.applicationId : "Saved", reference: result.reference, applicationId: result.applicationId };
   } catch (e) {
+    if (participantGateway && e instanceof NiceJobsError && form.get("operation") === "CREATE") {
+      const version = form.get("versionId");
+      const role = form.get("postingRoleId");
+      if (typeof version === "string" && (role === null || typeof role === "string")) {
+        const existing = await applicationService.applicationForPosting(userId, version, role ?? undefined);
+        if (existing) redirect(participantGateway + "?view=my-applications&reference=" + encodeURIComponent(existing.reference));
+      }
+    }
     if (e instanceof LeadDuplicateError) return { error: e.message, duplicates: { matches: e.matches, token: e.token } };
     if (e instanceof NiceJobsError) return { error: e.message };
     if (e instanceof AccessError) return { error: "This application or action is not available to your account." };

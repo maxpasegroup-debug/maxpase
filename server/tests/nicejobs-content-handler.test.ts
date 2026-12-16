@@ -1,5 +1,10 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { byteRangeResponse } from "@server/http/byte-range";
+import { GET as getWorkspaceFile } from "@server/controllers/http/portal/content/versionId";
+const lessonAttachment = vi.hoisted(() => vi.fn());
+const jobFile = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/advisor-training", () => ({ advisorTraining: { attachment: lessonAttachment } }));
+vi.mock("@server/services/nicejobs/applications", () => ({ applicationService: { jobResourceFile: jobFile } }));
 const mocks = vi.hoisted(()=>({session:vi.fn(),portalSession:vi.fn(),portal:vi.fn(),headers:vi.fn(),budget:vi.fn(),preflight:vi.fn(),upload:vi.fn(),authorizeDownload:vi.fn(),storage:{configured:true,serve:vi.fn()}}));
 vi.mock("next/headers",()=>({headers:mocks.headers}));
 vi.mock("@server/services/auth/session",()=>({getSession:mocks.session}));
@@ -24,6 +29,23 @@ beforeEach(()=>{
 afterEach(()=>vi.unstubAllEnvs());
 const request=()=>new Request(url,{method:"POST",body:new Uint8Array([1,2,3,4]),headers:{"Content-Type":"image/png","x-file-name":"lesson.png","x-organization-id":"division","x-upload-key":crypto.randomUUID(),"x-user-id":"forged-user"}});
 describe("Private content HTTP boundaries",()=>{
+  it("authorizes a standalone lesson file against the participant on the corporate workspace route", async () => {
+    lessonAttachment.mockResolvedValue({ filename: "guide.pdf", mime: "application/pdf", mediaType: "PDF" });
+    const response = await getWorkspaceFile(new Request("http://localhost:3010/api/nicejobs/content/guide?advisorLesson=lesson&management=true"),
+      { params: Promise.resolve({ site: "jobs", versionId: "guide" }) });
+    expect(response.status).toBe(200);
+    expect(lessonAttachment).toHaveBeenCalledWith("real-session-user", "lesson", "guide", false);
+  });
+  it("streams audio ranges from Job materials using the participant’s accepted application", async () => {
+    jobFile.mockResolvedValue({ filename: "intro.mp3", mime: "audio/mpeg", mediaType: "AUDIO" });
+    const response = await getWorkspaceFile(new Request("http://localhost:3010/sites/jobs/content/intro?jobApplication=accepted&preview=true",
+      { headers: { Range: "bytes=1-2" } }), { params: Promise.resolve({ site: "jobs", versionId: "intro" }) });
+    expect(jobFile).toHaveBeenCalledWith("portal-user", "accepted", "intro");
+    expect(response.status).toBe(206);
+    expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
+    expect(response.headers.get("Content-Disposition")).toContain("inline");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
+  });
   it("reports temporarily unavailable for authorized uploads and downloads when R2 is unconfigured", async () => {
     mocks.storage.configured = false;
     const incoming = request();

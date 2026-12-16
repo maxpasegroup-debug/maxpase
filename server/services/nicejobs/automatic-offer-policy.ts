@@ -17,7 +17,7 @@ export function automaticOfferPolicy(version: Version) {
   if (!terms?.matching || !terms.roles?.length || !profile ||
       terms.eligibility !== matchQualifications(terms.matching) || profile.eligibility !== terms.eligibility ||
       publicationIssues(profile, version.description, version.engagement).length) return null;
-  return { criteria: terms.matching, roles: terms.roles, profile };
+  return { criteria: terms.matching, roles: terms.roles, programmeDuration: terms.programmeDuration, profile };
 }
 
 export const matchOfferDays = 7;

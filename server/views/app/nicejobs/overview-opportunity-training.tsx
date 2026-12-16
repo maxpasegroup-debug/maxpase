@@ -16,7 +16,7 @@ import { formatUserTime } from "@client/lib/timezone";
 import sessions from "@client/app/app/nicejobs/training-sessions.module.css";
 import type { OverviewPageProps } from "./overview-types";
 import { applicationService } from "@server/services/nicejobs/applications";
-import { jobMaterialFileHref, PostingMaterials } from "./posting-materials";
+import { JobMaterialDetail, PostingMaterials } from "./posting-materials";
 import layout from "@client/app/app/nicejobs/overview.module.css";
 import styles from "@client/app/app/nicejobs/overview-opportunity.module.css";
 
@@ -119,20 +119,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
   const page = base + "?view=training-resources";
   const canLearn = context.navigation.data?.training.own;
   if (typeof query.application === "string" && typeof query.material === "string") {
-    const { application, material } = query;
-    const { data } = await dashboardRead(() => applicationService.jobTrainingMaterial(userId, application, material));
-    return <section className={layout.page}>
-      <Link className={styles.back} href={page}><ChevronLeft size={16}/> My Training</Link>
-      {data ? <article className={layout.card}>
-        <h1>{data.title}</h1>{data.summary && <p>{data.summary}</p>}{data.purpose && <p>{data.purpose}</p>}
-        {data.body && <p className="nj-content-text">{data.body}</p>}
-        {data.steps.length > 0 && <ol>{data.steps.map((step, i) => <li key={i}><h3>{step.title}</h3><p>{step.instruction}</p>
-          {step.checklist && <p>{step.checklist}</p>}{step.warning && <p>{step.warning}</p>}{step.escalation && <p>{step.escalation}</p>}</li>)}</ol>}
-        {data.url && <Anchor href={data.url} target="_blank" rel="noopener noreferrer">Open resource</Anchor>}
-        {data.hasFile && <Anchor href={jobMaterialFileHref(base, material, {jobApplication: application})}>Download training file</Anchor>}
-        {data.transcript && <Disclosure title="Transcript"><p className="nj-content-text">{data.transcript}</p></Disclosure>}
-      </article> : <Feedback>This training resource is unavailable.</Feedback>}
-    </section>;
+    return JobMaterialDetail({ userId, base, view: "training-resources", application: query.application, material: query.material });
   }
   const { page: assigned, enrollments, unavailable } = await readPracticeEnrollments(userId, canLearn);
   const allowed = new Set(enrollments.map(row => practiceTopic(row.opportunityCode)));
@@ -159,6 +146,9 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
   const { AdvisorAssignedLessons } = await import("./advisor-training");
   const assignedLessons = await AdvisorAssignedLessons({ userId, base, query });
   const assignments = practical?.data ?? [];
+  const jobTraining = (jobMaterials.data ?? []).map(group => ({
+    ...group, resources: group.resources.filter(item => item.category === "Training material"),
+  })).filter(group => group.resources.length > 0);
   const openAssignment = recommended ? undefined : assignments.find(row => row.completed < row.total);
   const otherAssignments = assignments.filter(row => row.id !== openAssignment?.id);
   const nextActivity = recommended ? {
@@ -181,13 +171,13 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
     </>}
     sessions={liveSessions.data?.length ? <UpcomingSessions sessions={liveSessions.data} timezone={context.account.timezone}/> :
       liveSessions.status === "UNAVAILABLE" ? <Feedback>Live training sessions could not be loaded. {retry}</Feedback> : null}>
-    {jobMaterials.data?.map(group => {
-      const training = group.resources.filter(item => item.category === "Training material");
-      return training.length > 0 && <div key={group.reference} id={"job-training-" + group.reference} className={layout.card}><PostingMaterials base={base} title={group.title}
-        resources={training} access={{jobApplication:group.reference}}/></div>;
-    })}
+    {jobTraining.length > 0 &&
+      <section className={u.collection} aria-labelledby="job-training-heading"><h2 id="job-training-heading">Training by job</h2>
+        {jobTraining.map(group => <div key={group.reference} id={"job-training-" + group.reference} className={layout.card}>
+          <PostingMaterials base={base} title={group.title} resources={group.resources} access={{jobApplication:group.reference}}/></div>)}
+      </section>}
     {jobMaterials.status === "UNAVAILABLE" && <Feedback>Job training resources could not be loaded. {retry}</Feedback>}
-    {jobMaterials.status !== "UNAVAILABLE" && !jobMaterials.data?.some(group => group.resources.some(item => item.category === "Training material")) && !practical?.data?.length && !assignedLessons && !enrollments.length && practical?.status !== "UNAVAILABLE" && !unavailable && context.navigation.status !== "UNAVAILABLE" &&
+    {jobMaterials.status !== "UNAVAILABLE" && !jobTraining.length && !practical?.data?.length && !assignedLessons && !enrollments.length && practical?.status !== "UNAVAILABLE" && !unavailable && context.navigation.status !== "UNAVAILABLE" &&
       <section className={layout.card}><h2>Assigned training</h2><p>No opportunity training has been assigned yet. You can start with a practice guide.</p></section>}
 
     {(tracks.some(track => track.status === "UNAVAILABLE") || context.navigation.status === "UNAVAILABLE" || (unavailable && assigned?.status !== "UNAVAILABLE")) &&

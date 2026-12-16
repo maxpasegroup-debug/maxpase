@@ -68,7 +68,7 @@ export function DemoShareResources({query,base}:DemoViewProps) {
   const search=str("search").trim(),category=str("category"),opportunity=str("opportunity");
   const library=[...learnerMaterials,...resources.map(r=>({id:r.id,category:"Training",opportunity:r.topic,title:r.title,body:r.body.join("\n\n")}))];
   const matches=library.filter(r=>(!category||r.category===category)&&(!opportunity||r.opportunity===opportunity)&&(!search||(r.title+" "+r.body).toLowerCase().includes(search.toLowerCase())));
-  return <DiscoveryPage title="Share & Resources" context="Practise sharing programme information using fictional demo materials.">
+  return <DiscoveryPage title="Job materials" context="Practise sharing programme information using fictional demo materials.">
     <section className={ui.card}><h2>Resource library</h2>
     <DiscoveryFilters base={base} view="share-resources" label="Find a resource" search={search}
       key={JSON.stringify([search,category,opportunity])} clearHref={search || category || opportunity ? opportunityHref(base,"share-resources") : undefined}>
