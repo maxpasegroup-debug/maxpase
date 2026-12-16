@@ -90,27 +90,83 @@
   .welcomeCopy, .welcomeArt { grid-column: 1 / -1; }
   .welcomeArt { justify-self: center; width: min(100%, 12rem); }
 }
-.date, .sectionHead, .sectionHead h2, .kicker, .textLink, .applicationLink, .primary, .goalFoot, .amountLine { display: flex; align-items: center; gap: 8px; }
+.date, .sectionHead, .sectionHead h2, .kicker, .textLink, .applicationLink, .primary { display: flex; align-items: center; gap: 8px; }
 .welcome .date { color: #f0f4f8; font-size: .83rem; }
 .welcome h1 { max-width: 100%; font-size: clamp(1.65rem, 6.4cqi, 2.75rem); line-height: 1.06; font-weight: 680; letter-spacing: -.05em; text-wrap: balance; overflow-wrap: anywhere; }
 .salutation { display: inline-block; max-width: 100%; }
 .welcome .applicationLink { min-height: var(--nj-target); padding: 8px 12px; border: 1px solid #ffffff73; border-radius: 8px; color: white; background: #102a3eaf; font-size: .84rem; font-weight: 600; }
 .applicationLink:hover { background: #102a3e; }
 .goal, .mission, .journey { border: 1px solid var(--nj-line); padding: clamp(18px, 2vw, 27px); background: var(--nj-surface); }
-.sectionHead, .amountLine, .goalFoot { justify-content: space-between; }
+.sectionHead { justify-content: space-between; }
 .sectionHead { gap: 8px 16px; flex-wrap: wrap; }
 .page .textLink { min-height: var(--nj-target); width: fit-content; flex-shrink: 0; color: var(--nj-primary); font-size: .86rem; font-weight: 650; }
-.page .textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
-.goal { grid-area: goal; display: grid; align-content: center; gap: 8px; }
-.amountLine { min-height: 46px; }
-.amountLine > strong { font-size: clamp(1.7rem, 3.2vw, 2.7rem); line-height: 1.12; font-weight: 700; letter-spacing: -.055em; overflow-wrap: anywhere; }
-.ring { display: grid; flex: none; place-items: center; width: 50px; height: 50px; border-radius: 50%; }
-.ring span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--nj-surface); font-size: .78rem; font-weight: 650; }
-.metrics { display: flex; flex-wrap: wrap; gap: 8px 30px; }
-.metrics dt, .goalFoot small { color: var(--nj-muted); font-size: .8rem; }
-.metrics dd { margin-top: 2px; font-variant-numeric: tabular-nums; font-weight: 660; }
-.goalNote, .missionBody p, .sectionHead p:not(.kicker) { color: var(--nj-muted); font-size: .94rem; line-height: 1.45; }
-.goalFoot { flex-wrap: wrap; padding-top: 5px; border-top: 1px solid var(--nj-line); }
+.page .textLink:hover { color: var(--goal-ink, var(--nj-link-hover)); text-decoration: none; }
+.goal {
+  --goal-ink: light-dark(#123d37, #e7f8ef);
+  --goal-muted: light-dark(#49625c, #b1cfc0);
+  --goal-accent: light-dark(#205d52, #b3e8cb);
+  --goal-base: light-dark(#f1f8f3, #1c322f);
+  grid-area: goal;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: .75rem;
+  container-type: inline-size;
+  color: var(--goal-ink);
+  border-color: light-dark(#cadecf, #38564e);
+  background: radial-gradient(ellipse at 100% 55%, light-dark(#d2eadc, #25483e), transparent 66%), var(--goal-base);
+}
+.goal .sectionHead { gap: 0 .75rem; }
+.goal h2 { font-size: 1rem; letter-spacing: -.015em; }
+.goal h2 svg, .goal .textLink { color: var(--goal-accent); }
+.goalBody { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: clamp(.75rem, 4cqi, 1.5rem); }
+.goalSummary { display: grid; min-width: 0; gap: .65rem; overflow-wrap: anywhere; }
+.goalAmount { font-size: clamp(1.9rem, 10cqi, 3.5rem); line-height: 1.04; letter-spacing: -.055em; font-weight: 680; font-variant-numeric: tabular-nums; }
+.goalNote { max-width: 36ch; color: var(--goal-muted); line-height: 1.5; font-size: .94rem; }
+/* The ridged rupee coin is decorative. Only the progress bar encodes earnings. */
+.goalCoin {
+  width: clamp(3.4rem, 21cqi, 7rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  position: relative;
+  justify-self: center;
+  margin-inline-end: .4rem;
+  border: 1px solid #78aa93;
+  border-radius: 50%;
+  color: #366f5f;
+  background: repeating-conic-gradient(from 8deg, #c5e5d3 0deg 2deg, #84b5a0 2deg 4deg);
+  box-shadow: .08em .06em 0 #659984, .14em .1em 0 #4b7e6b, .22em .29em .4em #153e3124;
+  font-size: clamp(1.6rem, 10cqi, 3.3rem);
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px #edf9ed;
+  transform: rotate(-13deg) scaleX(.92);
+  isolation: isolate;
+}
+.goalCoin::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8%;
+  border: 1px solid #81b49e;
+  border-radius: inherit;
+  background: linear-gradient(140deg, #f0fae9 4%, #c2e3cd 48%, #9bceb4 88%);
+  box-shadow: inset 0 0 0 2px #ddf0dd;
+}
+.goalProgress { display: flex; align-items: center; gap: .65rem; color: var(--goal-accent); font-size: .82rem; font-weight: 650; }
+.goalProgress progress { appearance: none; flex: 1; min-width: 0; height: .45rem; border: 0; border-radius: 1rem; overflow: hidden; background: light-dark(#ccdfd4, #3b574e); color: var(--goal-accent); }
+.goalProgress progress::-webkit-progress-bar { background: transparent; }
+.goalProgress progress::-webkit-progress-value { border-radius: inherit; background: var(--goal-accent); }
+.goalProgress progress::-moz-progress-bar { border-radius: inherit; background: var(--goal-accent); }
+.metrics { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.metrics dt, .goalFoot small { color: var(--goal-muted); font-size: .83rem; }
+.metrics dd { margin-top: .125rem; font-variant-numeric: tabular-nums; font-weight: 660; }
+.goalFoot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.goal .earningsLink { display: inline-flex; align-items: center; gap: .65rem; min-height: var(--nj-target); padding: .5rem 1rem; border-radius: 100vw; color: var(--goal-base); background: var(--goal-accent); font-size: .88rem; font-weight: 650; }
+@media (hover: hover) {
+  .goal .earningsLink:hover { background: var(--goal-ink); }
+}
+.missionBody p, .sectionHead p:not(.kicker) { color: var(--nj-muted); font-size: .94rem; line-height: 1.45; }
 .mission { grid-area: mission; display: grid; gap: 6px; border-left: 4px solid var(--nj-primary); }
 .kicker { color: var(--nj-primary); font-size: .89rem; font-weight: 670; }
 .missionBody { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px 25px; }

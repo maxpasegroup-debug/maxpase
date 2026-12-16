@@ -1,0 +1,98 @@
+.page {
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  inline-size: min(100%, 68rem);
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--nj-ink);
+  overflow-wrap: anywhere;
+}
+.page :is(h1, h2, h3, p, ul, dl, dd) { margin: 0; }
+.page h1 { font-size: clamp(1.8rem, 4.5cqi, 2.65rem); letter-spacing: -.045em; line-height: 1.12; font-weight: 700; }
+.page h2 { font-size: clamp(1.1rem, 2.2cqi, 1.32rem); letter-spacing: -.025em; line-height: 1.35; font-weight: 650; }
+.page a { color: var(--nj-primary); font-weight: 650; text-decoration: none; }
+.page :is(a, button, summary, input):focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
+.toolbar, .toolbar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem; }
+.toolbar { justify-content: space-between; gap: .25rem 1rem; }
+.toolbar nav a, .back, .pager a, .empty a, .unavailable a, .search a {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: var(--nj-target); font-size: .88rem;
+}
+.toolbar nav a { padding-inline: 0; }
+.jobHeader {
+  display: grid; gap: .8rem;
+  padding: clamp(1.25rem, 3.5cqi, 2.5rem);
+  border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius);
+  background: linear-gradient(112deg, var(--nj-tint), color-mix(in srgb, var(--nj-tint) 45%, var(--nj-surface)));
+}
+.employer, .facts, .facts span, .termsTitle, .viewJob, .pager { display: flex; align-items: center; gap: .5rem; }
+.employer { font-size: .95rem; font-weight: 650; color: var(--nj-primary); }
+.facts { flex-wrap: wrap; gap: .4rem 1.2rem; color: var(--nj-muted); font-size: .9rem; }
+.facts span { min-width: 0; }
+.page svg { flex: none; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.overview, .apply, .search, .list, .empty {
+  min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius);
+}
+.block, .apply, .empty { padding: clamp(1rem, 2.4cqi, 1.65rem); }
+.block + .block { border-top: 1px solid var(--nj-line); }
+.block .description { margin-top: .65rem; max-width: 70ch; white-space: pre-line; line-height: 1.6; }
+.roles { padding: 0; list-style: none; }
+.roles li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; padding-block: .85rem; }
+.roles li + li { border-top: 1px solid var(--nj-line); }
+.roles li:last-child { padding-bottom: 0; }
+.roles li p, .apply > p, .unavailable p, .empty p { margin-top: .3rem; color: var(--nj-muted); font-size: .93rem; line-height: 1.55; }
+.vacancies { padding: .2rem .6rem; border-radius: 2rem; background: var(--nj-canvas); color: var(--nj-muted); font-size: .8rem; font-weight: 650; }
+.vacancies[data-open="true"] { background: var(--nj-success-surface); color: var(--nj-success-ink); }
+.overview .terms { --disclosure-pad: clamp(1rem, 2.4cqi, 1.65rem); border: 0; border-radius: inherit; }
+.block + .terms { border-top: 1px solid var(--nj-line); border-start-start-radius: 0; border-start-end-radius: 0; }
+.terms :global(.nj-detail) { display: block; line-height: 1.5; }
+.terms dt { margin-top: .85rem; font-weight: 600; }
+.terms dd { color: var(--nj-muted); }
+.termsTitle { color: var(--nj-primary); }
+.apply { box-shadow: var(--nj-shadow); }
+.apply form { display: block; width: 100%; max-width: none; margin: 1.1rem 0 0; }
+.apply fieldset { display: grid; gap: 1rem; min-width: 0; margin: 0; border: 0; padding: 0; }
+.selection { display: grid; gap: .22rem; }
+.selection > span, .apply [data-slot="label"] { color: var(--nj-muted); font-size: .87rem; font-weight: 550; line-height: 1.45; }
+.selection strong { font-weight: 600; }
+.apply :global(.nj-choice-field) [data-slot="base"] { display: grid; gap: .4rem; margin-block-start: 0; }
+.apply :global(.nj-choice-field) [data-slot="label"] { position: static; display: inline; transform: none; translate: none; }
+.apply :global(.nj-choice-field) [data-slot="mainWrapper"] { min-width: 0; }
+.apply :global(.nj-choice-trigger) { margin: 0; }
+.apply button[type="submit"], .search button[type="submit"] {
+  min-height: var(--nj-target); padding-inline: 1.1rem; border: 0; border-radius: var(--nj-control-radius);
+  color: var(--nj-button-ink, white); background: var(--nj-button); font-weight: 650;
+}
+.apply button[type="submit"] { width: 100%; margin-top: .25rem; }
+.unavailable { display: grid; justify-items: start; gap: .45rem; margin-top: 1rem; }
+.search { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: 1rem; }
+.search [data-slot="base"] { flex: 1 1 18rem; min-width: 0; }
+.search [data-slot="inner-wrapper"] { gap: .5rem; }
+.page .resultsTitle { margin-bottom: .75rem; }
+.row { position: relative; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .6rem .9rem; padding: clamp(1rem, 2cqi, 1.5rem); }
+.row + .row { border-top: 1px solid var(--nj-line); }
+.jobIcon { display: grid; place-items: center; align-self: start; width: 2.6rem; aspect-ratio: 1; border-radius: .75rem; background: var(--nj-tint); color: var(--nj-primary); }
+.company { color: var(--nj-muted); font-size: .87rem; line-height: 1.5; }
+.row h3 { margin-block: .18rem .4rem; font-size: 1.2rem; line-height: 1.3; }
+.row h3 a { position: static; color: var(--nj-ink); font: inherit; }
+.row h3 a::after { position: absolute; inset: 0; content: ""; }
+.row:focus-within { outline: 2px solid var(--nj-focus); outline-offset: -2px; }
+.row h3 a:focus-visible { outline: none; }
+.viewJob { grid-column: 2; color: var(--nj-primary); font-size: .9rem; font-weight: 650; }
+.empty { display: grid; justify-items: start; gap: .4rem; }
+.empty > svg { color: var(--nj-primary); }
+.pager { gap: 1rem; flex-wrap: wrap; }
+@container (min-width: 34rem) {
+  .row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .viewJob { grid-column: auto; }
+}
+@container (min-width: 46rem) {
+  .columns { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1.25rem; }
+}
+@media (hover: hover) {
+  .page a:hover, .row:hover h3 a, .row:hover .viewJob { color: var(--nj-ink); }
+  .row:hover h3 a { color: var(--nj-primary); }
+  .apply button[type="submit"]:hover, .search button[type="submit"]:hover { background: var(--nj-button-hover); }
+}

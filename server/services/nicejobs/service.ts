@@ -209,6 +209,8 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         data.terms.companyName = sanitizePlainText(data.terms.companyName);
       for (const role of data.terms.roles) {
         const original = previous?.roles?.find(item => item.id === role.id);
+        if (original?.completionIncentiveINR !== undefined && role.completionIncentiveINR === undefined)
+          role.completionIncentiveINR = original.completionIncentiveINR;
         if (original?.journeyLevel !== undefined && !Object.hasOwn(role, "journeyLevel")) role.journeyLevel = original.journeyLevel;
         if (original?.title !== role.title) role.title = sanitizePlainText(role.title);
         if (original?.incentive !== role.incentive) role.incentive = sanitizePlainText(role.incentive);

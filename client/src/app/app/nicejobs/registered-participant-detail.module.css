@@ -23,7 +23,7 @@
 }
 .back { color: var(--nj-muted, #596474); }
 .recovery { color: var(--nj-primary, #a1471c); }
-.page a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+.page a:is(:hover, :focus-visible) { color: var(--nj-link-hover); text-decoration: none; }
 
 .identity {
   display: grid;

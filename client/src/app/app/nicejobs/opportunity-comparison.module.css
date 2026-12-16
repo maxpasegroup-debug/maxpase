@@ -18,7 +18,7 @@
 .panel thead { background: var(--nj-paper); }
 .panel thead th { color: var(--nj-muted); font-size: .875rem; font-weight: 600; line-height: 1.45; }
 .panel thead a { color: var(--nj-primary); text-decoration: none; }
-.panel thead a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.panel thead a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .panel thead a:focus-visible { outline: 2px solid var(--nj-brand); outline-offset: 3px; border-radius: .15rem; }
 .panel tbody tr, .panel thead { border-top: 1px solid var(--nj-line); }
 .panel tbody th { font-size: .9rem; font-weight: 540; }

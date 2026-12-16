@@ -49,15 +49,23 @@ export function TodayDashboard({ base, name, greeting, date, intro, applications
     <section className={s.goal} aria-labelledby="today-goal">
       <div className={s.sectionHead}><h2 id="today-goal"><Target size={18} aria-hidden="true"/>Monthly earning goal</h2>
         <Link className={s.textLink} href={href("vision")}>{target ? "Earning plan" : "Set a goal"} <ChevronRight size={15} aria-hidden="true"/></Link></div>
-      <div className={s.amountLine}><strong>{target ? formatOverviewMoney(BigInt(target) * 100n) : "Choose your target"}</strong>
-        {reached !== null && <div className={s.ring} role="progressbar" aria-label="Goal reached" aria-valuemin={0} aria-valuemax={100}
-          aria-valuenow={reached} aria-valuetext={percentage + "%"} style={{ backgroundImage: `conic-gradient(var(--nj-primary) ${reached}%, var(--nj-line) 0)` }}>
-          <span>{percentage}%</span></div>}</div>
-      {earned !== null ? <dl className={s.metrics}><div><dt>Earned this month</dt><dd>{formatOverviewMoney(earned)}</dd></div>
-        {remaining !== null && <div><dt>Left to reach your goal</dt><dd>{formatOverviewMoney(remaining)}</dd></div>}</dl>
-        : <p className={s.goalNote}>{earningsUnavailable ? "Your earnings couldn’t load." : target ? "Your progress will appear when earnings are posted." : "Set the amount you’d like to work towards this month."}</p>}
-      <div className={s.goalFoot}>{admissionLabel && <small>{admissionLabel}</small>}
-        <Link className={s.textLink} href={href("earnings-overview")}>View earnings <ArrowRight size={14} aria-hidden="true"/></Link></div>
+      <div className={s.goalBody}>
+        <div className={s.goalSummary}>
+          <strong className={s.goalAmount}>{target ? formatOverviewMoney(BigInt(target) * 100n) : "Choose your target"}</strong>
+          {reached !== null && <div className={s.goalProgress}>
+            <progress aria-label="Goal reached" aria-valuetext={percentage + "%"} max={100} value={reached}/>
+            <span aria-hidden="true">{percentage}%</span>
+          </div>}
+          {earned !== null ? <dl className={s.metrics}><div><dt>Earned this month</dt><dd>{formatOverviewMoney(earned)}</dd></div>
+            {remaining !== null && <div><dt>Left to reach your goal</dt><dd>{formatOverviewMoney(remaining)}</dd></div>}</dl>
+            : <p className={s.goalNote}>{earningsUnavailable ? "Your earnings couldn’t load." : target ? "Your progress will appear when earnings are posted." : "Set the amount you’d like to work towards this month."}</p>}
+        </div>
+        <span className={s.goalCoin} aria-hidden="true">₹</span>
+      </div>
+      <div className={s.goalFoot}>
+        <Link className={s.earningsLink} href={href("earnings-overview")}>View earnings <ArrowRight size={15} aria-hidden="true"/></Link>
+        {admissionLabel && <small>{admissionLabel}</small>}
+      </div>
     </section>
 
     <section className={s.journey} aria-labelledby="today-journey">

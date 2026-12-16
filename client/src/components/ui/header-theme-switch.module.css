@@ -5,8 +5,11 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  width: 64px;
-  height: 44px;
+  /* Scale the artwork as a unit, while keeping the checkbox comfortable to tap. */
+  font-size: clamp(.6875rem, .52rem + .65vw, 1rem);
+  width: 4em;
+  min-width: var(--nj-target);
+  height: var(--nj-target);
 }
 
 .control input {
@@ -23,9 +26,9 @@
 .track {
   position: relative;
   isolation: isolate;
-  width: 64px;
-  height: 34px;
-  border-radius: 30px;
+  width: 100%;
+  height: 2.125em;
+  border-radius: 999px;
   background-color: #73c0fc;
   transition: background-color .4s;
 }
@@ -33,12 +36,12 @@
 .track::before {
   content: "";
   position: absolute;
-  left: 2px;
-  bottom: 2px;
+  left: .125em;
+  bottom: .125em;
   z-index: 2;
-  width: 30px;
-  height: 30px;
-  border-radius: 20px;
+  width: 1.875em;
+  height: 1.875em;
+  border-radius: 50%;
   background-color: #e8e8e8;
   transition: transform .4s;
 }
@@ -46,12 +49,12 @@
 .sun, .moon {
   position: absolute;
   z-index: 1;
-  width: 24px;
-  height: 24px;
+  width: 1.5em;
+  height: 1.5em;
 }
 
-.sun { top: 6px; left: 36px; animation: rotate 15s linear infinite; }
-.moon { top: 5px; left: 5px; animation: tilt 5s linear infinite; }
+.sun { top: .375em; left: 2.25em; animation: rotate 15s linear infinite; }
+.moon { top: .3125em; left: .3125em; animation: tilt 5s linear infinite; }
 
 @keyframes rotate {
   from { transform: rotate(0); }
@@ -65,15 +68,9 @@
 }
 
 .control input:checked + .track { background-color: #183153; }
-.control input:checked + .track::before { transform: translateX(30px); }
+.control input:checked + .track::before { transform: translateX(100%); }
 .control input:focus + .track { box-shadow: 0 0 1px #183153; }
 .control input:focus-visible + .track { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
-
-/* Preserve the full hit area while fitting the compact dashboard header. */
-@media (max-width: 22.5rem) {
-  :global(.nj-dashboard-tools) .control { width: 3.25rem; }
-  :global(.nj-dashboard-tools) .track { flex: none; transform: scale(.8125); transform-origin: left center; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sun, .moon { animation: none; }

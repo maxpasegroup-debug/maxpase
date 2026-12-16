@@ -79,7 +79,7 @@
 .panelHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; }
 .panelHeading a, .page .inlineAction { display: inline-flex; align-items: center; gap: 5px; width: fit-content; min-height: var(--nj-target); color: var(--nj-primary); font-size: .84rem; font-weight: 650; }
 .welcome .inlineAction { margin-inline-start: 6px; }
-.panelHeading a:hover, .inlineAction:hover { text-decoration: underline; }
+.panelHeading a:hover, .inlineAction:hover { color: var(--nj-link-hover); text-decoration: none; }
 .filterFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; margin-block: 14px 4px; }
 @media (max-width: 520px) {
   .missionLead > .primary { width: 100%; min-height: 44px; }

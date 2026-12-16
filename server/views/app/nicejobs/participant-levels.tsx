@@ -1,4 +1,5 @@
 import { levelRequirementLabel } from "@client/lib/job-level-requirement";
+import { opportunityHref as link } from "./opportunity-browse";
 import { employeeService } from "@server/services/nicejobs/employee";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { formatUserTime } from "@client/lib/timezone";
@@ -22,7 +23,6 @@ import s from "@client/app/app/nicejobs/overview-journey.module.css";
 import d from "@client/app/app/nicejobs/demo-level.module.css";
 
 const states = { Completed: "completed", Active: "active", Available: "available", Locked: "locked", "Coming soon": "locked" } as const;
-const link = (base: string, view: string, data: Record<string, string> = {}) => base + "?" + new URLSearchParams({ view, ...data });
 const levelParams = (level: ParticipantLevel): Record<string, string> => level.assignment ? { level: level.id, assignmentId: level.assignment.id } : { level: level.id };
 const levelLink = (base: string, level: ParticipantLevel) => link(base, "level-details", levelParams(level));
 

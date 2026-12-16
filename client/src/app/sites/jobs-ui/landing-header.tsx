@@ -2,7 +2,7 @@
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Dropdown, DropdownMenu, DropdownItem } from "@client/components/ui/primitives";
 import { NavigationMenuTrigger } from "@client/components/ui/navigation-menu-trigger";
-import { AppearanceSwitch } from "@client/components/ui/appearance";
+import { HeaderThemeSwitch } from "@client/components/ui/appearance";
 
 import { motion, useReducedMotion, useScroll } from "framer-motion";
 import type { portalPaths } from "@server/services/portals/sites";
@@ -57,8 +57,8 @@ export function LandingHeader({ paths, name }: { paths: ReturnType<typeof portal
         </Link> : <>
           <Link className={styles.signIn} href={login} scroll={false}>Sign In</Link>
           <StartNow signup={signup} />
-          {segment === null && <AppearanceSwitch />}
         </>}
+        {segment === null && <HeaderThemeSwitch label="Dark mode" />}
         <div className={styles.mobileMenu}>
           <Dropdown placement="bottom-end">
             <NavigationMenuTrigger label="Main navigation menu" />

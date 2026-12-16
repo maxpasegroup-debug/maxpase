@@ -62,7 +62,7 @@
 .panel p { line-height: 1.55; }
 .meta { display: flex; flex-wrap: wrap; gap: .5rem 1rem; color: var(--nj-muted); font-size: .875rem; align-items: center; }
 .badge { display: inline-flex; border-radius: .375rem; width: fit-content; padding: .2rem .5rem; font-size: .8rem; font-weight: 650; line-height: 1.4; background: var(--nj-brand-soft); color: var(--nj-primary); }
-@media (hover: hover) { .page a:hover { text-decoration: underline; text-underline-offset: .15em; } }
+@media (hover: hover) { .page a:hover { color: var(--nj-link-hover); text-decoration: none; } }
 .page :focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
 @media (max-width: 30rem) {
   .filters > :global(.nj-choice-field), .filters > button { flex-basis: 100%; max-width: none; }

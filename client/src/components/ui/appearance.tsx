@@ -4,7 +4,7 @@ import { Button } from "@heroui/button";
 import { Switch } from "@heroui/switch";
 import { Modal, ModalContent, ModalHeader } from "@heroui/modal";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Moon, Sun, SunMoon, X } from "lucide-react";
+import { Check, SunMoon, X } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { useLaunchReady } from "./app-motion";
 import styles from "./appearance.module.css";
@@ -48,16 +48,6 @@ export function AppearanceButton() {
   const appearance = useContext(AppearanceContext);
   if (!appearance) return null;
   return <Button variant="light" className={styles.trigger} onPress={appearance.open} aria-haspopup="dialog"><SunMoon size={17} aria-hidden="true" />Appearance</Button>;
-}
-
-export function AppearanceSwitch() {
-  const appearance = useContext(AppearanceContext);
-  if (!appearance) return null;
-  return <Switch aria-label="Dark mode" title="Dark mode" color="secondary"
-    classNames={{ base: styles.headerSwitch, wrapper: styles.switchTrack, label: "sr-only" }}
-    isSelected={appearance.mode === "dark"} onValueChange={dark => appearance.select(dark ? "dark" : "light")}
-    thumbIcon={({ isSelected }) => isSelected ? <Moon size={13} aria-hidden="true" /> : <Sun size={13} aria-hidden="true" />}
-  >Dark mode</Switch>;
 }
 
 /* From Uiverse.io by andrew-demchenk0 - https://uiverse.io/andrew-demchenk0/honest-stingray-90

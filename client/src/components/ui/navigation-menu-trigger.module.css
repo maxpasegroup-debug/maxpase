@@ -33,8 +33,8 @@
 .icon {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: clamp(1rem, 2.5vw, 1.125rem);
+  height: clamp(1rem, 2.5vw, 1.125rem);
   flex: none;
 }
 
@@ -46,8 +46,8 @@
   background: currentColor;
 }
 
-.icon > :first-child { transform: translateY(-6px); }
-.icon > :last-child { transform: translateY(6px); }
+.icon > :first-child { transform: translateY(clamp(-6px, -.8vw, -4px)); }
+.icon > :last-child { transform: translateY(clamp(4px, .8vw, 6px)); }
 .trigger[aria-expanded="true"] .icon > :first-child { transform: rotate(45deg); }
 .trigger[aria-expanded="true"] .icon > :nth-child(2) { transform: scaleX(0); }
 .trigger[aria-expanded="true"] .icon > :last-child { transform: rotate(-45deg); }

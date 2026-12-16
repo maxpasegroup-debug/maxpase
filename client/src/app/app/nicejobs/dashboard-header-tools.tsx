@@ -23,12 +23,11 @@ function HeaderSearch({ base, compact = false }: { base: string; compact?: boole
   return <Form role="search" aria-label="Workspace search" action={base} method="get"
     className={compact ? styles.searchPanel : styles.inlineSearch}>
     <HiddenField name="view" value="search" />
-    <TextField type="search" name="search" aria-label="Search workspace" placeholder="Search workspace"
+    <TextField type="search" name="search" aria-label="Search workspace" placeholder="Search"
       maxLength={120} enterKeyHint="search" autoFocus={compact} autoComplete="off"
       classNames={{ inputWrapper: styles.searchField, input: styles.searchInput }}
-      startContent={<Search size={17} aria-hidden="true" />}
-      endContent={<Button isIconOnly size="sm" type="submit" variant="light" radius="full"
-        aria-label="Submit workspace search" className={styles.searchSubmit}><ArrowRight size={16} aria-hidden="true"/></Button>} />
+      startContent={<Button isIconOnly type="submit" variant="light" radius="full"
+        aria-label="Submit workspace search" className={styles.searchSubmit}><Search size={17} aria-hidden="true"/></Button>} />
   </Form>;
 }
 
@@ -48,9 +47,12 @@ export function DashboardHeaderTools({ base, view, name, email, language, notifi
     return () => mobile.removeEventListener("change", closeOnDesktop);
   }, [panel]);
   const initials = participantInitials(name, language);
+  const profileLabel = `${name} · ${words.profile}`;
+  const avatar = <span className={styles.avatar} aria-hidden="true">{initials || <UserRound size={17} />}</span>;
   const inbox = base + "?view=notifications";
   const available = notifications.status === "AVAILABLE";
   const accountItems = [
+    { key: "worker-profile", label: name, Icon: UserRound },
     { key: "worker-help", label: words.help, Icon: CircleHelp },
     ...(!exitDemo ? [{ key: "programs", label: copy.records, Icon: FolderOpen }] : []),
     { key: "logout", label: exitDemo ? "Exit demo" : copy.signOut, Icon: LogOut }
@@ -62,7 +64,7 @@ export function DashboardHeaderTools({ base, view, name, email, language, notifi
         onOpenChange={open => setPanel(previous => open ? "search" : previous === "search" ? null : previous)}
         classNames={{ content: styles.searchPopover }}>
         <PopoverTrigger><Button isIconOnly variant="light" radius="full" aria-label="Open workspace search"
-          className={styles.mobileSearch}><Search size={20} aria-hidden="true"/></Button></PopoverTrigger>
+          className={styles.mobileSearch}><Search size={18} aria-hidden="true"/></Button></PopoverTrigger>
         <PopoverContent aria-label="Workspace search"><HeaderSearch base={base} compact /></PopoverContent>
       </Popover>
     </>}
@@ -91,18 +93,23 @@ export function DashboardHeaderTools({ base, view, name, email, language, notifi
     <Dropdown placement="bottom-end" offset={10} isOpen={panel === "account"}
       onOpenChange={open => setPanel(previous => open ? "account" : previous === "account" ? null : previous)}
       classNames={{ content: styles.surface }}>
-      <DropdownTrigger><Button variant="light" className={`nj-profile-trigger ${styles.profile}`} aria-label={`${copy.account} · ${name}`}>
-        <span className={styles.avatar} aria-hidden="true">{initials || <UserRound size={17} />}</span>
-        <span className="nj-profile-name">{name}</span><ChevronDown size={15} aria-hidden="true" />
+      <DropdownTrigger><Button variant="light" className={`nj-profile-trigger ${styles.accountToggle}`} aria-label={`${copy.account} · ${name}`}>
+        {avatar}<span className="nj-profile-name">{name}</span><ChevronDown size={15} aria-hidden="true" />
       </Button></DropdownTrigger>
-      <DropdownMenu aria-label={copy.account} items={accountItems} classNames={{ base: styles.account, list: styles.menuList }} itemClasses={{ base: styles.menuItem, title: styles.menuTitle }}
-        topContent={<div className={styles.identity}><span aria-hidden="true" className={styles.avatar}>{initials || <UserRound size={21} />}</span><div><strong>{name}</strong><span>{email}</span></div></div>}>
-        {({ key, label, Icon }) => <DropdownItem key={key}
-          href={key === "logout" ? undefined : base + "?view=" + key}
-          onPress={key === "logout" ? () => setConfirmExit(true) : undefined}
-          className={key === "logout" ? styles.logout : undefined}
-          startContent={<span className={styles.menuIcon}><Icon size={17} /></span>}
-          endContent={key !== "logout" && <ChevronRight size={15} className={styles.chevron} />}>{label}</DropdownItem>}
+      <DropdownMenu aria-label={copy.account} items={accountItems} classNames={{ base: styles.account, list: styles.menuList }}
+        itemClasses={{ base: styles.menuItem, title: styles.menuTitle }}>
+        {({ key, label, Icon }) => {
+          const isProfile = key === "worker-profile";
+          const isLogout = key === "logout";
+          return <DropdownItem key={key} textValue={label} aria-label={isProfile ? profileLabel : undefined}
+            href={isLogout ? undefined : base + "?view=" + key}
+            onPress={isLogout ? () => setConfirmExit(true) : undefined}
+            className={isLogout ? styles.logout : undefined}
+            description={isProfile ? email : undefined}
+            classNames={isProfile ? { base: styles.identity, title: styles.identityName, description: styles.identityEmail } : undefined}
+            startContent={isProfile ? avatar : <span className={styles.menuIcon}><Icon size={17} /></span>}
+            endContent={!isLogout && <ChevronRight size={15} className={styles.chevron} aria-hidden="true"/>}>{label}</DropdownItem>;
+        }}
       </DropdownMenu>
     </Dropdown>
     <Modal isOpen={confirmExit} onOpenChange={setConfirmExit}><ModalContent><ModalHeader>{exitDemo ? "Exit demo?" : "Sign out?"}</ModalHeader>

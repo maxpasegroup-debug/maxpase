@@ -39,7 +39,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   await assert.rejects(jobs.savePosting(candidate.id, posting));
   await assert.rejects(jobs.savePosting(editorId, { ...posting, intent: "publish" }), /To publish/);
   assert.equal(await db.niceJobsTemplate.count({ where: { id: postingKey } }), 0);
-  const savedPosting = await jobs.savePosting(editorId, posting);
+  const savedPosting = await jobs.savePosting(editorId, { ...posting, terms: { ...posting.terms,
+    roles: [{ ...posting.terms.roles[0], completionIncentiveINR: "24" }] } });
   await assert.rejects(jobs.savePosting(editorId, posting), /already saved/);
   assert.deepEqual(await postedIds(), []);
   const editedPosting = { ...posting, id: savedPosting.id, description: "Support prospective applicants.", revision: (await jobs.detail(editorId, savedPosting.id)).version.revision };
@@ -47,6 +48,8 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
   await assert.rejects(jobs.savePosting(editorId, { ...editedPosting, intent: "publish" }), /changed/);
   assert.deepEqual(await postedIds(), []);
   const live = await jobs.savePosting(editorId, { ...editedPosting, revision: editedPosting.revision + 1, intent: "publish" });
+  const publishedVersion = (await jobs.detail(editorId, live.id)).version;
+  assert.equal(JSON.parse(publishedVersion.configuration!).posting.roles[0].completionIncentiveINR, "24");
   assert.deepEqual(await postedIds(), [live.id]);
   assert.ok((await applications.create(candidate.id, { versionId: live.id, divisionId, postingRoleId: posting.terms.roles[0].id })).reference);
   assert.equal(await db.auditEvent.count({ where: { entityId: live.id, action: { in: ["nicejobs.job.approved", "nicejobs.job.pending_verification"] } } }), 0);

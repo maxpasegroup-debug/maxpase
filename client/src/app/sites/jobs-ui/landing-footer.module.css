@@ -80,12 +80,13 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  color: var(--footer-text);
+  color: #bedff6;
   font-size: 15px;
+  font-weight: 600;
   line-height: 1.45;
 }
 .group a svg { flex: none; color: #a7c9e3; }
-.group a:hover, .utilities a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.group a:hover, .utilities a:hover { color: #fff; }
 .footer :is(a, button):focus-visible { outline: 2px solid #bedff6; outline-offset: 3px; }
 
 .finePrint { padding-top: 24px; }

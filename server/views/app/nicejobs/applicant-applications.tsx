@@ -1,16 +1,11 @@
-import { hasAvailableRole } from "@client/lib/job-level-requirement";
-import { PostingAccessList } from "@client/app/app/nicejobs/posting-access-list";
-import { PostingRolePicker } from "./posting-role-picker";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, FileText, MapPin, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, FileText, Search } from "lucide-react";
 import type { applicationService } from "@server/services/nicejobs/applications";
 import { applicationStates } from "@server/services/nicejobs/application-configuration";
-import { ApplicationCommand } from "@client/app/app/nicejobs/application-form";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
 import { ApplicationFragment } from "@client/app/app/nicejobs/application-fragment";
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
-import { Disclosure } from "@client/components/ui/disclosure";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { TextField } from "@client/components/ui/form-fields";
@@ -23,7 +18,6 @@ import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
 
 type Page<T extends (...args: never[]) => unknown> = Awaited<ReturnType<T>>;
 type Application = Page<typeof applicationService.list>["records"][number];
-type Job = Page<typeof applicationService.opportunities>["records"][number];
 type Detail = Page<typeof applicationService.detail>;
 type Href = (changes: Record<string, string | undefined>) => string;
 type Query = Record<string, string | string[] | undefined>;
@@ -66,74 +60,48 @@ function ApplicationCard({ row, url }: { row: Application; url: string }) {
   </article>;
 }
 
-function OpeningCard({ job, base, realm, preferred, journeyHref }: { job: Job; base: string; realm: string; preferred?: string; journeyHref: string }) {
-  return <article className={cards.job}>
-    <div className={cards.cardTop}>
-      <div className={cards.brand}><span className={cards.brandIcon}><BriefcaseBusiness size={18} aria-hidden="true"/></span>{job.disclosure?.posting?.companyName || job.disclosure?.brand || job.company}</div>
-      <span className={cards.eligibility}>{label(job.engagement)}</span>
-    </div>
-    <h3>{job.title}</h3>
-    {job.disclosure?.location && <p className={styles.location}><MapPin size={15} aria-hidden="true"/>{job.disclosure.location}</p>}
-    {job.description && <p className={styles.description}>{job.description}</p>}
-    <PostingAccessList roles={job.roles}/>
-    <Disclosure title="Opportunity terms"><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure}/></Disclosure>
-    <div className={styles.start}>
-      {hasAvailableRole(job.roles) ? <ApplicationCommand realm={realm} operation="CREATE" versionId={job.id} label="Start application" base={base}>
-        <PostingRolePicker roles={job.roles} preferred={preferred}/>
-        <ChoiceField name="divisionId" required label="Business division" options={job.areas.map(area => ({ value: area.divisionId, label: area.division.name }))}/>
-      </ApplicationCommand> : <Anchor href={journeyHref}>View my journey</Anchor>}
-    </div>
-  </article>;
-}
-
-export function ApplicantLists({ base, realm, query, href, jobs, applications, navigation }: {
-  base: string; realm: string; query: Query; href: Href; navigation: ReactNode;
-  jobs: Page<typeof applicationService.opportunities> | null; applications: Page<typeof applicationService.list> | null;
+export function ApplicantList({ base, query, href, applications, navigation }: {
+  base: string; query: Query; href: Href; navigation: ReactNode;
+  applications: Page<typeof applicationService.list>;
 }) {
   const search = typeof query.search === "string" ? query.search : "";
   const status = typeof query.status === "string" ? query.status : "";
   const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
-  const next = jobs?.nextCursor ?? applications?.nextCursor;
-  const count = jobs ? jobs.records.length : applications?.records.length ?? 0;
+  const next = applications.nextCursor;
+  const count = applications.records.length;
   const filtered = Boolean(search || status || query.versionId || query.divisionId || query.interviewFrom || query.interviewTo);
-  const showFilters = Boolean(jobs || count || filtered || cursor || next);
+  const showFilters = Boolean(count || filtered || cursor || next);
   const pageQualifier = next || cursor ? " on this page" : "";
-  const listView = jobs ? "apply" : "my-applications";
+  const listView = "my-applications";
   const reset = href({ view: listView, cursor: undefined, versionId: undefined, divisionId: undefined,
     search: undefined, status: undefined, interviewFrom: undefined, interviewTo: undefined });
-  const applicationBase = href({ view: "my-applications", versionId: undefined, divisionId: undefined, status: undefined, search: undefined });
-  return <div className={jobs ? styles.page : styles.page + " " + styles.listPage}>
+  return <div className={styles.page + " " + styles.listPage}>
     <header className={styles.heading}>
-      <div><h1>{jobs ? "Available jobs" : "My applications"}</h1>
-        {jobs && <p>Review the role and its terms, then choose the business division you want to apply to.</p>}</div>
+      <div><h1>My applications</h1></div>
       {navigation}
     </header>
-    {showFilters && <Form action={base} method="get" role="search" aria-label={jobs ? "Find available jobs" : "Find my applications"} className={styles.filters} key={JSON.stringify([search,status,query.versionId])}>
+    {showFilters && <Form action={base} method="get" role="search" aria-label="Find my applications" className={styles.filters} key={JSON.stringify([search,status,query.versionId])}>
       <WorkspaceReturnFields query={query}/><HiddenField name="view" value={listView}/>
       {["versionId","divisionId","companyId","interviewFrom","interviewTo"].map(key => typeof query[key] === "string" && <HiddenField key={key} name={key} value={query[key]}/>)}
-      <div className={jobs ? styles.jobFilterFields : styles.applicationFilterFields}>
-        <TextField name="search" type="search" label={jobs ? "Job title" : "Application ID"} defaultValue={search}
-          placeholder={jobs ? undefined : "e.g. NJ-2026-000004"}
+      <div className={styles.applicationFilterFields}>
+        <TextField name="search" type="search" label="Application ID" defaultValue={search}
+          placeholder="e.g. NJ-2026-000004"
           maxLength={120} startContent={<Search size={17} aria-hidden="true"/>}/>
-        {!jobs && <ChoiceField name="status" label="Application status" defaultValue={status}
-          options={[{ value: "", label: "All statuses" }, ...applicationStates.map(value => ({ value, label: applicationStatusLabel(value) }))]}/>}
+        <ChoiceField name="status" label="Application status" defaultValue={status}
+          options={[{ value: "", label: "All statuses" }, ...applicationStates.map(value => ({ value, label: applicationStatusLabel(value) }))]}/>
         <div className={styles.actions}><Button type="submit" color="primary">Search</Button>{filtered && <Anchor href={reset}>Clear filters</Anchor>}</div>
       </div>
     </Form>}
     {count ? <section aria-labelledby="application-results">
-      <div className={cards.sectionHeading}><h2 id="application-results">{jobs ? "Open roles" :
-        `${count} ${filtered ? "matching " : ""}${count === 1 ? "application" : "applications"}${pageQualifier}`}</h2>
-        {jobs && <span>{count}{pageQualifier}</span>}</div>
-      <div className={jobs ? cards.list : styles.applicationList}>
-        {jobs?.records.map(job => <OpeningCard key={job.id} job={job} realm={realm} base={applicationBase}
-          preferred={typeof query.postingRoleId === "string" ? query.postingRoleId : undefined} journeyHref={base + "?view=journey-map"}/>)}
-        {applications?.records.map(row => <ApplicationCard key={row.reference} row={row} url={href({ view: "my-applications", reference: row.reference, cursor })}/>)}
+      <div className={cards.sectionHeading}><h2 id="application-results">{count} {filtered ? "matching " : ""}{count === 1 ? "application" : "applications"}{pageQualifier}</h2></div>
+      <div className={styles.applicationList}>
+        {applications.records.map(row => <ApplicationCard key={row.reference} row={row} url={href({ view: "my-applications", reference: row.reference, cursor })}/>)}
       </div>
     </section> : <section className={styles.empty}>
-      <span className={cards.brandIcon}>{jobs ? <BriefcaseBusiness aria-hidden="true"/> : <FileText aria-hidden="true"/>}</span>
-      <h2>{next || cursor ? "No results on this page" : filtered ? "No matching results" : jobs ? "No open roles right now" : "No applications yet"}</h2>
-      <p>{next ? "Continue to the next page to see more results." : cursor ? "Return to the first page to see earlier results." : filtered ? "Try a different search or clear your filters." : jobs ? "Published openings will appear here when applications open." : "Choose an available job to start your first application."}</p>
-      {!filtered && !cursor && !jobs && <Anchor href={href({ view: "apply" })}>Browse available jobs <ArrowRight size={16} aria-hidden="true"/></Anchor>}
+      <span className={cards.brandIcon}><FileText aria-hidden="true"/></span>
+      <h2>{next || cursor ? "No results on this page" : filtered ? "No matching results" : "No applications yet"}</h2>
+      <p>{next ? "Continue to the next page to see more results." : cursor ? "Return to the first page to see earlier results." : filtered ? "Try a different search or clear your filters." : "Choose an available job to start your first application."}</p>
+      {!filtered && !cursor && <Anchor href={href({ view: "apply" })}>Browse available jobs <ArrowRight size={16} aria-hidden="true"/></Anchor>}
     </section>}
     {(cursor || next) && <nav className={styles.actions} aria-label="Results pages">
       {cursor && <Anchor href={href({ view: listView, cursor: undefined })}>First page</Anchor>}

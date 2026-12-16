@@ -61,7 +61,7 @@
 .facts dd { margin: 0; color: var(--nj-ink); font-weight: 550; }
 .facts dd::first-letter { text-transform: uppercase; }
 .job .details { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--nj-line); padding-top: 12px; min-height: 44px; color: var(--nj-primary); font-size: .9rem; font-weight: 700; }
-.details:hover, .clear:hover, .state a:hover { text-decoration: underline; }
+.details:hover, .clear:hover, .state a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .more { justify-self: start; }
 .state { padding: 22px; }
 .state h2 { margin: 8px 0 4px; font-size: 1.2rem; }

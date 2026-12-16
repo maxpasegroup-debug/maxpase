@@ -46,7 +46,7 @@
 .fields, .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .875rem 1rem; }
 .clear { justify-self: start; }
 .filters:not([open]) + .clear { justify-self: end; }
-.page a:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: .2em; }
+.page a:is(:hover,:focus-visible) { color: var(--nj-link-hover); text-decoration: none; }
 .empty {
   display: grid; justify-items: center; align-content: center; gap: .625rem;
   padding: clamp(2rem, 5cqi, 4rem) var(--pad); text-align: center; border-top: 1px solid var(--nj-line, #dce3ed);

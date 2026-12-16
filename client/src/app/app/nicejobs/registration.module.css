@@ -47,7 +47,7 @@
   .policyStatus { margin-inline-start: 0; }
 }
 .filters { display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; }
-.filters [aria-current] { font-weight: 700; text-decoration: underline; }
+.filters [aria-current] { font-weight: 700; }
 .facts { display: grid; grid-template-columns: minmax(7rem, 10rem) 1fr; gap: .5rem; }
 .facts dd { margin: 0; }
 @media (max-width: 500px) { .facts { grid-template-columns: 1fr; gap: .25rem; } .facts dd { margin-bottom: .5rem; } }

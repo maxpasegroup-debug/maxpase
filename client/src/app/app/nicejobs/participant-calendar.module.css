@@ -101,7 +101,7 @@
 .entryCopy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .entryCopy small { color: var(--nj-muted); font-size: .71rem; font-weight: 550; }
 .entryCopy strong { color: var(--nj-ink); font-size: .9rem; font-weight: 620; line-height: 1.33; }
-.entry:hover .entryCopy strong { color: var(--nj-primary); text-decoration: underline; text-underline-offset: 2px; }
+.entry:hover .entryCopy strong { color: var(--nj-primary); text-decoration: none; }
 .entryIcon, .emptyIcon { display: inline-grid; place-items: center; flex: none; background: var(--nj-tint); color: var(--nj-primary); }
 .entryIcon { width: 33px; height: 33px; border-radius: 9px; }
 .entryIcon[data-kind="Learning"], .entryIcon[data-kind="Work"] { background: var(--nj-success-surface); color: var(--nj-success-ink); }
@@ -109,7 +109,7 @@
 .empty { min-height: 156px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 0; color: var(--nj-muted); text-align: center; font-size: .86rem; }
 .emptyIcon { height: 46px; width: 46px; border-radius: 50%; }
 .empty a, .footerLinks a { display: inline-flex; gap: 7px; align-items: center; color: var(--nj-primary); font-size: .8rem; font-weight: 650; text-decoration: none; }
-.empty a:hover, .footerLinks a:hover { text-decoration: underline; }
+.empty a:hover, .footerLinks a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .footerLinks { flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
 .footerLinks a, .empty a { min-height: var(--nj-target); }
 

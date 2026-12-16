@@ -63,4 +63,4 @@
   .status { flex-direction: column; align-items: flex-end; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (hover: hover) { .back:hover { text-decoration: underline; text-underline-offset: .2em; } }
+@media (hover: hover) { .back:hover { color: var(--nj-link-hover); text-decoration: none; } }

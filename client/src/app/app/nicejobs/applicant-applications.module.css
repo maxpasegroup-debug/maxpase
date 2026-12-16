@@ -25,9 +25,9 @@
 }
 .heading > div { min-width: 0; }
 .heading h1 { font-size: clamp(1.8rem, 4cqi, 2.65rem); font-weight: 700; line-height: 1.12; letter-spacing: -.05em; }
-.heading p, .description, .location, .empty p { color: var(--nj-muted); line-height: 1.55; }
+.heading p, .empty p { color: var(--nj-muted); line-height: 1.55; }
 .heading p { max-width: 54ch; margin-top: var(--nj-space-2); }
-.navigation, .actions, .back, .location, .panel > h2, .empty a {
+.navigation, .actions, .back, .panel > h2, .empty a {
   display: flex;
   align-items: center;
   gap: var(--nj-space-2);
@@ -45,7 +45,7 @@
 }
 .navigation a { padding-inline: var(--nj-space-3); border-radius: var(--nj-control-radius); }
 .navigation a[aria-current="page"], .navigation a:hover { background: var(--nj-tint); }
-.page a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.page a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .filters, .panel, .empty {
   min-width: 0;
   padding: var(--nj-space-5);
@@ -54,16 +54,15 @@
   background: var(--nj-surface);
 }
 .filters { display: block; }
-.applicationFilterFields, .jobFilterFields { display: grid; align-items: end; gap: 12px; }
+.applicationFilterFields { display: grid; align-items: end; gap: 12px; }
 .applicationFilterFields { grid-template-columns: minmax(0, 1fr) minmax(12rem, .65fr) auto; }
-.jobFilterFields { grid-template-columns: minmax(0, 1fr) auto; }
-.applicationFilterFields > *, .jobFilterFields > * { min-width: 0; }
+.applicationFilterFields > * { min-width: 0; }
 .filters [data-slot="inner-wrapper"] { gap: 8px; }
 .page :is(button, [data-slot="trigger"], [data-slot="input-wrapper"]) { min-height: var(--nj-target); }
-.actions button, .start button[type="submit"] {
+.actions button {
   background: var(--nj-button); color: var(--nj-white); border-radius: var(--nj-control-radius); font-weight: 650;
 }
-.actions button:hover, .start button[type="submit"]:hover { background: var(--nj-button-hover); }
+.actions button:hover { background: var(--nj-button-hover); }
 .status {
   display: inline-flex; align-items: center; gap: var(--nj-space-2); width: fit-content;
   padding: var(--nj-space-1) var(--nj-space-3); border-radius: var(--nj-radius-pill, 999px);
@@ -74,11 +73,8 @@
   background: var(--nj-success-surface); color: var(--nj-success-ink);
 }
 .status:is([data-state="REJECTED"], [data-state="OFFER_DECLINED"]) { background: var(--nj-danger-surface); color: var(--nj-danger-ink); }
-.page .location, .page .description { margin-block: var(--nj-space-2); }
-.description { white-space: pre-line; }
 .page article > h3 { margin-top: var(--nj-space-4); }
 .page article > dl { margin-top: auto; }
-.start { margin-top: auto; padding-top: var(--nj-space-4); }
 .page :global(.nj-form) { max-width: none; margin: 0; }
 .page :global(.nj-form) fieldset { display: grid; min-width: 0; gap: var(--nj-space-4); margin: 0; border: 0; padding: 0; }
 .page :global(.nj-actions) { gap: var(--nj-space-2); flex-wrap: wrap; }
@@ -120,7 +116,7 @@
 .rowAction { display: inline-flex; align-items: center; gap: 8px; color: var(--nj-primary); font-size: .9rem; font-weight: 650; }
 @media (hover: hover) {
   .applicationRow:hover { background: color-mix(in srgb, var(--nj-tint) 45%, var(--nj-surface)); }
-  .applicationRow:hover .rowAction { text-decoration: underline; text-underline-offset: 3px; }
+  .applicationRow:hover .rowAction { color: var(--nj-link-hover); text-decoration: none; }
 }
 .recordHeading { display: grid; gap: 8px; padding-bottom: 10px; }
 .recordHeading .back { justify-self: start; gap: 7px; font-size: .85rem; }
@@ -172,8 +168,8 @@
 .withdraw button[type="submit"] { justify-self: start; color: var(--nj-danger-ink); background: transparent; }
 .empty { display: grid; justify-items: start; gap: var(--nj-space-2); }
 @container (max-width: 34rem) {
-  .applicationFilterFields, .jobFilterFields { grid-template-columns: minmax(0, 1fr); }
-  .applicationFilterFields .actions button, .jobFilterFields .actions button { flex: 1; }
+  .applicationFilterFields { grid-template-columns: minmax(0, 1fr); }
+  .applicationFilterFields .actions button { flex: 1; }
   .applicationRow { grid-template-columns: minmax(0, 1fr); }
   .panel, .empty, .filters { padding: var(--nj-space-4); }
   .navigation a { padding-inline: var(--nj-space-2); }

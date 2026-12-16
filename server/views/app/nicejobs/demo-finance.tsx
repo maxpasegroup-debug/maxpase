@@ -5,7 +5,7 @@ import { opportunities } from "@demo/catalog";
 import { StatementDownload } from "./statement-download";
 import type { ReactNode } from "react";
 import { monthSummary, nextMonth, type DemoState, type DemoCommand } from "@demo/engine";
-import { incentiveTable } from "@demo/policy";
+import { incentivePolicy, incentiveTable } from "@demo/policy";
 import { Button, Progress } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
@@ -17,7 +17,9 @@ import { ConfirmationForm } from "@client/components/ui/confirmation-form";
 import { TextField } from "@client/components/ui/form-fields";
 import { OverviewMonthPicker } from "@client/app/app/nicejobs/overview-progress-month";
 import { demoCommandAction } from "@server/view-actions/ssr-function";
-import { EarningsCard, monthLabel } from "./overview-progress";
+import { monthLabel } from "./overview-progress";
+import { EarningsCard, EarningsHeading } from "./earnings-overview";
+import earningsStyles from "@client/app/app/nicejobs/earnings-overview.module.css";
 import { ArrowRight, Target } from "lucide-react";
 import { ProfileSetting } from "./participant-profile";
 import ui from "@client/app/app/nicejobs/overview.module.css";
@@ -79,15 +81,15 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
   const Detail = NativeDisclosure;
   const filter = ["CREDIT","REVERSAL","POLICY_REQUIRED"].find(v=>v===query.status);
   const path = (args:Record<string,string>)=>base+"?"+new URLSearchParams({view,month:requested,...args});
-  if (!summary) return <section className={review ? planning.page : ui.card}>{review
-    ? <PlanningHeading title="Monthly Review" context={monthLabel(requested)} controls={<OverviewMonthPicker base={base} view={view} current={state.month} selected={requested} label={monthLabel(requested)}/>}/>
-    : <h1>My Earnings</h1>}
+  const picker = <OverviewMonthPicker base={base} view={view} current={state.month} selected={requested} label={monthLabel(requested)}/>;
+  if (!summary) return <section className={review ? planning.page : earningsStyles.page}>{review
+    ? <PlanningHeading title="Monthly Review" context={monthLabel(requested)} controls={picker}/>
+    : <EarningsHeading demo timezone={incentivePolicy.timezone} picker={picker}/>}
     <p>No demo cycle exists for {monthLabel(requested)}.</p><Link href={base+"?view="+view}>Return to current month</Link></section>;
   const entries=summary.ledger.filter(e=>!filter || e.type===filter);
   const table=incentiveTable(summary.policy);
-  const picker = <OverviewMonthPicker base={base} view={view} current={state.month} selected={requested} label={monthLabel(requested)}/>;
   const percent = Math.max(0,Math.min(100,Math.floor(summary.earned*100/summary.target)));
-  return <div className={planning.page}>
+  return <div className={review ? planning.page : planning.page + " " + earningsStyles.page}>
     {review ? <><PlanningHeading title="Monthly Review" context={monthLabel(requested) + " · Reporting calendar · " + summary.policy.timezone} controls={picker}/>
       <TargetSummary title={monthLabel(requested) + " results"} percent={percent}
         facts={[{label:"Verified demo earnings",value:money(summary.earned)},{label:"Verified admissions",value:summary.verifiedAdmissions},
@@ -95,8 +97,8 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
         note="Figures follow verified demo credits and recorded corrections.">
         <div className={planning.actions}><Link href={path({view:"earnings-overview"})}>View earnings</Link>
           <Link href={base+"?view=worker-profile&section=target#nicejobs-monthly-target"}>Manage current target</Link></div>
-      </TargetSummary></> : <><PlanningHeading title="My Earnings" context={monthLabel(requested) + " · Demo earnings · " + summary.policy.timezone} controls={picker}/>
-      <EarningsCard base={base} label="Monthly goal" goal={money(summary.target)} percent={percent}
+      </TargetSummary></> : <><EarningsHeading demo timezone={summary.policy.timezone} picker={picker}/>
+      <EarningsCard base={base} currentMonth={requested === state.month} goal={BigInt(summary.target)*100n} percent={percent}
         value={BigInt(summary.earned)*100n} admissions={summary.verifiedAdmissions} remaining={BigInt(Math.max(summary.target-summary.earned,0))*100n}
         source={"Verified demo credits and recorded corrections in "+summary.policy.timezone+"."}/></>}
     <section className={ui.card}><h2>Payment status</h2><dl className={s.metrics}>

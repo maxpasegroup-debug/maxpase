@@ -1,8 +1,10 @@
 import { hasAvailableRole } from "@client/lib/job-level-requirement";
+import { AvailableJobs } from "./available-jobs";
+import { participantWorkspaceHref } from "@client/lib/job-application-navigation";
 import { PostingRolePicker } from "./posting-role-picker";
 import { AdminApplications } from "./admin-applications";
 import { AdminApplicationDetail } from "./admin-application-detail";
-import { ApplicantDetail, ApplicantError, ApplicantLists, type ApplicationTask } from "./applicant-applications";
+import { ApplicantDetail, ApplicantError, ApplicantList, type ApplicationTask } from "./applicant-applications";
 import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { HiddenField } from "@client/components/ui/hidden-field";
@@ -43,7 +45,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     const p = new URLSearchParams();
     for (const key of ["view", "status", "companyId", "divisionId", "versionId", "search", "interviewFrom", "interviewTo", ...workspaceReturnKeys]) if (value(key)) p.set(key, value(key)!);
     for (const [key, v] of Object.entries(changes)) if (v) p.set(key, v); else p.delete(key);
-    return `${base}?${p}`;
+    return participantWorkspaceHref(base, p);
   };
   try {
     const navigation = await service.navigation(userId);
@@ -78,7 +80,8 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       ].filter(([, , allowed]) => allowed).map(([key, name]) => <NavLink key={String(key)}
         href={href({ view: String(key), status: undefined })}>{name}</NavLink>)}
     </nav>;
-    if (applicant && !detail) return <ApplicantLists base={base} realm={realm} query={query} href={href} jobs={opportunities} applications={applications} navigation={links}/>;
+    if (applicant && opportunities) return <AvailableJobs base={base} realm={realm} query={query} href={href} jobs={opportunities} navigation={links}/>;
+    if (applicant && applications) return <ApplicantList base={base} query={query} href={href} applications={applications} navigation={links}/>;
     if (adminApplications && applications && options) {
       return <AdminApplications base={base} query={query} href={href} applications={applications} options={options}/>;
     }

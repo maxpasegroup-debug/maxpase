@@ -33,6 +33,10 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   expect(bell).toBeGreaterThan(-1);
   expect(bell).toBeLessThan(switchPosition);
   expect(switchPosition).toBeLessThan(header.indexOf('aria-label="Account menu · Alex"'));
+  const accountButton = header.match(/<button\b[^>]*aria-label="Account menu · Alex"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  expect(accountButton).toContain(">Alex</span>");
+  expect(accountButton).toContain('aria-haspopup="true"');
+  expect(header).not.toContain('href="/gateway?view=worker-profile"');
 });
 
 it.each(["drafts", "published"])("opens %s directly and highlights its own sidebar entry", activeView => {

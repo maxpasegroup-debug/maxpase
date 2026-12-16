@@ -16,6 +16,7 @@
   --nj-navy: #1b2b3b;
   --nj-target: 2.75rem;
   --nj-content-max: 80rem;
+  --nj-page-gutter: max(clamp(1rem, 4vw, 4rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --nj-field-border: #788896;
   --nj-field-height: 48px;
   --nj-space-1: 4px;
@@ -31,6 +32,7 @@
   --nj-ink: #222f3c;
   --nj-muted: #536473;
   --nj-primary: #335f80;
+  --nj-link-hover: #294458;
   --nj-secondary-ink: light-dark(#425c17, #dafa83);
   --nj-warning-ink: light-dark(#7a4a00, #ffd79a);
   --nj-warning-surface: light-dark(#fff7e8, #3b2f1b);
@@ -664,6 +666,15 @@ body {
   transition: color var(--nj-quick);
 }
 
+/* Resolve the hover color inside the active participant or admin palette. */
+:where(.portal-jobs, .nj-dashboard, .nj-workspace, .nj-director-shell, [data-jobs-landing]) {
+  --nj-link-hover: color-mix(in srgb, var(--nj-primary) 45%, var(--nj-ink));
+}
+:where(.portal-jobs, .nj-dashboard, .nj-workspace, .nj-director-shell, [data-jobs-landing]) a:any-link:hover,
+:where(.portal-jobs, .nj-dashboard, .nj-workspace, .nj-director-shell) a:any-link:hover :where(strong, span) {
+  text-decoration-line: none;
+}
+
 /* Buttons: one height, radius, state and focus language across legacy markup. */
 :is(.nj-dashboard, .nj-workspace, .portal-jobs, .nj-director-shell) :is(.button, .portal-button, .nj-dashboard-button) {
   border-radius: var(--nj-radius-sm);
@@ -847,6 +858,7 @@ body {
 
 /* Dark theme polish: keep glass surfaces, rails and controls coherent. */
 :root.dark {
+  --nj-link-hover: #d0e5f5;
   --nj-warning-ink: #ffd79a;
   --nj-warning-surface: #3b2f1b;
   --nj-card-shadow: 0 1px 2px #0006, 0 18px 44px -30px #000b;

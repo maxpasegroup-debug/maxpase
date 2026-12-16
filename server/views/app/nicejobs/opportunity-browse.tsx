@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { participantWorkspaceHref } from "@client/lib/job-application-navigation";
 import { ArrowRight, Search, type LucideIcon } from "lucide-react";
 import { Form } from "@client/components/ui/form";
 import { HiddenField } from "@client/components/ui/hidden-field";
@@ -20,7 +21,7 @@ export function browseContext(query: Query) {
 }
 
 export function opportunityHref(base: string, view: string, values: Record<string, string> = {}) {
-  return base + "?" + new URLSearchParams({ view, ...values });
+  return participantWorkspaceHref(base, new URLSearchParams({ view, ...values }));
 }
 
 export function ExploreHeading() {

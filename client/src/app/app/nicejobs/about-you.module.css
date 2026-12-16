@@ -32,7 +32,9 @@
 .consent { border-radius: var(--nj-control-radius); background: var(--nj-paper); padding: var(--nj-space-2) var(--nj-space-3); }
 .consentLabel { display: flex; align-items: center; gap: var(--nj-space-3); min-height: var(--nj-target); cursor: pointer; }
 .consent input { appearance: auto; width: 1.125rem; height: 1.125rem; flex: none; accent-color: var(--nj-button); }
-.policies a { display: inline-flex; align-items: center; padding-inline: var(--nj-space-2); text-decoration: underline; text-underline-offset: 3px; }
+.policies a { display: inline-flex; align-items: center; padding-inline: var(--nj-space-2); color: var(--nj-primary); font-weight: 650; text-decoration: none; }
 @media (min-width: 540px) { .options { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 520px) { .actions .continue { flex: 1; } .actions [name="intent"] { width: 100%; } }
 @media (prefers-reduced-motion: no-preference) { .progress progress::-webkit-progress-value { transition: width var(--nj-transition); } }
+
+@media (hover: hover) { .policies a:hover { color: var(--nj-link-hover); } }

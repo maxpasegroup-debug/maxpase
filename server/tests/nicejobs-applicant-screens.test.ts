@@ -44,10 +44,36 @@ describe("applicant screens", () => {
       engagement: "EMPLOYEE", areas: [{ divisionId: "area", division: { name: row.division } }] }], nextCursor: "more" });
     const html = await render({ view: "apply", versionId: "job", search: "coordinator" });
     expect(data.opportunities).toHaveBeenCalledWith("applicant", expect.objectContaining({ versionId: "job", search: "coordinator" }));
-    expect(html).toContain('name="view" value="apply"');
+    expect(html).toMatch(/<h1>Programme coordinator<\/h1>/);
+    expect(html).toContain('href="/sites/jobs/gateway?view=apply&amp;search=coordinator"');
     expect(html).toContain('name="versionId" value="job"');
     expect(html).toContain("Start application");
     expect(html).toContain("Next page");
+  });
+  it("uses the selected job and sole division when starting a draft and explains locked roles", async () => {
+    const job = { id: "job", title: row.title, company: row.company, engagement: "FULL_TIME",
+      areas: [{ divisionId: "ops", division: { name: "Operations" } }],
+      roles: [{ id: "assistant", title: "Assistant", minimumCompletedLevels: 2, completedLevels: 2, remaining: 3 }] };
+    data.opportunities.mockResolvedValue({ records: [job], nextCursor: null });
+    const page = await render({ view: "apply", versionId: "job", postingRoleId: "assistant" });
+    expect(page).toContain('name="postingRoleId" value="assistant"');
+    expect(page).toContain('name="divisionId" value="ops"');
+    expect(page).toContain("Opportunity terms");
+    expect(page).toContain("Start application");
+    data.opportunities.mockResolvedValue({ records: [{ ...job, roles: [{ ...job.roles[0], completedLevels: 1 }] }], nextCursor: null });
+    const locked = await render({ view: "apply", versionId: "job" });
+    expect(locked).toContain("Requires 2 completed levels");
+    expect(locked).toContain("View my journey");
+    expect(locked).not.toContain('name="operation" value="CREATE"');
+  });
+  it("opens a posting from the searchable directory with its filter and page context", async () => {
+    data.opportunities.mockResolvedValue({ records: [{ id: "job", title: row.title, engagement: "PART_TIME",
+      company: row.company, areas: [] }], nextCursor: null });
+    const page = await render({ view: "apply", search: "coordinator", cursor: "page2" });
+    expect(page).toContain('aria-label="Find available jobs"');
+    expect(page).toContain("/gateway/apply/job?search=coordinator&amp;cursor=page2");
+    expect(page).toContain("search=coordinator");
+    expect(page).not.toContain('name="operation" value="CREATE"');
   });
   it("shows the job title as the record link and retains filters and cursor", async () => {
     data.list.mockResolvedValue({ records: [row], nextCursor: null });

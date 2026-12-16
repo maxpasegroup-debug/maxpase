@@ -110,7 +110,3 @@
 .dialog button:focus-visible, .dialog button[data-focus-visible="true"] { outline: 3px solid var(--nj-focus); outline-offset: 3px; }
 .trigger { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 .trigger:hover { text-decoration: underline; text-underline-offset: 4px; }
-
-.headerSwitch { min-height: 44px; margin: 0; padding: 0 4px; }
-.switchTrack { margin: 0; }
-.switchTrack svg { color: var(--nj-navy); }

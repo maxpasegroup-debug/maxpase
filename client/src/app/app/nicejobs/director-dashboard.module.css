@@ -135,7 +135,7 @@ a.metric:hover .metricArrow { color: var(--nj-primary); }
 .metricAction { grid-area: action; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--nj-line); }
 .opportunityLink:is(:hover,:focus-visible), .financeCard > summary:is(:hover,:focus-visible) { background: color-mix(in srgb,var(--nj-primary) 5%,var(--nj-surface)); }
 .opportunityLink:is(:hover,:focus-visible) { border-color: var(--nj-primary); }
-.opportunityLink:is(:hover,:focus-visible) .metricAction { text-decoration: underline; text-underline-offset: .2em; }
+.opportunityLink:is(:hover,:focus-visible) .metricAction { color: var(--nj-link-hover); text-decoration: none; }
 .opportunityLink:focus-visible, .financeCard > summary:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
 .financeCard { min-width: 0; border: 1px solid var(--nj-line); border-radius: 10px; scroll-margin-top: 86px; }
 .financeCard > summary {

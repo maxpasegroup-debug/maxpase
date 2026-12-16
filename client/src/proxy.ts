@@ -6,6 +6,7 @@ import { csrfCookie, validSeed } from "@server/services/security/csrf";
 import { jobsWorkspaceForPath, jobsWorkspaceHeader } from "@server/services/portals/jobs-workspace";
 import { niceJobsAdminWorkspaceHref, niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
 import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
+import { selectedJobPath } from "@client/lib/job-application-navigation";
 
 const backendPath =
   /^\/(?:sites\/jobs\/)?(?:admin\/)?(?:content|intro-media|intro-media-draft|intro-session|intro-video|offers)(?:\/|$)/;
@@ -46,6 +47,15 @@ export function proxy(request: NextRequest) {
   }
   if (!host || (!localHost(host) && siteByHost(host)?.id !== "jobs")) {
     return new NextResponse(null, { status: 404 });
+  }
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      /^\/(?:sites\/jobs\/)?gateway\/?$/.test(request.nextUrl.pathname)) {
+    const local = localHost(host);
+    const target = selectedJobPath(local ? "/sites/jobs/gateway" : "/gateway", request.nextUrl.searchParams);
+    if (target) {
+      const origin = local ? request.nextUrl.protocol + "//" + host : "https://" + host;
+      return NextResponse.redirect(new URL(target, origin), { status: 307, headers: { "Cache-Control": "private, no-store" } });
+    }
   }
   // Route bookmarked links and GET filters before Next streams the shared admin page.
   if ((request.method === "GET" || request.method === "HEAD") &&

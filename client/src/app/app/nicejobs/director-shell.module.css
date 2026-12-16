@@ -295,7 +295,7 @@
 .crumb .crumbParent { display: block; min-width: 0; color: var(--nj-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .crumbArea { display: inline-flex; align-items: center; gap: 9px; color: var(--nj-muted); white-space: nowrap; }
 @media (max-width: 70rem) { .crumb .crumbArea { display: none; } }
-.crumb a:hover { color: var(--nj-primary); text-decoration: underline; }
+.crumb a:hover { color: var(--nj-primary); text-decoration: none; }
 .crumb svg { flex: none; color: var(--nj-muted); }
 .crumb [aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 590; }
 .iconButton, .searchTrigger, .accountTrigger {

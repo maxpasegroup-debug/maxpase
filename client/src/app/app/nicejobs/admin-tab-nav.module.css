@@ -8,6 +8,5 @@
 }
 .track a { min-height: 44px; max-width: 100%; }
 .track a[aria-current]:not([aria-current="false"]) {
-  text-decoration: underline;
-  text-underline-offset: .3em;
+  font-weight: 700;
 }

@@ -91,7 +91,7 @@
 .bankActions button { min-height: var(--nj-target); }
 .bankLinks { border-top: 1px solid var(--nj-line); }
 .bankLinks a { min-height: var(--nj-target); display: inline-flex; align-items: center; color: var(--nj-primary); font-size: .88rem; }
-.bankLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bankLinks a:hover { color: var(--nj-link-hover); text-decoration: none; }
 @container account (max-width: 47.99rem) {
   .columns { grid-template-columns: minmax(0, 1fr); grid-template-areas: "menu" "detail"; gap: .75rem; }
   .menuToggle { display: flex; width: 100%; align-items: center; gap: .65rem; padding: .75rem 1rem; min-height: var(--nj-target); background: transparent; color: var(--nj-primary); border: 0; border-radius: inherit; cursor: pointer; }

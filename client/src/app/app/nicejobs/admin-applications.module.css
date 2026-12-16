@@ -100,5 +100,5 @@ form.filters {
   .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.6fr) auto; }
 }
 @media (hover: hover) {
-  .page :is(.clear, .open, .more summary, .pagination a):hover { text-decoration: underline; text-underline-offset: .2em; }
+  .page :is(.clear, .open, .more summary, .pagination a):hover { color: var(--nj-link-hover); text-decoration: none; }
 }

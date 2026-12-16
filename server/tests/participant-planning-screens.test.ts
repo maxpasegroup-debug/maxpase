@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { NiceJobsUnavailable } from "@server/services/nicejobs/input";
 import { currentEarningsMonth } from "@server/services/nicejobs/overview-progress";
@@ -9,7 +9,8 @@ import { ActivityCalendar } from "@server/views/app/nicejobs/participant-calenda
 import { createElement } from "react";
 vi.mock("server-only", () => ({}));
 
-const reads = vi.hoisted(() => ({ readMonthlyEarnings: vi.fn(), readMonthlyActivity: vi.fn(), readParticipantIncentives: vi.fn() }));
+const reads = vi.hoisted(() => ({ readMonthlyEarnings: vi.fn(), readMonthlyActivity: vi.fn(), readParticipantIncentives: vi.fn(), readWorkerTerms: vi.fn() }));
+vi.mock("@server/views/app/nicejobs/earnings-summary", () => ({ EarningsSummary: () => null }));
 vi.mock(import("@server/services/nicejobs/overview-progress"), async original => ({ ...await original(), ...reads }));
 const current = currentEarningsMonth("Asia/Kolkata");
 const next = followingCalendarMonth(current);
@@ -25,7 +26,31 @@ beforeEach(() => {
   vi.resetAllMocks();
   reads.readMonthlyEarnings.mockResolvedValue({ earnedMinor: 0n, admissions: 0 });
   reads.readParticipantIncentives.mockResolvedValue([]);
+  reads.readWorkerTerms.mockResolvedValue([]);
   reads.readMonthlyActivity.mockResolvedValue({ trainingTotal: 0, trainingDone: 0, tasksTotal: 0, tasksDone: 0 });
+});
+it("shows actual earnings separately from the selected month’s goal and preserves its review link", async () => {
+  const overview = props("earnings-overview", { month: "2000-02" });
+  const render = async () => {
+    const stream = await renderToReadableStream(await OverviewProgress(overview));
+    await stream.allReady;
+    return new Response(stream).text();
+  };
+  const zero = await render();
+  expect(zero).toContain("₹0");
+  expect(zero).toContain("₹2,000");
+  expect(zero).toContain("<progress");
+  expect(zero).toContain("view=monthly-review&amp;month=2000-02");
+  reads.readMonthlyEarnings.mockResolvedValueOnce({ earnedMinor: null, admissions: 2 });
+  const missing = await render();
+  expect(missing).toContain("No wallet this month");
+  expect(missing).toContain("Verified admissions</dt><dd>2</dd>");
+  expect(missing).not.toContain("<progress");
+  expect(missing).not.toContain("₹0");
+  reads.readMonthlyEarnings.mockRejectedValueOnce(new NiceJobsUnavailable());
+  const failed = await render();
+  expect(failed).toContain("Retry earnings");
+  expect(failed).not.toContain("No wallet this month");
 });
 it("keeps a recorded zero distinct from an unopened wallet and a failed read", async () => {
   const review = props("monthly-review", { month: "2000-02" });

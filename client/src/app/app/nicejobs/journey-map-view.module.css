@@ -74,4 +74,4 @@
 .listNumber { flex: none; display: grid; place-items: center; font-size: .85rem; font-weight: 660; }
 .listText { display: grid; flex: 1; }
 .listText span { color: var(--nj-muted); font-size: .8rem; }
-.list li > a:hover .listText strong, .detail .action:hover { text-decoration: underline; }
+.list li > a:hover .listText strong, .detail .action:hover { color: var(--nj-link-hover); text-decoration: none; }

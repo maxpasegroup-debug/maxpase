@@ -288,7 +288,7 @@
 .operations :global(.nj-workspace) tbody tr:last-child td { border-bottom: 0; }
 .operations :global(.nj-workspace) tbody tr:hover { background: var(--nj-paper); }
 .operations :global(.nj-workspace) table a { color: var(--nj-primary); font-weight: 550; }
-.operations :global(.nj-workspace) table a:hover { text-decoration: underline; }
+.operations :global(.nj-workspace) table a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .operations :global(.nj-workspace) :global(.business-table) :is(td, th):last-child { min-width: 0; }
 
 .operations :global(.nj-admin-result) {
@@ -345,7 +345,7 @@
 .operations :global(.nj-command-metric) strong { color: var(--nj-ink); }
 .operations :global(.nj-admin-directory) > nav:empty { display:none; }
 .operations [data-result="UNREAD"] { color: var(--nj-primary); background: var(--nj-brand-soft); }
-.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.operations :is(:global(.nj-workspace), :global(.nj-boss-system)) a:hover { color: var(--nj-link-hover); text-decoration: none; }
 .operations :focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 3px; }
 
 .operations :global(.nj-workspace) > section,
