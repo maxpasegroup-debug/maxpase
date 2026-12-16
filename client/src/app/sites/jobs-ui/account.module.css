@@ -102,6 +102,8 @@
 .dialCode { color: var(--nj-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) { .phoneRow:focus-within::before { border-color: Highlight; } }
 
+.pinInput { display: grid; grid-template-columns: minmax(0, 19rem) var(--nj-target); gap: 8px; align-items: start; }
+.pinInput button { display: grid; place-items: center; width: var(--nj-target); min-width: 0; height: var(--nj-field-height); padding: 0; border: 0; color: var(--nj-muted); background: transparent; border-radius: 8px; }
 .passwordInput { position: relative; }
 .passwordInput [data-slot="input-wrapper"] { padding-inline-end: var(--nj-field-height); }
 .passwordInput button { position: absolute; right: 2px; top: 2px; display: grid; place-items: center; width: var(--nj-target); min-width: var(--nj-target); height: var(--nj-target); border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
@@ -215,7 +217,7 @@
 .pinWithAction { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .pinWithAction label { grid-area: 1 / 1; }
 .pinWithAction a { grid-area: 1 / 2; }
-.pinWithAction .passwordInput { grid-area: 2 / 1 / 3 / -1; }
+.pinWithAction .pinInput { grid-area: 2 / 1 / 3 / -1; }
 .pinWithAction a, .accountOptions a {
   display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary);
   font-weight: 650; text-decoration: none;

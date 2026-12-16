@@ -28,6 +28,4 @@ export function TextAreaField(props: TextAreaProps) {
   return <Textarea errorMessage={fieldError} variant="bordered" labelPlacement="outside-top" classNames={slots} {...props} />;
 }
 
-export function SixDigitField(props: FieldProps) {
-  return <TextField {...props} inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} />;
-}
+export { CodeSlots as SixDigitField } from "./code-slots";

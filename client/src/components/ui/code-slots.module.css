@@ -1,0 +1,34 @@
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label { color: var(--nj-ink); font-size: .875rem; font-weight: 600; }
+.row {
+  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: 100%; max-width: 19rem; gap: clamp(4px, 1vw, 8px); isolation: isolate;
+}
+.row .input {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-width: 0;
+  margin: 0; border: 0; padding: 0; opacity: 0; font-size: 16px; cursor: text;
+}
+.slot {
+  position: relative; display: grid; place-items: center; overflow: hidden; pointer-events: none;
+  height: var(--nj-field-height, 48px); border: 1px solid var(--nj-field-border); border-radius: 10px;
+  background: var(--nj-surface); user-select: none;
+}
+.fill { position: absolute; inset: 0; border-radius: inherit; background: var(--nj-button); }
+.digit { position: relative; font: 650 1.35rem/1 var(--nj-font); color: var(--nj-button-ink, white); font-variant-numeric: tabular-nums; }
+.input:focus ~ .slot[data-active] { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.input:focus ~ .slot[data-active] .caret { width: 2px; height: 45%; background: var(--nj-ink); animation: blink 1s step-end infinite; }
+.row[data-invalid] .slot, .input:user-invalid ~ .slot { border-color: var(--nj-danger-ink); }
+.input:disabled ~ .slot { opacity: .55; }
+.hint, .error { font-size: .8rem; line-height: 1.45; }
+.hint { color: var(--nj-muted); }
+.error { color: var(--nj-danger-ink); }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .input:focus ~ .slot[data-active] .caret { animation: none; } }
+@media (forced-colors: active) {
+  .digit { color: CanvasText; }
+  .input:focus ~ .slot[data-active] { outline-color: Highlight; }
+}
+@media (scripting: none) {
+  .row .input { position: static; grid-column: 1 / -1; opacity: 1; border: 1px solid; min-height: 44px; }
+  .slot { display: none; }
+}
