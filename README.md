@@ -35,6 +35,14 @@ Select the intended repository and release branch when connecting the Railway se
 
 The production server listens on `PORT`, which defaults to `3001`. Railway checks `/api/ready` before routing traffic to a new release. It checks PostgreSQL, authentication settings, and the configured private bucket. For a launch with private files temporarily unavailable, see the [R2 setup options](client/README.md#database-and-private-file-storage). The image includes Chromium and Noto fonts for offer PDFs and runs the web server as the `node` user.
 
+### One-time Railway approval for the existing NICEJOBS admin
+
+The Admin permissions panel can offer one initial company-wide NICEJOBS grant, including Finance. The database migration records the existing AIRA Skill City admin appointment when exactly one eligible account exists and the company has no previous grant. A new administrator cannot inherit the approval. A normal manager grant also closes it.
+
+Register a confidential Railway OAuth client with the exact callback `https://nicejobs.online/api/jobs/admin/railway-approval/callback`. Set `NICEJOBS_RAILWAY_CLIENT_ID`, `NICEJOBS_RAILWAY_CLIENT_SECRET`, `NICEJOBS_RAILWAY_WORKSPACE_ID` and `NICEJOBS_RAILWAY_APPROVER_ID` on the production web service. Use the workspace ID that hosts NICEJOBS and the immutable Railway user ID of its designated admin. The client requests `openid email profile workspace:viewer`. Keep any client management token in operator secret storage.
+
+In **Settings → Admin permissions**, choose **Verify with Railway**, select the hosting workspace and return to the same NICEJOBS session. Review the account and choose **Grant all permissions, including Finance** within five minutes. The grant and audit event are recorded together. Revoking the grant keeps the one-time approval closed.
+
 ## Participant registration
 
 Participants start at `/signup`. After the introduction and account setup they can save an application draft, submit it, review both platform documents, and accept each version. Returning participants resume at their current step. Role-specific applications, offers and training remain available through the approved dashboard.

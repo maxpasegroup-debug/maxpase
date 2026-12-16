@@ -1,3 +1,4 @@
+import * as railwayApproval from "@server/controllers/http/api/nicejobs/railway-approval";
 import { registrationApi } from "./registration";
 import { Router } from "express";
 import { requireBrowserCsrf } from "../http/csrf";
@@ -17,6 +18,9 @@ import * as PortalOffersReference from "@server/controllers/http/portal/offers/r
 
 export const api = Router({ caseSensitive: true });
 api.use(registrationApi);
+api.post("/api/jobs/admin/railway-approval/start", requireBrowserCsrf, webController(railwayApproval.start));
+api.get("/api/jobs/admin/railway-approval/callback", webController(railwayApproval.callback));
+api.post("/api/jobs/admin/railway-approval/confirm", requireBrowserCsrf, webController(railwayApproval.confirm));
 api.get("/api/health", webController(ApiHealth.GET));
 api.post("/api/nicejobs/events/:connectionId", webController(ApiNicejobsEventsConnectionid.POST));
 api.get("/api/nicejobs/intro-media/public/:languageCode/:asset", webController(ApiNicejobsIntroMediaPublicLanguagecodeAsset.GET));

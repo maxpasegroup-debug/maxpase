@@ -93,6 +93,11 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   const authority = await db.role.create({ data: { name: "Company access manager", key: "test-company-access-manager", organizationId: companyId,
     permissions: { create: permissionKeys.map(key => ({ permission: { connect: { key } } })) } } });
   await db.membership.create({ data: { personId: actor.personId!, organizationId: companyId, scope: "DESCENDANTS", roles: { create: { roleId: authority.id } } } });
+  if (process.argv.includes("--railway-approval")) {
+    const { checkRailwayApproval } = await import("./test-railway-approval");
+    await checkRailwayApproval(db, userId, session.session.id, companyId, ownAccess.id, actor.id);
+    return;
+  }
   assert.ok((await permissions.read(actor.id)).accounts.some(row => row.id === ownAccess.id && row.canChange));
   await assert.rejects(permissions.change(actor.id, { ...grant, confirmed: false }));
   // A partial manager cannot delegate the entire bundle.

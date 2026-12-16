@@ -47,7 +47,7 @@ async function main() {
     delete process.env.RESEND_API_KEY; // All provider calls in this fixture use an injected transport.
     const foundation = await prisma.product.findFirstOrThrow({ where: { slug: "nice-jobs" }, include: { division: true } });
     assert.equal(foundation.division?.slug, "aira-career-hub");
-    if (process.argv.includes("--admin-permissions")) {
+    if (process.argv.includes("--admin-permissions") || process.argv.includes("--railway-approval")) {
       const { checkAdminInvitation } = await import("./test-admin-invitation");
       const other = await prisma.organization.findFirstOrThrow({ where: { parentId: foundation.organizationId, type: "DIVISION", id: { not: foundation.division!.id } } });
       await checkAdminInvitation(prisma, foundation.division!.id, other.id, randomBytes(48).toString("hex"));

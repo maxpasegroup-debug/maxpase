@@ -82,7 +82,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} postingsHref={postingsHref} />
       : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
        : view === "registration-review" ? <RegistrationReview {...props}/>
-      : view === "admin-permissions" ? <AdminPermissions userId={userId} realm={realm}/>
+      : view === "admin-permissions" ? <AdminPermissions userId={userId} realm={realm} notice={typeof query.railway === "string" ? query.railway : undefined}/>
        : ["registered-participants", "staff-access"].includes(view) ? <ParticipantManagementWorkspace {...props} view={view}/>
       : view === "admin-search" ? <AdminRecordSearch {...props}/>
       : view === "admin-notifications" ? <AdminNotifications {...props}/>

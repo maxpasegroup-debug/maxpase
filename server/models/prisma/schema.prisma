@@ -860,6 +860,22 @@ model NiceJobsAdminAccess {
   permissionKeys String[]
 }
 
+// Fixed recipient of this installation's one-time Railway approval.
+model NiceJobsRailwayApproval {
+  companyId String @id
+  userId String @unique
+  membershipId String
+  roleId String
+  sessionId String?
+  stateHash String?
+  revision String?
+  permissionDigest String?
+  expiresAt DateTime? @db.Timestamptz(3)
+  railwayUserId String?
+  workspaceId String?
+  closedAt DateTime? @db.Timestamptz(3)
+}
+
 model MembershipRole {
   id String @id @default(cuid())
   membershipId String

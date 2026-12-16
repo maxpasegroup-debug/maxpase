@@ -34,6 +34,21 @@ it("shows the administrator's two permission scopes and only offers authorized c
   expect(granted).not.toContain('value="GRANT_COMPANY"');
 });
 
+it("offers Railway verification only for the pinned account and shows the Finance confirmation after verification", async () => {
+  const accounts = [{ id: "existing", name: "Admin", active: true, expected: new Date(0).toISOString(), careerKeys: [], approved: [] }];
+  async function render(membershipId: string, verified: boolean) {
+    reads.permissions.mockResolvedValue({ company: "AIRA Skill City", accounts, railway: { membershipId, configured: true, verified } });
+    return renderToStaticMarkup(await AdminPermissions(props));
+  }
+  expect(await render("another", false)).not.toContain("Verify with Railway");
+  const initial = await render("existing", false);
+  expect(initial).toContain("Verify with Railway");
+  expect(initial).not.toContain("Grant all permissions, including Finance");
+  const review = await render("existing", true);
+  expect(review).toContain("Railway administrator verified");
+  expect(review).toContain("Grant all permissions, including Finance");
+});
+
 it("preserves the search scope when opening or clearing an admin result", async () => {
   reads.search.mockResolvedValue([{ kind: "Enquiry", id: "record", title: "Sample referral", description: "Pending", link: { view: "lead-detail", reference: "record" } }]);
   const html = renderToStaticMarkup(await AdminRecordSearch({ ...props, query: { companyId: "c", divisionId: "d", search: "Sample" } }));
