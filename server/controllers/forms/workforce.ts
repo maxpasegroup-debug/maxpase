@@ -27,6 +27,8 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
       case "admin-posting": {
         if (form.get("realm") !== "jobs" || await requestJobsWorkspace() !== "admin") throw new AccessError("Open the admin panel.");
         const titles = form.getAll("jobTitle"), incentives = form.getAll("jobIncentive"), slots = form.getAll("vacancySlots");
+        const admissionRates = form.getAll("admissionIncentiveINR").map(value => String(value).trim());
+        if (admissionRates.length && admissionRates.length !== titles.length) throw new NiceJobsError("Check the admission incentive for each role.");
         const minimums = form.getAll("minimumCompletedLevels");
         const bonuses = form.getAll("jobBonusAmount").map(v => String(v).trim());
         const conditions = form.getAll("jobBonusCondition").map(v => String(v).trim());
@@ -43,6 +45,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         if (materials.length && materials.length !== titles.length) throw new NiceJobsError("Check the resources for each job.");
         const roles = form.getAll("jobRoleId").map((roleId, index) => ({
           id: roleId, title: titles[index], incentive: incentives[index], slots: slots[index] === "" ? null : Number(slots[index]),
+          ...(admissionRates[index] && { admissionIncentiveINR: admissionRates[index] }),
           ...(form.has("programmes-" + roleId) && { programmeIds: form.getAll("programmes-" + roleId) }),
           ...(levels.length && { journeyLevel: levels[index] === "" ? undefined : Number(levels[index]) }),
           minimumCompletedLevels: minimums.length ? Number(minimums[index]) : undefined, resources: materials[index],

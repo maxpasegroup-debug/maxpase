@@ -1,3 +1,4 @@
+import { earningPlanSetupHref } from "@server/services/nicejobs/journey-profile";
 import { candidateAboutYou } from "@server/services/nicejobs/candidate-about-you";
 import { redirect } from "@server/http/context";
 import { requestPortal } from "@server/services/portals/request";
@@ -23,7 +24,7 @@ export async function completeInitialEarningPlanAction(form: FormData) {
     else if (error instanceof RateLimitError || error instanceof NiceJobsError) retry = true;
     else { safeDiagnostic("operation_failed"); retry = true; }
   }
-  if (missingPrerequisite) redirect(`${paths.signup}/next-stage`);
+  if (missingPrerequisite) redirect(earningPlanSetupHref(paths.gateway));
   if (retry) {
     const query = new URLSearchParams({ error: "retry" });
     const reference = z.uuid().safeParse(form.get("opportunity"));

@@ -4,7 +4,7 @@ import { ApplicationWorkspace } from "@server/views/app/nicejobs/application-wor
 import { AccessError } from "@server/services/authorization/engine";
 
 const data = vi.hoisted(() => ({
-  navigation: vi.fn(), opportunities: vi.fn(), applicationForPosting: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(), preOffer: vi.fn(),
+  recruitment: vi.fn(), jobResources: async () => [], navigation: vi.fn(), opportunities: vi.fn(), applicationForPosting: vi.fn(), list: vi.fn(), detail: vi.fn(), options: vi.fn(), preOffer: vi.fn(),
 }));
 vi.mock("@server/services/nicejobs/applications", () => ({ applicationService: data }));
 vi.mock("@server/services/nicejobs/participant-dashboard", () => ({ dashboardRead: vi.fn() }));
@@ -12,7 +12,7 @@ vi.mock("@server/services/nicejobs/onboarding", () => ({
   onboardingService: { navigation: async () => ({ own: false, reviews: false, manage: false }) },
 }));
 vi.mock("@server/services/nicejobs/pre-offer", () => ({ preOfferService: { detail: data.preOffer } }));
-vi.mock("@server/services/nicejobs/recruitment", () => ({ recruitmentService: { detail: async () => ({ interviewRequired: false }) } }));
+vi.mock("@server/services/nicejobs/recruitment", () => ({ recruitmentService: { detail: async () => data.recruitment() ?? ({ interviewRequired: false }) } }));
 vi.mock("@server/views/app/nicejobs/recruitment-workspace", () => ({ RecruitmentWorkspace: () => "Interview records" }));
 vi.mock("@server/view-actions/ssr-function", () => ({ applicationAction: vi.fn() }));
 
@@ -110,6 +110,33 @@ describe("applicant screens", () => {
     expect(html.indexOf("Your application journey")).toBeLessThan(html.indexOf("Withdraw application"));
     expect(html).toContain("status=SUBMITTED&amp;cursor=page2");
     expect(html).not.toContain("Save draft");
+  });
+  it("shows the specific terms and an explicit joining choice on eligible postings", async () => {
+    data.detail.mockResolvedValue(record("SUBMITTED", false));
+    data.recruitment.mockReturnValue({ interviewRequired: false, joiningTerms: { digest: "abc",
+      values: { jobTitle: row.title, compensation: "INR 500 per task", terms: "Choose your working days." } } });
+    const html = await render({ view: "my-applications", reference: "record" });
+    expect(html).toContain("Join automatically");
+    expect(html).toContain("INR 500 per task");
+    expect(html).toContain("Choose your working days.");
+    expect(html).toContain('name="agreeJoiningTerms"');
+    expect(html).toContain('name="termsDigest" value="abc"');
+    expect(html).toContain("Enable automatic joining");
+  });
+  it("explains an archived invitation and offers a way back to open jobs", async () => {
+    data.detail.mockResolvedValue({ ...record("ORIENTATION_INVITED", false), jobArchived: true, guided: true });
+    const html = await render({ view: "my-applications", reference: "record" });
+    expect(html).toContain("Job archived");
+    expect(html).toContain("Last application stage");
+    expect(html).toContain("Browse open jobs");
+    expect(html).not.toContain("This job is closed to submissions");
+    expect(html).not.toContain("Enable automatic joining");
+  });
+  it("links a joined applicant directly to their assignment", async () => {
+    data.detail.mockResolvedValue({ ...record("OFFER_ACCEPTED", false), jobAssigned: true });
+    const html = await render({ view: "my-applications", reference: "record" });
+    expect(html).toContain("You’ve joined this job");
+    expect(html).toContain("view=job-space&amp;reference=record");
   });
   it("explains a closed application and identifies an outstanding appeal", async () => {
     const detail = record("CLOSED", false);

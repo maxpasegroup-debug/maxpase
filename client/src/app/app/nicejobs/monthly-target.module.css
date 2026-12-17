@@ -130,30 +130,78 @@
 .chartReveal { overflow: hidden; min-width: 0; }
 .chartPanel { margin-top: 12px; border-top: 1px solid var(--nj-line); padding-top: 14px; }
 
-.onboardingForm { gap: var(--nj-space-6); }
-.onboardingForm .targetRow {
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-  align-items: center;
-  gap: var(--nj-space-3) var(--nj-space-6);
-  padding: var(--nj-space-4);
-  border: 1px solid var(--nj-line);
-  border-radius: var(--nj-control-radius);
-  background: var(--nj-tint);
+.form.onboardingForm {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.5rem clamp(1.25rem, 3vw, 2rem); align-items: stretch; margin: 0;
 }
-.onboardingForm .targetRow .label, .onboardingForm .targetRow .helper { grid-column: 1 / -1; }
-.onboardingForm .amountField [data-slot="input-wrapper"] { min-height: 56px; background: var(--nj-surface); }
-.onboardingForm .amountField input { min-width: 0; font-variant-numeric: tabular-nums; }
+.onboardingForm .targetRow {
+  position: relative; isolation: isolate; display: grid; align-content: center; gap: 1.15rem;
+  min-width: 0; padding: clamp(1.25rem, 2.5vw, 2rem); border-radius: 1rem;
+  color: #f7fcf9; background: #173f35;
+}
+.onboardingForm .targetRow::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+  background: repeating-radial-gradient(circle at 104% -8%, transparent 0 23px, rgb(206 239 213 / 10%) 24px 25px, transparent 26px 42px);
+  mask-image: linear-gradient(225deg, #000, transparent 62%);
+}
+.targetLabel { display: flex; align-items: center; gap: .6rem; color: #e3f0e9; font-size: .94rem; font-weight: 650; }
+.targetLabel svg { color: #c9e8b6; }
+.onboardingForm .amountField { width: 100%; min-width: 0; }
+.onboardingForm .amountField [data-slot="input-wrapper"] {
+  min-height: 4.1rem; padding: .4rem .65rem; background: #214d40; border: 1px solid #7e9c90; border-radius: .7rem; box-shadow: none;
+}
+.onboardingForm .amountField [data-slot="input-wrapper"]:is(:hover, :focus-within) { background: #285747; border-color: #d7efd6; }
+.onboardingForm .amountField [data-slot="inner-wrapper"] {
+  position: relative; gap: .12rem; color: #fff; font-size: clamp(1.85rem, 4vw, 2.8rem);
+  font-weight: 650; line-height: 1.16; letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+}
+.onboardingForm .amountField :is(.currency, input, .formattedAmount) { color: inherit; font: inherit; letter-spacing: inherit; }
+.onboardingForm .amountField input { min-width: 0; appearance: textfield; }
+.onboardingForm .amountField input::-webkit-inner-spin-button { appearance: none; }
+.onboardingForm .amountField input::placeholder { color: #c7d9d1; font-size: 1.1rem; letter-spacing: 0; }
+.onboardingForm .amountField:not(:focus-within) .formattedAmount { display: block; }
+.onboardingForm .amountField:not(:focus-within):has(.formattedAmount) :is(.currency, input) { opacity: 0; }
 .onboardingForm .adjust button {
   flex: none; width: var(--nj-target); min-width: var(--nj-target); height: var(--nj-target); padding: 0;
-  border: 1px solid var(--nj-line); border-radius: 50%; color: var(--nj-primary); background: var(--nj-surface);
+  color: #fff; background: #214d40; border: 1px solid #7e9c90; border-radius: 50%;
 }
-.planFields { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--nj-space-5); }
-.planFields > div { display: grid; gap: var(--nj-space-2); align-content: start; }
+.onboardingForm .adjust button:hover { background: #34634f; }
+.onboardingForm .adjust [data-slot="track"] { height: .4rem; background: #647f73; }
+.onboardingForm .adjust [data-slot="filler"], .onboardingForm .adjust [data-slot="thumb"] { background: #ceedb6; }
+.onboardingForm .adjust [data-slot="thumb"]::after { background: #214d40; }
+.onboardingForm .targetRow :is(button, input):focus-visible { outline-color: #ddffc9; }
+.onboardingForm .helper { color: #d2e2d8; font-size: .8rem; }
+.planFields { min-width: 0; display: grid; align-content: center; gap: 1.2rem; }
+.planFields > div { min-width: 0; display: grid; gap: .45rem; }
+.planFields .label { font-size: .94rem; font-weight: 650; }
+.minutesField {
+  display: flex; align-items: center; gap: .65rem; min-height: var(--nj-target); padding-inline: .8rem;
+  color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-field-border); border-radius: var(--nj-control-radius);
+}
+.minutesField:focus-within { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.minutesField:has([aria-invalid="true"]) { border-color: var(--nj-danger-ink); }
+.minutesField input {
+  flex: 1; width: 100%; min-width: 0; min-height: var(--nj-target); margin: 0; padding: 0; border: 0;
+  background: transparent; color: inherit; font: inherit; font-size: 1rem; appearance: textfield;
+}
+.onboardingForm .minutesField input:focus-visible { outline: none; }
+.minutesField input::-webkit-inner-spin-button { appearance: none; }
+.planFields textarea { line-height: 1.45; }
 .unit { white-space: nowrap; color: var(--nj-muted); font-size: .82rem; }
-.planFooter { display: flex; align-items: center; justify-content: space-between; gap: var(--nj-space-4); border-top: 1px solid var(--nj-line); padding-top: var(--nj-space-4); }
-.planFooter .submit { flex: none; width: auto; min-width: 136px; margin: 0; }
-@media (max-width: 600px) {
-  .onboardingForm .targetRow, .planFields { grid-template-columns: minmax(0, 1fr); }
+.timeOptions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.timeOptions button {
+  flex: 1; min-width: fit-content; min-height: 44px; padding: .4rem .65rem;
+  border: 1px solid var(--nj-line); border-radius: .6rem; background: var(--nj-surface); color: var(--nj-muted); font-weight: 600;
+}
+.timeOptions button[aria-pressed="true"] { color: var(--nj-success-ink); background: var(--nj-success-surface); border-color: currentColor; }
+.onboardingForm > :is([role="alert"], [role="status"]), .planFooter { grid-column: 1 / -1; }
+.planFooter { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--nj-line); padding-top: 1.2rem; }
+.planFooter .submit { flex: none; width: auto; min-width: 9.5rem; margin: 0; }
+@media (max-width: 42rem) {
+  .form.onboardingForm { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
+  .onboardingForm .targetRow { gap: .75rem; }
+}
+@media (max-width: 34rem) {
   .planFooter { display: grid; }
   .planFooter .submit { width: 100%; }
 }

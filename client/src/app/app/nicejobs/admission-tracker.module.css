@@ -60,3 +60,7 @@
   .row .status { grid-area: 3 / 1; margin-top: .15rem; }
   .chevron { grid-area: 1 / 2 / 4 / 3; }
 }
+
+.creditFacts { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin: .25rem 0 1rem; }
+.creditFacts dt { color: var(--nj-muted); font-size: .88rem; }
+.creditFacts dd { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -9,8 +9,12 @@ const portalRoutes = new Set([
   "privacy", "reset-password", "signup", "terms", "verify-email"
 ]);
 
+export function publicAssetPath(path: string) {
+  return path.startsWith("/images/") || path === "/training/review-job-materials.mp3" || path === "/favicon.ico";
+}
+
 export function portalViewPath(path: string, browserPage = false) {
-  if (path.startsWith("/_next/") || path.startsWith("/images/") || path === "/favicon.ico" ||
+  if (path.startsWith("/_next/") || publicAssetPath(path) ||
       path === "/sites/jobs" || path.startsWith("/sites/jobs/")) {
     return path;
   }

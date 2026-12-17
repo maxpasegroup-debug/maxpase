@@ -73,8 +73,24 @@ it("schedules next month without using the current wallet or confusing the saved
   expect(reads.readMonthlyEarnings).not.toHaveBeenCalled();
   expect(html).toContain("₹15,000");
   expect(html).toContain('name="targetMonth" value="' + next + '"');
+  expect(html).toContain('name="mode" value="PROFILE"');
   expect(html).not.toContain('role="progressbar"');
   expect(html).toContain('view=vision&amp;planMonth=' + current);
+});
+it("opens the workspace goal editor with saved planning details when arriving from setup", async () => {
+  const plan = props("vision", { editTarget: "setup" });
+  const journey = plan.context.account.journey;
+  journey.applicant = { age: 20, education: "Degree", location: "Kochi", minutes: 30, experience: "", consent: "accepted" };
+  journey.ecosystemComplete = true;
+  journey.preferences = { reason: "Pay for classes", minutes: 90 };
+  const html = renderToStaticMarkup(await ParticipantEarningPlan(plan));
+  expect(html).toContain("My Earning Plan");
+  expect(html).toMatch(/<details[^>]*id="plan-target"[^>]*open/);
+  expect(html).toContain('name="mode" value="ONBOARDING"');
+  expect(html).toContain('name="targetMonth" value="' + current + '"');
+  expect(html).toMatch(/name="minutes"[^>]+value="90"/);
+  expect(html).toContain("Pay for classes");
+  expect(html).toContain("Review my plan");
 });
 it("shows the saved daily commitment in hours on My Earning Plan", async () => {
   const plan = props("vision", {});

@@ -8,7 +8,7 @@ export type PostingValues = {
   eligibility: string; compensation: string; companyName: string; durationAmount?: string;
 };
 export type RoleFields = {
-  id: string; title: string; incentive: string; slots: string; placement: string; bonusAmount?: string; bonusCondition?: string;
+  id: string; title: string; incentive: string; slots: string; placement: string; admissionIncentiveINR?: string; bonusAmount?: string; bonusCondition?: string;
   minimumCompletedLevels: string; resources: PostingResource[]; programmeIds?: string[];
 };
 export type PostingIssue = { field: string; label: string };
@@ -35,6 +35,7 @@ export function postingIssues(intent: "draft" | "publish", values: PostingValues
   for (const [index, role] of roles.entries()) {
     const prefix = roles.length > 1 ? "Role " + (index + 1) + " · " : "";
     const valid = (key: string, label: string, present: boolean) => need(role.id + "-" + key, prefix + label, present);
+    if (role.admissionIncentiveINR) valid("admission-rate", "Enter a positive admission incentive with up to two decimal places", validJobBonusAmount(role.admissionIncentiveINR));
     if (role.bonusAmount || role.bonusCondition?.trim()) {
       valid("bonus", "Enter a positive bonus amount in rupees", validJobBonusAmount(role.bonusAmount?.trim() ?? ""));
       if (intent === "publish") valid("bonus-condition", "Describe when the bonus is earned", !!role.bonusCondition?.trim());

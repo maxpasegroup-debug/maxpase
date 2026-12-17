@@ -90,7 +90,7 @@ export function WalletScreen({ wallets, wallet, href, drill, value, filters, bas
         key:row.id,cells:[<div key="entry"><strong>{label(row.type)}</strong><p>{row.description}</p><Badge value={row.status}/><code className={f.reference}>{row.id}</code>
           {!selected && <Anchor href={href({entryId:row.id})}>View transaction</Anchor>}</div>,
           <strong className={f.amount} key="amount">{money(row.amountMinor,row.currency)}</strong>,<Stamp key="date" date={row.createdAt}/>,
-          <div key="source"><p>{row.earning?.policyVersion.policy.name ?? row.adjustment?.policyVersion.policy.name ?? row.statement?.period.policyVersion.policy.name ?? "No linked policy"}</p>
+          <div key="source"><p>{row.earning?.policyVersion.policy.name ?? row.adjustment?.policyVersion.policy.name ?? row.statement?.period.policyVersion.policy.name ?? (row.trackerParticipantId ? "Admission Tracker" : "No linked policy")}</p>
             {row.earningId && <Anchor href={drill({ view:"worker-incentive-detail",earningId:row.earningId })}>Incentive source</Anchor>}
             {row.statementId && <Anchor href={drill({ view:"worker-statement",statementId:row.statementId })}>Settlement source</Anchor>}</div>]
       }))}/> : <Empty title={selected ? "Transaction unavailable" : "No posted transactions in this view"}>

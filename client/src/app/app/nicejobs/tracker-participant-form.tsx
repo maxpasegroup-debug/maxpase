@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useTransition } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { applicationAction, type ApplicationActionState } from "@server/view-actions/ssr-function";
 import { participantStatusOptions } from "@client/lib/admission-tracker";
@@ -77,5 +77,35 @@ export function TrackerParticipantForm({ realm, requestId, programmes, programme
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}
     <div className={styles.formActions}><SubmitButton color="primary" className="button" pending={pending} isDisabled={!!state.success}>
       {record ? "Save changes" : "Save admission"}</SubmitButton><Link href={cancelHref}>Cancel</Link></div>
+  </Form>;
+}
+
+type CreditRole = { id: string; title: string; person: string; incentive: string; amountINR: string | null };
+export function ConfirmAdmissionForm({ realm, record, options, back }: {
+  realm: string; record: { id: string; revision: number }; options: CreditRole[]; back: string;
+}) {
+  const router = useRouter();
+  const [selected, select] = useState(options.length === 1 ? options[0].id : "");
+  const role = options.find(item => item.id === selected);
+  const [state, action, pending] = useActionState(async (previous: ApplicationActionState, form: FormData) => {
+    const result = await applicationAction(previous, form);
+    if (result.success) { router.replace(back); router.refresh(); }
+    return result;
+  }, {});
+  return <Form action={action} className={styles.form}>
+    <h2>Confirm admission</h2>
+    <HiddenField name="realm" value={realm}/><HiddenField name="operation" value="CONFIRM_TRACKER_ADMISSION"/>
+    <HiddenField name="id" value={record.id}/><HiddenField name="revision" value={record.revision}/>
+    <p>Confirm the enrolment and credit the incentive to {options[0].person}’s wallet.</p>
+    {options.length > 1 ? <ChoiceField label="Assigned role" name="assignmentId" required value={selected} onValueChange={select}
+      placeholder="Choose a role" options={options.map(item => ({ value: item.id, label: item.title }))}/> : <HiddenField name="assignmentId" value={selected}/>}
+    {role && <p><strong>{role.title}</strong><br/>{role.incentive}</p>}
+    <div className={styles.pair}>
+      <TextField name="admissionReference" label="Official admission reference" maxLength={100} isRequired/>
+      {role?.amountINR ? <div><strong>Incentive</strong><p>₹{role.amountINR}</p><HiddenField name="amountINR" value={role.amountINR}/></div>
+        : <TextField key={selected} name="amountINR" label="Agreed admission incentive (₹)" inputMode="decimal" maxLength={14} isRequired/>}
+    </div>
+    {state.error && <Feedback tone="danger">{state.error}</Feedback>}
+    <SubmitButton color="primary" pending={pending} isDisabled={!role || !!state.success}>Confirm and credit wallet</SubmitButton>
   </Form>;
 }

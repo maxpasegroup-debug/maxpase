@@ -1,9 +1,10 @@
+import { JoinedJobJourneys, jobJourneyHref } from "./job-journey";
 import { levelRequirementLabel } from "@client/lib/job-level-requirement";
 import { opportunityHref as link } from "./opportunity-browse";
 import { employeeService } from "@server/services/nicejobs/employee";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { formatUserTime } from "@client/lib/timezone";
-import { nextPlanningStep } from "@server/services/nicejobs/journey-profile";
+import { earningPlanSetupHref, nextPlanningStep, participantSignupBase } from "@server/services/nicejobs/journey-profile";
 import { readParticipantJourney } from "@server/services/nicejobs/participant-journey-read";
 import { ArrowLeft, ArrowRight, Flag, LockKeyhole } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
@@ -42,9 +43,9 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   const { base, userId, context } = props;
   const account = context.account;
   const profile = !!account.journey.applicant;
-  const setupBase = (base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/";
-  const nextStep = nextPlanningStep(account.journey,account.target);
-  const setupPath = nextStep ? setupBase + nextStep.path : undefined;
+  const setupBase = participantSignupBase(base);
+  const nextStep = nextPlanningStep(account.journey, account.target, base);
+  const setupPath = nextStep?.href;
   const assignmentId = typeof props.query.assignmentId === "string" ? props.query.assignmentId : undefined;
   const [journey,finance] = await Promise.all([
     readParticipantJourney(userId,account.journey,!!account.target,context.navigation.data?.training.own, true, assignmentId),
@@ -69,6 +70,8 @@ export async function ParticipantLevels(props: OverviewPageProps) {
   if (map) return <section className={s.page}><JourneyHeading base={base} levelNumber={levels.indexOf(active) + 1} levelCount={levels.length} name={active.name} status={active.status}
     actionHref={active.status === "Completed" ? levelLink(base, active) : continueUrl(base, active, setupPath)}
     actionLabel={active.status === "Completed" ? "Review " + active.name : active.assignment ? "Open training jobs" : "Continue journey"}/>
+    {props.realm === "jobs" && journey.applications.data?.records.some(row => row.status === "OFFER_ACCEPTED") &&
+      <section className={s.panel}><h2>Your job journeys</h2><JoinedJobJourneys base={base} userId={userId}/></section>}
     {error && <Feedback>Some journey records are unavailable. <Anchor className={s.inlineAction} href={link(base, "journey-map", assignmentId ? { assignmentId } : {})}>Try again</Anchor></Feedback>}
     <div className={s.split}><JourneyMapView current={levels.indexOf(active)} milestones={levels.map(level => ({
       name: level.name, role: level.role, state: level.status, progress: level.progress, visualState: states[level.status], link: levelLink(base, level),
@@ -129,6 +132,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
     <LevelSummary number={number} title={level.name} status={level.status} role={level.role} description={showAboutPanel ? undefined : level.description}
       progress={assignment ? undefined : level.progress} step={step}>
       {level.status === "Completed" && level.training && <Link href={link(base, "my-onboarding", { reference: level.training.reference })}>Review training</Link>}
+      {accepted && props.realm === "jobs" && <Link href={jobJourneyHref(base, accepted)}>View job lessons</Link>}
       {accepted && materials?.data?.some(group => group.resources.some(item => item.category === "Training material")) &&
         <Link href={link(base, "training-resources") + "#job-training-" + accepted}>View training resources</Link>}
     </LevelSummary>
@@ -159,7 +163,7 @@ export async function ParticipantLevels(props: OverviewPageProps) {
       {(unlock || welcome || detail) && <section className={s.panel}><h2 className={s.withIcon}>{unlock ? <LockKeyhole size={17} aria-hidden="true"/> : <Flag size={17} aria-hidden="true"/>}{unlock ? "Unlock requirements" : assignment ? "Supporting lessons" : "Level missions"}</h2>
       {welcome ? <ul className={d.rows}>{[["Create your account",true,link(base,"worker-profile")],["Complete your participant profile",profile,setupBase+"about-you"],
         ["Explore the opportunity ecosystem",!!account.journey.ecosystemComplete,setupBase+"next"],
-        ["Set your monthly goal and daily time",target && !!account.journey.preferences,setupBase+"next-stage"],
+        ["Set your monthly goal and daily time",target && !!account.journey.preferences,earningPlanSetupHref(base)],
         ["Review your personal earning plan",!!(account.journey.initialPlanComplete || account.journey.plan),setupBase+"target-complete"]].map(([label,done,path]) =>
         <li key={String(label)}><Link href={String(path)}><strong>{label}</strong><small>{done ? "Completed" : "Available"} · Required</small></Link></li>)}</ul> :
         unlock ? <UnlockRequirements plan={unlock}/> : <>

@@ -23,7 +23,6 @@
 .reading { gap: 12px; border-inline-start: 3px solid var(--nj-focus); padding: 10px 16px; background: var(--nj-paper); border-radius: 6px; }
 .form, .practiceSave { gap: 12px; }
 .practiceSave { display: grid; margin-block: 12px; }
-.video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: #18304b; }
 .mystery { display: grid; align-content: center; justify-items: start; gap: 14px; min-height: 220px; padding: clamp(20px, 4vw, 46px); border: 1px solid var(--nj-line); border-radius: 18px; background: radial-gradient(ellipse at top right, var(--nj-tint), transparent 65%), var(--nj-surface); }
 .mysteryIcon { display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid var(--nj-line); border-radius: 16px; background: var(--nj-paper); color: var(--nj-primary); }
 @media (max-width: 540px) {

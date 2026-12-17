@@ -1,3 +1,4 @@
+import { earningPlanSetupHref } from "@server/services/nicejobs/journey-profile";
 import { hasAvailableRole } from "@client/lib/job-level-requirement";
 import { PostingAccessList } from "@client/app/app/nicejobs/posting-access-list";
 import { PlanningHeading } from "./planning-summary";
@@ -146,7 +147,7 @@ async function Agreement({ base, query, realm, userId }: OverviewPageProps) {
       {canAccept && <RecruitmentCommand realm={realm} label="Accept & Continue" command={{ operation: "ACCEPT_OFFER", reference, revision: recruitment.revision, offerReference: offer.reference, recordRevision: offer.revision }}>
         <Checkbox classNames={{ wrapper: styles.checkboxMark }} name="acceptTerms" value="on" isRequired>I have read and agree to the Opportunity Terms.</Checkbox>
       </RecruitmentCommand>}
-      {offer.active && offer.status === "ACCEPTED" && realm === "jobs" && <LinkButton color="primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>
+      {offer.active && offer.status === "ACCEPTED" && realm === "jobs" && <LinkButton color="primary" href={earningPlanSetupHref(base)}>
         Continue to my earning plan <ArrowRight size={16}/>
       </LinkButton>}
       <Link href={base + "?view=my-applications&reference=" + encodeURIComponent(reference)}>View application and offer history <ArrowRight size={15}/></Link>

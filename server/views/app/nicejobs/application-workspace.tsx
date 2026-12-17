@@ -1,3 +1,4 @@
+import { earningPlanSetupHref } from "@server/services/nicejobs/journey-profile";
 import { hasAvailableRole } from "@client/lib/job-level-requirement";
 import { redirect } from "next/navigation";
 import { AvailableJobs } from "./available-jobs";
@@ -5,7 +6,7 @@ import { participantWorkspaceHref } from "@client/lib/job-application-navigation
 import { PostingRolePicker } from "./posting-role-picker";
 import { AdminApplications } from "./admin-applications";
 import { AdminApplicationDetail } from "./admin-application-detail";
-import { ApplicantDetail, ApplicantError, ApplicantList, type ApplicationTask } from "./applicant-applications";
+import { ApplicantDetail, ApplicantError, ApplicantJoining, ApplicantList, type ApplicationTask } from "./applicant-applications";
 import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { HiddenField } from "@client/components/ui/hidden-field";
@@ -81,6 +82,7 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
     const enrolled=detail && own && training.own?await onboardingService.enrollment(userId,detail.reference):null;
     const offer=recruitment?.currentOffer;
     const guided = detail?.guided ?? false;
+    const archived = detail?.jobArchived && ["DRAFT", "ORIENTATION_INVITED", "SUBMITTED", "ELIGIBILITY_REVIEW", "SCREENING", "SHORTLISTED", "INTERVIEW", "MANAGEMENT_REVIEW", "APPROVED", "OFFER"].includes(detail.status);
     const invited = detail?.status === "ORIENTATION_INVITED";
     const opportunities = (view === "opportunities" || view === "apply") && !detail ? await service.opportunities(userId, filters) : null;
     const applications = !opportunities && !detail ? await service.list(userId, own, filters, adminApplications) : null;
@@ -111,10 +113,10 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
       if (!detail) return null;
       const ProfileDisclosure = applicant || adminApplications ? NativeDisclosure : Disclosure;
       const profile = detail.applicant && <ProfileDisclosure title="Applicant profile"><dl className="nj-detail">{Object.entries(detail.applicant).filter(([key]) => key !== "consent").map(([key, value]) => <div key={key}><dt>{key === "minutes" ? "Daily availability" : key[0].toUpperCase() + key.slice(1)}</dt><dd>{key === "minutes" ? dailyAvailabilityLabel(value) : value || "None provided"}</dd></div>)}</dl></ProfileDisclosure>;
-      const earningGoal = own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={(base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/next-stage"}>Set my monthly earning goal</Link>;
+      const earningGoal = own && realm === "jobs" && detail.status === "OFFER_ACCEPTED" && <Link className="button button-primary" href={earningPlanSetupHref(base)}>Set my monthly earning goal</Link>;
       const invitation = own && invited && <Feedback>Orientation invitation recorded. This is not an employment decision or an issued offer.</Feedback>;
       const trainingSection = detail.status === "OFFER_ACCEPTED" && own && training.own && <section><h2>Orientation &amp; OJT</h2><p>Your approved training enrollment is created automatically from the accepted offer.</p>{!enrolled && <OnboardingCommand realm={realm} own command={{ applicationReference: detail.reference, revision: detail.revision, operation: "ENROLL", idempotencyKey: randomUUID() }} label="Restore training enrollment" />}{enrolled && <p>Enrollment recorded / {enrolled.status.replaceAll("_"," ")} / Job version {enrolled.version}</p>}<Link href={href({ view: "my-onboarding", reference: detail.reference })}>Open My Onboarding</Link></section>;
-      const journey = own && recruitment && <CandidateJourney status={detail.status} eligibility={detail.eligibilityStatus} screening={detail.screeningStatus} orientation={preOffer?.passed??null} policies={preOffer?.accepted??null} interviewRequired={recruitment.interviewRequired} interviewCompleted={recruitment.completedInterview && detail.status!=="INTERVIEW"} offerIssued={!!offer} offerAccepted={!!offer?.acceptedAt} offerExpired={!!offer?.expired} enrollment={enrolled?.status??null} programme={offer?.snapshot.programme?{...offer.snapshot.programme,jobVersion:offer.snapshot.jobVersion}:null} guided={guided}/>;
+      const journey = own && recruitment && <CandidateJourney applicationId={detail.applicationId} submittedAt={detail.submittedAt} status={detail.status} eligibility={detail.eligibilityStatus} screening={detail.screeningStatus} orientation={preOffer?.passed??null} policies={preOffer?.accepted??null} interviewRequired={recruitment.interviewRequired} interviewCompleted={recruitment.completedInterview && detail.status!=="INTERVIEW"} offerIssued={!!offer} offerAccepted={!!offer?.acceptedAt} offerExpired={!!offer?.expired} enrollment={enrolled?.status??null} programme={offer?.snapshot.programme?{...offer.snapshot.programme,jobVersion:offer.snapshot.jobVersion}:null} guided={guided} archived={archived} assigned={detail.jobAssigned} automaticMatch={!!offer?.snapshot.automaticMatch}/>;
       const orientation = own && preOffer && (!guided || detail.status !== "DRAFT") && <PreOfferForm key={preOffer.revision} realm={realm} reference={detail.reference} detail={preOffer} />;
       const appeal = detail.status !== "DRAFT" && <Disclosure title="Human review and appeals" defaultOpen={adminApplications && detail.appeals[0]?.action === "APPEAL"}>
         {detail.appeals.map(entry => <p key={entry.revision}><strong>{entry.action === "APPEAL" ? "Participant request" : "Reviewer response"}</strong> · {entry.createdAt.toISOString().slice(0, 10)}<br/>{entry.internalReason}</p>)}
@@ -135,22 +137,28 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
         let guidance = applicantGuidance[detail.status] ?? detail.nextStep;
         const reviewPending = detail.appeals[0]?.action === "APPEAL";
         const waitingForReview = "Your review request is with the hiring team. Wait for their response.";
-        if (profileLink || questionForm) {
+        if (archived) {
+          guidance = "The hiring team archived this posting. Your application history is available below.";
+        } else if (detail.jobAssigned) {
+          guidance = "Your assignment is active. Open your job space to see your work and resources.";
+        } else if (profileLink || questionForm) {
           task = "questions";
           guidance = profileLink ? "Complete your profile to continue your application."
             : invited ? "Submit your detailed answers for review." : "Answer the application questions and submit when you’re ready.";
-        } else if ((detail.status === "DRAFT" || invited) && !detail.canEdit) {
-          guidance = detail.levelLock || (detail.roleFull ? "All openings for this job are filled." : "This job is closed to submissions.");
         } else if (orientation && preOffer?.actionable && !preOffer.accepted) {
           task = "orientation";
           guidance = preOffer.passed ? "Read and acknowledge the role policies." : "Watch the role video, then answer the orientation questions.";
           if (!preOffer.passed && preOffer.attempts >= preOffer.maxAttempts) {
             guidance = reviewPending ? waitingForReview : "You’ve used your orientation attempts. You can request a review under Manage application.";
           }
+        } else if ((detail.status === "DRAFT" || invited) && !detail.canEdit) {
+          guidance = detail.levelLock || (detail.roleFull ? "All openings for this job are filled." : "This job is closed to submissions.");
         } else if (detail.status === "OFFER") {
           if (offer && !offer.expired && ["ISSUED", "VIEWED"].includes(offer.status)) {
             task = "recruitment";
-            guidance = "Read the offer terms, then accept or decline the offer.";
+            guidance = recruitment?.autoJoinMatches ? "Automatic joining is on. Your job starts once the final requirements are met."
+              : recruitment?.autoJoinEnabled ? "The issued terms have changed. Review the new offer to join this job."
+              : "Review the offer terms. Accepting activates your job assignment.";
           } else {
             guidance = offer?.expired ? "This offer has expired. Contact the hiring team about your options." : "Wait for an updated offer from the hiring team.";
           }
@@ -164,11 +172,15 @@ export async function ApplicationWorkspace({ userId, realm, base, query }: { use
             guidance = enrolled ? "Open My Onboarding to see your training progress and next activity." : "Restore your training enrollment to open My Onboarding.";
           }
         }
-        if (!task && reviewPending) guidance = waitingForReview;
-        return <ApplicantDetail materials={materials} detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
+        if (!task && !archived && !detail.jobAssigned && reviewPending) guidance = waitingForReview;
+        const joining = recruitment && !archived && !["OFFER_ACCEPTED", "OFFER_DECLINED", "CLOSED", "WITHDRAWN", "REJECTED"].includes(detail.status) &&
+          <ApplicantJoining recruitment={recruitment} realm={realm} detail={detail} watch={!task || task === "recruitment"}/>;
+        const destination = archived ? { label: "Browse open jobs", href: href({ view: "apply", status: undefined, search: undefined, versionId: undefined, divisionId: undefined }) }
+          : detail.jobAssigned ? { label: "Open job space", href: href({ view: "job-space", reference: detail.reference }) } : undefined;
+        return <ApplicantDetail action={destination} archived={!!archived} joining={joining} materials={materials} detail={detail} back={href({ view: "my-applications", reference: undefined, cursor: value("cursor") })}
           nextStep={guidance} task={task} questions={profileLink || questionForm || closedDraft} journey={journey} orientation={orientation}
           training={trainingSection} earningGoal={earningGoal} profile={profile}
-          recruitment={recruitmentSection} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
+          recruitment={recruitment?.interviews?.length || recruitment?.offers?.length || task === "recruitment" ? recruitmentSection : null} appeal={appeal} withdrawal={withdrawal} navigation={links}/>;
       }
       const managementActions = detail.management ? [
             ["ELIGIBILITY", "Evaluate eligibility", "evaluate", ["SUBMITTED", "ELIGIBILITY_REVIEW"].includes(detail.status)],

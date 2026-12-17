@@ -1,12 +1,10 @@
-import { automaticOfferPolicy, matchedParticipantScope, matchOfferEvent } from "./automatic-offer-policy";
+import { automaticOfferPolicy, matchedOfferTerms, matchedParticipantScope, matchOfferEvent } from "./automatic-offer-policy";
 import { profileMatchesJob } from "@client/lib/job-offer-matching";
 import { journeyProfile } from "./journey-profile";
 import { formatJobBonus, formatProgrammeDuration } from "@client/lib/posting-terms";
 import { lockPublishedPosting } from "./posting-vacancies";
-import { acceptedOfferEvidence } from "./offer-acceptance";
-import { renderIssuedOffer } from "./offer-document";
-import { printOfferPdf } from "./offer-pdf";
-import { sendOfferEmail } from "./offer-email";
+import { acceptedOfferEvidence, joinTermsDigest } from "./offer-acceptance";
+import { createOfferDelivery, offerReceiptKey } from "./offer-delivery";
 import { readTransaction } from "@server/models/read-transaction";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { prisma } from "@server/models/db";
@@ -24,6 +22,11 @@ import * as input from "./recruitment-input";
 import { z } from "zod";
 import { programmeOfferSummary, requireOfferProgramme } from "./training-programme";
 
+type JoiningTerms = Record<string, unknown> & {
+  preOffer?: Awaited<ReturnType<typeof requirePreOffer>>;
+  programme?: ReturnType<typeof programmeOfferSummary>;
+};
+
 const interviewInclude = { interviewers: { take: 10, include: { evaluation: true, user: { select: { person: { select: { displayName: true } } } } } } } satisfies Prisma.NiceJobsInterviewInclude;
 export function createRecruitmentService(client: PrismaClient = prisma, now: () => Date = () => new Date()) {
   const core = createApplicationService(client).internal, operations = createOperationsService(client);
@@ -38,6 +41,72 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
   function offerConfig(a: App) {
     const parsed = input.offerConfiguration.safeParse(config(a)?.offer);
     if (!parsed.success) throw new NiceJobsError("Offer not configured"); return parsed.data;
+  }
+  function publishedOfferTerms(a: App, c: z.infer<typeof input.offerConfiguration>) {
+    const profile = opportunityProfile(a.area.version.configuration);
+    const posting = config(a)?.posting;
+    const job = posting?.roles?.find(role => role.id === a.postingRoleId);
+    return {
+      programmeDuration: posting?.programmeDuration && formatProgrammeDuration(posting.programmeDuration),
+      bonus: job?.bonus && formatJobBonus(job.bonus), termsFormat: 2, classification: profile?.employmentType,
+      title: c.title, reference: c.reference ?? null, documentKind: c.documentKind,
+      partnerAgreement: a.area.version.engagement === "INDEPENDENT_PARTNER" ? profile?.partnerAgreement : null,
+      company: profile?.legalEmployer.legalName ?? a.company.name, division: profile?.divisionLabel ?? a.area.division.name,
+      jobTitle: job?.title ?? a.area.version.title, jobVersion: a.area.version.number, engagement: a.area.version.engagement,
+      ...c.content, compensation: c.content.compensation ?? profile?.compensation.text ?? null,
+      incentives: c.content.incentives ?? job?.incentive ?? profile?.incentives.text ?? null,
+      validityDays: c.validityDays, declineReasonRequired: c.declineReasonRequired,
+    };
+  }
+
+  async function joiningTerms(db: Prisma.TransactionClient, a: App): Promise<JoiningTerms | null> {
+    const version = a.area.version;
+    if (version.template.status !== "PUBLISHED" || version.template.publishedVersionId !== version.id ||
+        version.template.visibility !== "PUBLIC" || version.status !== "PUBLISHED" || !version.publishedAt ||
+        !["DRAFT", "ORIENTATION_INVITED", "SUBMITTED", "ELIGIBILITY_REVIEW", "SCREENING", "SHORTLISTED",
+          "INTERVIEW", "MANAGEMENT_REVIEW", "APPROVED", "OFFER"].includes(a.status)) return null;
+    if (a.status === "OFFER") {
+      const offer = await db.niceJobsOffer.findFirst({ where: { applicationId: a.id, activeKey: a.id, issuedAt: { not: null },
+        status: { in: ["ISSUED", "VIEWED"] }, OR: [{ expiresAt: null }, { expiresAt: { gt: now() } }] }, select: { snapshot: true } });
+      const terms: JoiningTerms | null = offer && JSON.parse(offer.snapshot);
+      return terms?.documentKind === "EMPLOYMENT_OFFER" ? terms : null;
+    }
+    const match = automaticOfferPolicy(version);
+    if (match) {
+      const role = match.roles.find(r => r.id === a.postingRoleId);
+      return role ? matchedOfferTerms(version, match, role, a.candidate.displayName, a.area.division.name) : null;
+    }
+    const configured = input.offerConfiguration.safeParse(config(a)?.offer);
+    if (!configured.success || configured.data.documentKind !== "EMPLOYMENT_OFFER" || !configured.data.content.terms) return null;
+    try {
+      const base = publishedOfferTerms(a, configured.data);
+      const preOffer = await requirePreOffer(db, a.id, version.configuration);
+      const programme = programmeOfferSummary(version.configuration, a.versionId);
+      const employer = opportunityProfile(version.configuration)?.legalEmployer;
+      if (preOffer && !employer?.legalName) return null;
+      return { ...base, ...(programme && { programme }), ...((preOffer || programme) && { candidateName: a.candidate.displayName }),
+        ...(preOffer && { preOffer, company: employer!.legalName, legalEmployer: { organizationId: a.companyId, legalName: employer!.legalName } }) };
+    } catch (error) {
+      if (error instanceof NiceJobsError) return null;
+      throw error;
+    }
+  }
+
+  async function setAutoJoin(userId: string, raw: unknown) {
+    const request = z.object({ reference: z.uuid(), revision: z.number().int().min(0), digest: z.string().regex(/^[a-f0-9]{64}$/).nullable() }).strict().parse(raw);
+    return client.$transaction(async db => {
+      const b = await core.boundary(db, userId, true), a = await core.load(db, b, request.reference, true);
+      if (a.creatorUserId !== userId || a.revision !== request.revision) throw new NiceJobsError("Your application changed. Refresh before retrying.");
+      if (request.digest) {
+        const terms = await joiningTerms(db, a);
+        if (!terms || joinTermsDigest(terms) !== request.digest) throw new NiceJobsError("Review the current joining terms before enabling automatic joining.");
+      }
+      if (request.digest !== a.autoJoinTermsDigest) {
+        await advance(db, b, a, request.digest ? "ENABLE_AUTO_JOIN" : "DISABLE_AUTO_JOIN", a.status, undefined,
+          { termsDigest: request.digest }, { autoJoinTermsDigest: request.digest });
+      }
+      return { reference: a.reference, message: request.digest ? "Automatic joining enabled for this job." : "Automatic joining turned off." };
+    });
   }
   function available(a: App) {
     if (a.area.version.status !== "PUBLISHED" || !a.area.version.publishedAt || a.area.version.template.status !== "PUBLISHED" || ["REJECTED", "WITHDRAWN", "CLOSED", "OFFER_DECLINED"].includes(a.status)) throw new NiceJobsError("This application is not available for this action");
@@ -109,35 +178,30 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
     if (!ctx.active || !ctx.user?.personId || ctx.user.personId === a.candidateId || !(await ctx.decide("notification.read", scope)).allowed || !(await ctx.decide("nicejobs.application.read", scope)).allowed) return;
     await notify(db, b.ctx.user!.id, userId, { ...scope, resourceType: "NICE_JOBS_RECRUITMENT", resourceId: a.id }, "NICE_JOBS_RECRUITMENT", title, a.applicationId ?? "Application update", `recruitment:${a.reference}:${a.revision}:${userId}`);
   }
-  async function deliverOffer(userId: string, applicationReference: string, offerReference: string, candidateAcceptance = false) {
-    const letter = await readTransaction(client, async db => {
-      const boundary = await core.boundary(db, userId, candidateAcceptance);
-      const application = await core.load(db, boundary, applicationReference, candidateAcceptance);
-      if (!candidateAcceptance) {
+  const offerDelivery = createOfferDelivery(client, now);
+  async function deliverOffer(userId: string, applicationReference: string, offerReference: string, own = false) {
+    const target = await readTransaction(client, async db => {
+      const boundary = await core.boundary(db, userId, own);
+      const application = await core.load(db, boundary, applicationReference, own);
+      if (!own) {
         await permission(boundary, application, "nicejobs.offer.read");
         await permission(boundary, application, "nicejobs.offer.issue");
         if (application.candidateId === boundary.personId) throw new AccessError("Independent issuer required");
       }
       const offer = await getOffer(db, application, offerReference);
       const accepted = offer.status === "ACCEPTED" && !!offer.acceptedAt;
-      if (offer.activeKey !== application.id || !offer.issuedAt || (candidateAcceptance && !accepted) ||
-        (!accepted && (!["ISSUED", "VIEWED"].includes(offer.status) || (offer.expiresAt && offer.expiresAt <= now())))) throw new NiceJobsError("Select an active issued or accepted offer.");
-      const receiptKey = (accepted ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + offerReference;
-      if (await db.operationalEvent.findUnique({ where: { reference: receiptKey }, select: { id: true } })) return null;
-      const recipient = await db.user.findUnique({ where: { id: application.creatorUserId }, select: { email: true, personId: true, status: true, emailVerifiedAt: true } });
-      if (!recipient?.emailVerifiedAt || recipient.status !== "ACTIVE" || recipient.personId !== application.candidateId) throw new NiceJobsError("A verified candidate email is required for delivery.");
-      return { receiptKey, accepted, html: renderIssuedOffer(offer, application.candidate.displayName).html, recipient: recipient.email, offerId: offer.id, divisionId: application.divisionId, personId: boundary.personId };
+      if (offer.activeKey !== application.id || !offer.issuedAt || (own && !accepted) ||
+          (!accepted && (!["ISSUED", "VIEWED"].includes(offer.status) || (offer.expiresAt && offer.expiresAt <= now()))))
+        throw new NiceJobsError("Select an active issued or accepted offer.");
+      if (await db.operationalEvent.findUnique({ where: { reference: offerReceiptKey(offer.reference, accepted) }, select: { id: true } })) return null;
+      const key = { offerId: offer.id, accepted };
+      // Also supports an explicit admin retry of an offer issued before automatic email.
+      await db.niceJobsOfferEmail.createMany({ data: key, skipDuplicates: true });
+      return key;
     });
-    if (!letter) return;
-    const receiptKey = letter.receiptKey;
-    const receipt = await sendOfferEmail({ ...letter, pdf: await printOfferPdf(letter.html), reference: offerReference });
-    try {
-      await client.$transaction(db => operationalEvent(db, { actorUserId: userId, actorPersonId: letter.personId, organizationId: letter.divisionId, entityId: letter.offerId, entityType: "NiceJobsOffer", action: "nicejobs.offer.emailed", result: "SUCCESS", reference: receiptKey, metadata: { receipt } }));
-    } catch (error) {
-      if (!await client.operationalEvent.findUnique({ where: { reference: receiptKey }, select: { id: true } })) throw error;
-    }
+    if (target && !await offerDelivery.processOne(target.offerId, target.accepted)) throw new NiceJobsError("Automatic email delivery is pending.");
   }
-  async function mutate(userId: string, raw: unknown) {
+  async function runCommand(userId: string, raw: unknown, autoJoin = false) {
     const data = input.recruitmentInput.parse(raw), op = data.operation;
     const own = ["REQUEST_RESCHEDULE", "VIEW_OFFER", "ACCEPT_OFFER", "DECLINE_OFFER"].includes(op);
     if (data.content && !["PREPARE_OFFER", "REVISE_OFFER"].includes(op) || (data.answers || data.scores || data.recommendation) && op !== "EVALUATE" || (data.approvalId || data.decision) && op !== "DECIDE" || data.candidateMessage && !["DECIDE", "RELEASE_DECISION"].includes(op)) throw new NiceJobsError("Unexpected recruitment fields");
@@ -262,11 +326,8 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
             if (changed.count !== 1) throw new NiceJobsError("Offer changed");
           } else if (active) throw new NiceJobsError("An active offer already exists");
           const last = await db.niceJobsOffer.findFirst({ where: { applicationId: a.id }, select: { number: true }, orderBy: { number: "desc" } });
-          const profile = opportunityProfile(a.area.version.configuration);
-          const posting = config(a)?.posting;
-          const job = posting?.roles?.find(role => role.id === a.postingRoleId);
-          const snapshot = { programmeDuration: posting?.programmeDuration && formatProgrammeDuration(posting.programmeDuration),
-            bonus: job?.bonus && formatJobBonus(job.bonus), termsFormat: 2, classification: profile?.employmentType, title: c.title, reference: c.reference ?? null, documentKind: c.documentKind, partnerAgreement: partnerMission ? agreement : null, company: profile?.legalEmployer.legalName ?? a.company.name, division: profile?.divisionLabel ?? a.area.division.name, jobTitle: job?.title ?? a.area.version.title, jobVersion: a.area.version.number, engagement: a.area.version.engagement, ...c.content, compensation: c.content.compensation ?? profile?.compensation.text ?? null, incentives: c.content.incentives ?? job?.incentive ?? profile?.incentives.text ?? null, ...(prior ? JSON.parse(prior.snapshot) : {}), ...(data.content ?? {}), validityDays: c.validityDays, declineReasonRequired: c.declineReasonRequired };
+          const snapshot = { ...publishedOfferTerms(a, c), ...(prior ? JSON.parse(prior.snapshot) : {}), ...data.content,
+            validityDays: c.validityDays, declineReasonRequired: c.declineReasonRequired };
           if (partnerMission) snapshot.terms = agreement!.text!;
           const offer = await db.niceJobsOffer.create({ data: { applicationId: a.id, number: (last?.number ?? 0) + 1, snapshot: JSON.stringify(snapshot), activeKey: a.id, createdByUserId: userId } });
           updated = await advance(db, b, a, op, "APPROVED", data.reason, { offerReference: offer.reference, number: offer.number, ...(prior ? { previousOfferReference: prior.reference, previousStatus: "WITHDRAWN" } : {}) });
@@ -296,6 +357,11 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
             if (o.status !== "READY") throw new NiceJobsError("Reviewed ready offer required"); patch.status = "ISSUED"; patch.issuedAt = now(); patch.expiresAt = snapshot.validityDays ? new Date(now().getTime() + snapshot.validityDays * 86400000) : null; stage = "OFFER"; candidateNotice = "Offer issued. Review your offer.";
           } else if (["VIEW_OFFER", "ACCEPT_OFFER", "DECLINE_OFFER"].includes(op)) {
             if (a.status !== "OFFER" || !["ISSUED", "VIEWED"].includes(o.status) || o.expiresAt && o.expiresAt <= now()) throw new NiceJobsError("Offer is not active or has expired");
+            if (autoJoin && (op !== "ACCEPT_OFFER" || a.creatorUserId !== userId || !a.autoJoinTermsDigest ||
+                a.autoJoinTermsDigest !== joinTermsDigest(snapshot) || a.area.version.template.visibility !== "PUBLIC" ||
+                !await lockPublishedPosting(db, a.area.version) || (o.expiresAt && o.expiresAt <= now()))) {
+              throw new NiceJobsError("Automatic joining requires a current offer matching your agreed terms.");
+            }
             if (posted && snapshot.automaticMatch === true) {
               const proof = await db.operationalEvent.findFirst({ where: { reference: matchOfferEvent(o.reference),
                 eventType: "nicejobs.offer.auto_issued", status: "SUCCEEDED", entityType: "NiceJobsApplication",
@@ -317,7 +383,18 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
                 if (data.acceptTerms && a.divisionId !== b.product.division!.id)
                   await db.membership.createMany({ data: { personId: a.candidateId, organizationId: a.divisionId }, skipDuplicates: true });
               }
-            } else await approvalValid(db, a);
+            } else {
+              await approvalValid(db, a);
+              if (autoJoin) {
+                if (a.eligibilityStatus !== "ELIGIBLE" || a.screeningStatus !== "PASSED") throw new NiceJobsError("Eligibility and screening must be complete to join automatically.");
+                const interview = interviewConfig(a);
+                if (interview.enabled) {
+                  const round = await getInterview(db, a);
+                  if (round.status !== "COMPLETED" || !evaluationComplete(round, interview)) throw new NiceJobsError("The required interview is incomplete.");
+                }
+                await core.requireJourneyEligibility(db, b, a.area.version);
+              }
+            }
             if (op === "VIEW_OFFER") { patch.status = "VIEWED"; patch.viewedAt = now(); }
             if (op === "ACCEPT_OFFER") {
               if (!data.acceptTerms) throw new NiceJobsError("Read and accept this offer and its applicable policies to continue.");
@@ -334,7 +411,12 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
           } else throw new NiceJobsError("Unknown offer action");
           const changed = await db.niceJobsOffer.updateMany({ where: { id: o.id, revision: o.revision, status: o.status, activeKey: a.id }, data: patch });
           if (changed.count !== 1) throw new NiceJobsError("Offer changed. Refresh before retrying.");
-          updated = await advance(db, b, a, op, stage, data.reason, { offerReference: o.reference, number: o.number, status: String(patch.status), ...(op === "ACCEPT_OFFER" ? acceptedOfferEvidence(o) : {}) }, stage === "OFFER_DECLINED" && formConfiguration(config(a)).duplicatePolicy === "ACTIVE_PER_VERSION" ? { activeKey: null } : {});
+          if (op === "ISSUE_OFFER" || op === "ACCEPT_OFFER") {
+            await db.niceJobsOfferEmail.createMany({ data: { offerId: o.id, accepted: op === "ACCEPT_OFFER" }, skipDuplicates: true });
+          }
+          if (["ACCEPT_OFFER", "DECLINE_OFFER", "WITHDRAW_OFFER", "EXPIRE_OFFER"].includes(op))
+            await db.niceJobsOfferEmail.deleteMany({ where: { offerId: o.id, accepted: false } });
+          updated = await advance(db, b, a, op, stage, data.reason, { offerReference: o.reference, number: o.number, status: String(patch.status), ...(op === "ACCEPT_OFFER" ? acceptedOfferEvidence(o) : {}), ...(autoJoin && { autoJoin: true, termsDigest: a.autoJoinTermsDigest }) }, stage === "OFFER_DECLINED" && formConfiguration(config(a)).duplicatePolicy === "ACTIVE_PER_VERSION" ? { activeKey: null } : {});
           if (op === "ACCEPT_OFFER") {
             // Small jobs on the assignment are the participant’s practical training.
             const setup = config(a)?.programmeSetup;
@@ -379,7 +461,7 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
       const offerCursor = q.offersAfter ? await db.niceJobsOffer.findFirst({ where: { ...offerScope, id: q.offersAfter }, select: { number: true } }) : null;
       if (q.interviewsAfter && !interviewCursor || q.offersAfter && !offerCursor) throw new AccessError("History cursor unavailable");
       const interviews = own || permissions["nicejobs.interview.read"] ? await db.niceJobsInterview.findMany({ where: { ...interviewScope, ...(interviewCursor ? { number: { lt: interviewCursor.number } } : {}) }, include: interviewInclude, orderBy: { number: "desc" }, take: 26 }) : [];
-      const offers = own || permissions["nicejobs.offer.read"] ? await db.niceJobsOffer.findMany({ where: { ...offerScope, ...(offerCursor ? { number: { lt: offerCursor.number } } : {}) }, orderBy: { number: "desc" }, take: 26 }) : [];
+      const offers = own || permissions["nicejobs.offer.read"] ? await db.niceJobsOffer.findMany({ where: { ...offerScope, ...(offerCursor ? { number: { lt: offerCursor.number } } : {}) }, include: { emails: { select: { accepted: true, nextAttemptAt: true } } }, orderBy: { number: "desc" }, take: 26 }) : [];
       const activeOffer=own?await db.niceJobsOffer.findFirst({where:{applicationId:a.id,activeKey:a.id,issuedAt:{not:null}},select:{reference:true,status:true,snapshot:true,acceptedAt:true,issuedAt:true,expiresAt:true}}):null;
       const currentOffer=activeOffer?{...activeOffer,snapshot:JSON.parse(activeOffer.snapshot),expired:!!activeOffer.expiresAt && activeOffer.expiresAt<=now() && activeOffer.status!=="ACCEPTED"}:null;
       const completedInterview=own?!!await db.niceJobsInterview.findFirst({where:{applicationId:a.id,status:"COMPLETED"},select:{id:true}}):false;
@@ -388,10 +470,11 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
       const manager = !own && permissions["nicejobs.management.review"];
       let managementConfigured = false;
       if (manager) { try { await policy(db, a); managementConfigured = true; } catch (e) { if (!(e instanceof NiceJobsError)) throw e; } }
-      const account = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true } });
+      const account = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, emailVerifiedAt: true } });
       const panelRows = permissions["nicejobs.interview.schedule"] ? await db.user.findMany({ where: { status: "ACTIVE", ...(q.interviewersAfter ? { id: { gt: q.interviewersAfter } } : {}), person: { status: "ACTIVE", ...(q.interviewerSearch ? { displayName: { contains: q.interviewerSearch } } : {}), id: { not: a.candidateId }, memberships: { some: { status: "ACTIVE", projectId: null, OR: [{ organizationId: a.divisionId }, { organizationId: b.company.id, scope: "DESCENDANTS" }], roles: { some: { role: { status: "ACTIVE", permissions: { some: { permission: { key: "nicejobs.interview.evaluate" } } } } } } } } } }, select: { id: true, person: { select: { displayName: true } } }, orderBy: { id: "asc" }, take: 26 }) : [];
-      const mailReceipts = !own && offers.length ? await db.operationalEvent.findMany({ where: { reference: { in: offers.map(offer => (offer.status === "ACCEPTED" ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + offer.reference) } }, select: { reference: true } }) : [];
-      return { currentOffer, completedInterview, status: a.status, revision: a.revision, timezone: account.timezone, panelOptions: panelRows.slice(0, 25), nextPanel: panelRows.length > 25 ? panelRows[24].id : null, permissions, interviewConfigured: interviewParsed.success, interviewRequired: interviewParsed.success ? interviewParsed.data.enabled : null, offerConfigured: offerParsed.success || !!automaticOfferPolicy(a.area.version), review: own ? null : { status: a.reviewNeedsMore ? "NEEDS_REVIEW" : request?.status === "SUBMITTED" ? "PENDING" : request?.status ?? (managementConfigured ? "NOT_REQUESTED" : "NOT_CONFIGURED"), request, actorUserId: userId }, interviews: interviews.slice(0, 25).map(i => ({ reference: i.reference, number: i.number, type: i.type, status: i.status, revision: i.revision, scheduledAt: i.scheduledAt, duration: i.duration, location: i.location, instructions: i.instructions, completedAt: i.completedAt, ...(own ? {} : { questions: interviewParsed.success && (manager || i.interviewers.some(p => p.userId === userId && p.personId === b.personId)) ? interviewParsed.data.questions : [], assigned: i.interviewers.some(p => p.userId === userId && p.personId === b.personId), evaluations: i.interviewers.filter(p => manager || p.userId === userId && p.personId === b.personId).map(p => ({ userId: p.userId, name: p.user.person?.displayName ?? "Recorded interviewer", submitted: !!p.evaluation, evaluation: p.evaluation ? { answers: JSON.parse(p.evaluation.answers), scores: JSON.parse(p.evaluation.scores), notes: p.evaluation.notes, recommendation: p.evaluation.recommendation, weightedScore: p.evaluation.weightedScore, submittedAt: p.evaluation.submittedAt } : null })) }) })), offers: offers.slice(0, 25).map(o => ({ emailAccepted: mailReceipts.some(receipt => receipt.reference === (o.status === "ACCEPTED" ? "nicejobs:accepted-email:" : "nicejobs:offer-email:") + o.reference), reference: o.reference, number: o.number, status: o.status, revision: o.revision, snapshot: JSON.parse(o.snapshot), issuedAt: o.issuedAt, expiresAt: o.expiresAt, acceptedAt: o.acceptedAt, declinedAt: o.declinedAt, expired: !!o.expiresAt && o.expiresAt <= now() && !["ACCEPTED", "DECLINED", "WITHDRAWN"].includes(o.status), active: o.activeKey === a.id })), nextInterviews: interviews.length > 25 ? interviews[24].id : null, nextOffers: offers.length > 25 ? offers[24].id : null };
+      const mailReceipts = offers.length ? await db.operationalEvent.findMany({ where: { reference: { in: offers.map(offer => offerReceiptKey(offer.reference, offer.status === "ACCEPTED")) } }, select: { reference: true } }) : [];
+      const proposed = own && a.creatorUserId === userId ? await joiningTerms(db, a) : null;
+      return { joiningTerms: proposed && { digest: joinTermsDigest(proposed), values: proposed }, autoJoinEnabled: !!a.autoJoinTermsDigest, autoJoinMatches: !!activeOffer && a.autoJoinTermsDigest === joinTermsDigest(JSON.parse(activeOffer.snapshot)), currentOffer, completedInterview, status: a.status, revision: a.revision, timezone: account.timezone, panelOptions: panelRows.slice(0, 25), nextPanel: panelRows.length > 25 ? panelRows[24].id : null, permissions, interviewConfigured: interviewParsed.success, interviewRequired: interviewParsed.success ? interviewParsed.data.enabled : null, offerConfigured: offerParsed.success || !!automaticOfferPolicy(a.area.version), review: own ? null : { status: a.reviewNeedsMore ? "NEEDS_REVIEW" : request?.status === "SUBMITTED" ? "PENDING" : request?.status ?? (managementConfigured ? "NOT_REQUESTED" : "NOT_CONFIGURED"), request, actorUserId: userId }, interviews: interviews.slice(0, 25).map(i => ({ reference: i.reference, number: i.number, type: i.type, status: i.status, revision: i.revision, scheduledAt: i.scheduledAt, duration: i.duration, location: i.location, instructions: i.instructions, completedAt: i.completedAt, ...(own ? {} : { questions: interviewParsed.success && (manager || i.interviewers.some(p => p.userId === userId && p.personId === b.personId)) ? interviewParsed.data.questions : [], assigned: i.interviewers.some(p => p.userId === userId && p.personId === b.personId), evaluations: i.interviewers.filter(p => manager || p.userId === userId && p.personId === b.personId).map(p => ({ userId: p.userId, name: p.user.person?.displayName ?? "Recorded interviewer", submitted: !!p.evaluation, evaluation: p.evaluation ? { answers: JSON.parse(p.evaluation.answers), scores: JSON.parse(p.evaluation.scores), notes: p.evaluation.notes, recommendation: p.evaluation.recommendation, weightedScore: p.evaluation.weightedScore, submittedAt: p.evaluation.submittedAt } : null })) }) })), offers: offers.slice(0, 25).map(o => ({ needsVerifiedEmail: own && !account.emailVerifiedAt, emailPending: o.emails.some(email => email.accepted === (o.status === "ACCEPTED") && email.nextAttemptAt !== null), emailAccepted: mailReceipts.some(receipt => receipt.reference === offerReceiptKey(o.reference, o.status === "ACCEPTED")), reference: o.reference, number: o.number, status: o.status, revision: o.revision, snapshot: JSON.parse(o.snapshot), issuedAt: o.issuedAt, expiresAt: o.expiresAt, acceptedAt: o.acceptedAt, declinedAt: o.declinedAt, expired: !!o.expiresAt && o.expiresAt <= now() && !["ACCEPTED", "DECLINED", "WITHDRAWN"].includes(o.status), active: o.activeKey === a.id })), nextInterviews: interviews.length > 25 ? interviews[24].id : null, nextOffers: offers.length > 25 ? offers[24].id : null };
     });
   }
   async function configurationChoices(userId: string, versionId: string) {
@@ -403,6 +486,29 @@ export function createRecruitmentService(client: PrismaClient = prisma, now: () 
       return { divisions: version.areas.map(a => ({ id: a.divisionId, name: a.division.name })), controls };
     });
   }
-  return { mutate, detail, configurationChoices };
+  async function processAutoJoins() {
+    let after = "";
+    for (;;) {
+      const offers = await client.niceJobsOffer.findMany({ where: { id: { gt: after }, issuedAt: { not: null }, activeKey: { not: null },
+        status: { in: ["ISSUED", "VIEWED"] }, OR: [{ expiresAt: null }, { expiresAt: { gt: now() } }],
+        application: { status: "OFFER", autoJoinTermsDigest: { not: null } } },
+        select: { id: true, reference: true, revision: true, snapshot: true,
+          application: { select: { reference: true, revision: true, creatorUserId: true, autoJoinTermsDigest: true } } },
+        orderBy: { id: "asc" }, take: 25 });
+      for (const offer of offers) {
+        after = offer.id;
+        const a = offer.application;
+        try {
+          if (joinTermsDigest(JSON.parse(offer.snapshot)) !== a.autoJoinTermsDigest) continue;
+          await runCommand(a.creatorUserId, { operation: "ACCEPT_OFFER", acceptTerms: true, reference: a.reference,
+            revision: a.revision, offerReference: offer.reference, recordRevision: offer.revision }, true);
+        } catch (error) {
+          if (!(error instanceof AccessError || error instanceof NiceJobsError)) console.warn("NiceJobs will retry automatic joining", { offerId: offer.id });
+        }
+      }
+      if (offers.length < 25) return;
+    }
+  }
+  return { mutate: (userId: string, raw: unknown) => runCommand(userId, raw), setAutoJoin, processAutoJoins, detail, configurationChoices };
 }
 export const recruitmentService = createRecruitmentService();

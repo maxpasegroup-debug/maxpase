@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Building2, FileText, Search, Signpost } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, BriefcaseBusiness, Building2, FileText, Search, Signpost } from "lucide-react";
+import { ApplicationCommand } from "@client/app/app/nicejobs/application-form";
+import type { recruitmentService } from "@server/services/nicejobs/recruitment";
 import type { applicationService } from "@server/services/nicejobs/applications";
 import { applicationStates } from "@server/services/nicejobs/application-configuration";
 import { OpportunityDisclosure } from "@client/app/app/nicejobs/opportunity-disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
-import { ApplicationFragment } from "@client/app/app/nicejobs/application-fragment";
+import { ApplicationFragment, PendingJobAssignment } from "@client/app/app/nicejobs/application-fragment";
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Anchor } from "@client/components/ui/navigation";
-import { Button } from "@client/components/ui/primitives";
+import { Button, Checkbox } from "@client/components/ui/primitives";
 import { WorkspaceReturnFields } from "@client/components/ui/workspace-return-fields";
 import cards from "@client/app/app/nicejobs/explore-opportunities.module.css";
 import styles from "@client/app/app/nicejobs/applicant-applications.module.css";
@@ -112,8 +114,45 @@ export function ApplicantList({ base, query, href, applications, navigation }: {
 
 export type ApplicationTask = "questions" | "orientation" | "recruitment" | "training";
 
-export function ApplicantDetail({ detail, materials, back, nextStep, task, questions, journey, profile, orientation, recruitment, appeal, withdrawal, training, earningGoal, navigation }: {
-  detail: Detail; materials: ReactNode; back: string; nextStep: string; task?: ApplicationTask; navigation: ReactNode;
+const joiningFields = {
+  title: "Offer", company: "Legal employer", jobTitle: "Role", division: "Division", candidateName: "Applicant",
+  engagement: "Engagement", classification: "Classification", location: "Location", workArrangement: "Work arrangement",
+  startDate: "Start date", compensation: "Compensation", incentives: "Incentives", bonus: "Bonus", expectations: "Responsibilities",
+  programmeDuration: "Programme duration", trainingRequirements: "Training requirements", minimumCompletedLevels: "Completed levels required",
+  restLeave: "Rest and leave", exitConditions: "Exit conditions", terms: "Terms", jobVersion: "Job version", validityDays: "Offer validity (days)",
+};
+export function ApplicantJoining({ recruitment, realm, detail, watch }: {
+  recruitment: Page<typeof recruitmentService.detail>; realm: string; detail: Detail; watch: boolean;
+}) {
+  const proposed = recruitment.joiningTerms;
+  const command = { realm, reference: detail.reference, revision: detail.revision };
+  if (recruitment.autoJoinEnabled) return <NativeDisclosure title="Automatic joining is on">
+    {watch && (!recruitment.currentOffer || recruitment.autoJoinMatches) && <PendingJobAssignment/>}
+    <p>You’ve agreed to join when an offer matches your saved terms and you meet the job requirements.</p>
+    <ApplicationCommand {...command} operation="DISABLE_AUTO_JOIN" label="Turn off automatic joining"/>
+  </NativeDisclosure>;
+  if (!proposed) return null;
+  const terms = proposed.values;
+  return <NativeDisclosure title="Join automatically">
+    <p>Review these terms to let NiceJobs accept a matching offer for you once all job requirements are met.</p>
+    <dl className={styles.joinTerms}>
+      {Object.entries(joiningFields).map(([key, title]) => {
+        const value = terms[key];
+        if (value == null || value === "") return null;
+        return <div key={key}><dt>{title}</dt><dd>{["engagement", "classification", "workArrangement"].includes(key) ? label(String(value)) : String(value)}</dd></div>;
+      })}
+      {terms.programme && <div><dt>Training schedule</dt><dd>{terms.programme.durationDays} {terms.programme.dayMode.toLowerCase()} days · {terms.programme.timezone}</dd></div>}
+    </dl>
+    {terms.preOffer?.policies.map(policy => <p key={policy.key}><strong>{policy.title} · {policy.version}</strong><br/>{policy.text}</p>)}
+    <ApplicationCommand {...command} operation="ENABLE_AUTO_JOIN" label="Enable automatic joining">
+      <HiddenField name="termsDigest" value={proposed.digest}/>
+      <Checkbox name="agreeJoiningTerms" value="accepted" isRequired>I agree to these terms and authorize NiceJobs to accept a matching offer for this job.</Checkbox>
+    </ApplicationCommand>
+  </NativeDisclosure>;
+}
+
+export function ApplicantDetail({ detail, archived, action, joining, materials, back, nextStep, task, questions, journey, profile, orientation, recruitment, appeal, withdrawal, training, earningGoal, navigation }: {
+  detail: Detail; archived: boolean; action?: { label: string; href: string }; joining: ReactNode; materials: ReactNode; back: string; nextStep: string; task?: ApplicationTask; navigation: ReactNode;
   questions: ReactNode; journey: ReactNode; profile: ReactNode; orientation: ReactNode; recruitment: ReactNode;
   appeal: ReactNode; withdrawal: ReactNode; training: ReactNode; earningGoal: ReactNode;
 }) {
@@ -124,6 +163,8 @@ export function ApplicantDetail({ detail, materials, back, nextStep, task, quest
     training: { title: "Training enrollment", body: training },
   };
   const otherTasks = (Object.keys(sections) as ApplicationTask[]).filter(key => key !== task && sections[key].body);
+  const GuidanceIcon = archived ? Archive : detail.jobAssigned ? BriefcaseBusiness : Signpost;
+  const inlineGuidance = detail.status === "OFFER" && task === "recruitment" && !archived && !action;
   const showJourney = journey && !task && detail.status !== "DRAFT";
 
   return <div className={styles.page + " " + styles.recordPage}>
@@ -131,27 +172,37 @@ export function ApplicantDetail({ detail, materials, back, nextStep, task, quest
     <Anchor className={styles.back} href={back}><ArrowLeft size={16} aria-hidden="true"/>My applications</Anchor>
     <header className={styles.recordHeading}>
       <div className={styles.recordSummary}>
+        <span className={styles.jobMark}><BriefcaseBusiness size={24} aria-hidden="true"/></span>
         <div className={styles.recordTitle}><h1>{detail.title}</h1>
           <p className={styles.employer}><Building2 size={16} aria-hidden="true"/><span>{detail.company}{detail.division && <> · {detail.division}</>}</span></p>
         </div>
-        <div className={styles.recordStatus}><span>Current status</span><Status value={detail.status}/></div>
+        <div className={styles.recordStatus}><span>{archived ? "Last application stage" : "Current status"}</span><Status value={detail.status}/></div>
       </div>
-      <div className={styles.guidance}>
-        <Signpost size={21} aria-hidden="true"/>
-        <div><h2>Your next step</h2><p>{nextStep}</p></div>
-      </div>
+      {inlineGuidance && <p className={styles.offerGuidance}>{nextStep}</p>}
+      {(detail.applicationId || detail.submittedAt) && <div className={styles.recordMeta}>
+        {detail.applicationId && <span>Application ID <b>{detail.applicationId}</b></span>}
+        {detail.submittedAt && <span>Submitted <ApplicationDate date={detail.submittedAt}/></span>}
+      </div>}
     </header>
+    {!inlineGuidance && <section className={styles.guidance} data-tone={archived ? "closed" : detail.jobAssigned ? "joined" : "next"}>
+      <GuidanceIcon size={20} aria-hidden="true"/>
+      <div><h2>{archived ? "Job archived" : detail.jobAssigned ? "You’ve joined this job" : "Your next step"}</h2><p>{nextStep}</p></div>
+      {action && <Anchor className={styles.guidanceAction} href={action.href}>{action.label}<ArrowRight size={15} aria-hidden="true"/></Anchor>}
+    </section>}
     {detail.candidateMessage && <p className={styles.reviewer}><strong>Reviewer message</strong>{detail.candidateMessage}</p>}
+    {task !== "recruitment" && joining}
     {task && <section id={"application-" + task} tabIndex={-1} className={styles.currentTask} aria-label={sections[task].title}>
       {task !== "training" && task !== "recruitment" && <h2>{sections[task].title}</h2>}
       {sections[task].body}
     </section>}
+    {task === "recruitment" && joining}
     {materials}
     {earningGoal}
+    <div className={styles.recordInfo} data-split={!!showJourney}>
     {showJourney && <div className={styles.panel}>{journey}</div>}
 
-
     <section className={styles.referenceGroup} aria-label="Application information">
+      <h2 className={styles.infoHeading}>Application information</h2>
       <NativeDisclosure title="Application details">
         <dl className={styles.details}>
           {detail.applicationId && <div><dt>Application ID</dt><dd>{detail.applicationId}</dd></div>}
@@ -171,6 +222,7 @@ export function ApplicantDetail({ detail, materials, back, nextStep, task, quest
         {appeal}{withdrawal && <div className={styles.withdraw}>{withdrawal}</div>}
       </NativeDisclosure>}
     </section>
+    </div>
     {navigation}
   </div>;
 }

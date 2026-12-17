@@ -16,8 +16,10 @@ export async function checkAdvisorTraining(db: PrismaClient, director: string, r
   try {
     const pdf = await files.upload(director, { organizationId: division, idempotencyKey: randomUUID(), filename: "pba-guide.pdf", mime: "application/pdf" },
       Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"));
+    const image = await files.upload(director, { organizationId: division, idempotencyKey: randomUUID(), filename: "campus.png", mime: "image/png" },
+      Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WTlFWwAAAAASUVORK5CYII=", "base64"));
     const course = { ...pbaPracticeLesson, id: randomUUID(), divisionId: division,
-      resources: [...pbaPracticeLesson.resources, { title: "Programme guide", kind: "file", value: pdf.id }] };
+      resources: [...pbaPracticeLesson.resources, { title: "Programme guide", kind: "file", value: pdf.id }, { title: "Campus", kind: "file", value: image.id }] };
     await assert.rejects(lessons.publish(director, { ...course, divisionId: otherDivision }));
     await assert.rejects(lessons.publish(account.id, course));
     await lessons.publish(director, course);
@@ -43,7 +45,10 @@ export async function checkAdvisorTraining(db: PrismaClient, director: string, r
     await lessons.decide(director, { id: second.id, status: "COMPLETE", feedback: "Clear explanation and a useful question." });
     const completed = (await lessons.assigned(account.id)).lessons[0];
     assert.deepEqual(completed.attempts.map(a => a.status), ["COMPLETE", "REVISION"]);
-    assert.equal(completed.resources.length, 3);
+    assert.equal(completed.resources.length, course.resources.length);
+    assert.deepEqual(completed.resources.find(resource => resource.value === image.id),
+      { title: "Campus", kind: "file", value: image.id, mediaType: "IMAGE" });
+    await assert.rejects(lessons.attachment(otherUser, course.id, image.id, false));
     await assert.rejects(lessons.submit(account.id, { ...practice, attempt: 3 }));
     assert.equal((await lessons.management(director, division)).pending.length, 0);
     console.log("Verified role-assigned advisor lessons, private resources, concurrent submissions, revisions, completion and feedback.");

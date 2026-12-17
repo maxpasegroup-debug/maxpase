@@ -51,5 +51,5 @@ export async function completeOpportunityEcosystemAction() {
   }
   if (missingProfile) redirect(`${paths.signup}/about-you`);
   if (retry) redirect(`${paths.signup}/next?error=retry`);
-  redirect(paths.signup + "/next-stage");
+  redirect(paths.gateway + "?view=home");
 }

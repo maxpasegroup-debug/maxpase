@@ -178,7 +178,7 @@
 .sectionHead p:not(.kicker) { margin-top: 5px; font-size: .83rem; }
 .levels {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: var(--nj-space-4);
   list-style: none;
   margin: var(--nj-space-4) 0 0;
@@ -198,10 +198,10 @@
 .journeyCard:is([data-state="Active"], [data-state="Available"]) .marker { color: var(--card-fill); background: var(--card-accent); }
 .journeyCard strong { font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
 .journeyCard small { color: var(--card-accent); font-size: .83rem; font-weight: 600; line-height: 1.4; }
-.tools { grid-area: tools; display: grid; gap: 12px; }
+.tools { grid-area: tools; container: today-tools / inline-size; display: grid; gap: 12px; }
 /* From Uiverse.io by gharsh11032000 - https://uiverse.io/gharsh11032000/selfish-owl-57
    MIT License, Copyright (c) gharsh11032000 (Harsh Gupta) */
-.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--nj-space-4); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--nj-space-4); }
 .toolCard {
   --tool-surface: light-dark(#f2f2f2, var(--nj-surface));
   display: grid;
@@ -222,7 +222,8 @@
 .toolContent strong { font-size: 1rem; line-height: 1.2; }
 .toolContent small { color: var(--nj-muted); font-size: .875rem; line-height: 1.4; }
 
-@media (min-width: 64.01rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+ @container today-tools (min-width: 66rem) {
   .toolCard {
     --tool-motion: .6s cubic-bezier(.175, .885, .32, 1.275);
     position: relative;
@@ -256,9 +257,9 @@
   }
   .toolCard:is(:hover, :focus-visible) .toolFace { transform: scale(0); }
   .toolCard:is(:hover, :focus-visible) .toolContent { transform: rotateX(0deg); }
+ }
 }
 @media (max-width: 64rem) {
-  .levels, .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .journey .levels .journeyCard { min-height: 8rem; }
 }
 @media (max-width: 840px) {
@@ -272,7 +273,8 @@
   .levels, .tiles { grid-template-columns: minmax(0, 1fr); }
   .journey .levels .journeyCard { min-height: var(--nj-target); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; justify-items: start; padding: 16px; text-align: start; }
   .journeyCard .marker { grid-row: span 2; }
-  .toolCard { aspect-ratio: auto; }
+  .toolCard { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .875rem; }
+  .toolContent { gap: .25rem; }
   .page p, .toolContent small { font-size: 1rem; line-height: 1.5; }
 }
 

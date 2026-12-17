@@ -137,12 +137,14 @@ export function createApplicationService(client: PrismaClient = prisma) {
       if (!entry || item?.kind !== "library") throw new AccessError("Training resource unavailable");
       const source = await db.niceJobsKnowledgeVersion.findFirst({
         where: { ...postingLibraryScope(b.company.id, [entry.divisionId]), contentId: item.contentId },
-        select: { title: true, summary: true, purpose: true, body: true, url: true, privateReference: true, transcript: true,
+        select: { title: true, summary: true, purpose: true, body: true, url: true, privateReference: true, organizationId: true, transcript: true,
           steps: { orderBy: { order: "asc" }, select: { title: true, instruction: true, checklist: true, warning: true, escalation: true } } },
       });
       if (!source) throw new AccessError("Training resource unavailable");
-      const { privateReference, ...material } = source;
-      return { ...material, jobTitle: entry.role.title, hasFile: Boolean(privateReference) };
+      const { privateReference, organizationId, ...material } = source;
+      const file = privateReference && await db.niceJobsContentFile.findFirst({ where: { id: privateReference, companyId: b.company.id,
+        organizationId, postingRoleId: null }, select: { mediaType: true } });
+      return { ...material, jobTitle: entry.role.title, hasFile: Boolean(file), mediaType: file ? file.mediaType : null };
     });
   }
   async function jobResourceFile(userId: string, reference: string, resourceId: string) {
@@ -159,7 +161,8 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const config = parseConfig(row.area.version.configuration);
     const guided = guidedLaunchApplication(row.area.version.template.code, config);
     const role = config?.posting?.roles?.find(item => item.id === row.postingRoleId);
-    return { id: row.id, postingRoleId: row.postingRoleId, reference: row.reference, applicationId: row.applicationId, versionId: row.versionId, revision: row.revision, status: row.status, eligibilityStatus: row.eligibilityStatus, screeningStatus: row.screeningStatus, submittedAt: row.submittedAt, updatedAt: row.updatedAt, candidateMessage: row.candidateMessage, title: role?.title ?? row.area.version.title, code: row.area.version.template.code, guided, company: config?.posting?.companyName || row.company.name, division: row.area.division.name, disclosure: candidateDisclosure(row.area.version.configuration), nextStep: row.status === "DRAFT" ? guided ? "Complete the short application" : "Complete and submit your application" : row.status === "ORIENTATION_INVITED" ? "Open your application to complete orientation or submit detailed answers" : row.status === "SHORTLISTED" ? "Await the next published review step" : row.status === "INTERVIEW" ? "Check your interview schedule" : row.status === "MANAGEMENT_REVIEW" ? "Await management decision" : row.status === "APPROVED" ? "Await offer preparation" : row.status === "OFFER" ? "Review your issued offer" : row.status === "OFFER_ACCEPTED" ? "Start your approved training" : row.status === "OFFER_DECLINED" ? "No further action" : ["REJECTED", "WITHDRAWN", "CLOSED"].includes(row.status) ? "No further action" : row.eligibilityStatus === "NOT_CONFIGURED" || row.screeningStatus === "NOT_CONFIGURED" ? "Await configured review criteria" : "Application under review" };
+    const jobArchived = row.area.version.template.status === "ARCHIVED";
+    return { jobArchived, id: row.id, postingRoleId: row.postingRoleId, reference: row.reference, applicationId: row.applicationId, versionId: row.versionId, revision: row.revision, status: row.status, eligibilityStatus: row.eligibilityStatus, screeningStatus: row.screeningStatus, submittedAt: row.submittedAt, updatedAt: row.updatedAt, candidateMessage: row.candidateMessage, title: role?.title ?? row.area.version.title, code: row.area.version.template.code, guided, company: config?.posting?.companyName || row.company.name, division: row.area.division.name, disclosure: candidateDisclosure(row.area.version.configuration), nextStep: jobArchived && ["DRAFT", "ORIENTATION_INVITED"].includes(row.status) ? "This job has been archived. Browse open jobs." : row.status === "DRAFT" ? guided ? "Complete the short application" : "Complete and submit your application" : row.status === "ORIENTATION_INVITED" ? "Open your application to complete orientation or submit detailed answers" : row.status === "SHORTLISTED" ? "Await the next published review step" : row.status === "INTERVIEW" ? "Check your interview schedule" : row.status === "MANAGEMENT_REVIEW" ? "Await management decision" : row.status === "APPROVED" ? "Await offer preparation" : row.status === "OFFER" ? "Review your issued offer" : row.status === "OFFER_ACCEPTED" ? "Start your approved training" : row.status === "OFFER_DECLINED" ? "No further action" : ["REJECTED", "WITHDRAWN", "CLOSED"].includes(row.status) ? "No further action" : row.eligibilityStatus === "NOT_CONFIGURED" || row.screeningStatus === "NOT_CONFIGURED" ? "Await configured review criteria" : "Application under review" };
   }
   async function load(db: Prisma.TransactionClient, b: Boundary, reference: string, own: boolean) {
     const row = await db.niceJobsApplication.findFirst({ where: { reference, companyId: b.company.id, ...(own ? { candidateId: b.personId } : { divisionId: { in: b.ctx.organizationIds("nicejobs.application.read") } }), area: { version: { template: { companyId: b.company.id, productId: b.product.id } }, division: { parentId: b.company.id, status: "ACTIVE" } } }, include });
@@ -506,7 +509,12 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const roleFull = selectedRole?.remaining === 0;
       const levelLock = own && selectedRole?.minimumCompletedLevels && await completedLevels(db, b) < selectedRole.minimumCompletedLevels
         ? levelRequirementLabel(selectedRole.minimumCompletedLevels) : null;
-      const common = { roleFull, levelLock, applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: !roleFull && !levelLock && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && await acceptingApplications(db, b.company.id, row.area.version), canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
+      const now = new Date();
+      const jobAssigned = own && row.status === "OFFER_ACCEPTED" && !!await db.niceJobsAssignment.findFirst({
+        where: { versionId: row.versionId, divisionId: row.divisionId, profile: { personId: row.candidateId, companyId: row.companyId },
+          status: "ACTIVE", lifecycle: "ACTIVE", activatedAt: { not: null }, startDate: { lte: now },
+          OR: [{ endDate: null }, { endDate: { gt: now } }] }, select: { id: true } });
+      const common = { jobAssigned, roleFull, levelLock, applicant: journeyProfile(person?.metadata ?? null).applicant, appeals, canAnswerAppeal, ...publicRecord(row), candidateName: row.candidate.displayName, answers: JSON.parse(row.answers), form: own ? { ...form, rejectionCategories: [] } : form, canEdit: !roleFull && !levelLock && (row.status === "DRAFT" || row.status === "ORIENTATION_INVITED") && await acceptingApplications(db, b.company.id, row.area.version), canWithdraw: form.withdrawalStates.includes(row.status as typeof form.withdrawalStates[number]) || row.status === "ORIENTATION_INVITED" && guidedLaunchApplication(row.area.version.template.code, parseConfig(row.area.version.configuration)) };
       if (own) return { ...common, management: null };
       const history = await db.niceJobsApplicationHistory.findMany({ where: { applicationId: row.id, ...(afterRevision !== undefined ? { revision: { lt: afterRevision } } : {}) }, orderBy: { revision: "desc" }, take: 26 });
       const events = await db.operationalEvent.findMany({ where: { id: { in: history.map(h => h.eventId) }, entityType: "NiceJobsApplication", entityId: row.id, organizationId: row.divisionId }, select: { id: true, actor: { select: { person: { select: { displayName: true } } } } }, take: 26 });
@@ -516,7 +524,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { ...common, management: { ...(facts && { adminFacts: facts }), candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
     });
   }
-  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, applicationForPosting, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels } };
+  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, applicationForPosting, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels, requireJourneyEligibility } };
 }
 export function candidateDisclosure(configuration: string | null) {
   const profile = opportunityProfile(configuration);

@@ -4,6 +4,7 @@ import { LinkButton } from "@client/components/ui/link-button";
 import { Progress } from "@client/components/ui/primitives";
 import u from "@client/app/app/nicejobs/training-detail.module.css";
 import { Disclosure } from "@client/components/ui/disclosure";
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { Feedback } from "@client/components/ui/feedback";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
@@ -16,7 +17,7 @@ import { formatUserTime } from "@client/lib/timezone";
 import sessions from "@client/app/app/nicejobs/training-sessions.module.css";
 import type { OverviewPageProps } from "./overview-types";
 import { applicationService } from "@server/services/nicejobs/applications";
-import { JobMaterialDetail, PostingMaterials } from "./posting-materials";
+import { jobMaterialFileHref, JobMaterialDetail, PostingMaterials } from "./posting-materials";
 import layout from "@client/app/app/nicejobs/overview.module.css";
 import styles from "@client/app/app/nicejobs/overview-opportunity.module.css";
 
@@ -99,34 +100,63 @@ export function TrainingLibrary({ base, topicKey, library = topics, livePractice
       {nextActivity ? <><div><p>{nextActivity.label}</p><h2>{nextActivity.title}</h2><p>{nextActivity.context}</p></div>
         {nextActivity.progress !== undefined && <Progress size="sm" aria-label="Training jobs completed" value={nextActivity.progress}/>}
         <LinkButton href={nextActivity.href} className={layout.button} endContent={<ArrowRight size={16} aria-hidden="true"/>}>{nextActivity.action}</LinkButton></>
-        : <><p>Find your assigned training jobs, lessons and practice guides.</p><Link className={styles.textAction} href="#practice-guides">Browse practice guides <ArrowRight size={16} aria-hidden="true"/></Link></>}
+        : <p>Find your assigned lessons, training jobs and live sessions here.</p>}
     </header>
     {recommendation}
     {upcomingSessions}
     {assignedLessons}
     {children}
-    <section className={u.collection} id="practice-guides"><h2>Self-guided practice</h2>
-      <div className={u.guideGrid}>{library.map(({ key, title, minutes, icon: Icon, lessons }) =>
-        <Link key={key} className={styles.libraryCard + " " + u.guide} href={page + "&topic=" + key}>
-          <span className={styles.topicIcon}><Icon size={22} aria-hidden="true"/></span>
-          <strong>{title}</strong><small>{lessons.length ? lessons.length + " modules · " + minutes + " min" : "No modules available"}</small><ChevronRight size={17} aria-hidden="true"/>
-        </Link>)}</div></section>
   </section>;
+}
+
+const mediaLessonTitle = "Explore your job materials";
+
+function assignedLessonVideo(groups: Awaited<ReturnType<typeof applicationService.jobResources>>) {
+  for (const group of groups) {
+    const video = group.resources.find(item => item.kind === "file" && item.mediaType === "VIDEO");
+    if (video) return { id: video.id, title: video.title, job: group.title, reference: group.reference };
+  }
+}
+
+async function MediaLesson({ base, userId }: Pick<OverviewPageProps, "base" | "userId">) {
+  const result = await dashboardRead(() => applicationService.jobResources(userId));
+  const video = assignedLessonVideo(result.data ?? []);
+  const file = video && jobMaterialFileHref(base, video.id, { jobApplication: video.reference });
+  return <article className={layout.page + " " + u.page}>
+    <Link className={styles.back} href={base + "?view=training-resources"}><ChevronLeft size={16}/>My Training</Link>
+    <header className={u.hero}><h1 className={layout.heading}>{mediaLessonTitle}</h1>
+      {video && <p>{video.job} · Optional lesson</p>}
+    </header>
+    {video && file ? <>
+      <section className={layout.card}><h2>Listen to the briefing</h2>
+        <ResourceMedia type="AUDIO" title="Lesson briefing" src="/training/review-job-materials.mp3"/>
+        <Disclosure title="Audio transcript"><p>Before you share a job resource, take a moment to review it. Play the introduction and listen for one detail you could explain in your own words. Then open the photo. What question would you ask to start the conversation?</p></Disclosure>
+      </section>
+      <section className={layout.card}><h2>Watch your job video</h2><p>{video.title}</p>
+        <ResourceMedia type="VIDEO" title={video.title} src={file + "&preview=true"}/>
+        <Anchor href={file}>Download video</Anchor>
+      </section>
+      <section className={layout.card}><h2>Explore the photo</h2><p>Select the photo to see it at full size.</p>
+        <ResourceMedia type="IMAGE" title="Three people discussing a question around a laptop" src="/images/nicejobs-learn-together.webp"/>
+      </section>
+    </> : <Feedback>{result.status === "UNAVAILABLE" ? "Your job video could not be loaded. Refresh to try again." : "This lesson is available when your job has an assigned video."}</Feedback>}
+  </article>;
 }
 
 export async function OverviewTraining({ base, query, context, userId, worker }: OverviewPageProps) {
   const topicKey = typeof query.topic === "string" ? query.topic : undefined;
   const page = base + "?view=training-resources";
   const canLearn = context.navigation.data?.training.own;
+  if (topicKey === "media-lesson") return MediaLesson({ base, userId });
   if (typeof query.application === "string" && typeof query.material === "string") {
     return JobMaterialDetail({ userId, base, view: "training-resources", application: query.application, material: query.material });
   }
   const { page: assigned, enrollments, unavailable } = await readPracticeEnrollments(userId, canLearn);
-  const allowed = new Set(enrollments.map(row => practiceTopic(row.opportunityCode)));
-  const library = topics.filter(topic => topic.key !== "aira" && topic.key !== "nidus" || allowed.has(topic.key));
   const retryHref = base + "?" + new URLSearchParams({ ...Object.fromEntries(Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === "string")), view: "training-resources" });
   const retry = <Anchor href={retryHref}>Retry training</Anchor>;
   if (topicKey) {
+    const allowed = new Set(enrollments.map(row => practiceTopic(row.opportunityCode)));
+    const library = topics.filter(topic => topic.key !== "aira" && topic.key !== "nidus" || allowed.has(topic.key));
     if (library.some(topic => topic.key === topicKey)) return <TrainingLibrary base={base} topicKey={topicKey} library={library} livePracticeTopic={topicKey === "aira" || topicKey === "nidus" ? topicKey : "communication"}/>;
     return <section className={layout.page + " " + u.page}><h1 className={layout.heading}>My Training</h1>
       <Feedback>{unavailable || context.navigation.status === "UNAVAILABLE" ? <>Your learning access could not be checked. {retry}</> : "This guide is unavailable for your current learning path."}</Feedback>
@@ -146,6 +176,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
   const { AdvisorAssignedLessons } = await import("./advisor-training");
   const assignedLessons = await AdvisorAssignedLessons({ userId, base, query });
   const assignments = practical?.data ?? [];
+  const hasLessonVideo = Boolean(assignedLessonVideo(jobMaterials.data ?? []));
   const jobTraining = (jobMaterials.data ?? []).map(group => ({
     ...group, resources: group.resources.filter(item => item.category === "Training material"),
   })).filter(group => group.resources.length > 0);
@@ -158,7 +189,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
     label: "Practical training", title: openAssignment.title, context: openAssignment.completed + " of " + openAssignment.total + " jobs completed",
     action: "Open training jobs", href: trainingJobsHref(base, openAssignment.id, openAssignment.templateCode), progress: 100 * openAssignment.completed / openAssignment.total,
   } : undefined;
-  return <TrainingLibrary base={base} library={library} assignedLessons={assignedLessons} nextActivity={nextActivity}
+  return <TrainingLibrary base={base} assignedLessons={assignedLessons} nextActivity={nextActivity}
     recommendation={<>
       {otherAssignments.length > 0 && <section className={layout.card}><h2>Practical training</h2>
         <p>Open a level to work on its assigned small jobs.</p>
@@ -171,6 +202,9 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
     </>}
     sessions={liveSessions.data?.length ? <UpcomingSessions sessions={liveSessions.data} timezone={context.account.timezone}/> :
       liveSessions.status === "UNAVAILABLE" ? <Feedback>Live training sessions could not be loaded. {retry}</Feedback> : null}>
+    {hasLessonVideo && <Link className={styles.textAction} href={page + "&topic=media-lesson"}>
+      <PlayCircle size={18} aria-hidden="true"/>{mediaLessonTitle}<ChevronRight size={16} aria-hidden="true"/>
+    </Link>}
     {jobTraining.length > 0 &&
       <section className={u.collection} aria-labelledby="job-training-heading"><h2 id="job-training-heading">Training by job</h2>
         {jobTraining.map(group => <div key={group.reference} id={"job-training-" + group.reference} className={layout.card}>
@@ -178,7 +212,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
       </section>}
     {jobMaterials.status === "UNAVAILABLE" && <Feedback>Job training resources could not be loaded. {retry}</Feedback>}
     {jobMaterials.status !== "UNAVAILABLE" && !jobTraining.length && !practical?.data?.length && !assignedLessons && !enrollments.length && practical?.status !== "UNAVAILABLE" && !unavailable && context.navigation.status !== "UNAVAILABLE" &&
-      <section className={layout.card}><h2>Assigned training</h2><p>No opportunity training has been assigned yet. You can start with a practice guide.</p></section>}
+      <section className={layout.card}><h2>Assigned training</h2><p>No opportunity training has been assigned yet.</p></section>}
 
     {(tracks.some(track => track.status === "UNAVAILABLE") || context.navigation.status === "UNAVAILABLE" || (unavailable && assigned?.status !== "UNAVAILABLE")) &&
       <Feedback tone="warning">Some personal learning records could not be loaded. {retry}</Feedback>}

@@ -1,3 +1,4 @@
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { Feedback } from "@client/components/ui/feedback";
@@ -21,6 +22,7 @@ export async function JobMaterialDetail({ userId, base, view, application, mater
   userId: string; base: string; view: MaterialsView; application: string; material: string;
 }) {
   const { data } = await dashboardRead(() => applicationService.jobTrainingMaterial(userId, application, material));
+  const file = data?.hasFile ? jobMaterialFileHref(base, material, {jobApplication: application}) : null;
   return <section className={layout.page}>
     <Link className={styles.back} href={base + "?view=" + view}><ChevronLeft size={16}/>{view === "share-resources" ? "Job materials" : "My Training"}</Link>
     {data ? <article className={layout.card}>
@@ -28,8 +30,9 @@ export async function JobMaterialDetail({ userId, base, view, application, mater
       {data.body && <p className="nj-content-text">{data.body}</p>}
       {data.steps.length > 0 && <ol>{data.steps.map((step, i) => <li key={i}><h3>{step.title}</h3><p>{step.instruction}</p>
         {step.checklist && <p>{step.checklist}</p>}{step.warning && <p>{step.warning}</p>}{step.escalation && <p>{step.escalation}</p>}</li>)}</ol>}
+      {data.url && <ResourceMedia src={data.url} title={data.title}/>}
       {data.url && <Anchor href={data.url} target="_blank" rel="noopener noreferrer">Open resource</Anchor>}
-      {data.hasFile && <Anchor href={jobMaterialFileHref(base, material, {jobApplication: application})}>Download file</Anchor>}
+      {file && <><ResourceMedia src={file + "&preview=true"} title={data.title} type={data.mediaType}/><Anchor href={file}>Download file</Anchor></>}
       {data.transcript && <Disclosure title="Transcript"><p className="nj-content-text">{data.transcript}</p></Disclosure>}
     </article> : <Feedback>This resource is unavailable.</Feedback>}
   </section>;
@@ -58,8 +61,8 @@ export function PostingMaterials({ title, resources, base, access, library = [],
     const format = item.kind === "file" ? formatLabels[item.mediaType ?? ""] ?? "File" : item.kind === "link" ? "Link" : "Library resource";
     return <li key={item.id}>{href ? <Anchor href={href} target={item.kind === "link" ? "_blank" : undefined}>{label}</Anchor> : label}
       <small> · {item.category} · {format}{!href && " · Unavailable"}</small>
-      {view === "share-resources" && href && item.kind === "file" && item.mediaType === "AUDIO" &&
-        <audio className={styles.materialAudio} controls preload="none" aria-label={"Play " + label} src={href + "&preview=true"}/>}
+      {href && item.kind !== "library" && <ResourceMedia src={item.kind === "file" ? href + "&preview=true" : href}
+        type={item.kind === "file" ? item.mediaType : undefined} title={label}/>}
     </li>;
   })}</ul></section>;
 }

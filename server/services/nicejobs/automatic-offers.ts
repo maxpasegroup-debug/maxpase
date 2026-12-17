@@ -4,9 +4,10 @@ import { prisma } from "@server/models/db";
 import { AccessError, createNiceJobsAccessContext } from "@server/services/authorization/engine";
 import { operationalEvent, notify } from "@server/services/domain/operational-events";
 import { createApplicationService } from "./applications";
-import { automaticOfferPolicy, matchedParticipantScope, matchOfferDays, matchOfferEvent } from "./automatic-offer-policy";
+import { automaticOfferPolicy, matchedOfferTerms, matchedParticipantScope, matchOfferDays, matchOfferEvent } from "./automatic-offer-policy";
 import { journeyProfile } from "./journey-profile";
-import { formatJobBonus, formatProgrammeDuration } from "@client/lib/posting-terms";
+import { createOfferDelivery } from "./offer-delivery";
+import { createRecruitmentService } from "./recruitment";
 import { lockPublishedPosting, postingVacancies } from "./posting-vacancies";
 
 const versionInclude = { template: { include: { product: true } }, areas: { include: { division: true } } } as const;
@@ -66,17 +67,11 @@ export async function matchJobOffer(client: PrismaClient, versionId: string, use
         data: { status: "OFFER", eligibilityStatus: "ELIGIBLE", revision: { increment: 1 } } }) : await db.niceJobsApplication.create({ data: { candidateId: person.id, creatorUserId: userId, companyId,
         versionId, divisionId: division.id, postingRoleId: role.id, activeKey: [person.id, versionId, role.id].join(":"),
         status: "OFFER", eligibilityStatus: "ELIGIBLE" } });
-      const snapshot = { automaticMatch: true, documentKind: "EMPLOYMENT_OFFER", title: role.title + " offer",
-        candidateName: person.displayName, company: policy.profile.legalEmployer.legalName, division: division.name,
-        classification: policy.profile.employmentType, engagement: version.engagement, jobTitle: role.title, jobVersion: version.number,
-        programmeDuration: policy.programmeDuration && formatProgrammeDuration(policy.programmeDuration),
-        bonus: role.bonus && formatJobBonus(role.bonus),
-        expectations: version.description, compensation: policy.profile.compensation.text, incentives: role.incentive,
-        location: policy.profile.location.text, workArrangement: policy.profile.workArrangement, terms: policy.profile.eligibility,
-        minimumCompletedLevels: role.minimumCompletedLevels, validityDays: matchOfferDays, declineReasonRequired: false };
+      const snapshot = matchedOfferTerms(version, policy, role, person.displayName, division.name);
       const offer = await db.niceJobsOffer.create({ data: { applicationId: application.id, activeKey: application.id, number: 1,
         status: "ISSUED", issuedAt: now, expiresAt: new Date(now.getTime() + matchOfferDays * 86_400_000),
         snapshot: JSON.stringify(snapshot), createdByUserId: publisher } });
+      await db.niceJobsOfferEmail.create({ data: { offerId: offer.id, accepted: false } });
       const evidence = { offerReference: offer.reference, versionId, postingRoleId: role.id, completedLevels: levels };
       const event = await operationalEvent(db, { actorUserId: null, organizationId: division.id, action: "nicejobs.offer.auto_issued",
         entityType: "NiceJobsApplication", entityId: application.id, result: "SUCCESS", reference: matchOfferEvent(offer.reference),
@@ -136,8 +131,10 @@ export async function processMatchingOffers(client: PrismaClient = prisma) {
         if (users.length < 25) break;
       }
     }
-    if (versions.length < 20) return;
+    if (versions.length < 20) break;
   }
+  await createRecruitmentService(client).processAutoJoins();
+  await createOfferDelivery(client).drain();
 }
 
 export function startJobMatching() {

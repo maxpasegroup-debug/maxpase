@@ -23,7 +23,7 @@ p.summaryNote { color: var(--nj-muted); line-height: 1.5; }
 }
 .heading h1 { margin: 0; font-size: clamp(1.65rem, 2.5vw, 2.1rem); line-height: 1.15; letter-spacing: -.045em; }
 .heading p, .cardHead p, .editor > p, .empty { margin: .4rem 0 0; color: var(--nj-muted); font-size: .875rem; line-height: 1.55; }
-.tabs { display: flex; gap: clamp(.75rem, 2vw, 1.6rem); border-bottom: 1px solid var(--nj-line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 clamp(.75rem, 2vw, 1.6rem); border-bottom: 1px solid var(--nj-line); }
 .tabs a, .links a, .more a, .arrange > summary, .preview > summary, .training span { display: inline-flex; align-items: center; gap: .45rem; }
 .tabs a { margin-bottom: -1px; min-height: 44px; padding: .4rem .15rem; border-bottom: 2px solid transparent; color: var(--nj-muted); font-size: .875rem; font-weight: 600; }
 .tabs a[aria-current="page"] { border-color: var(--nj-primary); color: var(--nj-primary); }
@@ -80,9 +80,22 @@ p.summaryNote { color: var(--nj-muted); line-height: 1.5; }
 .editor form.form { display: grid; gap: 1rem; min-width: 0; max-width: none; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
 .levelField { display: grid; gap: .3rem; padding: .65rem .9rem .8rem; border: 1px solid var(--nj-line); min-width: 0; margin: 0; border-radius: 9px; }
 .levelField legend { padding-inline: .3rem; font-size: .8125rem; font-weight: 650; }
+.levelField:target { scroll-margin-top: 5rem; border-color: var(--nj-primary); }
 .editor form.form > button[type="submit"] { justify-self: start; }
 .preview > summary { min-height: 36px; color: var(--nj-primary); font-size: .8125rem; font-weight: 550; }
 .preview > div { display: grid; gap: .75rem; padding: .35rem 0; }
+.job { display: grid; gap: .65rem; padding: 1rem var(--inset); }
+.job + .job { border-top: 1px solid var(--nj-line); }
+.job h3 { margin: 0; font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
+.jobArea header, .jobArea li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.jobArea h4, .jobArea p, .jobArea small { margin: 0; font-size: .8125rem; font-weight: 450; color: var(--nj-muted); }
+.jobArea header { justify-content: space-between; margin-bottom: .4rem; }
+.jobArea a { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.25rem; color: var(--nj-primary); font-size: .8125rem; }
+.jobArea ol { list-style: none; margin: 0; padding: 0 .85rem; background: var(--nj-paper); border-radius: .65rem; }
+.jobArea li { padding: .7rem 0; }
+.jobArea li + li { border-top: 1px solid var(--nj-line); }
+.jobArea li span { color: var(--nj-primary); font-size: .8125rem; font-weight: 600; }
+.jobArea li strong { flex: 1 1 10rem; font-size: .875rem; overflow-wrap: anywhere; }
 @container programme (max-width: 40rem) {
   .levels li { grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0 .7rem; }
   .levels li + li::after { inset-inline-start: 2.95rem; }
@@ -92,9 +105,14 @@ p.summaryNote { color: var(--nj-muted); line-height: 1.5; }
   .levels li:last-child::before { inset-block-end: auto; height: 2rem; }
 }
 @container programme (max-width: 27rem) {
-  .tabs { gap: .85rem; }
-  .tabs a { font-size: .8125rem; }
+  .tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: .25rem; }
+  .tabs a { flex-direction: column; justify-content: start; padding: .6rem .25rem; gap: .35rem; font-size: .8125rem; line-height: 1.25; text-align: center; text-wrap: balance; }
   .versions summary { grid-template-columns: minmax(0,1fr) auto auto; gap: .4rem; }
   .versionIcon { display: none; }
   .versionBody { margin-inline-start: 0; }
+}
+@container programme (max-width: 21rem) {
+  .card:has(.arrange) .cardHead { padding: 1rem var(--inset) 0; border-bottom: 0; }
+  .arrange > summary { position: static; width: fit-content; margin: .65rem var(--inset) 1rem; }
+  .arrange { border-bottom: 1px solid var(--nj-line); }
 }

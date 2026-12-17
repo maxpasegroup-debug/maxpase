@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Feedback } from "@client/components/ui/feedback";
 import { Button } from "@client/components/ui/primitives";
 import styles from "./demo-level.module.css";
+import media from "./resource-media.module.css";
 
 export function RecordedLesson({ src, captions, title, completion }: {
   src: string; captions: string; title: string; completion?: ReactNode;
@@ -30,7 +31,7 @@ export function RecordedLesson({ src, captions, title, completion }: {
     }
   }
   return <div className={styles.reading}>
-    <video className={styles.video} controls playsInline preload="metadata" aria-label={title} onEnded={() => setWatched(true)}>
+    <video className={media.video} controls playsInline preload="metadata" aria-label={title} onEnded={() => setWatched(true)}>
       <source src={src} type="video/mp4"/><track kind="captions" srcLang="en" label="English" src={captions} default/>
     </video>
     {transcript.length > 0 ? <section aria-label="English transcript"><h3>English transcript</h3>

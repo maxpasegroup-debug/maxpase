@@ -22,8 +22,11 @@ export async function advisorLessonForm(form: FormData) {
       const audience = form.get("jobKey");
       await advisorTraining.publish(session.userId, { id: form.get("id"), divisionId: form.get("divisionId"),
         ...(audience !== null && { jobKey: audience === "general" ? null : audience }),
+        ...(form.get("journeyLevel") && { journeyLevel: Number(form.get("journeyLevel")) }),
+        ...(form.get("newLevelTitle") && { newLevelTitle: form.get("newLevelTitle") }),
         title: form.get("title"), instructions: form.get("instructions"), resources: JSON.parse(String(form.get("resources"))) });
       message = "Training published to the selected audience.";
+      revalidatePath(paths.admin + "/workspaces/programme-management");
     } else if (workspace === "participant" && operation === "submit") {
       await advisorTraining.submit(session.userId, { lessonId: form.get("id"), attempt: Number(form.get("attempt")), response: form.get("response") });
       message = "Practice submitted for review.";

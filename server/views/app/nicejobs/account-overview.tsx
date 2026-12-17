@@ -11,9 +11,9 @@ type ProfileItem = { label: string; Icon: LucideIcon; value?: string } & (
 export type ProfileGroup = { title: string; items: ProfileItem[] };
 
 export function AccountOverview({ base, selection, name, email, timezone, participantId, status, groups,
-  termsHref, privacyHref }: {
+  termsHref, privacyHref, summary }: {
   base: string; selection?: string | string[]; name: string; email: string; timezone: string; participantId?: string;
-  status: string; groups: ProfileGroup[]; termsHref: string; privacyHref: string;
+  summary?: ReactNode; status: string; groups: ProfileGroup[]; termsHref: string; privacyHref: string;
 }) {
   const sections = groups.flatMap(group => group.items).filter(item => "section" in item);
   const selected = sections.find(item => item.section === selection) ?? sections[0];
@@ -30,6 +30,7 @@ export function AccountOverview({ base, selection, name, email, timezone, partic
         {participantId && <div><dt><Fingerprint size={14} aria-hidden="true"/>Participant ID</dt><dd>{participantId}</dd></div>}
       </dl>
     </header>
+    {summary}
     <div className={styles.columns} key={selected.section}>
       <ProfileMenu current={selected.label}>
         <nav aria-label="Profile navigation" className={styles.directory}>

@@ -256,3 +256,7 @@
   .headerActions > .primaryButton { min-width: 0; padding-inline: 10px; }
   .headerActions > .primaryButton svg { display: none; }
 }
+@media (max-width: 22.5rem) {
+  .profileLink { padding-inline: .75rem; }
+  .profileLink .profileAvatar { display: none; }
+}

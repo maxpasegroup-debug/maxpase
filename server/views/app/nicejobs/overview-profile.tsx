@@ -1,4 +1,5 @@
-import { KeyRound, Languages, Landmark, Pencil, Target, UserRound } from "lucide-react";
+import { ConfirmedAdmissionEarnings } from "./confirmed-admission-earnings";
+import { GraduationCap, KeyRound, Languages, Landmark, Pencil, Target, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { ParticipantAccountForm } from "@client/app/app/nicejobs/participant-account-form";
 import { ParticipantPayoutEditor } from "@client/app/app/nicejobs/participant-payout-editor";
@@ -99,6 +100,11 @@ export function OverviewProfile({ base, context, worker, userId, query, realm }:
     ] },
   ];
   return <AccountOverview base={base} selection={query.section} name={account.name} email={account.email} timezone={account.timezone}
+    summary={realm === "jobs" && (context.navigation.data?.canReadOwnWallet
+      ? <ConfirmedAdmissionEarnings userId={userId} base={base} linkWallet/>
+      : context.navigation.status === "AVAILABLE" && <ProfileSetting id="admission-incentives" title="Admission incentives" icon={<GraduationCap size={20}/>}>
+          <p>When you join an eligible role, admissions confirmed by an admin earn credit in your wallet.</p>
+        </ProfileSetting>)}
     participantId={account.participantId ?? undefined} groups={groups}
     status={worker ? "Active worker assignment verified" : context.navigation.status === "UNAVAILABLE" ? "Account status temporarily unavailable" : "Candidate account"}
     termsHref={portalBase + "/terms"} privacyHref={portalBase + "/privacy"}/>;

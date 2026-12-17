@@ -4,12 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PrismaClient } from "@prisma/client";
 import { createFutureChapters, defaultChapters, defaultWelcome, futureChapters } from "@server/services/nicejobs/future-chapters";
 import { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
+import { advisorTraining, createAdvisorTraining } from "@server/services/nicejobs/advisor-training";
 import { ProgrammeManagement } from "@server/views/app/nicejobs/programme-management";
 
 const { scope } = vi.hoisted(() => ({ scope: vi.fn() }));
 vi.mock("@server/services/nicejobs/employee", () => ({createEmployeeService: () => ({internal:{boundary:scope}})}));
 vi.mock("@server/services/nicejobs/control-panel", () => ({ niceJobsControlPanel: { programmes: vi.fn() } }));
-vi.mock("@server/view-actions/ssr-function", () => ({ publishFutureChapters: vi.fn() }));
+vi.mock("@server/view-actions/ssr-function", () => ({ publishFutureChapters: vi.fn(), saveAdvisorTraining: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 function fixture(allowed:boolean) {
@@ -61,6 +62,66 @@ describe("future chapter publication",() => {
     expect(html).toContain("Publish journey levels");
     expect(html).not.toContain("Opportunity versions");
     expect(niceJobsControlPanel.programmes).not.toHaveBeenCalled();
+  });
+  it("lists levels per job and business area, including jobs without a level", async () => {
+    const areas = [{ id: "east", name: "East" }, { id: "west", name: "West" }];
+    scope.mockResolvedValue({ company: { id: "co" }, product: { id: "jobs" }, ctx: {
+      nodes: areas.map(area => ({ ...area, type: "DIVISION", parentId: "co" })),
+      organizationIds: (key: string) => key === "nicejobs.orientation.manage" ? ["east"] : ["east", "west"],
+    } });
+    const tx = {
+      niceJobsVersion: { findMany: async () => [
+        { title: "Academic Advisor", template: { code: "ADVISOR" }, areas: areas.map(a => ({ divisionId: a.id })) },
+        { title: "Mentor", template: { code: "MENTOR" }, areas: [{ divisionId: "west" }] },
+      ] },
+      niceJobsApplication: { findMany: async () => [] },
+      organization: { findMany: async () => areas },
+      niceJobsJobJourneyLevel: { findMany: vi.fn().mockResolvedValue([
+        { jobKey: "ADVISOR", divisionId: "east", position: 1, title: "Orientation", _count: { lessons: 2 } },
+        { jobKey: "ADVISOR", divisionId: "west", position: 1, title: "Field practice", _count: { lessons: 1 } },
+      ]) },
+    };
+    const service = createAdvisorTraining({ $transaction: (read: (db: typeof tx) => unknown) => read(tx) } as unknown as PrismaClient);
+    vi.spyOn(advisorTraining, "levelsByJob").mockImplementationOnce(service.levelsByJob);
+    vi.mocked(niceJobsControlPanel.programmes).mockResolvedValueOnce({ careerVisible: false, rows: [], next: null, opportunityChapters: [] });
+    const html = renderToStaticMarkup(await ProgrammeManagement({ userId: "admin", realm: "jobs", base: "/admin",
+      query: { companyId: "co", section: "job-levels" }, adminViews: ["training-management"], canReadVersions: true, canArrangeJourney: false }));
+    expect(html).toContain("Training levels by job");
+    expect(html).toMatch(/Academic Advisor levels in East[^<]*"><li><span>Level 1<\/span><strong>Orientation<\/strong><small>2 lessons/);
+    expect(html).toMatch(/Academic Advisor levels in West[^<]*"><li><span>Level 1<\/span><strong>Field practice<\/strong><small>1 lesson/);
+    expect(html).toMatch(/Mentor<\/h3>.*?No training levels yet\./);
+    expect(html).toContain("divisionId=east&amp;section=job-levels&amp;lessonJob=ADVISOR&amp;lessonLevel=1");
+    expect(html).toContain("divisionId=east&amp;section=job-levels&amp;lessonJob=ADVISOR&amp;lessonLevel=2");
+    expect(html).not.toContain("divisionId=west&amp;section=job-levels&amp;lessonJob=");
+    expect(tx.niceJobsJobJourneyLevel.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { divisionId: { in: ["east", "west"] }, jobKey: { in: ["ADVISOR", "MENTOR"] } }, orderBy: { position: "asc" },
+    }));
+  });
+  it("opens a lesson in its job and level and directs unassigned levels to their job selector", async () => {
+    const props = { userId: "admin", realm: "jobs", base: "/admin", adminViews: ["training-management"], canReadVersions: false, canArrangeJourney: true };
+    const levels = [{ divisionId: "east", jobKey: "ADVISOR", position: 2, title: "Outreach", _count: { lessons: 1 } }];
+    async function render(query: Record<string, string>) {
+      vi.spyOn(futureChapters, "read").mockResolvedValueOnce({ welcome: defaultWelcome, chapters: defaultChapters,
+        levelJobs: [null, "ADVISOR", null, null, null], jobChoices: [{ key: "ADVISOR", id: "v1", title: "Advisor", template: { code: "ADVISOR" } }],
+        expected: null, canPublish: true });
+      vi.spyOn(advisorTraining, "levelsByJob").mockResolvedValueOnce([
+        { key: "ADVISOR", title: "Advisor", areas: [{ id: "east", name: "East", canManage: true, levels }] },
+      ]);
+      return renderToStaticMarkup(await ProgrammeManagement({ ...props, query }));
+    }
+    const overview = await render({});
+    expect(overview).toContain("lessonJob=ADVISOR&amp;lessonLevel=2");
+    expect(overview).toContain("arrange=1&amp;assignLevel=3#assign-level-3");
+    const editor = await render({ lessonJob: "ADVISOR", lessonLevel: "2" });
+    expect(editor).toContain("Add lesson to level 2");
+    expect(editor).toContain('name="jobKey" value="ADVISOR"');
+    expect(editor).toContain('name="journeyLevel" value="2"');
+    expect(editor).toContain('name="divisionId" value="east"');
+    expect(editor).toContain("Outreach");
+    expect(editor).not.toContain("General training");
+    expect(editor).not.toContain('name="newLevelTitle"');
+    expect(await render({ lessonJob: "ADVISOR", lessonLevel: "3" })).toContain('name="newLevelTitle"');
+    expect(await render({ lessonJob: "UNAVAILABLE", lessonLevel: "1" })).not.toContain('name="operation" value="publish"');
   });
   it("keeps version details, editing actions and pagination in the selected workspace", async () => {
     vi.mocked(niceJobsControlPanel.programmes).mockResolvedValueOnce({

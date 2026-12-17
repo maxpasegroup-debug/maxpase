@@ -1,3 +1,4 @@
+import { ConfirmedAdmissionEarnings } from "./confirmed-admission-earnings";
 import { ProgrammeParticipants } from "./tracker-participants";
 import { PlanningHeading, TargetSummary } from "./planning-summary";
 import planning from "@client/app/app/nicejobs/participant-planning.module.css";
@@ -10,7 +11,8 @@ import { EarningsCard, EarningsHeading, EarningsLinks } from "./earnings-overvie
 import earningsStyles from "@client/app/app/nicejobs/earnings-overview.module.css";
 import { targetForCycle, planCalendarMonth, followingCalendarMonth } from "@server/services/nicejobs/monthly-target-history";
 import { formatMinor } from "@server/services/nicejobs/money";
-import { personalPlanSteps } from "@server/services/nicejobs/journey-profile";
+import { redirect } from "next/navigation";
+import { participantSignupBase, personalPlanSteps } from "@server/services/nicejobs/journey-profile";
 import { dailyAvailabilityLabel } from "@client/lib/daily-availability";
 import { admissionEstimate } from "@server/services/nicejobs/initial-earning-plan";
 import { randomUUID } from "node:crypto";
@@ -206,6 +208,7 @@ export async function OverviewProgress(props: OverviewPageProps) {
       {failed && <Feedback tone="warning">Financial records could not be loaded. <Anchor href={retryHref}>Retry earnings</Anchor></Feedback>}
       <EarningsCard base={base} goal={target} currentMonth={month === current} percent={percent} value={value}
         admissions={admissions} remaining={remaining} source={source} emptyLabel={failed ? "Unavailable" : earnings?.status === "AVAILABLE" ? "No wallet this month" : "Not available"}/>
+      {props.realm === "jobs" && context.navigation.data?.canReadOwnWallet && <ConfirmedAdmissionEarnings userId={userId} base={base} linkWallet/>}
       <div className={earningsStyles.details}>
         <IncentiveTerms {...props} month={month}/>
         <EarningsLinks base={base} month={month}/>
@@ -247,7 +250,12 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
   const {context,base,userId,query}=props;
   const timezone=context.account.planTimezone??context.account.timezone;
   const current=planCalendarMonth(new Date(),timezone), next=followingCalendarMonth(current);
-  const month=query.planMonth===next ? next : current;
+  const journey = context.account.journey;
+  const setupRequested = props.realm === "jobs" && query.editTarget === "setup";
+  if (setupRequested && !journey.applicant) redirect(participantSignupBase(base) + "about-you");
+  if (setupRequested && !journey.ecosystemComplete) redirect(participantSignupBase(base) + "next");
+  const month = !setupRequested && query.planMonth === next ? next : current;
+  const editorOpen = setupRequested || query.editTarget === "1";
   const target=targetForCycle(context.account.targetCycles??[],month)??context.account.target;
   const [facts,rates]=await Promise.all([context.navigation.data?.canReadOwnWallet && month===current ? dashboardRead(()=>readMonthlyEarnings(userId,month)):null,
     props.worker ? dashboardRead(()=>readParticipantIncentives(userId,month)):null]);
@@ -255,7 +263,7 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
   const remaining=value!==null && target!==null ? BigInt(target)*100n-value : null;
   const safeRemaining=remaining!==null && remaining<0n?0n:remaining;
   const percent = target && value !== null ? Math.max(0, Math.min(100, Number(value * 100n / (BigInt(target) * 100n)))) : null;
-  const retry = <Anchor href={pageLink(base, "vision", { planMonth: month, ...(query.editTarget === "1" ? { editTarget: "1" } : {}) })}>Retry plan</Anchor>;
+  const retry = <Anchor href={pageLink(base, "vision", { planMonth: month, ...(editorOpen ? { editTarget: setupRequested ? "setup" : "1" } : {}) })}>Retry plan</Anchor>;
   const periods = <nav aria-label="Planning month" className={planning.periods}>
     {[current,next].map(period => <Link key={period} aria-current={month === period ? "page" : undefined}
       href={pageLink(base, "vision", { planMonth: period })}>{monthLabel(period)}</Link>)}</nav>;
@@ -266,8 +274,10 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
       facts={[{label:"Planning target", value: target === null ? "Not set" : formatOverviewMoney(BigInt(target)*100n)},
         ...recordedEarningsFacts(value, count, safeRemaining)]}
       note={month === next ? "This target is for the next calendar month. Posted earnings will appear when that month begins." : facts?.status === "AVAILABLE" && value === null ? "Earnings will appear when an INR wallet is opened for this month." : value === null ? "Progress will appear when posted earnings are available." : "Progress uses verified, posted INR credits and corrections."}>
-      <NativeDisclosure id="plan-target" key={month + String(query.editTarget === "1")} defaultOpen={query.editTarget === "1"} title={target === null ? "Set monthly target" : "Edit monthly target"}>
-        <MonthlyTargetForm initial={target} key={month} targetMonth={month} mode="PROFILE"/></NativeDisclosure>
+      <NativeDisclosure id="plan-target" key={month + String(editorOpen)} defaultOpen={editorOpen} title={target === null ? "Set monthly target" : "Edit monthly target"}>
+        <MonthlyTargetForm initial={target} key={month + String(setupRequested)} targetMonth={month} mode={setupRequested ? "ONBOARDING" : "PROFILE"}
+          reason={journey.preferences?.reason} minutes={journey.preferences?.minutes ?? journey.applicant?.minutes}/>
+      </NativeDisclosure>
     </TargetSummary>
     <div className={planning.columns}>
       <section className={ui.card}><h2>Estimated admissions needed</h2>

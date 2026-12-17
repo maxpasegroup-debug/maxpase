@@ -3,7 +3,7 @@ import { operationalEvent } from "@server/services/domain/operational-events";
 import { NiceJobsError } from "./input";
 
 const roleKey = "nicejobs-direct-worker";
-const permissionKeys = ["nicejobs.work.read", "nicejobs.work.perform", "nicejobs.report.self", "nicejobs.blocker.self"] as const;
+const permissionKeys = ["nicejobs.work.read", "nicejobs.work.perform", "nicejobs.report.self", "nicejobs.blocker.self", "nicejobs.finance.self.read"] as const;
 
 type Assignment = { id: string; divisionId: string; membershipId: string };
 
@@ -26,7 +26,7 @@ export async function enableParticipantWorkAccess(db: Prisma.TransactionClient,
   const created = await db.role.createMany({
     data: {
       key: roleKey, organizationId, name: "Nice Jobs participant work", category: "PARTICIPANT", system: true,
-      description: "Complete the participant’s own assigned small jobs. No management or workforce-wide authority.",
+      description: "Complete assigned small jobs and view the participant’s own earnings.",
     },
     skipDuplicates: true,
   });

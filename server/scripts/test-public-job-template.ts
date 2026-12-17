@@ -184,10 +184,10 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     assert.deepEqual((await available()).roles?.map(role => role.remaining), [0, 1]);
     const winner = 1 - loser, acceptedRef = drafts[winner].reference;
     const trainerRole = await db.role.create({ data: { name: "Training editor", key: "posting-training-editor", organizationId: divisionId,
-      permissions: { create: permissions(["organization.read", "nicejobs.orientation.manage", "nicejobs.onboarding.read"]) } } });
+      permissions: { create: permissions(["organization.read", "nicejobs.orientation.manage", "nicejobs.onboarding.read", "nicejobs.knowledge.read", "nicejobs.knowledge.manage"]) } } });
     const trainer = await db.user.create({ data: { email: "posting-trainer@example.invalid", person: { create: { displayName: "Training editor",
       memberships: { create: { organizationId: divisionId, roles: { create: { roleId: trainerRole.id } } } } } } } });
-    const lessons = createAdvisorTraining(db);
+    const lessons = createAdvisorTraining(db, files);
     const choices = (await lessons.management(trainer.id, divisionId, undefined, true)).jobs;
     assert.ok(choices.some(job => job.key === advisorKey && job.title === "Advisor"));
     assert.ok(choices.some(job => job.key === tutorKey && job.title === "Tutor"));
@@ -206,6 +206,28 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     assert.deepEqual(await titles(applicants[winner]), [["Area welcome", null], ["Admissions briefing", "Advisor"]]);
     assert.deepEqual(await titles(applicants[loser]), [["Area welcome", null]]);
     await assert.rejects(lessons.submit(applicants[winner], { lessonId: reading.id, attempt: 1, response: "Read" }), /unavailable/);
+    const journeyFile = await files.upload(trainer.id, { organizationId: divisionId, idempotencyKey: randomUUID(), filename: "welcome.wav", mime: "audio/wav" }, wav);
+    uploadedFiles.push(journeyFile.id);
+    const firstLevelLesson = { ...reading, id: randomUUID(), journeyLevel: 1, newLevelTitle: "Induction",
+      resources: [{ kind: "file", title: "Audio welcome", value: journeyFile.id }] };
+    await lessons.publish(trainer.id, firstLevelLesson);
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), journeyLevel: 1 });
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), journeyLevel: 2, newLevelTitle: "Outreach" });
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), jobKey: tutorKey, journeyLevel: 1, newLevelTitle: "Teaching" });
+    await assert.rejects(lessons.publish(trainer.id, { ...firstLevelLesson, id: randomUUID(), newLevelTitle: "Changed title" }), /levels changed/);
+    await assert.rejects(lessons.publish(trainer.id, { ...reading, id: randomUUID(), journeyLevel: 3 }), /levels changed/);
+    await assert.rejects(lessons.publish(trainer.id, { ...firstLevelLesson, id: randomUUID(), jobKey: null }), /Select a job/);
+    assert.deepEqual((await lessons.journeys(applicants[winner], acceptedRef))[0]?.levels, [
+      { position: 1, title: "Induction", lessons: 2 }, { position: 2, title: "Outreach", lessons: 1 },
+    ]);
+    assert.deepEqual(await lessons.journeys(applicants[loser], acceptedRef), []);
+    const level = { reference: acceptedRef, position: 1 };
+    const visibleLessons = (await lessons.assigned(applicants[winner], undefined, level)).lessons;
+    assert.equal(visibleLessons.length, 2);
+    assert.ok(visibleLessons.every(lesson => lesson.jobKey === advisorKey && lesson.journeyLevel === 1));
+    assert.equal((await lessons.attachment(applicants[winner], firstLevelLesson.id, journeyFile.id, false)).mediaType, "AUDIO");
+    await assert.rejects(lessons.assigned(applicants[loser], undefined, level));
+    await assert.rejects(lessons.attachment(applicants[loser], firstLevelLesson.id, journeyFile.id, false));
     const materials = (await applications.jobResources(applicants[winner])).flatMap(group => group.resources);
     assert.deepEqual(materials.map(item => item.title), [guide.title, source.title, recording.title]);
     assert.deepEqual(materials.filter(item => item.kind === "file").map(item => [item.mediaType, item.category]), [["PDF", "Marketing material"], ["AUDIO", "Resource"]]);
@@ -244,6 +266,10 @@ export async function checkPublicJobTemplate(db: PrismaClient, editorId: string,
     const updatedMaterials = (await applications.jobResources(applicants[winner], acceptedRef))[0];
     assert.equal(updatedMaterials.title, "Senior advisor");
     assert.deepEqual(updatedMaterials.resources.map(item => [item.title, item.category]), [["New advisor guide", "Training material"], [latest.title, "Marketing material"]]);
+    await db.niceJobsTemplate.update({ where: { id: publishedPosting.templateId }, data: { status: "PAUSED" } });
+    assert.ok((await lessons.management(trainer.id, divisionId, undefined, true)).jobs.some(job => job.key === advisorKey));
+    await lessons.publish(trainer.id, { ...reading, id: randomUUID(), journeyLevel: 1 });
+    await db.niceJobsTemplate.update({ where: { id: publishedPosting.templateId }, data: { status: "PUBLISHED" } });
     await assert.rejects(applications.jobResourceFile(applicants[winner], acceptedRef, guide.id));
   } finally {
     try { await Promise.all(uploadedFiles.map(id => storage.rollback(id))); } finally { await close(); }

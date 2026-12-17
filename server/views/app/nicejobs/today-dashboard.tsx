@@ -12,7 +12,7 @@ type TodayProps = {
   target: number | null; earned: bigint | null; remaining: bigint | null; percentage: number | null;
   admissionLabel?: string; earningsUnavailable?: boolean; active?: number; pipeline?: string;
   title: string; description: string; button: string; missionHref: string; progress?: number; retry?: boolean;
-  jobBoard?: ReactNode;
+  jobBoard?: ReactNode; jobJourneys?: ReactNode;
 };
 
 const tools = [
@@ -24,7 +24,7 @@ const tools = [
 ];
 
 export function TodayDashboard({ base, name, greeting, date, intro, applicationsLabel = "My applications", levels = [], target, earned, remaining, percentage,
-  admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry, jobBoard }: TodayProps) {
+  admissionLabel, earningsUnavailable, active, pipeline, title, description, button, missionHref, progress, retry, jobBoard, jobJourneys }: TodayProps) {
   const href = (view: string) => base + "?" + new URLSearchParams({ view });
   const firstName = name.trim().split(/\s+/)[0];
   const reached = percentage !== null && earned !== null && target ? Math.max(0, Math.min(100, percentage)) : null;
@@ -74,13 +74,13 @@ export function TodayDashboard({ base, name, greeting, date, intro, applications
     </section>
 
     <section className={s.journey} aria-labelledby="today-journey">
-      <div className={s.sectionHead}><div><h2 id="today-journey"><Route size={19} aria-hidden="true"/>Your opportunity journey</h2><p>{intro}</p></div>
+      <div className={s.sectionHead}><div><h2 id="today-journey"><Route size={19} aria-hidden="true"/>Your opportunity journey</h2>{!jobJourneys && <p>{intro}</p>}</div>
         <Link className={s.textLink} href={href("journey-map")}>View journey <ChevronRight size={15} aria-hidden="true"/></Link></div>
-      {!!levels.length && <ol className={s.levels}>{levels.map(level => {
+      {jobJourneys || (!!levels.length && <ol className={s.levels}>{levels.map(level => {
         const Icon = level.state === "Completed" ? Check : level.state === "Active" || level.state === "Available" ? Flag : LockKeyhole;
         return <li key={level.href}><Link className={s.journeyCard} href={level.href} data-state={level.state}><span className={s.marker}><Icon size={24} aria-hidden="true"/></span>
           <strong>{level.name}</strong><small>{level.state}</small></Link></li>;
-      })}</ol>}
+      })}</ol>)}
     </section>
 
     <section className={s.tools} aria-labelledby="today-tools">

@@ -26,14 +26,14 @@ export default async function OpportunityEcosystem({ params, searchParams }: { p
   const progress = await candidateAboutYou.readOnboardingProgress(session.userId);
   if (!progress.aboutYou) redirect(`${paths.signup}/about-you`);
   const query = await searchParams;
-  return <JobsAuthShell sidebar="none" paths={paths} workspaceHref={paths.gateway} mode="signup" eyebrow="Earning plan · Step 1 of 3" title="Explore the programme roles" description="AIRA Skill City Private Limited operates NICEJOBS. Its initial programme includes two in-house roles.">
+  return <JobsAuthShell sidebar="none" paths={paths} workspaceHref={paths.gateway} mode="signup" eyebrow="Getting started" title="Explore the programme roles" description="AIRA Skill City Private Limited operates NICEJOBS. Its initial programme includes two in-house roles.">
     <section className={styles.content} aria-label="Launch roles">
       <div className={styles.grid}>{launchRoles.map(role => <Card as="article" shadow="none" className={styles.card} key={role.title}><CardBody className={styles.cardBody}><h2>{role.title}</h2><p>{role.description}</p></CardBody></Card>)}</div>
       <aside className={styles.terms}><h2>Before you apply</h2>
         <p>Registration and application are free. You can apply when a role opens. Availability, eligibility and company approval determine which opportunities you can take.</p>
         <p>Earnings depend on verified performance. Income is not guaranteed.</p></aside>
       {query.error === "retry" && <Feedback tone="danger">We could not save your progress. Please try again.</Feedback>}
-      <Form action={completeOpportunityEcosystemAction}><SubmitButton color="primary" className={styles.primary} pendingLabel="Saving progress…" endContent={<ArrowRight size={18} aria-hidden="true"/>}>Set earning goal</SubmitButton></Form>
+      <Form action={completeOpportunityEcosystemAction}><SubmitButton color="primary" className={styles.primary} pendingLabel="Saving progress…" endContent={<ArrowRight size={18} aria-hidden="true"/>}>Go to my workspace</SubmitButton></Form>
     </section>
   </JobsAuthShell>;
 }

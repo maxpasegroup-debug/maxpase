@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, ClipboardList, GraduationCap, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { ProgrammeFilter, TrackerParticipantForm } from "@client/app/app/nicejobs/tracker-participant-form";
+import { ConfirmAdmissionForm, ProgrammeFilter, TrackerParticipantForm } from "@client/app/app/nicejobs/tracker-participant-form";
 import { participantStatusLabels, type ParticipantStatus } from "@client/lib/admission-tracker";
 import { Feedback } from "@client/components/ui/feedback";
 import { Link } from "@client/components/ui/navigation";
@@ -10,8 +10,8 @@ import { trackerParticipants } from "@server/services/nicejobs/tracker-participa
 import ui from "@client/app/app/nicejobs/overview.module.css";
 import styles from "@client/app/app/nicejobs/admission-tracker.module.css";
 
-function AdmissionStatus({ status }: { status: string }) {
-  return <span className={styles.status} data-status={status}>{participantStatusLabels[status as ParticipantStatus]}</span>;
+function AdmissionStatus({ status, confirmed }: { status: string; confirmed?: boolean }) {
+  return <span className={styles.status} data-status={status}>{confirmed ? "Confirmed" : participantStatusLabels[status as ParticipantStatus]}</span>;
 }
 
 function EmptyRegister({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -50,7 +50,7 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
     {admin ? "Add a NICEJOBS programme or link a programme to a published job." : "Programmes appear automatically when your profile and completed Journey levels meet a linked role’s requirements."}
   </EmptyRegister>;
   if (editId || adding) {
-    const historical = editing && !editable(editing.programme.id);
+    const historical = editing && (editing.credit || !editable(editing.programme.id));
     const title = editId ? historical || !editing ? "Admission details" : "Edit admission" : "Add admission";
     return <><header className={styles.heading}>
       <Link href={href()} className={styles.back}><ArrowLeft size={15}/> Admission Tracker</Link>
@@ -58,20 +58,27 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
     </header>
     {editId && !editing ? <section className={styles.panel}><EmptyRegister title="Admission unavailable">Return to the tracker to view your admissions.</EmptyRegister></section>
       : historical && editing ? <section className={styles.formPanel}>
-        <div className={styles.recordTitle}><h2>{editing.name}</h2><AdmissionStatus status={editing.status}/></div>
+        <div className={styles.recordTitle}><h2>{editing.name}</h2><AdmissionStatus status={editing.status} confirmed={!!editing.credit}/></div>
         <dl className={styles.facts}>{[["Programme", editing.programme.name], ["Phone number", editing.phone],
           ["Email address", editing.email], ["Follow-up notes", editing.notes]].map(([label, value]) =>
           value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        <p className={ui.muted}>This record is read-only because the programme is no longer assigned to you.</p>
+        <p className={ui.muted}>{editing.credit ? "An administrator confirmed this admission and credited the participant’s wallet." : "This record is read-only because the programme is no longer assigned to you."}</p>
       </section>
       : programmes.length ? <section className={styles.formPanel}><TrackerParticipantForm
         key={editing ? editing.id + "-" + editing.revision : "new"} realm={realm} requestId={randomUUID()}
         cancelHref={href()} programmes={editing && !data.owner && editing.ownerId !== userId ? programmes.filter(p => p.id === editing.programme.id) : programmes} record={editing ?? undefined}
         programmeId={editing?.programme.id ?? (editable(programmeId) ? programmeId : programmes.length === 1 ? programmes[0].id : "")}/></section>
-      : <section className={styles.panel}>{unlinked}</section>}</>;
+      : <section className={styles.panel}>{unlinked}</section>}
+      {admin && data.owner && editing && !historical && editing.status !== "ENROLLED" &&
+        <p className={ui.muted}>To credit an admission incentive, save the learner as Enrolled, then reopen the record to confirm it.</p>}
+      {admin && data.owner && editing?.status === "ENROLLED" && !editing.credit && <section className={styles.formPanel}>
+        {data.options.length ? <ConfirmAdmissionForm realm={realm} record={editing} options={data.options} back={href({savedAdmission: "confirmed"})}/>
+          : <p>Wallet confirmation requires an independent admin and a participant with an active role linked to this programme. Payment-verified roles use the finance admission workflow.</p>}
+      </section>}</>;
   }
 
   return <>{heading}
+    {saved === "confirmed" && <Feedback tone="success">Admission confirmed and incentive credited.</Feedback>}
     {saved === "added" || saved === "updated" ? <Feedback tone="success">{saved === "added" ? "Admission added." : "Admission updated."}</Feedback> : null}
     <section className={styles.panel} aria-labelledby="admission-register">
       <header className={styles.toolbar}><div className={styles.registerTitle}>
@@ -86,7 +93,7 @@ export async function ProgrammeParticipants({ userId, base, realm, programmeId, 
         <ul className={styles.rows}>{rows.map(row => <li key={row.id}>
           <Link href={href({ editParticipant: row.id })} className={styles.row}>
             <strong className={styles.name}>{row.name}</strong><span className={styles.programme}><BookOpen size={14} aria-hidden="true"/>{row.programme.name}</span>
-            <AdmissionStatus status={row.status}/><ChevronRight size={16} className={styles.chevron} aria-hidden="true"/>
+            <AdmissionStatus status={row.status} confirmed={!!row.credit}/><ChevronRight size={16} className={styles.chevron} aria-hidden="true"/>
           </Link>
         </li>)}</ul></>
         : after ? <EmptyRegister title="End of the register">You’ve reached the last page of admissions.</EmptyRegister>

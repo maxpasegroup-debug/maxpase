@@ -18,6 +18,7 @@ export type PostingResource = z.infer<typeof postingResource>;
 export const postingRole = z.object({
   id: z.uuid(), title: z.string().trim().max(200), incentive: z.string().trim().max(4000),
   programmeIds: z.array(z.string().trim().min(1).max(120)).max(40).refine(ids => new Set(ids).size === ids.length).optional(),
+  admissionIncentiveINR: z.string().refine(validJobBonusAmount, "Enter a positive admission incentive in rupees.").optional(),
   completionIncentiveINR: z.string().regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/).optional(),
   bonus: z.object({ amountINR: z.string().refine(validJobBonusAmount, "Enter a positive bonus in INR with up to two decimal places."),
     condition: z.string().trim().max(1000) }).strict().optional(),
@@ -28,7 +29,13 @@ export const postingRole = z.object({
   resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
 }).strict();
 export type PostingRole = z.infer<typeof postingRole>;
-export function publicPostingRole({ id, title, incentive, slots, minimumCompletedLevels, bonus }: PostingRole) {
+export function roleIncentive(role: Pick<PostingRole, "incentive" | "admissionIncentiveINR">) {
+  return role.admissionIncentiveINR ? [role.incentive, "₹" + role.admissionIncentiveINR + " per confirmed admission."].filter(Boolean).join(" ") : role.incentive;
+}
+
+export function publicPostingRole(role: PostingRole) {
+  const { id, title, slots, minimumCompletedLevels, bonus } = role;
+  const incentive = roleIncentive(role);
   return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0, ...(bonus && { bonus }) };
 }
 
@@ -77,7 +84,7 @@ export function canUsePostingEditor(v: PostingVersion) {
 export function postingDisclosure(data: z.infer<typeof adminPostingInput>, company: { id: string; legalName: string },
   division: string, manager: { id: string; displayName: string }) {
   const terms = data.terms;
-  const incentives = terms.roles.length === 1 ? terms.roles[0].incentive : "See the incentive listed for each job.";
+  const incentives = terms.roles.length === 1 ? roleIncentive(terms.roles[0]) : "See the incentive listed for each job.";
   return opportunityConfiguration.parse({
     legalEmployer: { organizationId: company.id, legalName: company.legalName, label: terms.companyName || company.legalName, status: "CONFIRMED", evidence: "Company profile " + company.id },
     divisionLabel: division, divisionStatus: "CONFIRMED",

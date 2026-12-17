@@ -42,10 +42,9 @@
 }
 .hero h1 { margin: 0; font-size: clamp(1.8rem, 3vw, 2.65rem); line-height: 1.08; letter-spacing: -.045em; }
 .hero nav { display: flex; gap: 8px; flex-wrap: wrap; }
-.hero a { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 13px; border-radius: 9px; font-size: .85rem; font-weight: 650; background: #182f46; border: 1px solid #7991a3; color: white; text-decoration: none; }
+.hero a { display: inline-flex; align-items: center; gap: 7px; min-height: var(--nj-target); padding: 8px 13px; border-radius: 9px; font-size: .85rem; font-weight: 650; background: #182f46; border: 1px solid #7991a3; color: white; text-decoration: none; }
 .hero a:first-child { background: white; color: #203f51; border-color: white; }
 .missions { display: grid; gap: 12px; border-top: 1px solid var(--nj-line); padding-block: 12px; }
 @media (max-width: 42rem) {
   .hero::before { mask-image: linear-gradient(90deg, transparent 12%, rgb(0 0 0 / 22%) 50%, black 88%); }
-  .cards { grid-template-columns: minmax(0, 1fr); }
 }

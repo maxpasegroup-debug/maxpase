@@ -1,3 +1,4 @@
+import { ConfirmedAdmissionEarnings } from "./confirmed-admission-earnings";
 import planning from "@client/app/app/nicejobs/participant-planning.module.css";
 import financeLayout from "@client/app/app/nicejobs/enrollments.module.css";
 import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
@@ -103,14 +104,12 @@ export async function ParticipantDashboard({ userId, realm, base, homeHref, quer
 async function ParticipantEarnings({ worker, navigation, language, ...shared }: Pick<Props, "userId" | "base" | "query" | "realm"> & {
   worker: boolean; navigation: Props["navigation"] | null; language: string;
 }) {
-  if (worker) return <><FinanceWorkspace {...shared}/><Suspense fallback={<ResponseSkeleton label="Loading work progress"/>}>
-    <WalletProgress userId={shared.userId} base={shared.base}/></Suspense></>;
   const { userId, base } = shared;
   const href = (view: string) => `${base}?view=${view}`;
   const walletStatus = navigation
     ? navigation.canReadOwnWallet ? "AVAILABLE" : "UNAUTHORIZED"
     : (await dashboardRead(() => financeService.list(userId, { limit: 1 }))).status;
-  return walletStatus === "AVAILABLE" ? <FinanceWorkspace {...shared} /> : <ParticipantSectionIntro kind="earnings" title={participantLabels(language).earnings}
+  return walletStatus === "AVAILABLE" ? <>{shared.realm === "jobs" && <ConfirmedAdmissionEarnings userId={userId} base={base}/>}<FinanceWorkspace {...shared}/>{worker && <Suspense fallback={<ResponseSkeleton label="Loading work progress"/>}><WalletProgress userId={userId} base={base}/></Suspense>}</> : <ParticipantSectionIntro kind="earnings" title={participantLabels(language).earnings}
     message={walletStatus === "UNAVAILABLE" ? "Financial records are temporarily unavailable. Try again later." : participantPlanCopy(language).earningsGate}
     actions={[{ href: href(walletStatus === "UNAVAILABLE" ? "worker-wallet" : "home"), label: walletStatus === "UNAVAILABLE" ? participantLabels(language).retry : participantLabels(language).today }, ...(navigation?.training.own ? [{ href: href("my-onboarding"), label: participantLabels(language).learn }] : [])]} />;
 }

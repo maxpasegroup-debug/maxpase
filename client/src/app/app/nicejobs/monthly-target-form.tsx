@@ -2,12 +2,11 @@
 import { SubmitButton } from "@client/components/ui/submit-button";
 import { TextAreaField, TextField } from "@client/components/ui/form-fields";
 import { HiddenField } from "@client/components/ui/hidden-field";
-import { dailyHoursInput, hoursFromMinutes, minutesFromHours } from "@client/lib/daily-availability";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
 import { Slider, Button } from "@client/components/ui/primitives";
 import { TargetProjection } from "./profile-charts";
-import { ArrowRight, ChartSpline, Info, Minus, Plus } from "lucide-react";
+import { ArrowRight, ChartSpline, Info, Minus, Plus, Target } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { startTransition, useActionState, useId, useState } from "react";
 import { saveMonthlyEarningTargetAction, type MonthlyTargetActionState } from "@server/view-actions/ssr-function";
@@ -18,7 +17,9 @@ const rupees = new Intl.NumberFormat("en-IN");
 export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetMonth }: { targetMonth?:string; initial: number | null; mode: "ONBOARDING" | "PROFILE"; reason?: string; minutes?: number }) {
   const [state, action, pending] = useActionState(saveMonthlyEarningTargetAction, initialState);
   const [amount, setAmount] = useState(initial?.toString() ?? "50000");
-  const [hours, setHours] = useState(() => hoursFromMinutes(minutes));
+  const [dailyMinutes, setDailyMinutes] = useState(minutes?.toString() ?? "");
+  const [timeTouched, setTimeTouched] = useState(false);
+  const timeInvalid = timeTouched && (!Number.isInteger(Number(dailyMinutes)) || Number(dailyMinutes) < 5 || Number(dailyMinutes) > 720);
   const [chartOpen, setChartOpen] = useState(false);
   const reducedMotion = useReducedMotion();
   const chartId = useId();
@@ -29,7 +30,7 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
     {isProfile ? <span>Save<span className={styles.saveDetail}> target</span></span> : "Review my plan"}
   </SubmitButton>;
   const cancel = <Button type="button" size="sm" variant="light" isDisabled={pending} onPress={()=>setAmount(initial?.toString()??"50000")}>Cancel</Button>;
-  const formattedAmount = isProfile && amount && Number.isSafeInteger(Number(amount)) && Number(amount) > 0
+  const formattedAmount = amount && Number.isSafeInteger(Number(amount)) && Number(amount) > 0
     ? rupees.format(Number(amount)) : undefined;
   return <Form action={action} className={`${styles.form} ${isProfile ? styles.profileForm : styles.onboardingForm} ${targetMonth && isProfile ? styles.planForm : ""}`} aria-busy={pending}
     onSubmit={isProfile ? undefined : event => {
@@ -40,11 +41,11 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
     }}>
     <HiddenField name="mode" value={mode}/>{targetMonth && <HiddenField name="targetMonth" value={targetMonth}/>}
     <div className={styles.targetRow}>
-      {!isProfile && <label className={styles.label} htmlFor="nicejobs-monthly-target">Monthly earning target</label>}
+      {!isProfile && <label className={styles.targetLabel} htmlFor="nicejobs-monthly-target"><Target size={20} aria-hidden="true"/>Monthly earning target</label>}
       <TextField className={styles.amountField} size={controlSize}
         startContent={<span aria-hidden="true" className={styles.currency}>₹</span>}
         endContent={formattedAmount && <span aria-hidden="true" className={styles.formattedAmount}>₹{formattedAmount}</span>}
-        id="nicejobs-monthly-target" name="monthlyTarget" type="number" inputMode="numeric" min="1" step="1" isRequired
+        id="nicejobs-monthly-target" name="monthlyTarget" type="number" inputMode="numeric" min="1" max={Number.MAX_SAFE_INTEGER} step="1" isRequired
         value={amount} onChange={event => setAmount(event.target.value)} aria-label="Monthly target in rupees"
         aria-describedby={isProfile ? undefined : "target-help"} placeholder="Enter amount" />
       <div className={styles.adjust}>
@@ -53,7 +54,7 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
         <Button type="button" size={controlSize} isIconOnly variant="flat" aria-label="Increase target by 1,000 rupees" onPress={() => setAmount(String(Math.min(Number.MAX_SAFE_INTEGER, Number(amount) + 1000)))}><Plus size={isProfile ? 14 : 18}/></Button>
       </div>
       {isProfile && saveButton}{isProfile && amount!==String(initial??50000) && cancel}
-      {!isProfile && <p id="target-help" className={styles.helper}>Enter an amount or adjust it in ₹1,000 steps.</p>}
+      {!isProfile && <p id="target-help" className={styles.helper}>Type an amount or adjust it in ₹1,000 steps.</p>}
     </div>
     {isProfile && <div>
       <div className={styles.footer}>
@@ -78,15 +79,27 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
     </div>}
     {!isProfile && <div className={styles.planFields}>
       <div>
-        <label className={styles.label} id="target-reason-label" htmlFor="target-reason">Why do you want to earn?</label>
-        <TextAreaField id="target-reason" aria-labelledby="target-reason-label" name="reason" minRows={2} isRequired maxLength={500}
-          defaultValue={reason} validate={value => value.trim() ? null : "Enter a reason for your earning goal."}/>
+        <label className={styles.label} id="target-minutes-label" htmlFor="target-minutes">Daily time commitment</label>
+        <div className={styles.minutesField}>
+          <input id="target-minutes" name="minutes" type="number" inputMode="numeric" required min={5} max={720} step={1}
+            value={dailyMinutes} onChange={event => setDailyMinutes(event.target.value)} placeholder="e.g. 45"
+            onBlur={() => setTimeTouched(true)} onInvalid={() => setTimeTouched(true)}
+            aria-invalid={timeInvalid || undefined} aria-describedby={timeInvalid ? "target-time-unit target-time-error" : "target-time-unit"}/>
+          <span className={styles.unit} id="target-time-unit">min / day</span>
+        </div>
+        {timeInvalid && <p className={styles.error} id="target-time-error" role="alert">Enter a whole number from 5 to 720 minutes.</p>}
+        <div className={styles.timeOptions} role="group" aria-label="Daily time shortcuts">
+          {[30, 60, 120].map(value => <Button key={value} type="button" variant="bordered" size="sm"
+            aria-pressed={Number(dailyMinutes) === value} onPress={() => setDailyMinutes(String(value))}>
+            {value === 30 ? "30 min" : value === 60 ? "1 hour" : "2 hours"}
+          </Button>)}
+        </div>
       </div>
       <div>
-        <label className={styles.label} id="target-hours-label" htmlFor="target-hours">Daily time commitment in hours</label>
-        <TextField id="target-hours" aria-labelledby="target-hours-label" {...dailyHoursInput} isRequired value={hours} onValueChange={setHours}
-          endContent={<span className={styles.unit} aria-hidden="true">hours / day</span>} />
-        <HiddenField name="minutes" value={minutesFromHours(hours)}/>
+        <label className={styles.label} id="target-reason-label" htmlFor="target-reason">What are you earning for?</label>
+        <TextAreaField id="target-reason" aria-labelledby="target-reason-label" name="reason" minRows={2} isRequired maxLength={500}
+          defaultValue={reason} placeholder="For example, to save for my studies"
+          validate={value => value.trim() ? null : "Enter a reason for your earning goal."}/>
       </div>
     </div>}
     {state.error && <Feedback tone="danger">{state.error}</Feedback>}

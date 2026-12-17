@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nextPlanningStep, type journeyProfile } from "./journey-profile";
+import { earningPlanSetupHref, nextPlanningStep, type journeyProfile } from "./journey-profile";
 import type { GuidanceAction } from "@client/lib/participant-language";
 import type { participantDashboard } from "./participant-dashboard";
 import { employeeService } from "./employee";
@@ -28,15 +28,14 @@ export function candidateActions(space: Space): MentorAction[] {
 
 /** Resolve one participant action for Today, the earning plan and Mentor. */
 export function participantNextStep(base: string, action: MentorAction, worker: boolean, profile: ReturnType<typeof journeyProfile>, target: number | null, acceptedOffer: boolean) {
-  const accountSetup = (base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/";
-  const step = !worker && action.action === "explore" ? nextPlanningStep(profile, target) : null;
+  const step = !worker && action.action === "explore" ? nextPlanningStep(profile, target, base) : null;
   if (step) return {
     title: step.title, description: "Continue setting up your participant journey.", button: "Continue setup",
-    href: accountSetup + step.path, planning: true,
+    href: step.href, planning: true,
   };
   if (!worker && !profile.plan && action.action !== "offer" && acceptedOffer) return {
     title: "Plan your first 30 days", description: "Choose a monthly goal and the time you can commit.",
-    button: "Set my goal", href: accountSetup + "next-stage", planning: true,
+    button: "Set my goal", href: earningPlanSetupHref(base), planning: true,
   };
   const copy: Record<GuidanceAction, [string, string]> = {
     explore: ["Explore opportunities", "Review published roles, training and eligibility."],

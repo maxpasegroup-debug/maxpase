@@ -23,3 +23,58 @@ a.create:hover { background: var(--nj-button-hover); }
 .empty svg { margin-bottom: 5px; color: var(--nj-brand); }
 .empty p { margin: 0; }
 .lessonAudience { display: block; margin-top: .2rem; color: var(--nj-muted); font-size: .82rem; font-weight: 500; }
+
+.editorHeader {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem 1.25rem;
+}
+.editorHeader h1 { margin: 0; font-size: clamp(1.6rem, 2.3vw, 2rem); line-height: 1.15; letter-spacing: -.035em; }
+.editorHeader p { margin: .4rem 0 0; color: var(--nj-muted); }
+.editor { min-width: 0; container-type: inline-size; }
+.editorFields { min-width: 0; padding: 0; margin: 0; border: 0; }
+.editorGrid { display: grid; gap: 1rem; }
+.editorCard, .materials {
+  display: grid; align-content: start; gap: .95rem; min-width: 0; padding: clamp(1rem, 2vw, 1.4rem);
+  border: 1px solid var(--nj-line); border-radius: var(--admin-radius, 12px);
+  background: var(--nj-surface); box-shadow: var(--nj-shadow);
+}
+.cardHeader, .resourceHeader, .publishBar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem;
+}
+.cardHeader { min-height: 3.5rem; border-bottom: 1px solid var(--nj-line); padding-bottom: .7rem; }
+.cardHeader h2 { display: inline-flex; align-items: center; gap: .55rem; margin: 0; font-size: 1.06rem; line-height: 1.3; }
+.cardHeader h2 svg { width: 1.15rem; height: 1.15rem; flex: none; color: var(--nj-brand); }
+.editor .example { padding-inline: .45rem; color: var(--nj-brand); background: transparent; border: 0; box-shadow: none; font-size: .8rem; }
+.editor .example:disabled { color: var(--nj-muted); opacity: .7; }
+.hint, .count, .publishBar p { margin: 0; color: var(--nj-muted); font-size: .82rem; line-height: 1.5; }
+.count { font-variant-numeric: tabular-nums; }
+.selectField { display: grid; min-width: 0; gap: .35rem; color: var(--nj-muted); font-size: .875rem; font-weight: 600; }
+.selectField b { color: var(--nj-danger-ink); }
+.selectField > span { position: relative; min-width: 0; }
+.selectField select {
+  width: 100%; min-height: 2.75rem; padding: .55rem 2.1rem .55rem .75rem; appearance: none; cursor: pointer;
+  border: 1px solid var(--nj-field-border); border-radius: var(--admin-radius-sm, 8px);
+  background: var(--nj-surface); color: var(--nj-ink); font: 450 .9rem/1.4 var(--nj-font);
+}
+.selectField select:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+.selectField svg { pointer-events: none; position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; }
+.materials { grid-column: 1 / -1; }
+.editor .resourceAction {
+  display: inline-flex; gap: .45rem; align-items: center; min-height: 2.75rem; padding: .45rem .85rem;
+  font-size: .85rem; font-weight: 600; border: 1px solid var(--nj-line); border-radius: .55rem;
+  color: var(--nj-ink); background: var(--nj-surface); box-shadow: none;
+  --action-bg: var(--nj-surface); --action-line: var(--nj-line); --action-ink: var(--nj-ink);
+}
+.resourceRow { display: grid; min-width: 0; gap: .75rem; padding: .9rem; border: 1px solid var(--nj-line); border-radius: .65rem; }
+.resourceHeader { color: var(--nj-muted); font-size: .85rem; }
+.resourceHeader button { color: var(--nj-muted); background: transparent; border: 0; box-shadow: none; }
+.publishBar { margin-top: 1rem; padding: .9rem 0; border-top: 1px solid var(--nj-line); }
+.publishBar button { gap: .55rem; border: 1px solid transparent; border-radius: .6rem; box-shadow: none; }
+.editorFields > [role="alert"] { margin-top: 1rem; }
+@container (min-width: 42rem) {
+  .editorGrid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+}
+@container (max-width: 30rem) {
+  .publishBar { align-items: stretch; flex-direction: column; }
+  .publishBar button { width: 100%; }
+  .materials .actions { gap: .4rem; }
+}

@@ -7,7 +7,7 @@ import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { notFound, redirect } from "next/navigation";
 import { requestPortal } from "@server/services/portals/request";
 import { getPortalSession } from "@server/services/portals/session";
-import { personalPlanSteps } from "@server/services/nicejobs/journey-profile";
+import { earningPlanSetupHref, personalPlanSteps } from "@server/services/nicejobs/journey-profile";
 import { accountPreferences } from "@server/services/account/preferences";
 import { initialEarningPlan } from "@server/services/nicejobs/initial-earning-plan";
 import { completeInitialEarningPlanAction } from "@server/view-actions/ssr-function";
@@ -27,11 +27,11 @@ export default async function InitialEarningPlanPage({ params, searchParams }: {
   const [account, choices] = await Promise.all([accountPreferences.account(session.userId), initialEarningPlan.choices(session.userId)]);
   if (!account.journey.applicant) redirect(paths.signup + "/about-you");
   if (!account.journey.ecosystemComplete) redirect(paths.signup + "/next");
-  if (!account.target || !account.journey.preferences) redirect(paths.signup + "/next-stage");
+  if (!account.target || !account.journey.preferences) redirect(earningPlanSetupHref(paths.gateway));
   const selected = choices.find(choice => choice.reference === opportunity);
   const plan = selected && await initialEarningPlan.plan(session.userId, selected.reference);
   const path = paths.signup + "/target-complete";
-  return <JobsAuthShell sidebar="none" paths={paths} workspaceHref={paths.gateway} mode="signup" eyebrow="Earning plan · Step 3 of 3"
+  return <JobsAuthShell sidebar="none" paths={paths} workspaceHref={paths.gateway} mode="signup" eyebrow="My earning plan"
     title={plan ? "Review your 30-day plan" : "Review your personal plan"}
     description={plan ? "Check your milestones and daily activities before you start." : "Check your target and the steps you can take towards your first application."}>
     <section className={styles.content} aria-label="Plan review">
@@ -58,7 +58,7 @@ export default async function InitialEarningPlanPage({ params, searchParams }: {
         <div className={styles.actions}>
           <Form action={completeInitialEarningPlanAction}><HiddenField name="plan" value="personal"/>
             <SubmitButton color="primary" className={styles.primary} pendingLabel="Saving plan…">Save personal plan</SubmitButton></Form>
-          <LinkButton variant="light" className={styles.secondary} href={paths.signup + "/next-stage"}>Edit goal and daily time</LinkButton>
+          <LinkButton variant="light" className={styles.secondary} href={earningPlanSetupHref(paths.gateway)}>Edit goal and daily time</LinkButton>
         </div>
         {choices.length > 0 && <section className={styles.choices}><h2>Accepted opportunities</h2>
           {choices.map(choice => <article className={styles.card} key={choice.reference}><div className={styles.cardBody}>

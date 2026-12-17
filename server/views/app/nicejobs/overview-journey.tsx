@@ -1,3 +1,5 @@
+import { JoinedJobJourneys } from "./job-journey";
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { READ_BUDGET } from "@server/services/domain/query-bounds";
 import { randomUUID } from "node:crypto";
 import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, FileText, Headphones, ListChecks } from "lucide-react";
@@ -57,6 +59,7 @@ async function Today({ userId, context, base, worker, realm }: OverviewPageProps
     jobBoard={realm === "jobs" && space.published.status !== "UNAUTHORIZED" && <JobBoard base={base} title="Latest jobs"
       timezone={account.timezone} retryHref={href(base, "home")} openings={space.published.data ? latestJobPostings(space.published.data.records) : null}/>}
     date={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: account.timezone }).format(new Date())}
+    jobJourneys={realm === "jobs" && space.applications.data?.records.some(row => row.status === "OFFER_ACCEPTED") ? await JoinedJobJourneys({ userId, base }) : undefined}
     levels={space.error ? [] : space.levels.map(level => ({ name: level.name, state: level.status,
       href: href(base, "level-details", { level: level.id, ...(level.assignment && { assignmentId: level.assignment.id }) }) }))}
     intro={space.error ? "Level progress is temporarily unavailable." : "Level " + (space.levels.indexOf(space.active)+1) + " · " + space.active.name}
@@ -114,8 +117,8 @@ async function Missions(props: OverviewPageProps) {
   const showJobs = openings && openings.status !== "UNAUTHORIZED";
   return <div className={s.page}><header className={board.hero}>
     <h1>{showJobs ? "Jobs & missions" : "My missions"}</h1>
-    <nav aria-label="On this page">{showJobs && <a href="#job-openings"><BriefcaseBusiness size={16} aria-hidden="true"/>Job openings</a>}
-      <a href="#mission-board"><ListChecks size={17} aria-hidden="true"/>My missions</a></nav>
+    <nav aria-label="On this page">{showJobs && <Anchor href="#job-openings"><BriefcaseBusiness size={16} aria-hidden="true"/>Job openings</Anchor>}
+      <Anchor href="#mission-board"><ListChecks size={17} aria-hidden="true"/>My missions</Anchor></nav>
   </header>
     {showJobs && <JobBoard base={props.base} title="Job openings" timezone={props.context.account.timezone}
       retryHref={href(props.base, "missions", filters)} openings={openings.data}/>}
@@ -142,7 +145,7 @@ function TrainingDetail({ detail, activity, props }: { detail: Training; activit
     resources={<Resources base={props.base}/>} introduction={<>{accessible && activity.learningText && <p>{activity.learningText}</p>}
     {accessible && activity.resource && <ContentPreview realm={props.realm} base={props.base} versionId={activity.resource.id} management={false} applicationReference={detail.reference} learningRecord={activity.actionable ? record : undefined}
       filename={activity.resource.file.filename} mime={activity.resource.file.mime} captions={activity.resource.captions} transcript={activity.resource.transcript}/>}
-    {accessible && activity.link && <Link href={activity.link} target="_blank" rel="noopener noreferrer" className={s.textLink}>Open lesson <ArrowUpRight size={15}/></Link>}
+    {accessible && activity.link && <ResourceMedia src={activity.link} title={activity.title} type={activity.contentType} record={activity.actionable ? record : undefined}/>}{accessible && activity.link && <Link href={activity.link} target="_blank" rel="noopener noreferrer" className={s.textLink}>Open lesson <ArrowUpRight size={15}/></Link>}
     </>}>
     {accessible && <p>{activity.text || activity.expectedOutcome || activity.title}</p>}
     {accessible && activity.evidenceRequirements && <p>{activity.evidenceRequirements}</p>}
@@ -174,8 +177,9 @@ async function IntroMedia({ base, language }: { base: string; language: string }
   const recording = catalog.data?.items.find(row => row.languageCode === language) ?? catalog.data?.items.find(row => row.languageCode === "en");
   if (!recording) return <p>The recording is currently unavailable. Use the talking points to practise your introduction.</p>;
   const source = (base.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/intro-media/" + encodeURIComponent(recording.languageCode) + "/media";
-  return recording.mediaType === "AUDIO" ? <div><span>{recording.title}</span><audio controls preload="metadata" src={source} aria-label={recording.title}/></div>
-    : <video controls preload="metadata" src={source} aria-label={recording.title}/>;
+  return <div><span>{recording.title}</span>
+    <ResourceMedia src={source} type={recording.mediaType} title={recording.title}/>
+  </div>;
 }
 async function MissionDetails(props: OverviewPageProps) {
   const { userId, worker, context, base } = props;

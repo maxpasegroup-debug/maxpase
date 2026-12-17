@@ -50,6 +50,13 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
   await consumeSecurityBudget(securityKey("authenticated", userId), 300, 60);
   try {
     const operation = String(form.get("operation"));
+    if (operation === "CONFIRM_TRACKER_ADMISSION") {
+      const reference = await trackerParticipants.confirm(userId, { id: form.get("id"), revision: Number(form.get("revision")),
+        admissionReference: form.get("admissionReference"), assignmentId: form.get("assignmentId"), amountINR: form.get("amountINR") });
+      for (const path of ["/app/nicejobs", "/gateway", "/sites/jobs/gateway", "/sites/jobs/admin/workspaces/programme-admissions"])
+        revalidatePath(path);
+      return { success: "Admission confirmed and incentive credited.", reference };
+    }
     if (operation === "TRACKER_PARTICIPANT") {
       const intent = form.get("intent");
       const reference = await trackerParticipants.save(userId, {
@@ -133,6 +140,13 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
       const result = await onboardingService.mutate(userId, JSON.parse(String(form.get("command"))), form.get("own") === "true");
       revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway");
       return { success: "Saved", reference: result.reference };
+    }
+    if (operation === "ENABLE_AUTO_JOIN" || operation === "DISABLE_AUTO_JOIN") {
+      if (operation === "ENABLE_AUTO_JOIN" && form.get("agreeJoiningTerms") !== "accepted") throw new NiceJobsError("Agree to these job terms to enable automatic joining.");
+      const result = await recruitmentService.setAutoJoin(userId, { reference: form.get("reference"), revision: Number(form.get("revision")),
+        digest: operation === "ENABLE_AUTO_JOIN" ? String(form.get("termsDigest") ?? "") : null });
+      revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway"); revalidatePath("/gateway");
+      return { success: result.message, reference: result.reference };
     }
     if (operation === "RECRUITMENT") {
       const result = await recruitmentService.mutate(userId, JSON.parse(String(form.get("command"))));

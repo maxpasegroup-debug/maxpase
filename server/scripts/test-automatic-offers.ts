@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
+import { prepareNiceJobsAdmin } from "../services/nicejobs/provision-admin";
+import { readConfirmedAdmissionEarnings, readMonthlyEarnings, currentEarningsMonth } from "../services/nicejobs/overview-progress";
+import { createFinanceService } from "../services/nicejobs/finance";
+import { createOfferDelivery } from "../services/nicejobs/offer-delivery";
+import { createOfferDocumentService } from "../services/nicejobs/offer-document";
 import { createTrackerParticipants } from "../services/nicejobs/tracker-participants";
 import { createApplicationService } from "../services/nicejobs/applications";
 import { matchJobOffer, processMatchingOffers } from "../services/nicejobs/automatic-offers";
@@ -33,7 +38,7 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
     title: "Studio", description: "Work in the studio.", terms: { companyName: "Test studio", eligibility: "", incentives: "",
       location: "Remote", workArrangement: "REMOTE", compensation: "INR 500 per task", matching: { minimumDailyMinutes: 60, education: "Diploma or ITI" },
       programmeDuration: { amount: 1, unit: "months" },
-      roles: [{ id: postingRoleId, title: "Studio assistant", incentive: "INR 500", slots: 1, programmeIds: [design.id, media.id],
+      roles: [{ id: postingRoleId, title: "Studio assistant", incentive: "INR 500", admissionIncentiveINR: "500.25", slots: 1, programmeIds: [design.id, media.id],
         bonus: { amountINR: "125.50", condition: "Complete the studio induction" } },
         { id: randomUUID(), title: "Senior assistant", incentive: "INR 600", slots: 1, programmeIds: [advanced.id], minimumCompletedLevels: 1 }] } };
   const job = await createNiceJobsService(db).savePosting(publisher, post);
@@ -75,6 +80,34 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   assert.equal(app.submittedAt, null);
   assert.equal(app.status, "OFFER");
   assert.equal(app.offers.length, 1);
+  const emailKey = { offerId: app.offers[0].id, accepted: false };
+  assert.ok(await db.niceJobsOfferEmail.findUnique({ where: { offerId_accepted: emailKey } }));
+  assert.equal((await recruitment.detail(winner.id, app.reference, true)).offers[0].emailPending, true);
+  const sent: Buffer[] = [];
+  let printed = 0;
+  let mailClock = new Date();
+  const mail = createOfferDelivery(db, () => mailClock, { configured: () => true,
+    print: async html => { assert.ok(html.includes("Studio assistant")); return Buffer.from("%PDF-fixture-" + ++printed); },
+    send: async letter => {
+      assert.equal(letter.recipient, winner.email);
+      assert.equal(letter.reference, app.offers[0].reference);
+      sent.push(letter.pdf);
+      if (sent.length === 1) throw new Error("Transient mail provider failure");
+      return "mail-fixture";
+    } });
+  await mail.drain();
+  assert.equal(printed, 0);
+  await db.user.update({ where: { id: winner.id }, data: { emailVerifiedAt: mailClock } });
+  await mail.drain();
+  assert.equal(sent.length, 1);
+  mailClock = new Date(mailClock.getTime() + 3 * 60_000);
+  await Promise.all([mail.drain(), mail.drain()]);
+  await mail.drain();
+  assert.equal(printed, 1);
+  assert.deepEqual(sent, [Buffer.from("%PDF-fixture-1"), Buffer.from("%PDF-fixture-1")]);
+  assert.equal(await db.niceJobsOfferEmail.count({ where: emailKey }), 0);
+  assert.equal((await recruitment.detail(winner.id, app.reference, true)).offers[0].emailAccepted, true);
+  await assert.rejects(createOfferDocumentService(db).download(next.id, app.offers[0].reference));
   const offeredTerms = JSON.parse(app.offers[0].snapshot);
   assert.equal(offeredTerms.programmeDuration, "1 month");
   assert.equal(offeredTerms.bonus, "₹125.50 · Complete the studio induction");
@@ -140,6 +173,34 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
   assert.equal(await db.niceJobsAssignment.count({ where: { versionId: expiryJob.id } }), 0);
   const replacement = await participant("replacement");
   assert.equal(await matchJobOffer(db, expiryJob.id, replacement.id), 1);
+  // Confirm an enrolment as a different, authorized admin and read it through the participant's own wallet.
+  const { userId: adminId } = await prepareNiceJobsAdmin(db, { name: "Wallet admin", email: "wallet-admin@example.invalid", phone: "+12025550166" });
+  const admin = await db.user.update({ where: { id: adminId }, data: { status: "ACTIVE", emailVerifiedAt: new Date() }, include: { person: true } });
+  await db.person.update({ where: { id: admin.personId! }, data: { metadata: JSON.stringify({ ...JSON.parse(admin.person!.metadata!), staffOnboarding: "ACTIVE" }) } });
+  await db.membership.updateMany({ where: { personId: admin.personId!, scopeKey: "hr-nicejobs-director" }, data: { status: "ACTIVE" } });
+  const enrolment = { ...create, requestId: randomUUID(), status: "ENROLLED" };
+  const enrolledId = await tracker.save(next.id, enrolment);
+  const review = await tracker.read(adminId, { editId: enrolledId });
+  assert.equal(review.options.length, 1);
+  assert.equal(review.options[0].amountINR, "500.25");
+  const confirmation = { id: enrolledId, revision: 0, assignmentId: review.options[0].id, admissionReference: "REG-123", amountINR: "500.25" };
+  assert.deepEqual(await readConfirmedAdmissionEarnings(next.id, db), { admissions: 0, amountMinor: 0n });
+  await assert.rejects(tracker.confirm(next.id, confirmation), /Administrator/);
+  await assert.rejects(tracker.confirm(adminId, { ...confirmation, amountINR: "900" }), /rate/);
+  await assert.rejects(tracker.confirm(adminId, { ...confirmation, assignmentId: "other" }), /assigned role/);
+  await Promise.all([tracker.confirm(adminId, confirmation), tracker.confirm(adminId, confirmation)]);
+  assert.deepEqual(await readConfirmedAdmissionEarnings(next.id, db), { admissions: 1, amountMinor: 50025n });
+  const finance = createFinanceService(db);
+  const wallet = (await finance.list(next.id)).records.find(w => w.assignmentId === confirmation.assignmentId)!;
+  assert.equal(wallet.availableMinor, "50025");
+  assert.equal((await finance.wallet(next.id, wallet.id, {})).ledger[0].trackerParticipantId, enrolledId);
+  await assert.rejects(finance.wallet(contributor.id, wallet.id, {}));
+  assert.equal((await readMonthlyEarnings(next.id, currentEarningsMonth("Asia/Kolkata"), undefined, db)).earnedMinor, 50025n);
+  assert.equal((await tracker.read(next.id, { editId: enrolledId })).editing?.credit != null, true);
+  await assert.rejects(tracker.save(next.id, { ...update, id: enrolledId, revision: 1 }), /read-only/);
+  const duplicate = await tracker.save(next.id, { ...enrolment, requestId: randomUUID() });
+  await assert.rejects(tracker.confirm(adminId, { ...confirmation, id: duplicate, admissionReference: "reg-123" }), /already been credited/);
+  assert.equal(await db.niceJobsWalletLedger.count({ where: { walletId: wallet.id } }), 1);
   await db.niceJobsAssignment.updateMany({ where: { versionId: job.id, profile: { personId: next.personId! } }, data: { status: "ENDED" } });
   assert.deepEqual(await programmesFor(next), [design.id]);
   assert.equal((await tracker.read(next.id, { editId: sharedId })).editing, null);
@@ -152,6 +213,51 @@ export async function checkAutomaticOffers(db: PrismaClient, publisher: string, 
     terms: { ...post.terms, matching: { education: null, minimumDailyMinutes: 0 },
       roles: [{ ...post.terms.roles[0], id: randomUUID(), programmeIds: [design.id] }] } });
   assert.deepEqual(await programmesFor(unavailable), [design.id]);
+  const joiner = await participant("auto-joiner");
+  const joinRole = { ...post.terms.roles[0], id: randomUUID(), slots: 3, programmeIds: [design.id] };
+  const joinJob = await createNiceJobsService(db).savePosting(publisher, { ...post, postingKey: randomUUID(), terms: { ...post.terms, roles: [joinRole] } });
+  const draft = await applications.create(joiner.id, { versionId: joinJob.id, divisionId, postingRoleId: joinRole.id });
+  const preview = (await recruitment.detail(joiner.id, draft.reference, true)).joiningTerms!;
+  assert.equal(preview.values.jobTitle, joinRole.title);
+  const preference = { reference: draft.reference, revision: draft.revision, digest: preview.digest };
+  await assert.rejects(recruitment.setAutoJoin(first.id, preference));
+  await assert.rejects(recruitment.setAutoJoin(joiner.id, { ...preference, digest: "0".repeat(64) }), /current joining terms/);
+  await recruitment.setAutoJoin(joiner.id, preference);
+  assert.equal(await matchJobOffer(db, joinJob.id, joiner.id), 1);
+  const joinOffer = await db.niceJobsOffer.findFirstOrThrow({ where: { application: { reference: draft.reference } } });
+  const placementCount = () => db.niceJobsAssignment.count({ where: { versionId: joinJob.id, profile: { personId: joiner.personId! } } });
+  await db.niceJobsOffer.update({ where: { id: joinOffer.id }, data: { snapshot: JSON.stringify({ ...JSON.parse(joinOffer.snapshot), compensation: "Revised terms" }) } });
+  await recruitment.processAutoJoins();
+  assert.equal(await placementCount(), 0);
+  await db.niceJobsOffer.update({ where: { id: joinOffer.id }, data: { snapshot: joinOffer.snapshot } });
+  await db.niceJobsTemplate.update({ where: { publishedVersionId: joinJob.id }, data: { status: "ARCHIVED" } });
+  await recruitment.processAutoJoins();
+  assert.equal(await placementCount(), 0);
+  await db.niceJobsTemplate.update({ where: { publishedVersionId: joinJob.id }, data: { status: "PUBLISHED", visibility: "INTERNAL" } });
+  await recruitment.processAutoJoins();
+  assert.equal(await placementCount(), 0);
+  await db.niceJobsTemplate.update({ where: { publishedVersionId: joinJob.id }, data: { visibility: "PUBLIC" } });
+  const original = await db.person.findUniqueOrThrow({ where: { id: joiner.personId! }, select: { metadata: true } });
+  await db.person.update({ where: { id: joiner.personId! }, data: { metadata: null } });
+  await recruitment.processAutoJoins();
+  assert.equal(await placementCount(), 0);
+  await db.person.update({ where: { id: joiner.personId! }, data: original });
+  await Promise.all([recruitment.processAutoJoins(), recruitment.processAutoJoins()]);
+  assert.equal(await placementCount(), 1);
+  const joined = await applications.detail(joiner.id, draft.reference, true);
+  assert.equal(joined.status, "OFFER_ACCEPTED");
+  assert.equal(joined.jobAssigned, true);
+  assert.equal(await db.niceJobsApplicationHistory.count({ where: { applicationId: joined.id, action: "ACCEPT_OFFER" } }), 1);
+  const optedOut = await participant("auto-join-opt-out");
+  const other = await applications.create(optedOut.id, { versionId: joinJob.id, divisionId, postingRoleId: joinRole.id });
+  const consent = (await recruitment.detail(optedOut.id, other.reference, true)).joiningTerms!;
+  await recruitment.setAutoJoin(optedOut.id, { reference: other.reference, revision: other.revision, digest: consent.digest });
+  await recruitment.setAutoJoin(optedOut.id, { reference: other.reference, revision: other.revision + 1, digest: null });
+  assert.equal(await matchJobOffer(db, joinJob.id, optedOut.id), 1);
+  await recruitment.processAutoJoins();
+  assert.equal((await applications.detail(optedOut.id, other.reference, true)).status, "OFFER");
+  console.log("Admin-confirmed enrolment credited once, scoped to its assigned participant across wallet, profile and monthly earnings.");
+  console.log("Auto-join consent, term changes, eligibility rechecks, opt-out and concurrent activation passed.");
   console.log("Automatic admission programme access, changing qualifications, Journey levels and read/write checks passed.");
   console.log("Job-scoped participant creation, updates, privacy, retries, archiving and assignment end passed.");
   console.log("Automatic matching, capacity, notification, decline, expiry, acceptance and replay passed.");

@@ -53,10 +53,19 @@ export function journeyProfile(raw: string | null) {
   };
 }
 
-export function nextPlanningStep(profile:ReturnType<typeof journeyProfile>, target:number|null) {
-  if (!profile.applicant) return { path:"about-you", title:"Complete your participant profile" };
-  if (!profile.ecosystemComplete) return { path:"next", title:"Explore the opportunity ecosystem" };
-  if (!target || !profile.preferences) return { path:"next-stage", title:"Set your monthly goal and daily time" };
-  if (!profile.initialPlanComplete && !profile.plan) return { path:"target-complete", title:"Review your personal earning plan" };
+export function earningPlanSetupHref(gateway: string) {
+  return gateway + "?view=vision&editTarget=setup#plan-target";
+}
+
+export function participantSignupBase(gateway: string) {
+  return (gateway.startsWith("/sites/jobs") ? "/sites/jobs" : "") + "/signup/";
+}
+
+export function nextPlanningStep(profile: ReturnType<typeof journeyProfile>, target: number | null, gateway: string) {
+  const signup = participantSignupBase(gateway);
+  if (!profile.applicant) return { href: signup + "about-you", title: "Complete your participant profile" };
+  if (!profile.ecosystemComplete) return { href: signup + "next", title: "Explore the opportunity ecosystem" };
+  if (!target || !profile.preferences) return { href: earningPlanSetupHref(gateway), title: "Set your monthly goal and daily time" };
+  if (!profile.initialPlanComplete && !profile.plan) return { href: signup + "target-complete", title: "Review your personal earning plan" };
   return null;
 }

@@ -5,6 +5,7 @@ import { completeInitialEarningPlanAction } from "@server/controllers/forms/init
 import { journeyProfile, nextPlanningStep } from "@server/services/nicejobs/journey-profile";
 import { aboutYouOptions } from "@server/services/nicejobs/candidate-about-you";
 import { saveAboutYou } from "@server/controllers/forms/about-you";
+import FormerSignupGoal from "@server/views/sites/[site]/signup/next-stage/page";
 import { createContext, requests } from "@server/http/context";
 import { consumeSecurityBudget, RateLimitError } from "@server/services/security/rate-limit";
 
@@ -20,6 +21,11 @@ vi.mock("@server/services/security/rate-limit", async importOriginal => ({
 }));
 
 const original = JSON.stringify({ developmentPinSignup: true });
+it("sends old signup goal bookmarks straight to the workspace", async () => {
+  await expect(FormerSignupGoal({ params: Promise.resolve({ site: "jobs" }) })).rejects.toMatchObject({
+    digest: expect.stringContaining(";/sites/jobs/gateway?view=home;")
+  });
+});
 beforeEach(() => {
   vi.resetAllMocks();
   db.$transaction.mockImplementation((work, options) => {
@@ -98,7 +104,7 @@ it("keeps the selected opportunity on a retry without changing the personal plan
   }
 });
 
-it("takes a participant without an offer through personal planning and returns to Today", async () => {
+it("opens Today after orientation and lets a participant return to their earning plan separately", async () => {
   let metadata = JSON.stringify({niceJobsAboutYou:"STUDENT",niceJobsApplicant:answers});
   db.user.findUnique.mockImplementation(async()=>({status:"ACTIVE",personId:"person",timezone:"Asia/Kolkata",person:{status:"ACTIVE",metadata}}));
   db.person.updateMany.mockImplementation(async input=>{
@@ -109,17 +115,19 @@ it("takes a participant without an offer through personal planning and returns t
   const request = <T>(action:()=>Promise<T>)=>requests.run(createContext(new Headers()),action);
   const personal = new FormData();
   personal.set("plan","personal");
-  expect(nextPlanningStep(journeyProfile(metadata),null)?.path).toBe("next");
-  await expect(request(()=>completeInitialEarningPlanAction(personal))).rejects.toMatchObject({location:"/sites/jobs/signup/next-stage"});
-  await expect(request(completeOpportunityEcosystemAction)).rejects.toMatchObject({location:"/sites/jobs/signup/next-stage"});
-  expect(nextPlanningStep(journeyProfile(metadata),null)?.path).toBe("next-stage");
+  const gateway = "/sites/jobs/gateway";
+  const goalEditor = gateway + "?view=vision&editTarget=setup#plan-target";
+  expect(nextPlanningStep(journeyProfile(metadata), null, gateway)?.href).toBe("/sites/jobs/signup/next");
+  await expect(request(()=>completeInitialEarningPlanAction(personal))).rejects.toMatchObject({location:goalEditor});
+  await expect(request(completeOpportunityEcosystemAction)).rejects.toMatchObject({location:gateway + "?view=home"});
+  expect(nextPlanningStep(journeyProfile(metadata), null, gateway)?.href).toBe(goalEditor);
   const target = new FormData();
   for (const [field,value] of Object.entries({mode:"ONBOARDING",monthlyTarget:"50000",reason:"Set aside money for my studies",minutes:"30"})) target.set(field,value);
   await expect(request(()=>saveMonthlyEarningTargetAction({},target))).rejects.toMatchObject({location:"/sites/jobs/signup/target-complete"});
-  expect(nextPlanningStep(journeyProfile(metadata),50000)?.path).toBe("target-complete");
+  expect(nextPlanningStep(journeyProfile(metadata), 50000, gateway)?.href).toBe("/sites/jobs/signup/target-complete");
   await expect(request(()=>completeInitialEarningPlanAction(personal))).rejects.toMatchObject({location:"/sites/jobs/signup/plan-complete"});
   expect(journeyProfile(metadata)).toMatchObject({personalPlan:{version:1,target:50000,minutes:30,reason:"Set aside money for my studies"},initialPlanComplete:true,plan:null});
-  expect(nextPlanningStep(journeyProfile(metadata),50000)).toBe(null);
+  expect(nextPlanningStep(journeyProfile(metadata), 50000, gateway)).toBe(null);
   const saved=metadata;
   await expect(request(()=>completeInitialEarningPlanAction(personal))).rejects.toMatchObject({location:"/sites/jobs/signup/plan-complete"});
   expect(metadata).toBe(saved);

@@ -8061,22 +8061,7 @@ progress {
   border-block: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.nj-content-preview video,
-.nj-content-preview img {
-  display: block;
-  width: 100%;
-  max-width: 960px;
-  height: auto;
-  max-height: 600px;
-  object-fit: contain;
-  margin-block: 1rem;
-}
-.nj-content-preview audio {
-  display: block;
-  width: 100%;
-  max-width: 640px;
-  margin-block: 1rem;
-}
+
 .nj-content-upload progress {
   width: 100%;
   max-width: 480px;

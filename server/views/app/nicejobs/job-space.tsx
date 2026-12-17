@@ -1,3 +1,4 @@
+import { JobJourney } from "./job-journey";
 import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
@@ -31,7 +32,7 @@ export async function JobSpace({ userId, realm, base, query, worker }: Props) {
   const workIdentity = assigned?.data;
   const activeAssignment = !!workIdentity;
   const workReadStatus = assigned?.status;
-  const tabs = ["overview", "application", ...(enrollment?.data ? ["today"] : []), ...(activeAssignment || enrollment?.data ? ["training"] : []), ...(activeAssignment ? ["work-id", "work", "resources", "referrals", "earnings"] : [])];
+  const tabs = ["overview", ...(realm === "jobs" && job.status === "OFFER_ACCEPTED" ? ["journey"] : []), "application", ...(enrollment?.data ? ["today"] : []), ...(activeAssignment || enrollment?.data ? ["training"] : []), ...(activeAssignment ? ["work-id", "work", "resources", "referrals", "earnings"] : [])];
   const requested = typeof query.tab === "string" ? query.tab : "overview";
   const tab = tabs.includes(requested) ? requested : "overview";
   const href = (next: string) => `${base}?view=job-space&reference=${encodeURIComponent(reference)}&tab=${next}`;
@@ -41,8 +42,9 @@ export async function JobSpace({ userId, realm, base, query, worker }: Props) {
   return <div className={styles.space}>
     <Link className={styles.back} href={`${base}?view=home`}><ArrowLeft size={17} aria-hidden="true" /> My Workspace</Link>
     <header className={styles.header}><div className={styles.icon}><BriefcaseBusiness size={26} aria-hidden="true" /></div><div><p>{job.company} / {job.division}</p><h1>{job.title}</h1><span>{activeAssignment ? "Active work assignment" : `Application: ${applicationStage(job.status)} / ${job.status.replaceAll("_", " ").toLowerCase()}`}</span></div></header>
-    <nav className={styles.tabs} aria-label={`${job.title} space`}>{tabs.map(item => <Link key={item} href={href(item)} aria-current={tab === item ? "page" : undefined}>{item[0].toUpperCase() + item.slice(1)}</Link>)}</nav>
+    <nav className={styles.tabs} aria-label={`${job.title} space`}>{tabs.map(item => <Link key={item} href={href(item)} aria-current={tab === item ? "page" : undefined}>{item === "journey" ? "Job lessons" : item[0].toUpperCase() + item.slice(1)}</Link>)}</nav>
     {tab === "overview" && <div className={styles.overview}><section><h2>Your next step</h2><p>{activeAssignment ? "Continue your practical training jobs and record the evidence each job needs." : enrollment?.data ? "Open Today for your lesson, practice, report and reviewer feedback." : job.nextStep}</p><Link href={href(activeAssignment ? "training" : enrollment?.data ? "today" : "application")}>Continue <ArrowRight size={17} aria-hidden="true" /></Link></section><section><h2>In this job space</h2><p><FileText size={18} aria-hidden="true" /> Application and decisions</p><p role={enrollment && enrollment.status !== "AVAILABLE" ? "status" : undefined}><BookOpenCheck size={18} aria-hidden="true" /> {activeAssignment ? "Practical training jobs" : enrollment?.data ? `Training: ${enrollment.data.status.replaceAll("_", " ").toLowerCase()}` : trainingState}</p><p role={workReadStatus ? "status" : undefined}><BriefcaseBusiness size={18} aria-hidden="true" /> {activeAssignment ? "Work tools available" : workState}</p><p><Wallet size={18} aria-hidden="true" /> {activeAssignment ? "Wallet records are shown separately from payout status" : "Earnings are not available before worker activation"}</p></section></div>}
+    {tab === "journey" && <JobJourney userId={userId} base={base} reference={reference} query={query}/>}
     {tab === "application" && <ApplicationWorkspace {...shared} query={{ ...shared.query, view: "my-applications" }} />}
     {tab === "today" && enrollment?.data && <OnboardingWorkspace {...shared} query={{ ...shared.query, view: "my-day" }} />}
     {tab === "training" && workIdentity && <section className={styles.overview}><div><h2>Practical training</h2>

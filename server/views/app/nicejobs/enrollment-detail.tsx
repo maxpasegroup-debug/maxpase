@@ -1,3 +1,4 @@
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Anchor } from "@client/components/ui/navigation";
@@ -107,7 +108,7 @@ function Requirement({ item: p, detail: d, realm, own, base, command }: Context 
     {p.dueAt && <p>Due <time dateTime={p.dueAt.toISOString()}>{p.dueAt.toLocaleString("en-IN", {timeZone: p.timezone, dateStyle: "medium", timeStyle: "short"})}</time> · {p.timezone}</p>}
     {p.overdue && <p><TrainingStatus value="OVERDUE"/></p>}
     {p.lockReason && <p>{p.lockReason}</p>}
-    {p.link && <Anchor href={p.link} target="_blank" rel="noreferrer noopener">Open lesson</Anchor>}
+    {p.link && <ResourceMedia src={p.link} title={p.title} type={p.contentType}/>}{p.link && <Anchor href={p.link} target="_blank" rel="noreferrer noopener">Open lesson</Anchor>}
     {p.resource && <ContentPreview realm={realm} base={base} versionId={p.resource.id} management={!own}
       applicationReference={own ? d.reference : undefined} filename={p.resource.file.filename} mime={p.resource.file.mime}
       captions={p.resource.captions} transcript={p.resource.transcript}/>}

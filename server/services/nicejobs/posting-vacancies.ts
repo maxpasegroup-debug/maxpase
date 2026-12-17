@@ -49,7 +49,7 @@ export async function postingVacancies(db: Prisma.TransactionClient, version: Po
 
 export async function lockPublishedPosting(db: Prisma.TransactionClient, version: PostingVersion) {
   const rows = await db.$queryRaw<{id: string}[]>`SELECT id FROM "NiceJobsTemplate"
-    WHERE id = ${version.templateId} AND "publishedVersionId" = ${version.id} AND status = 'PUBLISHED' FOR UPDATE`;
+    WHERE id = ${version.templateId} AND "publishedVersionId" = ${version.id} AND status = 'PUBLISHED' AND visibility = 'PUBLIC' FOR UPDATE`;
   return rows.length > 0;
 }
 

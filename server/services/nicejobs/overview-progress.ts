@@ -33,6 +33,19 @@ function monthWindow(month: string, timezone: string) {
   return { gte: dayBounds(month + "-01", timezone).start, lt: dayBounds(shiftMonth(month, 1) + "-01", timezone).start };
 }
 
+export async function readConfirmedAdmissionEarnings(userId: string, client = prisma) {
+  return readTransaction(client, async db => {
+    const b = await employee.boundary(db, userId);
+    const divisions = b.ctx.organizationIds("nicejobs.finance.self.read");
+    if (!divisions.length) throw new AccessError("Financial records unavailable");
+    const wallet = { currency: "INR", assignment: { divisionId: { in: divisions }, profile: { personId: b.personId, companyId: b.company.id },
+      version: { template: { companyId: b.company.id, productId: b.product.id } } } };
+    const credits = await db.niceJobsWalletLedger.aggregate({ where: { wallet, type: "CREDIT", status: "POSTED",
+      trackerParticipantId: { not: null }, reversal: null }, _sum: { amountMinor: true }, _count: true });
+    return { admissions: credits._count, amountMinor: credits._sum.amountMinor ?? 0n };
+  });
+}
+
 export async function readMonthlyEarnings(userId: string, month: string, agent?: AgentConstraint, client = prisma) {
   return readTransaction(client, async db => {
     const boundary = await employee.boundary(db, userId, agent);
@@ -54,7 +67,9 @@ export async function readMonthlyEarnings(userId: string, month: string, agent?:
     const admissions = await qualifyingAdmissions(db, {
       companyId: boundary.company.id, referral: { assignment }, verifiedAt: period
     });
-    return { earnedMinor: ledger ? ledger._sum.amountMinor ?? 0n : null, admissions };
+    const confirmed = await db.niceJobsWalletLedger.count({ where: { wallet, type: "CREDIT", trackerParticipantId: { not: null },
+      createdAt: period, OR: [{ reversal: null }, { reversal: { createdAt: { gte: period.lt } } }] } });
+    return { earnedMinor: ledger ? ledger._sum.amountMinor ?? 0n : null, admissions: admissions + confirmed };
   });
 }
 

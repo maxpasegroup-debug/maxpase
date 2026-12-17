@@ -29,7 +29,7 @@ describe("participant journey", () => {
   it("uses a distinct provider key and attaches the PDF for an accepted copy", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ id: "fixture" }));
     const reference = "c679d2f0-6d32-4461-83af-31dadefc732c";
-    await sendOfferEmail({ reference, recipient: "participant@example.invalid", accepted: true, html: "test", pdf: Buffer.from("%PDF-test") },
+    await sendOfferEmail({ reference, recipient: "participant@example.invalid", accepted: true, pdf: Buffer.from("%PDF-test") },
       { NODE_ENV: "test", RESEND_API_KEY: "fixture", NICEJOBS_AUTH_FROM: "sender@example.invalid" }, send);
     const request = send.mock.calls[0][1]!;
     expect(new Headers(request.headers).get("Idempotency-Key")).toBe("nicejobs-offer-accepted/" + reference);

@@ -192,6 +192,21 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       await notify(db, b.userId, u.id, { organizationId: w.assignment.divisionId, resourceType: "NICE_JOBS_WALLET", resourceId: w.id }, "NICE_JOBS_FINANCE", "Wallet activity available", "Open your wallet to review the recorded change.", reference + ":" + u.id);
     }
   }
+  async function postTrackerAdmission(db: DB, userId: string, source: {
+    assignmentId: string; divisionId: string; trackerParticipantId: string; amountMinor: bigint; reference: string; description: string;
+  }) {
+    const b = await financeBoundary(db, userId);
+    await requireScope(b, source.divisionId, "nicejobs.finance.wallet.post");
+    const key = { assignmentId: source.assignmentId, currency: "INR" };
+    let wallet = await db.niceJobsWallet.findUnique({ where: { assignmentId_currency: key } });
+    if (!wallet) {
+      await requireScope(b, source.divisionId, "nicejobs.finance.wallet.open");
+      wallet = await db.niceJobsWallet.create({ data: { ...key, creatorUserId: userId } });
+    }
+    await post(db, b, wallet.id, { type: "CREDIT", trackerParticipantId: source.trackerParticipantId,
+      amountMinor: source.amountMinor, reference: source.reference, description: source.description });
+    await announce(db, b, wallet.id, source.reference);
+  }
   async function submitAdjustment(db: DB, b: Boundary, id: string, revision: number, policy: IncentivePolicy, key: string, reason: string) {
     if (!policy.adjustmentControlPointId || !policy.settlement.allowAdjustments) fail("Adjustment approval is not configured");
     const request = await approval(db, b, "NICE_JOBS_ADJUSTMENT", id, policy.adjustmentControlPointId, key, reason);
@@ -425,7 +440,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
         await target(db, b, "NICE_JOBS_WALLET", c.walletId, "nicejobs.finance.settlement.create");
         const w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: c.walletId } }), p = await applicable(db, period!.policyVersion, w.assignmentId);
         if (w.currency !== period!.currency || await db.niceJobsSettlementStatement.count({ where: { periodId: period!.id } }) >= 100) fail("Settlement currency or statement bound exceeded");
-        const lines = await db.niceJobsWalletLedger.findMany({ where: { walletId: w.id, type: { not: "SETTLEMENT" }, lines: { none: { activeLedgerId: { not: null } } }, createdAt: { gte: period!.from, lt: period!.until }, OR: [{ earning: { policyId: period!.policyId } }, { adjustment: { policyVersion: { policyId: period!.policyId } } }] }, orderBy: { id: "asc" }, take: 251 });
+        const lines = await db.niceJobsWalletLedger.findMany({ where: { walletId: w.id, type: { not: "SETTLEMENT" }, lines: { none: { activeLedgerId: { not: null } } }, createdAt: { gte: period!.from, lt: period!.until }, OR: [{ trackerParticipantId: { not: null } }, { earning: { policyId: period!.policyId } }, { adjustment: { policyVersion: { policyId: period!.policyId } } }] }, orderBy: { id: "asc" }, take: 251 });
         if (lines.length > 250) fail("Statement exceeds 250 lines; narrow the settlement window");
         const amount = boundedMoney(lines.reduce((sum, l) => sum + l.amountMinor, 0n));
         if (amount <= 0n || amount < BigInt(p.settlement.minimumMinor) || amount > BigInt((await balance(db, w.id)).availableMinor)) fail("No eligible positive unreserved funds meet the configured settlement minimum");
@@ -483,7 +498,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     }, { timeout: 30000 });
   }
   async function reconciliation(db: DB, walletId: string) {
-    const w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: walletId } }), exceptions: string[] = [];
+    const w = await db.niceJobsWallet.findUniqueOrThrow({ where: { id: walletId }, include: { assignment: { select: { profile: { select: { personId: true } } } } } }), exceptions: string[] = [];
     const admissionCredits = await db.niceJobsIncentiveEarning.findMany({ where: { assignmentId: w.assignmentId, currency: w.currency, status: "POSTED", admissionId: { not: null } }, select: { admissionId: true, calculation: true }, take: 1001 });
     if (admissionCredits.length > 1000) exceptions.push("Admission credit review exceeds the bounded reconciliation window");
     else for (const credit of admissionCredits) {
@@ -499,9 +514,11 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
     const missingCredits = await db.niceJobsIncentiveEarning.count({ where: { assignmentId: w.assignmentId, currency: w.currency, status: "POSTED", ledger: null } });
     const missingAdjustments = await db.niceJobsWalletAdjustment.count({ where: { walletId, status: "POSTED", ledger: null } });
     const missingDebits = await db.niceJobsSettlementStatement.count({ where: { walletId, status: "APPROVED", debit: null } });
-    const entries = await db.niceJobsWalletLedger.findMany({ where: { walletId }, include: { earning: true, adjustment: true, statement: true, reverses: true } });
+    const entries = await db.niceJobsWalletLedger.findMany({ where: { walletId }, include: { trackerParticipant: { select: { status: true, owner: { select: { personId: true } } } }, earning: true, adjustment: true, statement: true, reverses: true } });
     const mismatch = entries.some(l => {
       const e = l.earning, a = l.adjustment, s = l.statement;
+      if (l.trackerParticipant) return l.type !== "CREDIT" || l.trackerParticipant.status !== "ENROLLED" ||
+        l.trackerParticipant.owner.personId !== w.assignment.profile.personId || l.currency !== "INR" || l.amountMinor <= 0n;
       if (l.type === "CREDIT") return !e || e.status !== "POSTED" || e.amountMinor !== l.amountMinor || e.assignmentId !== w.assignmentId || e.currency !== l.currency;
       if (l.type === "SETTLEMENT") return !s || s.status !== "APPROVED" || s.walletId !== walletId || -s.amountMinor !== l.amountMinor || s.currency !== l.currency;
       if (l.type === "REVERSAL" && (!l.reverses || l.reverses.walletId !== walletId || -l.reverses.amountMinor !== l.amountMinor)) return true;
@@ -547,7 +564,7 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       if (q.companyId && q.companyId !== t.companyId || q.divisionId && q.divisionId !== t.organizationId || q.assignmentId && q.assignmentId !== w.assignmentId) throw new AccessError("Wallet scope mismatch");
       if (q.status && q.status !== w.status) fail("Wallet does not match the selected status");
       const period = q.month ? {gte:dayBounds(q.month+"-01",b.reportingTimezone).start,lt:dayBounds(followingCalendarMonth(q.month)+"-01",b.reportingTimezone).start} : undefined;
-      const ledger = await db.niceJobsWalletLedger.findMany({ where: { walletId, ...(q.entryId ? {id:q.entryId} : q.after ? { id: { gt: q.after } } : {}), ...(period ? {createdAt:period} : {}), ...(q.ledgerType ? { type: q.ledgerType } : {}), ...(q.search ? { description: { contains: q.search } } : {}), ...(q.policyVersionId ? { OR: [{ earning: { policyVersionId: q.policyVersionId } }, { adjustment: { policyVersionId: q.policyVersionId } }, { statement: { period: { policyVersionId: q.policyVersionId } } }] } : {}) }, select: { id: true, type: true, status: true, amountMinor: true, currency: true, description: true, earningId: true, adjustmentId: true, statementId: true, reversesId: true, createdAt: true, earning: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, adjustment: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, statement: { select: { period: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
+      const ledger = await db.niceJobsWalletLedger.findMany({ where: { walletId, ...(q.entryId ? {id:q.entryId} : q.after ? { id: { gt: q.after } } : {}), ...(period ? {createdAt:period} : {}), ...(q.ledgerType ? { type: q.ledgerType } : {}), ...(q.search ? { description: { contains: q.search } } : {}), ...(q.policyVersionId ? { OR: [{ earning: { policyVersionId: q.policyVersionId } }, { adjustment: { policyVersionId: q.policyVersionId } }, { statement: { period: { policyVersionId: q.policyVersionId } } }] } : {}) }, select: { id: true, type: true, status: true, amountMinor: true, currency: true, description: true, trackerParticipantId: true, earningId: true, adjustmentId: true, statementId: true, reversesId: true, createdAt: true, earning: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, adjustment: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } }, statement: { select: { period: { select: { policyVersion: { select: { id: true, number: true, policy: { select: { name: true } } } } } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
       const canAward = q.management && b.ctx.organizationIds("nicejobs.finance.wallet.adjust").includes(t.organizationId)
         && b.ctx.organizationIds("nicejobs.finance.policy.read").includes(t.organizationId);
       const jobBonus = canAward ? await walletBonus(db, w) : null;
@@ -734,6 +751,6 @@ export function createFinanceService(client: PrismaClient = prisma, now: () => D
       return { id: s.id, periodStart: s.period.from, periodEnd: s.period.until, amountMinor: s.amountMinor.toString(), currency: s.currency, status: s.status, approvedAt: s.period.approvedAt, walletId: s.walletId, lines: s.lines.map(l => ({ id: l.id, ledgerId: l.ledgerId, type: l.ledger.type, description: l.ledger.description, amountMinor: l.amountMinor.toString() })), deductions: "NOT_CONFIGURED", provider: "NOT_CONFIGURED", payoutStatus: s.payout?.receipt ? "PAID" : s.payout?.status ?? "NOT_REQUESTED", transferredMinor: s.payout?.receipt ? s.payout.amountMinor.toString() : null };
     });
   }
-  return { mutate, list, wallet, records, options, explanation, statementDetail };
+  return { mutate, list, wallet, records, options, explanation, statementDetail, postTrackerAdmission };
 }
 export const financeService = createFinanceService();

@@ -47,7 +47,10 @@ function setup() {
   lessonPage.mockResolvedValue({ areas: [{ id: "division", name: "Skill City" }],
     jobs: [{ key: "posting/counsellor", title: "Programme Counsellor", areas: ["division"] },
       { key: "posting/tutor", title: "Other division tutor", areas: ["other"] }],
-    canReview: true, lessons: [], pending: [], next: null });
+    levels: [
+      { divisionId: "division", jobKey: "posting/counsellor", position: 1, title: "Admissions" },
+      { divisionId: "other", jobKey: "posting/counsellor", position: 1, title: "Other area induction" },
+    ], canReview: true, lessons: [], pending: [], next: null });
   sessionsPage.mockResolvedValue({ rows: [session()], next: null, canManage: true, areas: [{ id: "division", name: "Skill City" }], versions: [] });
   sessionDetail.mockResolvedValue(null);
   programmes.mockResolvedValue({ rows: [contentRow()], next: null });
@@ -63,6 +66,13 @@ describe("consolidated admin training workspace", () => {
     const html = await render({ trainingTab: "create" });
     for (const label of ["Job type", "General training", "Programme Counsellor", "Practice task (optional)"]) expect(html).toContain(label);
     expect(html).not.toContain("Other division tutor");
+  });
+  it("opens the selected job’s level picker from Journey and missions", async () => {
+    const html = await render({ trainingTab: "create", jobKey: "posting/counsellor" });
+    expect(html).toContain("Job journey level");
+    expect(html).toContain("Level 1 · Admissions");
+    expect(html).toContain("Add level 2");
+    expect(html).not.toContain("Other area induction");
   });
   it("shows a single training workspace with content, sessions, lessons and reviews", async () => {
     const html = await render({ view: "training-management" });

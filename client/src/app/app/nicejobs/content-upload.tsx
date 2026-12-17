@@ -1,15 +1,16 @@
 "use client";
 import { Feedback } from "@client/components/ui/feedback";
-import { CONTENT_UPLOAD_HINT, CONTENT_UPLOAD_TIMEOUT_MS, MAX_CONTENT_BYTES } from "@server/services/nicejobs/content-limits";
+import { CONTENT_UPLOAD_HINT, CONTENT_UPLOAD_TIMEOUT_MS, MAX_CONTENT_BYTES, MAX_CONTENT_MB } from "@server/services/nicejobs/content-limits";
 import { useCsrf } from "@client/components/ui/csrf";
 import { TextField } from "@client/components/ui/form-fields";
 import { Progress, Button } from "@client/components/ui/primitives";
 import { ResponseSkeleton } from "@client/components/ui/loading-skeleton";
 import { useEffect, useRef, useState } from "react";
-import { Upload, RotateCcw, X } from "lucide-react";
+import { CloudUpload, Upload, RotateCcw, X } from "lucide-react";
+import styles from "./content-upload.module.css";
 
 type Uploaded = { id: string; filename: string; mime: string; mediaType: string; bytes: number };
-export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, onSelected, accept, postingRoleId, label = "Video, audio, PDF or image", legend = "Upload private file", successMessage = "File uploaded. Save the resource draft to attach it." }: { realm: string; base: string; organizationId: string; onUpload: (file: Uploaded) => void; onBusy?: (busy: boolean) => void; postingRoleId?: string; onSelected?: (file: File | null) => void; accept?: string; label?: string; legend?: string; successMessage?: string }) {
+export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, onSelected, accept = ".mp4,.webm,.mp3,.wav,.m4a,.pdf,.png,.jpg,.jpeg,.webp", postingRoleId, dropzone = false, label = "Video, audio, PDF or image", legend = "Upload private file", successMessage = "File uploaded. Save the resource draft to attach it." }: { realm: string; base: string; organizationId: string; onUpload: (file: Uploaded) => void; onBusy?: (busy: boolean) => void; postingRoleId?: string; onSelected?: (file: File | null) => void; accept?: string; dropzone?: boolean; label?: string; legend?: string; successMessage?: string }) {
   const csrf = useCsrf();
   const xhr = useRef<XMLHttpRequest | null>(null), key = useRef<string>(""), [file, setFile] = useState<File | null>(null), [status, setStatus] = useState("IDLE"), [progress, setProgress] = useState(0), [error, setError] = useState("");
   useEffect(() => () => { xhr.current?.abort(); }, []);
@@ -40,9 +41,15 @@ export function ContentUpload({ realm, base, organizationId, onUpload, onBusy, o
     setProgress(0);
     setError(tooLarge ? `This file is too large. ${CONTENT_UPLOAD_HINT}` : "");
   }
-  return <fieldset className="nj-content-upload"><legend>{legend}</legend><TextField type="file" description={organizationId ? CONTENT_UPLOAD_HINT : `${CONTENT_UPLOAD_HINT} Select a company or division to upload.`} accept={accept ?? ".mp4,.webm,.mp3,.wav,.m4a,.pdf,.png,.jpg,.jpeg,.webp"} isDisabled={busy || !organizationId} onChange={event => selectFile(event.target.files?.[0] ?? null)} label={label} />
+  return <fieldset className={dropzone ? styles.upload : "nj-content-upload"}><legend className={dropzone ? "sr-only" : undefined}>{legend}</legend>
+    {dropzone ? <label className={styles.picker}>
+      <input type="file" aria-label={legend} accept={accept} disabled={busy || !organizationId} onChange={event => selectFile(event.target.files?.[0] ?? null)} />
+      <CloudUpload size={25} aria-hidden="true"/>
+      <strong>{file?.name ?? "Choose a file or drop it here"}</strong>
+      <span>{label} · Up to {MAX_CONTENT_MB} MB</span>
+    </label> : <TextField type="file" description={organizationId ? CONTENT_UPLOAD_HINT : `${CONTENT_UPLOAD_HINT} Select a company or division to upload.`} accept={accept} isDisabled={busy || !organizationId} onChange={event => selectFile(event.target.files?.[0] ?? null)} label={label} />}
     {busy && <>{status === "VALIDATING" ? <ResponseSkeleton label="Validating file..." /> : <><Progress maxValue={100} value={progress} label="Uploading file" showValueLabel /></>}<Button type="button" title="Cancel upload" onClick={() => xhr.current?.abort()}><X size={16} aria-hidden="true" />Cancel</Button></>}
-    {!busy && status !== "SUCCEEDED" && <Button color="primary" className="button" type="button" isDisabled={!file || !organizationId} onClick={upload}>{status === "FAILED" ? <RotateCcw size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}{status === "FAILED" ? "Retry upload" : "Upload file"}</Button>}
+    {!busy && status !== "SUCCEEDED" && (!dropzone || file) && <Button color="primary" className="button" type="button" isDisabled={!file || !organizationId} onClick={upload}>{status === "FAILED" ? <RotateCcw size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}{status === "FAILED" ? "Retry upload" : "Upload file"}</Button>}
     {error && <Feedback tone="danger">{error}</Feedback>}{status === "SUCCEEDED" && <Feedback tone="success" toast>{successMessage}</Feedback>}
   </fieldset>;
 }

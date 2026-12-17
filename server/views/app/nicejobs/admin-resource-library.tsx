@@ -1,3 +1,4 @@
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { randomUUID } from "node:crypto";
@@ -92,7 +93,7 @@ export function AdminResourceLibrary({realm,base,kind,query,list,detail,choices}
     return <section className={styles.workspace}>{back}<header className={styles.top}><div><div className={styles.meta}><Status value={v.status}/>Version {v.number}</div>
       <h1>{v.title}</h1>{v.summary&&<p>{v.summary}</p>}</div>{editable&&<Anchor className={styles.primary} href={href(kind,{...(isMessage && messageFilters),versionId:v.id,panel:"edit"})}>Edit draft<ArrowRight size={16}/></Anchor>}</header>
       <div className={styles.columns}><div className={styles.stack}><section className={styles.panel}><h2>{isMessage ? "Message" : "Content"}</h2>
-        {v.resourceType&&<p>{label(v.resourceType)}</p>}{v.purpose&&<p>{v.purpose}</p>}{v.body&&<p className={styles.body}>{v.body}</p>}{v.url&&<Anchor href={v.url} target="_blank">Open resource link <ArrowRight size={14}/></Anchor>}
+        {v.resourceType&&<p>{label(v.resourceType)}</p>}{v.purpose&&<p>{v.purpose}</p>}{v.body&&<p className={styles.body}>{v.body}</p>}{v.url&&<ResourceMedia src={v.url} title={v.title} type={v.resourceType}/>}{v.url&&<Anchor href={v.url} target="_blank">Open resource link <ArrowRight size={14}/></Anchor>}
         {detail.privateStorage==="NOT_CONFIGURED"&&<p>Private file access is unavailable.</p>}
         {detail.file&&detail.privateStorage==="CONFIGURED"&&<ContentPreview realm={realm} base={base} management versionId={v.id} filename={detail.file.filename} mime={detail.file.mime} captions={v.captions} transcript={v.transcript}/>}
         {v.steps.length>0&&<ol className={styles.steps}>{v.steps.map(step=><li key={step.id}><strong>{step.title}</strong><p className={styles.body}>{step.instruction}</p>

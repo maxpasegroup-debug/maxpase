@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { localHost, siteByHost } from "@server/services/portals/sites";
-import { portalViewPath } from "@server/http/view-middleware";
+import { portalViewPath, publicAssetPath } from "@server/http/view-middleware";
 import { randomBytes } from "node:crypto";
 import { csrfCookie, validSeed } from "@server/services/security/csrf";
 import { jobsWorkspaceForPath, jobsWorkspaceHeader } from "@server/services/portals/jobs-workspace";
@@ -71,10 +71,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(location, origin), { status: 307, headers: { "Cache-Control": "private, no-store" } });
     }
   }
-  if (
-    request.nextUrl.pathname.startsWith("/images/") ||
-    request.nextUrl.pathname === "/favicon.ico"
-  )
+  if (publicAssetPath(request.nextUrl.pathname))
     return NextResponse.next();
   if (process.env.NODE_ENV !== "development")
     return pageResponse(request, headers);

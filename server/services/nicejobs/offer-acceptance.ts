@@ -18,3 +18,12 @@ export function matchesAcceptedOffer(history:string | null, offer:IssuedOffer & 
         || (data.acceptedOfferTerms === true && data.snapshotDigest === acceptedOfferEvidence(offer).snapshotDigest));
   } catch { return false; }
 }
+
+// Compare all issued terms, including nested policy and programme versions, independent of key order.
+export function joinTermsDigest(terms: object) {
+  const canonical = JSON.stringify(terms, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}

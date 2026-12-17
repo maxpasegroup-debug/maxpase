@@ -5,7 +5,7 @@
 }
 .intro, .next { display: grid; align-content: center; justify-items: start; gap: .55rem; min-width: 0; padding: clamp(1rem, 2.4vw, 1.65rem); }
 .intro { flex: 2 1 21rem; }
-.hero .intro h1 { font-size: clamp(1.45rem, 3vw, 2.15rem); line-height: 1.12; text-wrap: pretty; }
+.hero .intro h1 { font-size: clamp(1.45rem, 3vw, 2.15rem); line-height: 1.12; text-wrap: pretty; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; color: var(--nj-primary); font-size: .8rem; font-weight: 650; }
 .meta span { margin-inline-start: .25rem; padding: .15rem .5rem; border-radius: 12px; color: var(--nj-muted); background: var(--nj-paper); }
 .meta span[data-status="Locked"] { color: var(--nj-warning-ink, var(--nj-ink)); background: var(--nj-warning-surface, var(--nj-tint)); }
@@ -16,7 +16,7 @@
 .about p { margin-top: .4rem; }
 .secondary { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; }
 .secondary:empty { display: none; }
-.secondary a { display: inline-flex; color: var(--nj-primary); font-size: .85rem; font-weight: 600; }
+.secondary a { display: inline-flex; align-items: center; min-height: var(--nj-target); color: var(--nj-primary); font-size: .85rem; font-weight: 600; }
 .next { flex: 1 1 15rem; border-radius: 0 15px 15px 0; background: light-dark(#eaf5f1, #203932); }
 .next h2 { margin: 0; color: light-dark(#205648, #b3e4ce); }
 .hero .next p { color: var(--nj-ink); }
@@ -38,4 +38,7 @@
 @container level (max-width: 42rem) {
   .intro, .next { flex-basis: 100%; }
   .next { border-radius: 0 0 15px 15px; }
+}
+@container level (max-width: 26rem) {
+  .next .action { width: 100%; }
 }

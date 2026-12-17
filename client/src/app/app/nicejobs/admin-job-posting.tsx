@@ -129,6 +129,9 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
                 <TextField className={styles.full} id={key("title")} name="jobTitle" label="Job title" isRequired maxLength={200} value={role.title} onValueChange={v => updateRole(role.id, "title", v)}/>
                 <TextField id={key("incentive")} name="jobIncentive" label="Incentive per completed task" isRequired maxLength={4000} value={role.incentive} onValueChange={v => updateRole(role.id, "incentive", v)}/>
                 <TextField id={key("slots")} name="vacancySlots" label="Vacancy slots" description="Each submitted application takes one slot." isRequired type="number" min={1} max={2147483647} step={1} value={role.slots} onValueChange={v => updateRole(role.id, "slots", v)}/>
+                <TextField className={styles.full} id={key("admission-rate")} name="admissionIncentiveINR" label="Incentive per confirmed admission (₹)"
+                  description="Credited to the participant’s wallet when an admin confirms an enrolment for a linked programme."
+                  placeholder="Optional" inputMode="decimal" maxLength={14} value={role.admissionIncentiveINR ?? ""} onValueChange={v => updateRole(role.id, "admissionIncentiveINR", v)}/>
                 <TextField id={key("bonus")} name="jobBonusAmount" label="One-time bonus (₹)" placeholder="Optional" inputMode="decimal" maxLength={14}
                   value={role.bonusAmount ?? ""} onValueChange={v => updateRole(role.id, "bonusAmount", v)}/>
                 <TextField id={key("bonus-condition")} name="jobBonusCondition" label="When is the bonus earned?" placeholder="e.g. After five verified admissions" maxLength={1000}
@@ -209,6 +212,7 @@ export function AdminJobPosting({ base, postingKey, divisions, selectedDivision,
             <div><dt>Levels needed to qualify</dt><dd>{role.minimumCompletedLevels === "0" ? "None required" : role.minimumCompletedLevels + (role.minimumCompletedLevels === "1" ? " completed level" : " completed levels")}</dd></div>
             {!!role.programmeIds?.length && <div><dt>Admission programmes</dt><dd>{role.programmeIds.map(id => programmes.find(p => p.id === id)?.name ?? "Unavailable programme").join(", ")}</dd></div>}
             <div><dt>Vacancies</dt><dd>{role.slots || "To be set"}</dd></div>
+            {role.admissionIncentiveINR && <div><dt>Per confirmed admission</dt><dd>₹{role.admissionIncentiveINR}</dd></div>}
             <div><dt>Incentive per completed task</dt><dd>{role.incentive || "To be set"}</dd></div>
             {role.bonusAmount && <div><dt>One-time bonus</dt><dd>{formatJobBonus({ amountINR: role.bonusAmount, condition: role.bonusCondition ?? "" })}</dd></div>}
           </dl>

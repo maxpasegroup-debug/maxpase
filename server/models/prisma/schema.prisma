@@ -706,6 +706,8 @@ model NiceJobsWalletLedger {
   amountMinor BigInt
   currency String
   status String @default("POSTED")
+  trackerParticipantId String? @unique
+  trackerParticipant NiceJobsTrackerParticipant? @relation(fields: [trackerParticipantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   earningId String? @unique
   adjustmentId String? @unique
   statementId String? @unique
@@ -2100,6 +2102,7 @@ model Organization {
   scopedRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_scope")
   registrations NiceJobsRegistration[] @relation("NiceJobsRegistration_division")
   advisorLessons NiceJobsAdvisorLesson[]
+  jobJourneyLevels NiceJobsJobJourneyLevel[]
   trainingSessions NiceJobsTrainingSession[]
   id String @id @default(cuid())
   type OrganizationType
@@ -2290,6 +2293,7 @@ model NiceJobsTrackerParticipant {
   revision    Int      @default(0)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  credit      NiceJobsWalletLedger?
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   programme   Program  @relation(fields: [programmeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@unique([ownerId, requestId])
@@ -2610,6 +2614,7 @@ model NiceJobsPipReview {
 }
 
 model NiceJobsApplication {
+  autoJoinTermsDigest String?
   postingRoleId String?
   reviewRequestId String? @unique
   reviewNeedsMore Boolean @default(false)
@@ -2739,8 +2744,21 @@ model NiceJobsOffer {
   application NiceJobsApplication @relation("NiceJobsOffer_application", fields: [applicationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   creator User @relation("NiceJobsOffer_creator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   onboarding NiceJobsOnboarding? @relation("NiceJobsOnboarding_offer")
+  emails NiceJobsOfferEmail[]
   @@unique([applicationId, number])
   @@index([applicationId, status, id])
+}
+
+model NiceJobsOfferEmail {
+  offerId String
+  accepted Boolean
+  nextAttemptAt DateTime? @default(now()) @db.Timestamptz(3)
+  firstAttemptAt DateTime? @db.Timestamptz(3)
+  recipient String?
+  pdf Bytes?
+  offer NiceJobsOffer @relation(fields: [offerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@id([offerId, accepted])
+  @@index([nextAttemptAt, offerId])
 }
 
 model NiceJobsTemplate {
@@ -3273,11 +3291,23 @@ model TaskEvidence {
   @@index([taskId, actorPersonId, createdAt])
 }
 
+model NiceJobsJobJourneyLevel {
+  divisionId String
+  jobKey String
+  position Int
+  title String
+  division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  lessons NiceJobsAdvisorLesson[]
+  @@id([divisionId, jobKey, position])
+}
+
 model NiceJobsAdvisorLesson {
   id String @id @default(uuid())
   divisionId String
   jobKey String? @default("JOB-001")
   jobTitle String? @default("Academic Advisor")
+  journeyLevel Int?
+  level NiceJobsJobJourneyLevel? @relation(fields: [divisionId, jobKey, journeyLevel], references: [divisionId, jobKey, position], onDelete: Restrict, onUpdate: NoAction)
   authorId String
   title String
   instructions String
@@ -3286,6 +3316,7 @@ model NiceJobsAdvisorLesson {
   division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   author User @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   attempts NiceJobsAdvisorPractice[]
+  @@index([divisionId, jobKey, journeyLevel, createdAt, id], map: "NiceJobsAdvisorLesson_divisionId_jobKey_journeyLevel_created_id")
   @@index([divisionId, createdAt, id])
 }
 

@@ -7,6 +7,8 @@ import { Button } from "@client/components/ui/primitives";
 import { Feedback } from "@client/components/ui/feedback";
 import { applicationAction } from "@server/view-actions/ssr-function";
 
+import styles from "./resource-media.module.css";
+
 export type LearningRecord = { realm: string; reference: string; activityId: string; second: number | null };
 
 function useLearningCheckpoint(record?: LearningRecord) {
@@ -35,6 +37,7 @@ export function StartLearning({ record }: { record: LearningRecord }) {
 
 export function LessonMedia({ src, label, video, children, record }: { src:string;label:string;video:boolean;children?:ReactNode;record?:LearningRecord }) {
   const {save,error} = useLearningCheckpoint(record);
+  const [failed, setFailed] = useState(false);
   const pending = useRef(false), queued = useRef<number | null>(null), last = useRef(-1);
   async function persist(second:number) {
     if (!record || !Number.isFinite(second) || second < 0) return;
@@ -55,11 +58,12 @@ export function LessonMedia({ src, label, video, children, record }: { src:strin
     last.current = Math.floor(media.currentTime);
   }
   const props = {
-    controls:true, preload:"metadata", src, "aria-label":label, onLoadedMetadata,
+    controls:true, preload:record ? "metadata" : "none", src, onError:() => setFailed(true), onLoadedData:() => setFailed(false), "aria-label":label, onLoadedMetadata,
     onTimeUpdate:(e:SyntheticEvent<HTMLMediaElement>) => {if (!e.currentTarget.paused && Math.abs(e.currentTarget.currentTime-last.current)>=15) void persist(e.currentTarget.currentTime);},
     onPause:(e:SyntheticEvent<HTMLMediaElement>) => { void persist(e.currentTarget.currentTime); },
     onEnded:(e:SyntheticEvent<HTMLMediaElement>) => { void persist(e.currentTarget.currentTime); }
   };
-  return <>{video ? <video {...props} playsInline>{children}</video> : <audio {...props}/>}
+  return <>{video ? <video className={styles.video} {...props} playsInline>{children}</video> : <audio className={styles.audio} {...props}/>}
+    {failed && <p role="status">Playback unavailable. Open the original resource to continue.</p>}
     {record && <small>Playback position is saved as you listen or watch.</small>}{error && <Feedback tone="warning">{error}</Feedback>}</>;
 }

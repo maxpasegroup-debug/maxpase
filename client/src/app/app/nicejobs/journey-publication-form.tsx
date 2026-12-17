@@ -19,6 +19,8 @@ type JourneyPublicationProps = {
   welcome?: FutureChapters[number];
   expected: string | null;
   realm: string;
+  assignLevel?: number;
+  workspace?: string;
   levelJobs?: (string | null)[];
   jobChoices?: { key: string; title: string; template: { code: string } }[];
   opportunityChapters?: { title: string; href?: string }[];
@@ -27,8 +29,14 @@ type JourneyPublicationProps = {
 export function JourneyPublicationForm(props: JourneyPublicationProps) {
   const router = useRouter();
   const [state, action, pending] = useActionState(async (previous: IntroVideoActionState, data: FormData) => {
+    const job = props.assignLevel && data.get("job" + props.assignLevel);
+    if (props.assignLevel && (typeof job !== "string" || !job)) return { error: "Choose a job for level " + props.assignLevel + "." };
     const result = await publishFutureChapters(previous, data);
-    if (result.message) router.refresh();
+    if (result.message) {
+      if (props.assignLevel && props.workspace && typeof job === "string") {
+        router.push(props.workspace + "&" + new URLSearchParams({ lessonJob: job, lessonLevel: String(props.assignLevel) }));
+      } else router.refresh();
+    }
     return result;
   }, {});
   return <section className={styles.editor} aria-label="Journey level settings">
@@ -36,7 +44,7 @@ export function JourneyPublicationForm(props: JourneyPublicationProps) {
     {props.jobChoices?.length === 0 && <p>No published jobs are available in your business areas.</p>}
     <Form key={props.expected} action={action} className={`nj-form ${styles.form}`}>
       <JourneyFields {...props}/>
-      <SubmitButton color="primary" pending={pending} pendingLabel="Publishing…">Publish journey levels</SubmitButton>
+      <SubmitButton color="primary" pending={pending} pendingLabel="Publishing…">{props.assignLevel ? "Save and add lesson" : "Publish journey levels"}</SubmitButton>
       {state.message && <Feedback tone="success">{state.message}</Feedback>}{state.error && <Feedback tone="danger">{state.error}</Feedback>}
     </Form>
   </section>;
@@ -54,7 +62,7 @@ function JourneyFields({ chapters, welcome, expected, realm, opportunityChapters
       const opportunity = opportunityChapters?.[level - 2];
       const empty = level === 1 ? "Welcome and setup" : level > 3 ? "Use chapter preview" : "No job selected";
       const currentChoice = code && !choices?.some(job => job.value === code) ? [{ value: code, label: code + " · Current assignment" }] : [];
-      return <fieldset key={level} className={styles.levelField}>
+      return <fieldset key={level} id={"assign-level-" + level} className={styles.levelField}>
         <legend>Level {level}</legend>
         {choices && <>
           <ChoiceField aria-label={"Level " + level + " job"} value={code ?? ""}

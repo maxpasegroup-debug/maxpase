@@ -17,7 +17,17 @@ import { opportunityProfile } from "./opportunity-configuration";
 import { storedConfiguration } from "./programme-checklist";
 import { NiceJobsError } from "./input";
 
+import { createFinanceService } from "./finance";
+import { assignmentPostingRole } from "./job-bonus";
+import { toMinor } from "./money";
+import { validJobBonusAmount } from "@client/lib/posting-terms";
+
 const id = z.string().trim().min(1).max(120);
+const confirmation = z.object({
+  id, assignmentId: id, revision: z.number().int().nonnegative(),
+  admissionReference: z.string().trim().regex(/^[a-z0-9][a-z0-9./_-]{0,99}$/i).transform(value => value.toUpperCase()),
+  amountINR: z.string().trim().refine(validJobBonusAmount),
+}).strict();
 const details = z.object({
   programmeId: id, name: plainText(160, 1), status: z.enum(participantStatuses),
   phone: z.string().trim().max(40).transform(value => {
@@ -40,6 +50,67 @@ const areaKey = (postingId: string, divisionId: string) => JSON.stringify([posti
 export function createTrackerParticipants(client: PrismaClient = prisma) {
   const employee = createEmployeeService(client).internal;
   const applications = createApplicationService(client).internal;
+
+  const finance = createFinanceService(client);
+  async function creditOptions(db: Prisma.TransactionClient, ownerId: string, programmeId: string) {
+    const worker = await employee.boundary(db, ownerId);
+    const assignments = await db.niceJobsAssignment.findMany({ where: { status: "ACTIVE", lifecycle: "ACTIVE",
+      profile: { personId: worker.personId, companyId: worker.company.id },
+      version: { template: { productId: worker.product.id, companyId: worker.company.id } } }, include: employee.assignmentInclude });
+    const options = [];
+    for (const assignment of assignments) {
+      try { await employee.active(db, worker, assignment); }
+      catch (error) { if (error instanceof AccessError) continue; throw error; }
+      // Jobs with payment-qualified admission policies already use the verified finance admission flow.
+      if (opportunityProfile(assignment.version.configuration)?.capacity) continue;
+      const posting = await assignmentPostingRole(db, assignment.id);
+      if (posting?.role.programmeIds?.includes(programmeId)) options.push({
+        id: assignment.id, title: posting.role.title, person: assignment.profile.person.displayName,
+        incentive: posting.role.incentive, amountINR: posting.role.admissionIncentiveINR ?? null,
+      });
+    }
+    return options;
+  }
+
+  async function confirm(userId: string, raw: unknown) {
+    const input = confirmation.safeParse(raw);
+    if (!input.success) throw new NiceJobsError("Choose the participant’s role, enter the admission reference and a positive INR amount.");
+    const { id, assignmentId, admissionReference, revision, amountINR } = input.data;
+    const write = () => client.$transaction(async db => {
+      const b = await requirePortalAccess(db, userId, "jobs");
+      if (!(await employee.boundary(db, userId)).ctx.isNiceJobsOwner) throw new AccessError("Administrator access required to confirm an admission.");
+      const row = await db.niceJobsTrackerParticipant.findFirst({ where: { id, programme: { companyOrganizationId: b.companyId } },
+        include: { programme: { select: programmeLabel }, owner: { select: { personId: true } },
+          credit: { select: { reference: true, amountMinor: true, wallet: { select: { assignmentId: true } } } } } });
+      if (!row || row.status !== "ENROLLED") throw new NiceJobsError("Save the admission as Enrolled before confirming it.");
+      if (row.owner.personId === b.ctx.user?.personId) throw new NiceJobsError("Another administrator must confirm your admission.");
+      const reference = "tracker-admission:" + b.companyId + ":" + admissionReference;
+      const amountMinor = BigInt(toMinor(amountINR, "INR"));
+      if (row.credit) {
+        if (row.credit.reference === reference && row.credit.wallet.assignmentId === assignmentId && row.credit.amountMinor === amountMinor) return id;
+        throw new NiceJobsError("This admission already has a confirmed incentive.");
+      }
+      if (row.revision !== revision) throw new NiceJobsError("The admission changed. Reopen it before confirming.");
+      const option = (await creditOptions(db, row.ownerId, row.programmeId)).find(option => option.id === assignmentId);
+      if (!option) throw new NiceJobsError("Choose an assigned role linked to this learner’s programme.");
+      if (option.amountINR && BigInt(toMinor(option.amountINR, "INR")) !== amountMinor) throw new NiceJobsError("Use the confirmed admission rate from the assigned role.");
+      if (await db.niceJobsWalletLedger.findUnique({ where: { reference }, select: { id: true } }))
+        throw new NiceJobsError("This admission reference has already been credited.");
+      const assignment = await db.niceJobsAssignment.findUniqueOrThrow({ where: { id: assignmentId }, select: { divisionId: true } });
+      await db.niceJobsTrackerParticipant.update({ where: { id, revision }, data: { revision: { increment: 1 } } });
+      await finance.postTrackerAdmission(db, userId, { assignmentId, divisionId: assignment.divisionId, trackerParticipantId: id,
+        amountMinor, reference, description: "Confirmed admission · " + row.programme.name });
+      await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: userId, actorPersonId: b.ctx.user?.personId,
+        organizationId: assignment.divisionId, action: "nicejobs.admission.confirmed", entityType: "NiceJobsTrackerParticipant",
+        entityId: id, result: "SUCCESS", metadata: { assignmentId, admissionReference, amountMinor: amountMinor.toString() } }) });
+      return id;
+    }, { timeout: 30_000, isolationLevel: "Serializable" });
+    try { return await write(); }
+    catch (error) {
+      if (!(error instanceof Error && "code" in error && ["P2034", "P2002", "P2025"].includes(String(error.code)))) throw error;
+      return write();
+    }
+  }
 
   async function matchingProgrammeIds(db: Prisma.TransactionClient, b: Awaited<ReturnType<typeof employee.boundary>>,
     excludedAreas: Set<string>) {
@@ -172,11 +243,16 @@ export function createTrackerParticipants(client: PrismaClient = prisma) {
           select: programmeLabel, orderBy: [{ name: "asc" }, { id: "asc" }] }),
         db.niceJobsTrackerParticipant.findMany({ where: { ...visible, ...(filters.programmeId && { programmeId: filters.programmeId }),
           ...(filters.after && { id: { lt: filters.after } }) }, take: 21, orderBy: { id: "desc" },
-          select: { id: true, name: true, status: true, programme: { select: programmeLabel } } }),
+          select: { id: true, name: true, status: true, credit: { select: { id: true } }, programme: { select: programmeLabel } } }),
         filters.editId ? db.niceJobsTrackerParticipant.findFirst({ where: { ...visible, id: filters.editId },
-          select: { id: true, ownerId: true, name: true, phone: true, email: true, notes: true, status: true, revision: true, programme: { select: programmeLabel } } }) : null,
+          select: { id: true, ownerId: true, name: true, phone: true, email: true, notes: true, status: true, revision: true, credit: { select: { id: true } }, programme: { select: programmeLabel } } }) : null,
       ]);
-      return { owner, programmes, previousProgrammes, rows: rows.slice(0, 20), after: rows.length > 20 ? rows[19].id : null, editing };
+      let options: Awaited<ReturnType<typeof creditOptions>> = [];
+      if (owner && editing?.status === "ENROLLED" && !editing.credit && editing.ownerId !== userId) {
+        try { options = await creditOptions(db, editing.ownerId, editing.programme.id); }
+        catch (error) { if (!(error instanceof AccessError)) throw error; }
+      }
+      return { owner, programmes, previousProgrammes, options, rows: rows.slice(0, 20), after: rows.length > 20 ? rows[19].id : null, editing };
     });
   }
 
@@ -189,9 +265,10 @@ export function createTrackerParticipants(client: PrismaClient = prisma) {
       const { programmes, visible, owner } = await programmeAccess(db, userId);
       const values = { name: input.name, phone: input.phone, email: input.email, notes: input.notes, status: input.status, programmeId: input.programmeId };
       const current = input.intent === "update" ? await db.niceJobsTrackerParticipant.findFirst({
-        where: { ...visible, id: input.id }, select: { ownerId: true, programmeId: true },
+        where: { ...visible, id: input.id }, select: { ownerId: true, programmeId: true, credit: { select: { id: true } } },
       }) : null;
       if (input.intent === "update" && !current) throw new NiceJobsError("This admission record is unavailable.");
+      if (current?.credit) throw new NiceJobsError("Confirmed admissions are read-only.");
       const available = new Set(programmes.map(p => p.id));
       if (!available.has(input.programmeId) || (current && !available.has(current.programmeId)))
         throw new NiceJobsError("Choose a programme available in your Admission Tracker.");
@@ -216,7 +293,7 @@ export function createTrackerParticipants(client: PrismaClient = prisma) {
       return write();
     }
   }
-  return { read, save };
+  return { read, save, confirm };
 }
 
 export const trackerParticipants = createTrackerParticipants();

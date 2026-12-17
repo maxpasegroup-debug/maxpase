@@ -57,12 +57,16 @@ it("retries a failed mission read with its original context and offers a way bac
   expect(denied).not.toContain("Retry mission");
 });
 
-it("places a participant’s recommended lesson before the guides and links to the supplied activity", () => {
+it("links to the recommended lesson and omits the self-guided section with or without a recommendation", () => {
   const href = base + "?view=mission-details&reference=training&activity=lesson";
   const html = renderToStaticMarkup(createElement(TrainingLibrary, { base, nextActivity: { label: "Recommended next lesson", title: "Orientation", context: "Programme", action: "Resume lesson", href } }));
   expect(html).toContain(href.replaceAll("&", "&amp;"));
-  expect(html.indexOf("Resume lesson")).toBeLessThan(html.indexOf("Self-guided practice"));
+  expect(html).toContain("Resume lesson");
   const empty = renderToStaticMarkup(createElement(TrainingLibrary, { base }));
-  expect(empty).toContain('href="#practice-guides"');
+  for (const page of [html, empty]) {
+    expect(page).not.toContain("Self-guided practice");
+    expect(page).not.toContain("practice-guides");
+    expect(page).not.toContain("training-resources&amp;topic=");
+  }
   expect(empty).not.toContain("Resume lesson");
 });

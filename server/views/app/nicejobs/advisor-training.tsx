@@ -1,3 +1,4 @@
+import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { BookOpen, CalendarClock, ClipboardCheck, Database, Plus } from "lucide-react";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
@@ -14,12 +15,15 @@ import styles from "@client/app/app/nicejobs/advisor-training.module.css";
 type Query = Record<string, string | string[] | undefined>;
 type Props = { userId: string; base: string; query: Query };
 
-function LessonResources({ items, id, base }: { items: LessonResource[]; id: string; base: string }) {
+function LessonResources({ items, id, base }: { items: (LessonResource & { mediaType?: string })[]; id: string; base: string }) {
   const fileBase = base === "/app/nicejobs" ? "/api/nicejobs" : base.replace(/\/gateway$/, "");
-  return <div className={styles.stack}><h3>Resources</h3>{items.map((r, i) => <div key={i}>
-    {r.kind === "text" ? <><strong>{r.title}</strong><p className={styles.prose}>{r.value}</p></> :
-      <Anchor href={r.kind === "link" ? r.value : fileBase + "/content/" + encodeURIComponent(r.value) + "?advisorLesson=" + encodeURIComponent(id)}>{r.title}</Anchor>}
-  </div>)}</div>;
+  return <div className={styles.stack}><h3>Resources</h3>{items.map((r, i) => {
+    if (r.kind === "text") return <div key={i}><strong>{r.title}</strong><p className={styles.prose}>{r.value}</p></div>;
+    const href = r.kind === "link" ? r.value : fileBase + "/content/" + encodeURIComponent(r.value) + "?advisorLesson=" + encodeURIComponent(id);
+    return <div key={i}><Anchor href={href}>{r.title}</Anchor>
+      <ResourceMedia title={r.title} type={r.mediaType} src={r.kind === "file" ? href + "&preview=true" : href}/>
+    </div>;
+  })}</div>;
 }
 
 function older(base: string, query: Query, view: string, cursor: string) {
@@ -49,14 +53,17 @@ export async function AdvisorTrainingManagement({ userId, base, query }: Props) 
   // Load and resolve the two data-heavy panels only when their tab is open.
   const panel = current === "content" ? await (await import("./training-content")).TrainingContentPanel({ userId, base, query })
     : current === "sessions" ? await (await import("./training-sessions")).TrainingSessionsPanel({ userId, base, query }) : null;
+  if (current === "create") return <section id="advisor-lessons" className={styles.management} aria-labelledby="lesson-editor-title">
+    <header className={styles.editorHeader}>
+      <div><h1 id="lesson-editor-title">Create a lesson</h1><p>Prepare training materials and choose who receives them.</p></div>
+      <AdminNavLink back href={href("lessons")}>Assigned lessons</AdminNavLink>
+    </header>
+    <AdvisorLessonEditor base={base} areas={page.areas} jobs={page.jobs} levels={page.levels ?? []} initialJobKey={typeof query.jobKey === "string" ? query.jobKey : undefined} initialId={randomUUID()}/>
+  </section>;
   return <section id="advisor-lessons" className={styles.management} aria-label="Training">
     <header className={styles.header}><div><h1>Training</h1><p>Manage programme content, live sessions and resources by job type.</p></div>
       {page.areas.length > 0 && current === "lessons" && <Link href={href("create")} className={styles.create}><Plus size={17} aria-hidden="true"/>Create lesson</Link>}
     </header>
-    {current === "create" ? <section className={styles.panel}>
-      <AdminNavLink back href={href("lessons")}>Back to assigned lessons</AdminNavLink><h2>Create a lesson</h2>
-      <AdvisorLessonEditor base={base} areas={page.areas} jobs={page.jobs} initialId={randomUUID()}/>
-    </section> : <>
       <div className={styles.tabs}>{tabs}</div>
       {current === "content" || current === "sessions" ? panel
         : <section className={styles.panel}>
@@ -69,7 +76,7 @@ export async function AdvisorTrainingManagement({ userId, base, query }: Props) 
           </> : <>
             {!page.lessons.length && <div className={styles.empty}><BookOpen aria-hidden="true"/><h2>{query.lessonAfter ? "End of assigned lessons" : "No assigned lessons yet"}</h2>
               <p>{query.lessonAfter ? "Return to the latest lessons." : "Published lessons appear here with their resources and practice tasks."}</p></div>}
-            {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + (lesson.jobTitle ?? "General training") + " · " + lesson.division.name}>
+            {page.lessons.map(lesson => <Disclosure key={lesson.id} title={lesson.title + " · " + (lesson.jobTitle ?? "General training") + " · " + lesson.division.name + (lesson.level ? " · Level " + lesson.journeyLevel + " · " + lesson.level.title : "")}>
               <div className={styles.stack}><LessonResources items={lesson.resources} id={lesson.id} base={base}/>
                 {lesson.instructions && <><h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></>}</div>
             </Disclosure>)}
@@ -77,20 +84,21 @@ export async function AdvisorTrainingManagement({ userId, base, query }: Props) 
             {page.next && <AdminNavLink href={older(base, query, "training-management", page.next)}>Older lessons</AdminNavLink>}
           </>}
         </section>}
-    </>}
   </section>;
 }
 
-export async function AdvisorAssignedLessons({ userId, base, query }: Props) {
-  const result = await dashboardRead(() => advisorTraining.assigned(userId, typeof query.lessonAfter === "string" ? query.lessonAfter : undefined));
+export async function AdvisorAssignedLessons({ userId, base, query, level }: Props & { level?: { reference: string; position: number } }) {
+  const cursor = typeof query.lessonAfter === "string" ? query.lessonAfter : undefined;
+  const result = await dashboardRead(() => level ? advisorTraining.assigned(userId, cursor, level) : advisorTraining.assigned(userId, cursor));
   if (result.status === "UNAVAILABLE") return <Feedback>Your training resources could not be loaded. Refresh to try again.</Feedback>;
   const page = result.data;
-  if (!page?.lessons.length) return null;
-  return <section id="advisor-lessons" className={styles.section} aria-label="Training resources"><h2>Training resources</h2>
+  const levelUrl = level ? base + "?" + new URLSearchParams({ view: "job-space", tab: "journey", reference: level.reference, level: String(level.position) }) : "";
+  if (!page?.lessons.length) return level && cursor ? <Link href={levelUrl}>Return to the first lessons</Link> : null;
+  return <section id="advisor-lessons" className={styles.section} aria-label="Training resources"><h2>{level ? "Lessons and resources" : "Training resources"}</h2>
     {page.lessons.map(lesson => {
       const latest = lesson.attempts[0];
       const status = latest ? ({ COMPLETE: "Complete", SUBMITTED: "Awaiting review", REVISION: "Revision requested" }[latest.status]) : "Ready to start";
-      return <Disclosure key={lesson.id} title={<span>{lesson.title}{lesson.instructions && " · " + status}<small className={styles.lessonAudience}>{lesson.jobTitle ? "Job · " + lesson.jobTitle : "General training"}</small></span>}>
+      return <Disclosure key={lesson.id} title={<span>{lesson.title}{lesson.instructions && " · " + status}<small className={styles.lessonAudience}>{lesson.jobTitle ? "Job · " + lesson.jobTitle + (lesson.level ? " · Level " + lesson.journeyLevel + " · " + lesson.level.title : "") : "General training"}</small></span>}>
         <div className={styles.stack}>
           <LessonResources items={lesson.resources} id={lesson.id} base={base}/>
           {lesson.instructions && <><h3>Practice task</h3><p className={styles.prose}>{lesson.instructions}</p></>}
@@ -102,6 +110,6 @@ export async function AdvisorAssignedLessons({ userId, base, query }: Props) {
         </div>
       </Disclosure>;
     })}
-    {page.next && <Link href={older(base, query, "training-resources", page.next)}>Older lessons</Link>}
+    {page.next && <Link href={level ? levelUrl + "&lessonAfter=" + encodeURIComponent(page.next) : older(base, query, "training-resources", page.next)}>Older lessons</Link>}
   </section>;
 }
