@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatOverviewMoney, readTodayPipeline, readAdmissionTracker, readMonthlyEarnings, readOwnedAdmission } from "@server/services/nicejobs/overview-progress";
 
 const mocks = vi.hoisted(() => ({
-  wallet: vi.fn(), ledger: vi.fn(), admissions: vi.fn(), leadCount: vi.fn(), leads: vi.fn(),
+  wallet: vi.fn(), ledger: vi.fn(), confirmedAdmissions: vi.fn(), admissions: vi.fn(), leadCount: vi.fn(), leads: vi.fn(),
   organizationIds: vi.fn(), requireAccess: vi.fn(), assignments:vi.fn(), admissionsList:vi.fn(), ownedAdmission:vi.fn()
 }));
 vi.mock("@server/models/read-transaction", () => ({
   readTransaction: (_client: unknown, read: (db: unknown) => unknown) => read({
-    niceJobsWallet: { findFirst: mocks.wallet }, niceJobsWalletLedger: { aggregate: mocks.ledger },
+    niceJobsWallet: { findFirst: mocks.wallet }, niceJobsWalletLedger: { aggregate: mocks.ledger, count: mocks.confirmedAdmissions },
     niceJobsLead: { count: mocks.leadCount, findMany: mocks.leads },niceJobsAssignment:{findMany:mocks.assignments},
     niceJobsLeadPolicy:{findMany:async()=>[]},niceJobsAdmission:{findMany:mocks.admissionsList,findFirst:mocks.ownedAdmission}
   })
@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.organizationIds.mockReturnValue(["division"]);
   mocks.admissions.mockResolvedValue(2);
+  mocks.confirmedAdmissions.mockResolvedValue(0);
   mocks.admissionsList.mockResolvedValue([]);mocks.assignments.mockResolvedValue([{id:"assignment",versionId:"job",divisionId:"division",version:{title:"Academic Advisor"}}]);
 });
 
@@ -36,6 +37,7 @@ describe("overview participant records", () => {
   it("counts INR earnings within the participant’s saved planning month after a display timezone change and authorized assignments, excluding settlement transfers", async () => {
     mocks.wallet.mockResolvedValue({ id: "wallet" });
     mocks.ledger.mockResolvedValue({ _sum: { amountMinor: 2400050n } });
+    mocks.confirmedAdmissions.mockResolvedValue(1);
     const data = await readMonthlyEarnings("user", "2026-12");
     const period = { gte: new Date("2026-11-30T18:30:00Z"), lt: new Date("2026-12-31T18:30:00Z") };
     const assignment = { profile: { personId: "mine", companyId: "company" }, version: { template: { productId: "jobs", companyId: "company" } }, divisionId: { in: ["division"] } };
@@ -44,7 +46,12 @@ describe("overview participant records", () => {
         type: { in: ["CREDIT", "ADJUSTMENT", "REVERSAL"] } }, _sum: { amountMinor: true }
     });
     expect(mocks.admissions).toHaveBeenCalledWith(expect.anything(), { companyId: "company", referral: { assignment }, verifiedAt: period });
-    expect(data).toEqual({ earnedMinor: 2400050n, admissions: 2 });
+    expect(mocks.confirmedAdmissions).toHaveBeenCalledWith({ where: {
+      wallet: { assignment, currency: "INR", createdAt: { lt: period.lt } },
+      type: "CREDIT", trackerParticipantId: { not: null }, createdAt: period,
+      OR: [{ reversal: null }, { reversal: { createdAt: { gte: period.lt } } }]
+    } });
+    expect(data).toEqual({ earnedMinor: 2400050n, admissions: 3 });
     expect(formatOverviewMoney(data.earnedMinor!)).toBe("₹24,000.50");
   });
 
