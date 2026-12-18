@@ -140,10 +140,10 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
   "registration-review": "onboarding management registration review applications consent",
   onboarding: "orientation and OJT on the job training practical training",
   "workforce-command": "work queue needs attention",
-  templates: "opportunity management post publish job posting vacancies roles agreement set up launch jobs academic advisor defence career mentor",
-  "programme-management": "arrange reorder journey levels level builder mission task builder small jobs unlock requirements",
+  templates: "opportunity management post publish job posting vacancies roles agreement set up launch jobs academic advisor defence career mentor arrange reorder journey levels lessons live sessions schedule completion deadlines days programme admissions verify verification training resources materials content library practice tasks reviews orientation OJT",
+  "programme-management": "mission task builder small jobs unlock requirements",
   "active-workforce": "assign small job participant task manager",
-  "training-management": "learning training management courses lessons quizzes live sessions",
+  "training-management": "learning training management courses lessons quizzes",
   "monthly-activity-plans": "daily activities monthly plans recurring tasks",
   "lead-pool": "enquiry CRM management counselling follow-ups",
   applications: "admissions applications offers applicants review interviews recruitment",
@@ -164,7 +164,7 @@ const workspaceTerms: Partial<Record<SidebarView, string>> = {
 export function matchesControlWorkspace(group: string, entry: { view: string; label: string }, search: string) {
   const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const originalGroup = niceJobsControlGroups.find(section => section.entries.some(([view]) => view === entry.view));
-  const terms = normalize([group, originalGroup?.label, entry.label, entry.view, workspaceTerms[entry.view as SidebarView]].join(" "));
+  const terms = normalize([group, originalGroup?.key === "admissions" || originalGroup?.key === "resources" ? "" : originalGroup?.label, entry.label, entry.view, workspaceTerms[entry.view as SidebarView]].join(" "));
   return normalize(search).split(" ").filter(word => word !== "and").every(word => terms.includes(word));
 }
 
@@ -186,6 +186,21 @@ const detailParents: Record<string, SidebarView> = {
 
 export function niceJobsSidebarView(view: string) {
   return Object.hasOwn(detailParents, view) ? detailParents[view] : view;
+}
+
+// The corporate console still uses these workspaces. The jobs portal manages lessons on the posting.
+export function isJobTrainingView(view: string) {
+  return ["training-management", "onboarding", "my-onboarding", "my-reviews", "content-management", "knowledge-detail"].includes(view);
+}
+
+export function jobTrainingRedirect(base: string, view: string, query: Record<string, string | string[] | undefined>) {
+  const message = (view === "content-management" || view === "knowledge-detail") && query.kind === "COMMUNICATION";
+  return niceJobsAdminWorkspaceHref(base, message ? "admin-communications" : "templates", {
+    companyId: typeof query.companyId === "string" ? query.companyId : undefined,
+    divisionId: typeof query.divisionId === "string" ? query.divisionId : undefined,
+    // A content version or an enrollment reference is not a job version.
+    versionId: message && typeof query.versionId === "string" ? query.versionId : undefined,
+  });
 }
 export function niceJobsControlGroup(view: string) {
   const destination = niceJobsSidebarView(view);

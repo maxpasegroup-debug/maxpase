@@ -12,6 +12,11 @@ export function postingLibraryScope(companyId: string, divisions: string[], now 
 
 export type PostingLibraryChoice = { id: string; contentId: string; title: string; divisionId: string | null };
 
+export const postingMaterialFields = {
+  title: true, summary: true, purpose: true, body: true, url: true, privateReference: true, organizationId: true, transcript: true,
+  steps: { orderBy: { order: "asc" }, select: { title: true, instruction: true, checklist: true, warning: true, escalation: true } },
+} as const;
+
 export async function attachedPostingFile(db: Prisma.TransactionClient, companyId: string, divisionId: string,
   role: PostingRole | undefined, resourceId: string) {
   const item = role?.resources?.find(resource => resource.id === resourceId);

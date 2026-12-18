@@ -65,18 +65,18 @@ it("shows only saved facts on About you and puts editing in Personal details", a
   expect(personal).toContain("<p>Student</p>");
   expect(personal).toContain('aria-label="Edit current situation"');
   expect(personal).toContain('href="/sites/jobs/signup/about-you"');
-  expect(personal).toContain("Edit application details");
+  expect(personal).toContain("Edit personal details");
 });
 
 it("keeps the overview read-only for empty profiles and isolates situation errors in Personal details", async () => {
   const empty = await profile("about");
-  expect(empty).toContain("You haven’t added your application details yet.");
+  expect(empty).toContain("You haven’t added your profile details yet.");
   expect(empty).not.toMatch(/current situation|signup\/about-you/i);
   expect(empty).not.toContain('aria-label="Profile overview"');
   readSituation.mockResolvedValueOnce(null);
   const edit = await profile("edit");
   expect(edit).toContain("Add current situation");
-  expect(edit).toContain("Add application details");
+  expect(edit).toContain("Add personal details");
   readSituation.mockRejectedValueOnce(new Error("unavailable"));
   const partial = await profile("edit", applicant);
   expect(partial).toContain("Your current situation could not be loaded");
@@ -90,7 +90,7 @@ it("lists only participant settings and keeps old workspace shortcuts working", 
   expect(menu?.match(/href="[^"]+"/g)).toEqual(["about", "edit", "target", "language", "security", "payout"]
     .map(section => 'href="/sites/jobs/gateway?view=worker-profile&amp;section=' + section + '"'));
   expect(html).not.toContain("Sign out");
-  for (const [section, view] of [["activity", "my-applications"], ["journey", "journey-map"]]) {
+  for (const [section, view] of [["activity", "progress-30"], ["journey", "journey-map"]]) {
     expect(() => OverviewProfile(profileProps(section))).toThrow("/sites/jobs/gateway?view=" + view);
   }
 });

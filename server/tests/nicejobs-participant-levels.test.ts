@@ -34,6 +34,26 @@ describe("live participant journey",()=>{
     expect(levels[1].status).toBe("Coming soon");
     expect(levels[2].status).toBe("Locked");
   });
+  it("builds one real job per level, keeps saved order and includes roles beyond the old five slots", () => {
+    const roles = Array.from({ length: 7 }, (_, i) => ({ id: "role-" + i, title: "Job " + i, slots: 2,
+      remaining: i === 5 ? 0 : 2, minimumCompletedLevels: 0, incentive: "Published terms" }));
+    const jobs = [{ ...aira, roles }] as Input["jobs"];
+    const levels = buildParticipantLevels({ ...empty, jobsOnly: true, jobs, levelJobs: [null, "JOB-001/role-4", null] });
+    expect(levels.map(level => level.name)).toEqual(["Job 4", "Job 0", "Job 1", "Job 2", "Job 3", "Job 5", "Job 6"]);
+    expect(levels[5]).toMatchObject({ status: "Locked", jobKey: "JOB-001/role-5" });
+    expect(levels[0].job?.roles?.map(role => role.id)).toEqual(["role-4"]);
+    expect(buildParticipantLevels({ ...empty, jobsOnly: true })).toEqual([]);
+  });
+  it("does not create job levels from old drafts or pending recruitment records", () => {
+    const applications = ["DRAFT", "APPROVED", "OFFER_ACCEPTED"].map((status, index) => ({
+      reference: "record-" + index, code: "OLD-" + index, title: "Previous job " + index, status, updatedAt: new Date()
+    })) as Input["applications"];
+    const levels = buildParticipantLevels({ ...empty, jobsOnly: true, applications, jobs: [{ ...aira, description: "" }] });
+    expect(levels.map(level => level.code)).toEqual(["JOB-001", "OLD-2"]);
+    expect(levels[0].status).toBe("Available");
+    expect(levels[0].description).toContain("job details and lessons");
+    expect(levels[1].status).toBe("Active");
+  });
   it("shows the three latest open postings by publication date and counts a multi-role posting once", () => {
     const posting = (id: string, day: number) => ({ ...aira, id, publishedAt: new Date(Date.UTC(2026, 11, day)) });
     const role = { id: "advisor", title: "Advisor", incentive: "", slots: 2, remaining: 1, minimumCompletedLevels: 0, completedLevels: undefined };
@@ -73,7 +93,7 @@ describe("live participant journey",()=>{
     const readiness=vi.fn().mockResolvedValue({id:"approved-review"});
     const admissions=vi.fn().mockResolvedValue([]);
     const practical=vi.fn().mockResolvedValue(null);
-    const db={niceJobsAssignment:{findFirst:practical},niceJobsOnboarding:{findFirst:readiness},niceJobsAdmission:{findMany:admissions}} as unknown as Prisma.TransactionClient;
+    const db={niceJobsLevelLead:{count:async()=>0},niceJobsAssignment:{findFirst:practical},niceJobsOnboarding:{findFirst:readiness},niceJobsAdmission:{findMany:admissions}} as unknown as Prisma.TransactionClient;
     expect(await readLevelEligibility(db,{companyId:"co",productId:"portal",personId:"person"},requirement)).toEqual({ready:true,verified:0,eligible:false});
     expect(readiness.mock.calls[0][0].where.application).toMatchObject({candidateId:"person",companyId:"co",area:{version:{template:{code:"JOB-001",productId:"portal"}}}});
     expect(admissions.mock.calls[0][0].where.AND).toContainEqual(expect.objectContaining({companyId:"co",referral:{version:{template:{companyId:"co",productId:"portal",code:"JOB-001"}},assignment:{profile:{personId:"person",companyId:"co"}}}}));

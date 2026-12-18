@@ -154,7 +154,7 @@ export function DirectorDashboard({ groups, base, query, data, incompleteProfile
       value: numbers.format(incompleteProfileCount), note: "Awaiting About You submission", href: directoryHref + "&setup=incomplete",
     }] : []),
     { key: "opportunities", label: "Active opportunities", Icon: BriefcaseBusiness, tone: "violet", ...displayCount(data, "opportunities", "Published launch opportunities"), href: cardHref("published") },
-    { key: "inTraining", label: "In training", Icon: GraduationCap, tone: "gold", ...displayCount(data, "inTraining"), href: cardHref("onboarding") },
+    { key: "inTraining", label: "In training", Icon: GraduationCap, tone: "gold", ...displayCount(data, "inTraining"), href: cardHref("templates") },
     { key: "incentives", label: "Posted incentives this month", Icon: CircleDollarSign, tone: "mint", ...displayIncentives(data), href: cardHref("finance-incentives") },
   ];
   const workers = data.metrics.find(metric => metric.key === "workers" && metric.state === "AVAILABLE");

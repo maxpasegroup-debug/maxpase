@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import type { futureChapters } from "@server/services/nicejobs/future-chapters";
+import { initialJourneyJobs, orderedJourneyJobs } from "@client/lib/journey-job-placement";
+import { JobLevelSettings } from "@client/app/app/nicejobs/job-level-settings";
 import type { PostingLibraryChoice } from "@server/services/nicejobs/posting-resources";
 import { AdminDirectoryFilters } from "@client/components/ui/admin-records-table";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
@@ -18,7 +22,7 @@ import type { niceJobsService } from "@server/services/nicejobs/service";
 
 type Library = Awaited<ReturnType<typeof niceJobsService.jobs>>;
 type Options = Pick<Awaited<ReturnType<typeof niceJobsService.options>>, "companyId" | "divisions" | "createIds" |
-  "admissionProgrammes" | "levelJobs" | "offerIssueIds" | "postingPublishIds" | "readJobs">;
+  "admissionProgrammes" | "levelJobs" | "postingPublishIds" | "readJobs">;
 type Version = Library["records"][number];
 type Query = Record<string, string | string[] | undefined>;
 type Href = (changes: Record<string, string | undefined>) => string;
@@ -36,7 +40,8 @@ export function TemplateStatus({ job }: { job: Version }) {
   return <span className={styles.status} data-status={status}>{statusLabels[status] ?? status}</span>;
 }
 
-export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose, library }: {
+export function JobTemplateLibrary({ mode, jobs, options, query, href, base, compose, library, canReadJobLevels, levels, canReadVersions, versions }: {
+  canReadJobLevels?: boolean; levels?: Awaited<ReturnType<typeof futureChapters.read>>; canReadVersions?: boolean; versions?: ReactNode;
   mode: string; jobs: Library | null; options: Options; query: Query; href: Href; base: string; compose: boolean; library?: PostingLibraryChoice[];
 }) {
   const selectedDivision = typeof query.divisionId === "string" ? query.divisionId : "";
@@ -45,6 +50,14 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
   const cursor = typeof query.cursor === "string" ? query.cursor : undefined;
   const filtered = Boolean(search || selectedDivision || status || query.jobId);
   const clearHref = href({ search: undefined, divisionId: undefined, status: undefined, jobId: undefined, cursor: undefined });
+  const levelHref = href({view:"templates", section:"levels", search:undefined, divisionId:undefined, status:undefined, jobId:undefined, cursor:undefined});
+  const choices = new Map(levels?.jobChoices?.map(job => [job.key, job]));
+  const rows = levels && orderedJourneyJobs(levels.levelJobs ?? initialJourneyJobs, [...choices.keys()]).map(key => {
+    const job = choices.get(key)!;
+    return { key, title:job.title, code:job.template.code, days:String(levels.lessonDays?.[key] ?? ""),
+      href:href({view:"templates", versionId:job.id, jobKey:key, fromLevels:"1", divisionId:undefined,
+        search:undefined, status:undefined, jobId:undefined, cursor:undefined}) };
+  });
   const newHref = href({ compose: "new" });
   const divisions = options.divisions.filter(d => options.createIds.includes(d.id));
   const canPost = divisions.length > 0;
@@ -54,12 +67,14 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         <AdminNavLink back href={href({})}>Back to job postings</AdminNavLink>
         <h1>Post a job</h1>
       </header>
-      <AdminJobPosting programmes={options.admissionProgrammes} offerIssueIds={options.offerIssueIds} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
+      <AdminJobPosting programmes={options.admissionProgrammes} library={library} base={base} levelJobs={options.levelJobs} postingKey={randomUUID()} divisions={divisions} selectedDivision={selectedDivision} publishIds={options.postingPublishIds}/>
     </div>;
   }
   return <div className={styles.workspace}>
     <header className={styles.libraryHeader}>
-      <h1>{mode === "published" ? "Published opportunities" : mode === "drafts" ? "Draft opportunities" : "Job postings"}</h1>
+      <div><h1>{mode === "published" ? "Published opportunities" : mode === "drafts" ? "Draft opportunities" : "Job postings"}</h1>
+        {mode !== "drafts" && <p className={styles.jobHint}>{levels ? "Set the order participants unlock jobs and the time they have to finish each job’s lessons." :
+          "Open a published job to manage lessons, resources, live sessions, practice reviews, admissions and bonuses."}</p>}</div>
       {canPost ? <Anchor className={styles.primary} href={newHref}><Plus size={18}/> Post a job</Anchor> : <div className={styles.restricted}>
         <span><LockKeyhole size={14}/> Draft creation restricted</span>
         <small>Requires posting access in a business area.</small>
@@ -69,9 +84,15 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
       <Feedback tone="success">{mode === "published" ? "Job published." : "Draft saved."}</Feedback>}
     <section className={styles.library} aria-label="Job library">
       <AdminTabNav className={styles.tabs} aria-label="Job posting views">
-        {([["templates", "All jobs"], ["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
+        <Anchor href={href({view:"templates", status:undefined})} aria-current={mode === "templates" && !levels && !versions ? "page" : undefined}>All jobs</Anchor>
+        {canReadJobLevels && <Anchor href={levelHref} aria-current={levels ? "page" : undefined}>Job levels</Anchor>}
+        {([["drafts", "Drafts"], ["published", "Published"]] as const).map(([view, label]) =>
           <Anchor key={view} href={href({view, status: undefined})} aria-current={mode === view ? "page" : undefined}>{label}</Anchor>)}
+        {canReadVersions && <Anchor href={href({view:"templates", section:"versions", search:undefined, status:undefined, jobId:undefined})}
+          aria-current={versions ? "page" : undefined}>Version history</Anchor>}
       </AdminTabNav>
+      {rows && levels ? <JobLevelSettings jobs={rows} expected={levels.expected} editable={levels.canPublish}
+        focusJob={typeof query.focusJob === "string" ? query.focusJob : undefined}/> : versions ?? <>
       <AdminDirectoryFilters title="Find job postings" active={filtered}><Form key={[mode, search, status, selectedDivision].join("/")} action={base} method="get" role="search" aria-label="Search job postings" className={styles.filters}>
         <WorkspaceReturnFields query={query}/><HiddenField name="view" value={mode}/><HiddenField name="companyId" value={options.companyId}/>
         {typeof query.jobId === "string" && <HiddenField name="jobId" value={query.jobId}/>}
@@ -105,6 +126,7 @@ export function JobTemplateLibrary({ mode, jobs, options, query, href, base, com
         {cursor && <Anchor className={styles.textLink} href={href({cursor:undefined})}>First page</Anchor>}
         {jobs?.nextCursor && <Anchor className={styles.textLink} href={href({cursor:jobs.nextCursor})}>Next page <ArrowRight size={15} aria-hidden="true"/></Anchor>}
       </nav>}
+      </>}
     </section>
   </div>;
 }

@@ -23,14 +23,15 @@ export function DisclosureGroup({ className, ...props }: ComponentProps<typeof A
     disableAnimation={reduceMotion} disableIndicatorAnimation itemClasses={itemClasses}/>;
 }
 
-export function Disclosure({ title, children, icon, defaultOpen, className, id }: {
-  title: ReactNode; children: ReactNode; icon?: ReactNode; defaultOpen?: boolean; className?: string; id?: string;
+export function Disclosure({ title, textValue, children, icon, defaultOpen, className, id }: {
+  title: ReactNode; textValue?: string; children: ReactNode; icon?: ReactNode; defaultOpen?: boolean; className?: string; id?: string;
 }) {
   const [expanded, setExpanded] = useState(Boolean(defaultOpen));
   return <DisclosureGroup id={id} className={className} keepContentMounted
     selectedKeys={expanded ? ["content"] : []}
     onSelectionChange={keys => setExpanded(keys === "all" || keys.has("content"))}>
-    <AccordionItem key="content" title={title} startContent={icon} indicator={<ChevronDown size={16} aria-hidden="true"/>}>
+    <AccordionItem key="content" title={title} textValue={textValue ?? (typeof title === "string" ? title : undefined)}
+      startContent={icon} indicator={<ChevronDown size={16} aria-hidden="true"/>}>
       <div inert={!expanded} aria-hidden={!expanded}>{children}</div>
     </AccordionItem>
   </DisclosureGroup>;

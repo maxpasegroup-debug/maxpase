@@ -1,6 +1,7 @@
 import { matchQualifications } from "@client/lib/job-offer-matching";
 import { defaultLevelJobs, publishPostingPlacement, readJourneyPublication } from "./journey-publication";
-import { attachedPostingFile, postingLibraryScope } from "./posting-resources";
+import { attachedPostingFile, postingLibraryScope, postingMaterialFields } from "./posting-resources";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
 import { adminPostingInput, canUsePostingEditor, postingDisclosure } from "./admin-posting";
 import { addCompanyDivision, canAddBusinessArea } from "./business-areas";
 import { PrismaClient, type Prisma } from "@prisma/client";
@@ -180,6 +181,30 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return attachedPostingFile(db, b.company.id, version.areas[0].divisionId, role, resourceId);
     });
   }
+  async function postingPreviews(userId: string, versionId: string, jobKey?: string) {
+    return client.$transaction(async db => {
+      const b = await boundary(db, userId);
+      const version = await getVersion(db, b, versionId, "nicejobs.job.read");
+      const roles = storedConfiguration(version.configuration)?.posting?.roles ?? [];
+      const ids = roles.filter(role => !jobKey || journeyJobKey(version.template.code, role.id) === jobKey)
+        .flatMap(role => role.resources?.flatMap(resource => resource.kind === "library" ? [resource.contentId] : []) ?? []);
+      if (!ids.length || version.areas.length !== 1) return [];
+      const rows = await db.niceJobsKnowledgeVersion.findMany({
+        where: { ...postingLibraryScope(b.company.id, [version.areas[0].divisionId]), contentId: { in: ids },
+          organizationId: { in: b.ctx.organizationIds("nicejobs.knowledge.read") } },
+        select: { ...postingMaterialFields, contentId: true },
+      });
+      const fileIds = rows.flatMap(row => row.privateReference ? [row.privateReference] : []);
+      const files = fileIds.length ? await db.niceJobsContentFile.findMany({
+        where: { id: { in: fileIds }, companyId: b.company.id, postingRoleId: null },
+        select: { id: true, organizationId: true, mediaType: true },
+      }) : [];
+      return rows.map(({ privateReference, organizationId, ...material }) => {
+        const file = files.find(item => item.id === privateReference && item.organizationId === organizationId);
+        return { ...material, hasFile: !!file, mediaType: file?.mediaType ?? null };
+      });
+    });
+  }
   async function postingLibrary(userId: string) {
     return client.$transaction(async db => {
       const b = await boundary(db, userId);
@@ -252,7 +277,8 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
         if (attachments.some(file => fileRoles.get(file.id) !== file.postingRoleId))
           throw new input.NiceJobsError("Upload each file for its job in the selected business area.");
       }
-      if (data.terms.matching) data.terms.eligibility = matchQualifications(data.terms.matching);
+      const criteria = data.terms.programmeMatching ?? data.terms.matching;
+      if (criteria) data.terms.eligibility = matchQualifications(criteria);
       for (const field of ["compensation", "incentives", "location", "eligibility"] as const) {
         if (previous?.[field] !== data.terms[field]) data.terms[field] = sanitizePlainText(data.terms[field]);
       }
@@ -535,7 +561,7 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       const admissionProgrammes = (createIds.length || b.ctx.organizationIds("nicejobs.job.edit").length) ? await db.program.findMany({
         where: postingProgrammes(b.company.id, b.ctx.organizationIds("program.read")), select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }],
       }) : [];
-      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, admissionProgrammes, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), offerIssueIds: b.ctx.organizationIds("nicejobs.offer.issue"), canCreate, canAddBusinessArea: canAddBusinessArea(b), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
+      return { companyId: b.company.id, companyName: "AIRA SKILL CITY PRIVATE LIMITED", divisions, createIds, levelJobs, admissionProgrammes, postingEditIds: b.ctx.organizationIds("nicejobs.job.edit"), postingPublishIds: b.ctx.organizationIds("nicejobs.job.publish"), canCreate, canAddBusinessArea: canAddBusinessArea(b), assignIds: b.ctx.organizationIds("nicejobs.worker.assign").filter(id => b.ctx.organizationIds("person.read").includes(id) && b.ctx.organizationIds("nicejobs.job.read").includes(id)), readJobs: b.ctx.organizationIds("nicejobs.job.read").length > 0, readWorkers: b.ctx.organizationIds("nicejobs.worker.read").length > 0 };
     });
   }
   async function people(userId: string, divisionId: string, search = "", after?: string) {
@@ -598,6 +624,6 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
       return records.filter(r=>files.some(f=>f.id===r.privateReference && f.organizationId===r.organizationId)).map(r=>({id:r.id,name:r.title+" / v"+r.number,type:r.resourceType!}));
     });
   }
-  return { create, editListing, savePosting, postingFile, postingLibrary, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, opportunityOptions, people, visibility, trainingResources };
+  return { create, editListing, savePosting, postingFile, postingLibrary, postingPreviews, addBusinessArea, edit, newVersion, unarchive, changeJob, jobs, detail, assign, transition, workforce, options, opportunityOptions, people, visibility, trainingResources };
 }
 export const niceJobsService = createNiceJobsService();

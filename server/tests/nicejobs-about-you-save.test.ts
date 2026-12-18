@@ -85,9 +85,9 @@ it("advances an already saved selection without duplicating its audit entry", as
   expect(db.auditEvent.create).not.toHaveBeenCalled();
 });
 
-it("returns to the draft application after completing a missing profile", async () => {
+it("returns old profile links to the job level", async () => {
   const reference = "c679d2f0-6d32-4461-83af-31dadefc732c";
-  await expect(submit("OTHER", "ONBOARDING", reference)).rejects.toMatchObject({ location: "/sites/jobs/gateway?view=my-applications&reference=" + reference });
+  await expect(submit("OTHER", "ONBOARDING", reference)).rejects.toMatchObject({ location: "/sites/jobs/gateway?view=level-details&reference=" + reference });
   await expect(submit("OTHER", "ONBOARDING", "https://example.invalid/")).rejects.toMatchObject({ location: "/sites/jobs/signup/next" });
 });
 

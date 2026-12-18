@@ -16,9 +16,9 @@ import { registrationPath, registrationStep, registrationService } from "@server
 
 export const metadata = { title: "Registration progress | NICEJOBS", robots: { index: false, follow: false } };
 const decisions: Partial<Record<string, readonly [string, string]>> = {
-  PENDING: ["Pending", "Your application is in the review queue."],
-  UNDER_REVIEW: ["Under review", "An administrator is reviewing your application."],
-  REJECTED: ["Rejected", "Your application was declined."]
+  PENDING: ["Pending", "Your registration is in the review queue."],
+  UNDER_REVIEW: ["Under review", "An administrator is reviewing your registration."],
+  REJECTED: ["Rejected", "Your registration was declined."]
 } as const;
 
 export default async function RegistrationComplete({ params }: { params: Promise<{ site: string }> }) {
@@ -67,17 +67,17 @@ export default async function RegistrationComplete({ params }: { params: Promise
       </RegistrationAction>}
     </section>}
     {deadline && <RegistrationCountdown dueAt={deadline.getTime()} serverTime={Date.now()}/>}
-    {step === 5 && !deadline && <section className={styles.participantPanel} aria-label="Application decision">
+    {step === 5 && !deadline && <section className={styles.participantPanel} aria-label="Registration decision">
       <div className={styles.decision}><strong className={styles.decisionLabel} data-status={row.status}>{decision[0]}</strong><p>{decision[1]}</p></div>
       {row.remarks && <div className={styles.remarks}><h3>Reviewer remarks</h3><p>{row.remarks}</p></div>}
       {refresh}
     </section>}
     {step === 6 && <section className={styles.participantPanel} aria-label="Confirmation status">
-      <p>Your application is approved. You can open your dashboard below.</p>
+      <p>Your registration is approved. You can open your dashboard below.</p>
       {row.emailStatus === "NEEDS_RECONCILIATION" ? <Feedback tone="warning">Your confirmation delivery needs review. Please contact NICEJOBS support.</Feedback> :
         <Feedback>{row.emailRecipient ? `We’ll automatically send your confirmation to ${row.emailRecipient}.` : "Your confirmation email is pending."}</Feedback>}
       {refresh}
     </section>}
-    {step === 7 && <p>Your application is approved and your confirmation email has been sent.</p>}
+    {step === 7 && <p>Your registration is approved and your confirmation email has been sent.</p>}
   </RegistrationWorkflow>;
 }

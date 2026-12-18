@@ -19,9 +19,8 @@ export async function CandidateSpace({ userId, base, worker, timezone, language,
   const training = action.reference && ["train", "review", "wait"].includes(action.action)
     ? await dashboardRead(() => onboardingService.detail(userId, action.reference!, true, undefined, { today: true }), "workspace_training") : null;
   const session = training?.data ? trainingSession(training.data, preferences.vision?.dailyMinutes ?? preferences.minutes) : null;
-  const applications = data.applications.data?.records ?? [];
   const words = participantLabels(language);
-  const next = participantNextStep(base, action, worker, preferences.journey, preferences.target, applications.some(row => row.status === "OFFER_ACCEPTED"));
+  const next = participantNextStep(base, action, worker, preferences.journey, preferences.target);
   const target = preferences.target ? new Intl.NumberFormat(language + "-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(preferences.target) : null;
   const progress = worker ? workProgress : training?.data ? {
     completed: training.data.orientation.completed + training.data.ojt.completed,

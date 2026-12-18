@@ -1,7 +1,6 @@
 import { describe,expect,it } from "vitest";
 import { seedScenario } from "@demo/scenarios";
 import { applyCommand } from "@demo/engine";
-import { demoAgreementForTask } from "@demo/agreements";
 import { participantCommand } from "../services/demo/participant-command";
 import { independentReviewer } from "../services/nicejobs/independent-review";
 import { acceptedOfferEvidence, matchesAcceptedOffer } from "../services/nicejobs/offer-acceptance";
@@ -25,7 +24,7 @@ describe("enquiry intake, assignment terms and review boundaries",()=>{
     expect(()=>applyCommand(state,{...create,learner:" FICTIONAL  learner ",requestId:"second"})).toThrow(/already/);
     expect(()=>applyCommand(state,{...create,opportunityId:"nidus",consent:false})).toThrow(/permission/);
     expect(()=>applyCommand(state,{...create,requestId:"third",learner:"person@example.com"})).toThrow(/fictional/);
-    expect(()=>applyCommand(seedScenario("new"),create)).toThrow(/accepted assignment/);
+    expect(()=>applyCommand(seedScenario("new"),create)).toThrow(/Unlock/);
     state=applyCommand(state,{type:"edit-enquiry",enquiryId:row.id,question:"What should I prepare?",agreedContact:"Saturday morning",stage:"Counselling",followupAt:"2026-12-05T09:00"});
     expect(state.enquiries.at(-1)).toMatchObject({stage:"Counselling",followupAt:"2026-12-05T09:00"});
     expect(()=>applyCommand(state,{type:"submit-enquiry",enquiryId:row.id})).toThrow(/application/);
@@ -36,15 +35,19 @@ describe("enquiry intake, assignment terms and review boundaries",()=>{
     expect(applyCommand(state,{type:"submit-enquiry",enquiryId:row.id})).toBe(state);
     expect(()=>applyCommand(state,{type:"edit-enquiry",enquiryId:row.id,question:"Edit",agreedContact:"Now",stage:"New"})).toThrow(/independent review/);
   });
-  it("rejects reviewer commands and stale or unchecked terms at the participant action",()=>{
-    const taskId="l2-m06-t1",command={type:"complete-task",taskId},agreement=demoAgreementForTask(taskId)!;
+  it("supports learner admissions on unlock without a job application or agreement",()=>{
     expect(()=>posted({type:"verify-admission",admissionId:"sample"})).toThrow();
     expect(()=>posted({type:"reverse-admission",admissionId:"sample",reason:"test"})).toThrow();
-    expect(()=>posted(command,{answer:"accept",agreementVersion:"old"})).toThrow(/current version/);
-    expect(()=>posted(command,{agreementVersion:agreement.version})).toThrow(/accept/);
-    expect(posted(command,{agreementVersion:agreement.version,answer:"accept"})).toEqual({...command,answer:"accept"});
-    const state=seedScenario("aira-one");
-    expect(state.assignments[0]).toMatchObject({version:agreement.version,acceptedBy:state.participantId,terms:agreement.terms});
+    const unlocked = seedScenario("orientation-complete");
+    for (const taskId of ["l2-m06-t1", "l3-m07-t1"]) {
+      expect(() => applyCommand(unlocked, { type:"complete-task", taskId, answer:"accept" })).toThrow();
+    }
+    const enquiry = applyCommand(unlocked, create);
+    const enquiryId = enquiry.enquiries.at(-1)!.id;
+    const applicant = applyCommand(enquiry, {type:"apply-enquiry",enquiryId});
+    const submitted = applyCommand(applicant, {type:"submit-enquiry",enquiryId});
+    expect(submitted.admissions[0].status).toBe("pending");
+    expect(submitted).not.toHaveProperty("assignments");
   });
   it("permits a second assignment only for the published AIRA to Nidus journey",()=>{
     const rule = {sourceCode:"JOB-001" as const, requireReadiness:true, verifiedAdmissions:3};

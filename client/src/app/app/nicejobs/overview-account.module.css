@@ -38,7 +38,7 @@
 .content { grid-area: detail; min-width: 0; }
 .content :global(.nj-form) label[data-slot="label"] { display: inline-flex; align-items: baseline; gap: .2em; }
 .sidebar { grid-area: menu; min-width: 0; background: var(--nj-surface); border: 1px solid var(--nj-line); border-radius: var(--nj-surface-radius); }
-.menuToggle { display: none; }
+.sidebar .menuToggle { display: none; height:auto; white-space:normal; }
 .directory { padding: .75rem; }
 .directory .settingsGroup h2 { margin: .5rem .65rem .35rem; font-size: .82rem; font-weight: 650; letter-spacing: .015em; color: var(--nj-muted); }
 .settingsGroup + .settingsGroup { border-top: 1px solid var(--nj-line); padding-top: .5rem; margin-top: .5rem; }
@@ -94,7 +94,7 @@
 .bankLinks a:hover { color: var(--nj-link-hover); text-decoration: none; }
 @container account (max-width: 47.99rem) {
   .columns { grid-template-columns: minmax(0, 1fr); grid-template-areas: "menu" "detail"; gap: .75rem; }
-  .menuToggle { display: flex; width: 100%; align-items: center; gap: .65rem; padding: .75rem 1rem; min-height: var(--nj-target); background: transparent; color: var(--nj-primary); border: 0; border-radius: inherit; cursor: pointer; }
+  .sidebar .menuToggle { display: flex; width: 100%; align-items: center; gap: .65rem; padding: .75rem 1rem; min-height: var(--nj-target); background: transparent; color: var(--nj-primary); border: 0; border-radius: inherit; cursor: pointer; }
   .menuToggle span { flex: 1; text-align: start; color: var(--nj-muted); font-size: .78rem; }
   .menuToggle strong { display: block; color: var(--nj-ink); font-size: 1rem; }
   .menuToggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }

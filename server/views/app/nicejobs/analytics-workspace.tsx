@@ -18,7 +18,7 @@ import styles from "./analytics.module.css";
 type Query = Record<string, string | string[] | undefined>;
 const drilldowns: Record<string, [string, string]> = {
   Registrations: ["registered-participants", "Open participant directory"], Onboarding: ["onboarding", "Review enrollments"],
-  "Level progression": ["programme-management", "Review journey requirements"],
+  "Level progression": ["templates", "Review job levels"],
   "Workforce and finance trends": ["office-admin", "Open dashboard trends"],
   Training: ["training-management", "Manage training"], Counselling: ["lead-pool", "Open lead pool"],
   Workforce: ["active-workforce", "View workforce"],
@@ -107,9 +107,11 @@ export async function AnalyticsWorkspace({ userId, base, query, views }: { userI
         })}/> : <p>This report contains point-in-time measures.</p>}</section>}
     {!sections.size && <p role="status">No report data is available for this access scope.</p>}
     {Array.from(sections, ([group, records], index) => {
-      const link = groupBy === "group" ? drilldowns[group] : undefined;
+      const destination = drilldowns[group];
+      const link = groupBy !== "group" ? undefined : group === "Training" && !views.includes("training-management")
+        ? ["templates", "Open job lessons"] : destination;
       return <section key={group} id={"report-section-" + index} className={styles.panel}><header><h2>{group}</h2>
-        {link && views.includes(link[0]) && <AdminNavLink href={niceJobsControlHref(base, link[0], query)} prefetch={false}>{link[1]}</AdminNavLink>}</header>
+        {link && views.includes(link[0]) && <AdminNavLink href={niceJobsControlHref(base, link[0], query) + (group === "Level progression" ? "&section=levels" : "")} prefetch={false}>{link[1]}</AdminNavLink>}</header>
         {groupBy === "group" && group === "Registrations" && registration && <div className={styles.registrationSummary}>
           <div><span>New registrations in period</span><strong>{registration.selectedCount.toLocaleString("en-GB")}</strong></div>
           <div><span>Total registered participants</span><strong>{registration.total.toLocaleString("en-GB")}</strong></div>

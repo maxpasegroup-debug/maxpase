@@ -14,6 +14,6 @@ export function AboutYouProfile({ applicant }: {
       <div><dt>Location</dt><dd>{applicant.location}</dd></div>
       <div><dt>Daily availability</dt><dd>{dailyAvailabilityLabel(applicant.minutes)}</dd></div>
       {applicant.experience && <div><dt>Relevant experience</dt><dd>{applicant.experience}</dd></div>}
-    </dl> : <p className={styles.summary}>You haven’t added your application details yet. You can add them in Personal details.</p>}
+    </dl> : <p className={styles.summary}>You haven’t added your profile details yet. You can add them in Personal details.</p>}
   </ProfileSetting>;
 }

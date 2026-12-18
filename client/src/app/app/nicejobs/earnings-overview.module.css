@@ -13,6 +13,43 @@
 .heading { display: flex; flex-wrap: wrap; gap: .75rem 1rem; justify-content: space-between; align-items: center; }
 .heading h1 { color: var(--nj-ink); font-size: clamp(1.85rem, 4vw, 2.55rem); font-weight: 700; line-height: 1.08; letter-spacing: -.045em; }
 .heading p { margin-top: .4rem; font-size: .9375rem; color: var(--nj-muted); line-height: 1.5; }
+.sections {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-self: start;
+  max-width: 100%;
+  gap: .25rem;
+  padding: .25rem;
+  background: var(--nj-surface);
+  border: 1px solid var(--nj-line);
+  border-radius: .95rem;
+}
+.sections a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border-radius: .7rem;
+  color: var(--nj-muted);
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+  text-align: center;
+}
+.sections a:hover { color: var(--nj-primary); background: var(--nj-tint); }
+.sections a[aria-current] { background: var(--nj-button); color: #fff; }
+.sections a:focus-visible { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
+@media (max-width: 36rem) {
+  .sections { width: 100%; grid-template-columns: .8fr 1.1fr 1.1fr; gap: .125rem; }
+  .sections a { flex-direction: column; gap: .3rem; padding: .55rem .125rem; font-size: .78rem; text-wrap: balance; }
+}
+@media (max-width: 22rem) {
+  .sections { grid-template-columns: .74fr 1.1fr 1.16fr; }
+  .sections a { font-size: .75rem; }
+}
 .summary, .details { display: grid; gap: clamp(.875rem, 2vw, 1.25rem); grid-template-columns: minmax(0, 1fr); }
 .goal, .posted, .panel, .wallet > section {
   min-width: 0;

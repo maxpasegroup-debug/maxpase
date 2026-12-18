@@ -1,14 +1,32 @@
 import type { ReactNode } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, CircleHelp, History, Target, UsersRound, Wallet } from "lucide-react";
+import { ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, History, Target, UsersRound, Wallet } from "lucide-react";
 import { Link } from "@client/components/ui/navigation";
 import { formatOverviewMoney } from "@server/services/nicejobs/overview-progress";
 import s from "@client/app/app/nicejobs/earnings-overview.module.css";
 
-export function EarningsHeading({ timezone, picker, demo = false }: { timezone: string; picker: ReactNode; demo?: boolean }) {
-  return <header className={s.heading}>
-    <div><h1>My Earnings</h1><p>{demo ? "Demo earnings" : "Monthly overview"} · {timezone}</p></div>
-    {picker}
-  </header>;
+const sections = [
+  { view: "earnings-overview", label: "Overview", Icon: Wallet },
+  { view: "vision", label: "My Earning Plan", Icon: Target },
+  { view: "progress-30", label: "30-Day Progress", Icon: ChartNoAxesCombined },
+] as const;
+
+export function EarningsNavigation({ base, current }: { base: string; current: typeof sections[number]["view"] }) {
+  return <nav className={s.sections} aria-label="My Earnings">
+    {sections.map(({ view, label, Icon }) => <Link key={view} href={base + "?view=" + view}
+      aria-current={view === current ? "page" : undefined} prefetch={false}>
+      <Icon size={17} aria-hidden="true"/><span>{label}</span>
+    </Link>)}
+  </nav>;
+}
+
+export function EarningsHeading({ base, timezone, picker, demo = false }: { base?: string; timezone: string; picker: ReactNode; demo?: boolean }) {
+  return <>
+    <header className={s.heading}>
+      <div><h1>My Earnings</h1><p>{demo ? "Demo earnings" : "Monthly overview"} · {timezone}</p></div>
+      {picker}
+    </header>
+    {base && <EarningsNavigation base={base} current="earnings-overview"/>}
+  </>;
 }
 
 type EarningsCardProps = {
@@ -20,10 +38,10 @@ type EarningsCardProps = {
   remaining: bigint | null;
   admissions: number | null;
   source: string;
-  emptyLabel?: string;
+  emptyLabel?: string; jobEarnings?: boolean;
 };
 
-export function EarningsCard({ base, goal, currentMonth, value, percent, remaining, admissions, source, emptyLabel = "Not available" }: EarningsCardProps) {
+export function EarningsCard({ base, jobEarnings, goal, currentMonth, value, percent, remaining, admissions, source, emptyLabel = "Not available" }: EarningsCardProps) {
   const editGoal = base + "?view=worker-profile&section=target#nicejobs-monthly-target";
   return <div className={s.summary}>
     <section className={s.goal} aria-labelledby="earnings-goal">
@@ -36,7 +54,7 @@ export function EarningsCard({ base, goal, currentMonth, value, percent, remaini
       <Link className={s.goalAction} href={editGoal}>{currentMonth ? goal === null ? "Set monthly goal" : "Edit monthly goal" : "Manage current goal"} <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section className={s.posted} aria-labelledby="earnings-posted">
-      <h2 id="earnings-posted"><Wallet size={19} aria-hidden="true"/>Posted earnings</h2>
+      <h2 id="earnings-posted"><Wallet size={19} aria-hidden="true"/>{jobEarnings ? "Monthly earnings" : "Posted earnings"}</h2>
       <p className={value === null ? s.emptyAmount : s.amount}>{value === null ? emptyLabel : formatOverviewMoney(value)}</p>
       <p className={s.note}>{source}</p>
       {admissions !== null && <dl className={s.admissions}><div><dt>Verified admissions</dt><dd>{admissions}</dd></div></dl>}

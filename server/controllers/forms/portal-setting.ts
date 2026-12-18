@@ -33,14 +33,15 @@ export async function publishFutureChapters(_state: IntroVideoActionState, form:
     await futureChapters.publish(session.userId, {expected:form.get("expected") || null,
       ...(form.has("job1") && { levelJobs: [1,2,3,4,5].map(level => form.has("job"+level) ? form.get("job"+level) || null : undefined) }),
       ...(form.has("title1") && {welcome:{title:form.get("title1"),description:form.get("description1")}}),
-      chapters:[4,5].map(level => ({title:form.get("title"+level),description:form.get("description"+level)}))});
-    for (const path of ["/sites/jobs/admin", "/sites/jobs/gateway", "/admin", "/app/nicejobs"]) revalidatePath(path);
-    return {message:"Journey chapters published."};
+      ...(form.has("catalogOrder") ? { jobOrder: form.getAll("orderedJob"),
+        ...(form.has("lessonDays") && { limits: form.getAll("lessonDays").map(value => value === "" ? null : Number(value)) }) } : {chapters:[4,5].map(level => ({title:form.get("title"+level),description:form.get("description"+level)}))})});
+    for (const path of ["/sites/jobs/admin", "/sites/jobs/admin/workspaces/templates", "/sites/jobs/gateway", "/admin", "/app/nicejobs"]) revalidatePath(path);
+    return {message:form.has("lessonDays") ? "Job order and lesson deadlines saved." : "Level order saved."};
   } catch (error) {
-    if (error instanceof ZodError) return {error:"Enter a title and a short description for both previews."};
+    if (error instanceof ZodError) return {error:form.has("catalogOrder") ? "Choose a job for each level and enter a positive whole number of days or leave it blank." : "Enter a title and a short description for both previews."};
     if (error instanceof AccessError) return {error:"Journey publication is unavailable for this account."};
     if (error instanceof NiceJobsError) return {error:error.message};
     safeDiagnostic("operation_failed");
-    return {error:"Could not publish the previews. Refresh and try again."};
+    return {error:"Could not save the level order. Refresh and try again."};
   }
 }

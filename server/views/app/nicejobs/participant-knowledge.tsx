@@ -39,7 +39,7 @@ function paths(base: string, query: Query, kind: string) {
   const source = read(query, "from") ?? read(query, "view") ?? "";
   const origin: Origin = Object.hasOwn(origins, source) ? source as Origin
     : kind === "COMMUNICATION" ? "worker-messages" : kind === "SOP" ? "worker-sops" : query.assignmentId ? "share-resources" : "worker-resources";
-  const fields = { ...pick(query, scope), ...(origin === "job-space" && { ...pick(query, ["reference"]), tab: "resources" }) };
+  const fields = { ...pick(query, scope), ...(origin === "share-resources" && query.tool === origin && pick(query, ["job", "tool", "application"])), ...(origin === "job-space" && { ...pick(query, ["reference"]), tab: "resources" }) };
   const filterFields = pick(query, filters);
   const defaultKind = origin === "worker-sops" ? "SOP" : origin === "worker-messages" ? "COMMUNICATION" : "RESOURCE";
   const listKind = read(query, "listKind") ?? (query.view === "knowledge-detail" ? defaultKind : kind);

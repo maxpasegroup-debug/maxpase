@@ -36,7 +36,7 @@ export function PostingResourceEditor({ base, division, roleId, resources, libra
           if (source) onChange(items => [...items, { id: crypto.randomUUID(), kind: "library", category: "Training material", title: source.title, contentId: source.contentId }]);
         }}/>
     </div>
-    <small>Participants can open these in Job materials after accepting this role. Anything marked Training material also appears in My Training.</small>
+    <small>When the level unlocks, training files appear in Job lessons. Marketing materials and other resources appear in Marketing Kit.</small>
     {resources.map((item, i) => item.kind === "library" ? <div className={styles.linkedMaterial} key={item.id}>
       <span>{choices.find(row => row.contentId === item.contentId)?.title ?? item.title + " (unavailable)"}</span>
       {categoryField(item)}

@@ -15,6 +15,10 @@ export function NativeCheckbox(props: Omit<ComponentProps<"input">, "type">) {
   return <input {...props} type="checkbox" />;
 }
 
+export function NativeFileInput(props: Omit<ComponentProps<"input">, "type" | "value" | "defaultValue">) {
+  return <input {...props} type="file" />;
+}
+
 export function NativeSelect(props: ComponentProps<"select">) {
   return <select {...props} />;
 }

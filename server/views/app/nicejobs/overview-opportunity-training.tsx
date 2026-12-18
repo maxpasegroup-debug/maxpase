@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, BookOpen, Building2, CalendarClock, ChevronLeft, ChevronRight, GraduationCap, MapPin, Megaphone, MessagesSquare, PlayCircle, Users, Video } from "lucide-react";
+import { ArrowRight, BookOpen, Building2, ChevronLeft, ChevronRight, GraduationCap, Megaphone, MessagesSquare, PlayCircle } from "lucide-react";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Progress } from "@client/components/ui/primitives";
 import u from "@client/app/app/nicejobs/training-detail.module.css";
@@ -12,9 +12,6 @@ import { practiceTopic, readPracticeEnrollments } from "@server/services/nicejob
 import { readParticipantAssignments } from "@server/services/nicejobs/participant-assignments";
 import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
-import { trainingSessions } from "@server/services/nicejobs/training-sessions";
-import { formatUserTime } from "@client/lib/timezone";
-import sessions from "@client/app/app/nicejobs/training-sessions.module.css";
 import type { OverviewPageProps } from "./overview-types";
 import { applicationService } from "@server/services/nicejobs/applications";
 import { jobMaterialFileHref, JobMaterialDetail, PostingMaterials } from "./posting-materials";
@@ -59,27 +56,9 @@ export type LearningTopic = {
   key: string; title: string; minutes: number; icon: typeof BookOpen; lessons: readonly (readonly string[])[];
 };
 
-type UpcomingSession = Awaited<ReturnType<typeof trainingSessions.upcoming>>[number];
-
-function UpcomingSessions({ sessions: rows, timezone }: { sessions: UpcomingSession[]; timezone: string }) {
-  if (!rows.length) return null;
-  return <section className={layout.card} aria-labelledby="upcoming-training-sessions">
-    <h2 id="upcoming-training-sessions"><CalendarClock size={18} aria-hidden="true"/> Scheduled live training</h2>
-    <div className={sessions.upcoming}>{rows.map(row => <article className={sessions.upcomingItem} key={row.id}>
-      <span className={sessions.dateBox} aria-hidden="true"><strong>{new Intl.DateTimeFormat("en-GB", { timeZone: row.timezone, day: "2-digit" }).format(row.startsAt)}</strong>
-        <span>{new Intl.DateTimeFormat("en-GB", { timeZone: row.timezone, month: "short" }).format(row.startsAt)}</span></span>
-      <div><h3>{row.title}</h3><p>{formatUserTime(row.startsAt, timezone)} · {row.division.name}</p>
-        {row.facilitator && <p><Users size={13}/> {row.facilitator}</p>}
-        {row.location && <p><MapPin size={13}/> {row.location}</p>}
-        {row.description && <p>{row.description}</p>}</div>
-      {row.joinUrl && <Anchor href={row.joinUrl} target="_blank" rel="noopener noreferrer"><Video size={15}/> Join online <ArrowUpRight size={14}/></Anchor>}
-    </article>)}</div>
-  </section>;
-}
-
-export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, assignedLessons, recommendation, nextActivity, sessions: upcomingSessions, children }: {
+export function TrainingLibrary({ base, topicKey, library = topics, livePracticeTopic, assignedLessons, recommendation, nextActivity, children }: {
   nextActivity?: { label: string; title: string; context: string; action: string; href: string; progress?: number };
-  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; assignedLessons?: ReactNode; recommendation?: ReactNode; sessions?: ReactNode; children?: ReactNode;
+  base: string; topicKey?: string; library?: LearningTopic[]; livePracticeTopic?: string; assignedLessons?: ReactNode; recommendation?: ReactNode; children?: ReactNode;
 }) {
   const topic = library.find(item => item.key === topicKey);
   const page = base + "?view=training-resources";
@@ -100,10 +79,9 @@ export function TrainingLibrary({ base, topicKey, library = topics, livePractice
       {nextActivity ? <><div><p>{nextActivity.label}</p><h2>{nextActivity.title}</h2><p>{nextActivity.context}</p></div>
         {nextActivity.progress !== undefined && <Progress size="sm" aria-label="Training jobs completed" value={nextActivity.progress}/>}
         <LinkButton href={nextActivity.href} className={layout.button} endContent={<ArrowRight size={16} aria-hidden="true"/>}>{nextActivity.action}</LinkButton></>
-        : <p>Find your assigned lessons, training jobs and live sessions here.</p>}
+        : <p>Find your assigned lessons and training jobs here.</p>}
     </header>
     {recommendation}
-    {upcomingSessions}
     {assignedLessons}
     {children}
   </section>;
@@ -143,7 +121,7 @@ async function MediaLesson({ base, userId }: Pick<OverviewPageProps, "base" | "u
   </article>;
 }
 
-export async function OverviewTraining({ base, query, context, userId, worker }: OverviewPageProps) {
+export async function OverviewTraining({ base, query, context, userId, worker, realm }: OverviewPageProps) {
   const topicKey = typeof query.topic === "string" ? query.topic : undefined;
   const page = base + "?view=training-resources";
   const canLearn = context.navigation.data?.training.own;
@@ -162,8 +140,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
       <Feedback>{unavailable || context.navigation.status === "UNAVAILABLE" ? <>Your learning access could not be checked. {retry}</> : "This guide is unavailable for your current learning path."}</Feedback>
       <Link href={page}>Back to learning</Link></section>;
   }
-  const [liveSessions, practical, jobMaterials] = await Promise.all([
-    dashboardRead(() => trainingSessions.upcoming(userId), "workspace_training"),
+  const [practical, jobMaterials] = await Promise.all([
     worker ? dashboardRead(() => readParticipantAssignments(userId)) : null,
     dashboardRead(() => applicationService.jobResources(userId)),
   ]);
@@ -191,6 +168,9 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
   } : undefined;
   return <TrainingLibrary base={base} assignedLessons={assignedLessons} nextActivity={nextActivity}
     recommendation={<>
+      {realm === "jobs" && <Link className={styles.textAction} href={base + "?view=journey-map"}>
+        <BookOpen size={18} aria-hidden/>Open job lessons by level<ChevronRight size={16} aria-hidden/>
+      </Link>}
       {otherAssignments.length > 0 && <section className={layout.card}><h2>Practical training</h2>
         <p>Open a level to work on its assigned small jobs.</p>
         <ul className={styles.trainingLevels}>{otherAssignments.map(assignment => {
@@ -199,9 +179,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
             <ArrowRight size={16} aria-hidden="true"/></Link></li>;
         })}</ul></section>}
       {practical?.status === "UNAVAILABLE" && <Feedback>Practical training could not be loaded. {retry}</Feedback>}
-    </>}
-    sessions={liveSessions.data?.length ? <UpcomingSessions sessions={liveSessions.data} timezone={context.account.timezone}/> :
-      liveSessions.status === "UNAVAILABLE" ? <Feedback>Live training sessions could not be loaded. {retry}</Feedback> : null}>
+    </>}>
     {hasLessonVideo && <Link className={styles.textAction} href={page + "&topic=media-lesson"}>
       <PlayCircle size={18} aria-hidden="true"/>{mediaLessonTitle}<ChevronRight size={16} aria-hidden="true"/>
     </Link>}
@@ -211,7 +189,7 @@ export async function OverviewTraining({ base, query, context, userId, worker }:
           <PostingMaterials base={base} title={group.title} resources={group.resources} access={{jobApplication:group.reference}}/></div>)}
       </section>}
     {jobMaterials.status === "UNAVAILABLE" && <Feedback>Job training resources could not be loaded. {retry}</Feedback>}
-    {jobMaterials.status !== "UNAVAILABLE" && !jobTraining.length && !practical?.data?.length && !assignedLessons && !enrollments.length && practical?.status !== "UNAVAILABLE" && !unavailable && context.navigation.status !== "UNAVAILABLE" &&
+    {realm !== "jobs" && jobMaterials.status !== "UNAVAILABLE" && !jobTraining.length && !practical?.data?.length && !assignedLessons && !enrollments.length && practical?.status !== "UNAVAILABLE" && !unavailable && context.navigation.status !== "UNAVAILABLE" &&
       <section className={layout.card}><h2>Assigned training</h2><p>No opportunity training has been assigned yet.</p></section>}
 
     {(tracks.some(track => track.status === "UNAVAILABLE") || context.navigation.status === "UNAVAILABLE" || (unavailable && assigned?.status !== "UNAVAILABLE")) &&

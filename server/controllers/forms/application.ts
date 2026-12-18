@@ -34,13 +34,13 @@ import type { SiaResponse } from "@server/services/sia/registry";
 export type ApplicationActionState = { success?: string; error?: string; reference?: string; applicationId?: string | null; response?: SiaResponse; duplicates?: { matches: { id: string; name: string }[]; token: string } };
 export async function applicationAction(_state: ApplicationActionState, form: FormData): Promise<ApplicationActionState> {
   let userId: string;
-  let participantGateway: string | undefined;
+  let participant = false;
   if (form.get("realm") === "jobs") {
     const { site, paths } = await requestPortal("jobs", true);
     const session = await getWorkspacePortalSession(site);
     if (!session) redirect(await requestJobsWorkspace() === "admin" ? paths.admin : paths.login);
     userId = session.userId;
-    participantGateway = paths.gateway;
+    participant = await requestJobsWorkspace() === "participant";
   } else {
     const h = await headers();
     if (siteByHost(h.get("host"))) throw new AccessError("Access denied");
@@ -50,10 +50,18 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
   await consumeSecurityBudget(securityKey("authenticated", userId), 300, 60);
   try {
     const operation = String(form.get("operation"));
+    // Stale admin and participant forms cannot reopen the retired hiring workflow.
+    const retired = form.get("realm") === "jobs"
+      ? { error: participant ? "Open Your Levels to continue with your job." : "Manage job levels in Job postings." }
+      : null;
+    if (retired && ["PRE_OFFER", "APPLICANT_SIA", "ENABLE_AUTO_JOIN", "DISABLE_AUTO_JOIN", "RECRUITMENT"].includes(operation))
+      return retired;
+    if (form.get("realm") === "jobs" && (operation === "CONFIRM_TRACKER_ADMISSION" || (!participant && operation === "TRACKER_PARTICIPANT")))
+      return { error: participant ? "Open My Leads in your job." : "Open the job in Job postings and select Admission verification." };
     if (operation === "CONFIRM_TRACKER_ADMISSION") {
       const reference = await trackerParticipants.confirm(userId, { id: form.get("id"), revision: Number(form.get("revision")),
         admissionReference: form.get("admissionReference"), assignmentId: form.get("assignmentId"), amountINR: form.get("amountINR") });
-      for (const path of ["/app/nicejobs", "/gateway", "/sites/jobs/gateway", "/sites/jobs/admin/workspaces/programme-admissions"])
+      for (const path of ["/app/nicejobs", "/gateway", "/sites/jobs/gateway"])
         revalidatePath(path);
       return { success: "Admission confirmed and incentive credited.", reference };
     }
@@ -160,19 +168,12 @@ export async function applicationAction(_state: ApplicationActionState, form: Fo
       revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway");
       return { success: "Configuration saved" };
     }
+    if (retired) return retired;
     const answers = form.has("answers") ? JSON.parse(String(form.get("answers"))) : undefined;
     const result = operation === "CREATE" ? await applicationService.create(userId, { postingRoleId: form.get("postingRoleId") ?? undefined, versionId: form.get("versionId"), divisionId: form.get("divisionId"), answers: answers ?? {} }) : await applicationService.mutate(userId, { reference: form.get("reference"), revision: Number(form.get("revision")), action: operation, ...(form.get("acceptApplicationTerms") === "accepted" ? { acceptApplicationTerms: true } : {}), ...(answers !== undefined ? { answers } : {}), ...(form.get("reason") ? { reason: form.get("reason") } : {}), ...(form.get("candidateMessage") ? { candidateMessage: form.get("candidateMessage") } : {}), ...(form.get("category") ? { category: form.get("category") } : {}), ...(form.get("reviewResult") ? { reviewResult: form.get("reviewResult") } : {}) });
     revalidatePath("/app/nicejobs"); revalidatePath("/sites/jobs/gateway");
     return { success: operation === "START" ? "Orientation invitation recorded. This is not an offer." : ["SUBMIT", "COMPLETE_DETAILS"].includes(operation) ? "Application submitted for review: " + result.applicationId : "Saved", reference: result.reference, applicationId: result.applicationId };
   } catch (e) {
-    if (participantGateway && e instanceof NiceJobsError && form.get("operation") === "CREATE") {
-      const version = form.get("versionId");
-      const role = form.get("postingRoleId");
-      if (typeof version === "string" && (role === null || typeof role === "string")) {
-        const existing = await applicationService.applicationForPosting(userId, version, role ?? undefined);
-        if (existing) redirect(participantGateway + "?view=my-applications&reference=" + encodeURIComponent(existing.reference));
-      }
-    }
     if (e instanceof LeadDuplicateError) return { error: e.message, duplicates: { matches: e.matches, token: e.token } };
     if (e instanceof NiceJobsError) return { error: e.message };
     if (e instanceof AccessError) return { error: "This application or action is not available to your account." };

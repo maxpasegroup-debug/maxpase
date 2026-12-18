@@ -4,14 +4,61 @@ import { expect, it, vi } from "vitest";
 import { AdminJobPosting } from "@client/app/app/nicejobs/admin-job-posting";
 import { JobSetupPicker, type JobSetupSection } from "@client/app/app/nicejobs/job-setup-picker";
 import { JobTemplateDetails } from "@server/views/app/nicejobs/job-template-details";
+import { PostingMaterials } from "@server/views/app/nicejobs/posting-materials";
 import { JobTemplateLibrary } from "@server/views/app/nicejobs/job-template-library";
 
-vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn()}));
+vi.mock("@server/view-actions/ssr-function", () => ({niceJobsAction: vi.fn(), publishFutureChapters: vi.fn()}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({refresh: vi.fn()}) }));
+
+it("opens an attached resource inline and keeps the file link tied to the posting and role", () => {
+  const html = renderToStaticMarkup(createElement(PostingMaterials, {
+    title: "Advisor", base: "/sites/jobs/admin", access: { jobVersion: "job-version", role: "advisor" },
+    resources: [{ id: "attachment", kind: "library", category: "Training material", contentId: "guide", title: "Old title" }],
+    library: [{ contentId: "guide", title: "Advisor guide", summary: "", purpose: "", body: "Start with an introduction.",
+      steps: [], url: null, transcript: "", hasFile: true, mediaType: "PDF" }],
+  }));
+  expect(html).toContain("Advisor guide");
+  expect(html).toContain("Start with an introduction.");
+  expect(html).toContain("/sites/jobs/admin/content/attachment?jobVersion=job-version&amp;role=advisor");
+  expect(html).not.toMatch(/content-management|knowledge-detail|Old title/);
+});
+
+it("arranges the full participant catalogue by role and shows the correct lesson deadline under Job postings", () => {
+  const options = { companyId: "company", divisions: [], createIds: [], levelJobs: [],
+    postingPublishIds: [], admissionProgrammes: [], readJobs: true };
+  const chapter = {title: "Title", description: "Description"};
+  const page = (canPublish: boolean, empty = false) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
+    base: "/admin", mode: "templates", query: { section: "levels", search: "unrelated", focusJob: "POST/B" }, jobs: null,
+    href: changes => "/admin?" + new URLSearchParams(Object.entries(changes).filter((pair): pair is [string, string] => !!pair[1])),
+    compose: false, options, canReadJobLevels: true, canReadVersions: true,
+    levels: { canPublish, expected: null, welcome: chapter, chapters: [chapter, chapter], levelJobs: ["HIDDEN", "POST/B", "POST/A"],
+      lessonDays: {"POST/A": 9}, jobChoices: empty ? [] : [
+        { key: "POST/A", id: "v1", title: "Advisor", template: {code:"POST"} },
+        { key: "POST/B", id: "v1", title: "Mentor", template: {code:"POST"} },
+      ] },
+  }));
+  const html = page(true);
+  expect(html).toContain("Job levels");
+  expect(html).toContain("Version history");
+  expect(html).not.toMatch(/Search job postings|HIDDEN|Journey and missions/);
+  expect(html).toContain('id="selected-job"');
+  expect(html).toContain('versionId=v1&amp;jobKey=POST%2FB&amp;fromLevels=1');
+  expect(html).toMatch(/Level 1.*?Manage Mentor.*?Level 2.*?Manage Advisor/);
+  expect(html.match(/name="orderedJob" value="[^"]+"/g)).toEqual(['name="orderedJob" value="POST/B"', 'name="orderedJob" value="POST/A"']);
+  expect(html).toMatch(/<input(?=[^>]*name="lessonDays")(?=[^>]*value="9")(?=[^>]*min="1")/);
+  expect(html).toContain("Move Mentor down");
+  expect(html).toContain("Save changes");
+  const readOnly = page(false);
+  expect(readOnly).toContain("9 days");
+  expect(readOnly).toContain("No deadline");
+  expect(readOnly).not.toMatch(/Save changes|Move Mentor|name="lessonDays"/);
+  expect(page(true, true)).toContain("No job levels yet");
+});
 
 it("opens a blank posting form and offers no job templates in the catalogue", () => {
   const area = { id: "area", name: "Career Hub", slug: "aira-career-hub" };
   const options = { companyId: "company", divisions: [area], createIds: [area.id], levelJobs: [],
-    postingPublishIds: [], offerIssueIds: [], admissionProgrammes: [], readJobs: true };
+    postingPublishIds: [], admissionProgrammes: [], readJobs: true };
   const page = (compose: boolean) => renderToStaticMarkup(createElement(JobTemplateLibrary, {
     base: "/admin", mode: "templates", query: {}, jobs: null, href: () => "/admin", compose, options,
   }));
@@ -66,10 +113,10 @@ it("links only actionable publication checks to their setup editor", () => {
   expect(page([])).not.toContain("Review settings");
 });
 
-it("restores the application requirement separately for each job in an admin draft", () => {
+it("restores the completed-level requirement separately for each job in an admin draft", () => {
   const html = renderToStaticMarkup(createElement(AdminJobPosting, {
     base: "/sites/jobs/admin", postingKey: "draft", code: "CAMPUS", levelJobs: [null, "OTHER", null, "CAMPUS/two", null],
-    divisions: [{ id: "area", name: "Campus" }], publishIds: ["area"], offerIssueIds: ["area"],
+    divisions: [{ id: "area", name: "Campus" }], publishIds: ["area"],
     initial: { roles: [
       { id: "one", title: "Assistant", slots: 1, incentive: "Per session" },
       { id: "two", title: "Mentor", slots: 2, incentive: "Per session", minimumCompletedLevels: 3 },
@@ -77,27 +124,25 @@ it("restores the application requirement separately for each job in an admin dra
   }));
   expect(html).toMatch(/name="minimumCompletedLevels"[^>]*value="0"/);
   expect(html).toMatch(/name="minimumCompletedLevels"[^>]*value="3"/);
-  expect(html).toContain('value="0" selected="">No completed levels required');
-  expect(html).toContain('value="3" selected="">3 completed levels');
-  expect(html).toContain('value="0" selected="">Missions');
-  expect(html).toContain('value="4" selected="">Journey · Level 4');
-  expect(html).toContain("Level 2 (occupied)");
-  expect(html.match(/Where this role appears/g)).toHaveLength(2);
+  expect(html).toContain("Enter 0 to allow first-time participants.");
+  expect(html).not.toContain("Where this role appears");
   expect(html.match(/Levels needed to qualify/g)).toHaveLength(2);
   expect(html).toContain("Review posting");
   expect(html).not.toContain(">Publish job<");
 });
 
 
-it("shows automatic matching criteria and preserves written qualifications on older drafts", () => {
+it("keeps programme criteria and written qualifications without a hiring workflow", () => {
   const props = { base: "/sites/jobs/admin", postingKey: "draft", divisions: [{ id: "area", name: "Campus" }],
-    publishIds: ["area"], offerIssueIds: ["area"] };
+    publishIds: ["area"] };
   const render = (initial?: Parameters<typeof AdminJobPosting>[0]["initial"]) =>
     renderToStaticMarkup(createElement(AdminJobPosting, { ...props, initial }));
-  expect(render()).toContain('value="automatic" selected=""');
+  expect(render()).not.toMatch(/offerMode|Offer process|submitted application|Review applications/i);
+  expect(render()).toContain('name="matchHours"');
+  expect(render({ programmeMatching: { education: "Diploma or ITI", minimumDailyMinutes: 90 } })).toContain("Available for at least 1.5 hours per day");
   expect(render({ matching: { education: "Diploma or ITI", minimumDailyMinutes: 60 } })).toContain("Available for at least 1 hour per day");
   const manual = render({ eligibility: "Portfolio review required" });
-  expect(manual).toContain('value="application" selected=""');
+  expect(manual).not.toContain('name="offerMode"');
   expect(manual).toContain("Portfolio review required");
   expect(manual).not.toContain('name="matchHours"');
 });
@@ -113,7 +158,7 @@ it("keeps a published version tied to its results page and offers a return to th
   };
   const html = renderToStaticMarkup(createElement(JobTemplateLibrary, {
     mode: "published", base: "/admin", compose: false, query: { cursor: "page-two" }, jobs: { records: [job], nextCursor: null },
-    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], offerIssueIds: [], admissionProgrammes: [], readJobs: true },
+    options: { companyId: "company", divisions: [], createIds: [], levelJobs: [], postingPublishIds: [], admissionProgrammes: [], readJobs: true },
     href: changes => {
       const query = new URLSearchParams({ view: "published" });
       for (const [key, value] of Object.entries(changes)) if (value) query.set(key, value);

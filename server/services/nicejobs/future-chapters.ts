@@ -18,7 +18,7 @@ export function createFutureChapters(client: PrismaClient = prisma) {
       where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC",
         ...(codes && { code: { in: codes.map(key => key.split("/")[0]) } }) } }, areas: { some: {}, every: { divisionId: { in: b.ctx.organizationIds("nicejobs.job.read") }, division: { status: "ACTIVE" } } } },
       select: { title: true, id: true, configuration: true, template: { select: { code: true } } },
-      orderBy: [{ title: "asc" }, { id: "asc" }],
+      orderBy: [{ template: { createdAt: "asc" } }, { template: { code: "asc" } }],
     });
     return versions.flatMap(version => {
       const { id, title, template } = version;
@@ -35,9 +35,8 @@ export function createFutureChapters(client: PrismaClient = prisma) {
       const row = await db.niceJobsPortalSetting.findFirst({ where: { id: "nice-jobs", companyId: b.company.id }, select: { futureChapters: true, updatedAt: true } });
       const canPublish = (await b.ctx.decide("nicejobs.job.publish", scope)).allowed;
       const publication = readJourneyPublication(row?.futureChapters);
-      const selected = publication.levelJobs?.filter((key): key is string => key !== null);
       return { ...publication, expected: row?.updatedAt.toISOString() ?? null, canPublish,
-        jobChoices: forEditor && (canPublish || selected?.length) ? await jobChoices(db, b, canPublish ? undefined : selected) : undefined };
+        jobChoices: forEditor ? await jobChoices(db, b) : undefined };
     });
   }
   async function publish(userId: string, raw: unknown) {
@@ -50,7 +49,30 @@ export function createFutureChapters(client: PrismaClient = prisma) {
       if (previous && previous.companyId !== scope.companyId) throw new AccessError("Portal unavailable");
       if ((previous?.updatedAt.toISOString() ?? null) !== data.expected) throw new NiceJobsError("Portal settings changed. Reload before publishing.");
       const old = readJourneyPublication(previous?.futureChapters);
-      if (data.levelJobs) {
+      const lessonDays = new Map(Object.entries(old.lessonDays ?? {}));
+      if (data.jobOrder) {
+        const choices = await jobChoices(db, b);
+        const visible = new Set(choices.map(job => job.key));
+        if (new Set(data.jobOrder).size !== visible.size || data.jobOrder.length !== visible.size || data.jobOrder.some(key => !visible.has(key)))
+          throw new NiceJobsError("The published jobs changed. Reload the level list before saving.");
+        if (data.limits) {
+          if (data.limits.length !== data.jobOrder.length) throw new NiceJobsError("Check the time limit for each level.");
+          for (const [index, key] of data.jobOrder.entries()) {
+            const limit = data.limits[index];
+            if (limit) lessonDays.set(key, limit);
+            else lessonDays.delete(key);
+          }
+        }
+        // A publisher with limited business-area access can rearrange only the jobs they see.
+        const saved = old.levelJobs ?? defaultLevelJobs;
+        let index = 0;
+        const merged = saved.flatMap(key => {
+          if (!key) return [];
+          return visible.has(key) || choices.some(job => job.template.code === key) ? [data.jobOrder![index++]] : [key];
+        });
+        data.levelJobs = [...merged, ...data.jobOrder.slice(index)];
+      }
+      if (data.levelJobs && !data.jobOrder) {
         const selected = data.levelJobs.filter((code): code is string => code !== null);
         if (new Set(selected).size !== selected.length) throw new NiceJobsError("Choose a different job for each level.");
         const previousJobs = old.levelJobs ?? defaultLevelJobs;
@@ -64,9 +86,9 @@ export function createFutureChapters(client: PrismaClient = prisma) {
           throw new NiceJobsError("Choose individual jobs for this company posting.");
       }
       const keepLegacyOrder = !old.levelJobs && data.levelJobs?.every((code, index) => code === defaultLevelJobs[index]);
-      const updated = { welcome: data.welcome ?? old.welcome, chapters: data.chapters,
+      const updated = { ...(lessonDays.size && { lessonDays: Object.fromEntries(lessonDays) }), ...(data.jobOrder ? {setupCredit: old.setupCredit ?? !old.levelJobs?.[0]} : old.setupCredit !== undefined ? {setupCredit:old.setupCredit} : {}), welcome: data.welcome ?? old.welcome, chapters: data.chapters ?? old.chapters,
         levelJobs: keepLegacyOrder ? undefined : data.levelJobs ?? old.levelJobs };
-      const update = { futureChapters: JSON.stringify(updated.levelJobs || data.welcome || previous?.futureChapters?.startsWith("{") ? updated : data.chapters), updatedByUserId: userId };
+      const update = { futureChapters: JSON.stringify(updated.levelJobs || data.welcome || previous?.futureChapters?.startsWith("{") ? updated : updated.chapters), updatedByUserId: userId };
       if (previous) {
         const result = await db.niceJobsPortalSetting.updateMany({where:{...scope,updatedAt:previous.updatedAt},data:update});
         if (result.count !== 1) throw new NiceJobsError("Portal settings changed. Reload before publishing.");

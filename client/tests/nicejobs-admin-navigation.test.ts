@@ -16,14 +16,20 @@ it.each([
     for (const [view] of group.entries) {
       const result = proxy(request(base + "?view=" + view + "&companyId=co&tag=x&tag=y&_rsc=cache", host));
       expect(result.status).toBe(307);
-      expect(result.headers.get("location")).toBe(destination + "/workspaces/" + view + "?companyId=co&tag=x&tag=y");
+      const jobTraining = ["onboarding", "my-reviews", "training-management", "content-management"].includes(view);
+      expect(result.headers.get("location")).toBe(destination + "/workspaces/" + (jobTraining ? "templates?companyId=co" : view + "?companyId=co&tag=x&tag=y"));
     }
   }
 });
 
-it("keeps older training record bookmarks on the enrollment screen", () => {
+it("opens Job postings without passing through old training records", () => {
   const result = proxy(request("/admin?view=training-management&reference=enrollment", "nicejobs.online", "HEAD"));
-  expect(result.headers.get("location")).toBe("https://nicejobs.online/admin/workspaces/onboarding?reference=enrollment");
+  expect(result.headers.get("location")).toBe("https://nicejobs.online/admin/workspaces/templates");
+});
+
+it("preserves message links without opening the resource library", () => {
+  const result = proxy(request("/admin?view=knowledge-detail&kind=COMMUNICATION&versionId=message&search=old", "nicejobs.online"));
+  expect(result.headers.get("location")).toBe("https://nicejobs.online/admin/workspaces/admin-communications?versionId=message");
 });
 
 it.each([

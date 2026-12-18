@@ -30,7 +30,7 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     const scoped = (permission: string) => commandIds.filter(id => (!q.divisionId || q.divisionId === id) && b.ctx.organizationIds(permission).includes(id));
     return { q, b, commandIds, scoped };
   }
-  async function readOverview(userId: string, { q, b, commandIds, scoped }: Awaited<ReturnType<typeof commandScope>>, opportunity?: LaunchOpportunityCode) {
+  async function readOverview(userId: string, { q, b, commandIds, scoped }: Awaited<ReturnType<typeof commandScope>>, opportunity?: LaunchOpportunityCode, includeRecruitment = false) {
     const metrics: Metric[] = [], items: Item[] = [], clock = now();
     async function measure(key: string, label: string, permission: string, href: string | null, count: (ids: string[]) => Promise<number>, configured?: (ids: string[]) => Promise<boolean>) {
       const ids = scoped(permission);
@@ -59,9 +59,11 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     await measure("opportunities", "Active opportunities", "nicejobs.job.read", link("published"), ids => client.niceJobsTemplate.count({ where: { ...template, visibility: "PUBLIC", status: "PUBLISHED", publishedVersion: { is: { status: "PUBLISHED", areas: { some: { divisionId: { in: ids } } } } } } }));
     await measure("inTraining", "In training", "nicejobs.onboarding.read", link("onboarding"), ids => client.niceJobsOnboarding.count({ where: { status: { in: ["ORIENTATION", "OJT"] }, application: { companyId: b.company.id, divisionId: { in: ids }, area: { version: { template: { productId: b.product.id } } } } } }));
     await measure("ready", "Ready for activation", "nicejobs.onboarding.read", link("activation"), ids => client.niceJobsOnboarding.count({ where: { application: { companyId: b.company.id, divisionId: { in: ids } }, status: "READY", readinessStatus: "READY" } }));
-    await measure("submittedApplications", "Submitted applications", "nicejobs.application.read", link("applications", "&status=SUBMITTED"), ids => client.niceJobsApplication.count({ where: { companyId: b.company.id, divisionId: { in: ids }, area: { version: { template: { productId: b.product.id } } }, status: "SUBMITTED" } }));
-    await measure("screeningApplications", "Applications in screening", "nicejobs.application.read", link("applications", "&status=SCREENING"), ids => client.niceJobsApplication.count({ where: { companyId: b.company.id, divisionId: { in: ids }, area: { version: { template: { productId: b.product.id } } }, status: "SCREENING" } }));
-    await measure("recruitment", "Recruitment reviews", "nicejobs.management.review", link("applications"), ids => client.operationalRequest.count({ where: { organizationId: { in: ids }, resourceType: "NICE_JOBS_RECRUITMENT", status: "SUBMITTED" } }));
+    if (includeRecruitment) {
+      await measure("submittedApplications", "Submitted applications", "nicejobs.application.read", link("applications", "&status=SUBMITTED"), ids => client.niceJobsApplication.count({ where: { companyId: b.company.id, divisionId: { in: ids }, area: { version: { template: { productId: b.product.id } } }, status: "SUBMITTED" } }));
+      await measure("screeningApplications", "Applications in screening", "nicejobs.application.read", link("applications", "&status=SCREENING"), ids => client.niceJobsApplication.count({ where: { companyId: b.company.id, divisionId: { in: ids }, area: { version: { template: { productId: b.product.id } } }, status: "SCREENING" } }));
+      await measure("recruitment", "Recruitment reviews", "nicejobs.management.review", link("applications"), ids => client.operationalRequest.count({ where: { organizationId: { in: ids }, resourceType: "NICE_JOBS_RECRUITMENT", status: "SUBMITTED" } }));
+    }
     await measure("tasks", "Overdue tasks", "task.read", workforceLink("&attention=OVERDUE", "task.read"), ids => client.task.count({ where: { organizationId: { in: ids }, niceJobsAssignment: { profile: { companyId: b.company.id }, version: { template: { productId: b.product.id } } }, dueDate: { lt: clock }, status: { notIn: ["COMPLETED", "CANCELLED"] } } }));
     await measure("followups", "Overdue follow-ups", "nicejobs.lead.pool.read", link("lead-pool"), ids => client.niceJobsLeadFollowup.count({ where: { workerAssignment: { divisionId: { in: ids }, profile: { companyId: b.company.id } }, status: "SCHEDULED", scheduledAt: { lt: clock } } }), ids => client.niceJobsLeadPolicy.count({ where: { companyId: b.company.id, divisionId: { in: ids }, status: "ACTIVE" } }).then(n => n > 0));
     await measure("dueFollowups", "Due in 24 hours", "nicejobs.lead.pool.read", link("lead-pool"), ids => client.niceJobsLeadFollowup.count({ where: { workerAssignment: { divisionId: { in: ids }, profile: { companyId: b.company.id } }, status: "SCHEDULED", scheduledAt: { gte: clock, lt: new Date(clock.getTime() + 86400000) } } }), ids => client.niceJobsLeadPolicy.count({ where: { companyId: b.company.id, divisionId: { in: ids }, status: "ACTIVE" } }).then(n => n > 0));
@@ -85,9 +87,9 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     if (followIds.length) for (const f of await client.niceJobsLeadFollowup.findMany({ where: { workerAssignment: { divisionId: { in: followIds }, profile: { companyId: b.company.id } }, status: "SCHEDULED", scheduledAt: { lt: clock } }, select: { id: true, leadId: true, purpose: true, scheduledAt: true }, orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: 6 })) items.push({ id: f.id, kind: "FOLLOWUP", title: f.purpose, detail: "Overdue follow-up", dueAt: f.scheduledAt, href: link("lead-detail", `&leadId=${encodeURIComponent(f.leadId)}`) });
     items.sort((a, c) => (a.dueAt?.getTime() ?? 0) - (c.dueAt?.getTime() ?? 0));
     const divisions = await client.organization.findMany({ where: { id: { in: commandIds }, parentId: b.company.id }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 50 });
-    const applicationIds = scoped("nicejobs.application.read");
+    const applicationIds = includeRecruitment ? scoped("nicejobs.application.read") : [];
     const screening = applicationIds.length ? await client.niceJobsApplication.findMany({ where: { companyId: b.company.id, divisionId: { in: applicationIds }, status: { in: ["SUBMITTED", "ELIGIBILITY_REVIEW", "SCREENING", "SHORTLISTED", "MANAGEMENT_REVIEW"] }, area: { version: { template: { productId: b.product.id } } } }, select: { reference: true, status: true, eligibilityStatus: true, screeningStatus: true, updatedAt: true, area: { select: { version: { select: { title: true } } } } }, orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: 11 }) : null;
-    const offerIds = scoped("nicejobs.offer.issue");
+    const offerIds = includeRecruitment ? scoped("nicejobs.offer.issue") : [];
     const offers = offerIds.length ? await client.niceJobsOffer.findMany({ where: { status: "READY", application: { companyId: b.company.id, divisionId: { in: offerIds }, area: { version: { template: { productId: b.product.id } } } } }, select: { id: true, application: { select: { reference: true, area: { select: { version: { select: { title: true } } } } } } }, orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: 6 }) : null;
     const reviewIds = scoped("nicejobs.ojt.review");
     const training = reviewIds.length ? await client.niceJobsTrainingProgress.findMany({
@@ -95,7 +97,7 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
       select: { id: true, phase: true, onboarding: { select: { application: { select: { reference: true } } } } },
       orderBy: [{ assignedAt: "asc" }, { id: "asc" }], take: 6,
     }) : null;
-    const appealDivisions = scoped("nicejobs.management.review").filter(id => b.ctx.organizationIds("nicejobs.application.read").includes(id));
+    const appealDivisions = includeRecruitment ? scoped("nicejobs.management.review").filter(id => b.ctx.organizationIds("nicejobs.application.read").includes(id)) : [];
     // The history revision is the committed decision order, including when two events share a timestamp.
     const appealRows = appealDivisions.length ? await client.$queryRaw`
       SELECT a.reference, a."applicationId", v.title
@@ -135,7 +137,8 @@ export function createWorkforceCommandCenter(client: PrismaClient = prisma, now:
     return { appeals, company: b.company.name, companyId: b.company.id, divisionId: q.divisionId ?? null, divisions, metrics, items: items.slice(0, 12), upcomingTasks, activity, incentiveTotals, managerQueue, screening: screening?.slice(0, 10).map(a => ({ reference: a.reference, title: a.area.version.title, status: a.status, eligibility: a.eligibilityStatus, screening: a.screeningStatus, updatedAt: a.updatedAt, href: link("applications", "&reference=" + encodeURIComponent(a.reference)) })) ?? null, screeningTruncated: !!screening && screening.length > 10, scheduler: "NOT_CONFIGURED" as const, payoutProvider: "NOT_CONFIGURED" as const, asOf: clock };
   }
   async function overview(userId: string, raw: unknown = {}, constraint?: AgentConstraint) {
-    return readOverview(userId, await commandScope(userId, raw, constraint));
+    // The separate corporate console still manages its existing recruitment records.
+    return readOverview(userId, await commandScope(userId, raw, constraint), undefined, true);
   }
   function financeQueueCounts(scope: Awaited<ReturnType<typeof commandScope>>, opportunity?: LaunchOpportunityCode) {
     const { product, company, ctx } = scope.b;

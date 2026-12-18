@@ -31,19 +31,17 @@ export async function readReportActivity(db: PrismaClient, scope: Context, perio
   const previousReporters = submittedReports(previousMonth, new Date(Date.parse(monthStart) - 86_400_000).toISOString().slice(0, 10));
   const application = { companyId: scope.companyId, divisionId: { in: training }, area: { version: { template } } };
   const cohort = { application, createdAt: time };
-  const applicationScope = scope.divisions("nicejobs.application.read");
   const journey = launchOpportunities.filter(item => !scope.opportunity || item.code === scope.opportunity);
   const levelMilestones = Promise.all(journey.map(async item => {
     const area = { version: { template: { ...template, code: item.code } } };
-    const [submissions, started, ready] = await Promise.all([
-      applicationScope.length ? db.niceJobsApplication.count({ where: { companyId: scope.companyId, area, divisionId: { in: applicationScope }, submittedAt: time } }) : null,
+    const [started, ready] = await Promise.all([
       training.length ? db.niceJobsOnboarding.count({ where: { application: { ...application, area }, createdAt: time } }) : null,
       training.length ? db.niceJobsOnboarding.count({ where: { application: { ...application, area }, reviews: { some: {
         kind: "READINESS", outcome: "READY", reviewedAt: time, event: { organizationId: { in: training },
           eventType: "nicejobs.onboarding.decide_readiness", entityType: "NiceJobsOnboarding", status: "SUCCEEDED", audit: { result: "SUCCESS" } },
       } } } }) : null,
     ]);
-    return { code: item.code, submissions, started, ready };
+    return { code: item.code, started, ready };
   }));
   const [levels, enrolled, completed, lessons, followups, paid, casesOpened, casesResolved, performanceReviews, mentorAnswers, priorReporters, retained] = await Promise.all([
     levelMilestones, training.length ? db.niceJobsOnboarding.count({ where: cohort }) : null,
@@ -66,8 +64,7 @@ export async function readReportActivity(db: PrismaClient, scope: Context, perio
     reporting.length ? db.niceJobsWorkerProfile.count({ where: { companyId: scope.companyId, ...previousReporters } }) : null,
     reporting.length ? db.niceJobsWorkerProfile.count({ where: { companyId: scope.companyId, AND: [previousReporters, submittedReports(monthStart, period.to)] } }) : null,
   ]);
-  for (const { code, submissions, started, ready } of levels) {
-    if (submissions !== null) add("Level progression", "Opportunity applications submitted", submissions, "count", code);
+  for (const { code, started, ready } of levels) {
     if (started !== null) add("Level progression", "Opportunity onboarding started", started, "count", code);
     if (ready !== null) add("Level progression", "Enrollments with approved readiness in period", ready, "count", code);
   }

@@ -76,16 +76,17 @@ a.primary:active { transform: translateY(1px); box-shadow: none; }
   .item > .actions { grid-column: 1 / -1; }
   .pair { grid-template-columns: 1fr; }
 }
-/* Participant list inside My Training */
-.upcoming { display: grid; gap: 10px; }
+/* Live sessions for the selected job level. */
+.upcoming { display: grid; gap: 10px; min-width: 0; container: live-schedule / inline-size; }
 .upcomingItem {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px;
   padding: 12px 14px; border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-paper);
   transition: border-color 150ms cubic-bezier(.2,.7,.2,1), background-color 150ms cubic-bezier(.2,.7,.2,1);
 }
 .upcomingItem:hover { border-color: color-mix(in srgb, var(--nj-focus) 45%, var(--nj-line)); background: var(--nj-surface); }
-.upcomingItem h3 { margin: 0; font-size: .95rem; }
+.upcomingItem > div { min-width: 0; overflow-wrap: anywhere; }
+.upcomingItem h2 { margin: 0; font-size: 1rem; }
 .upcomingItem p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 0; color: var(--nj-muted); font-size: .82rem; line-height: 1.4; }
 .upcomingItem a { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; color: var(--nj-primary); font-weight: 650; font-size: .84rem; }
 .upcoming .chip { text-transform: none; letter-spacing: 0; }
-@media (max-width: 600px) { .upcomingItem { grid-template-columns: auto minmax(0, 1fr); } .upcomingItem > a { grid-column: 1 / -1; } }
+@container live-schedule (max-width: 550px) { .upcomingItem { grid-template-columns: auto minmax(0, 1fr); } .upcomingItem > a { grid-column: 1 / -1; } }

@@ -55,7 +55,7 @@ export async function saveAboutYou(
     } else await candidateAboutYou.save(session.userId, form.get("aboutYou"));
   } catch (error) {
     if (error instanceof ZodError)
-      return { error: "Check your answers and confirm the application terms." };
+      return { error: "Check your details and confirm your consent." };
     if (error instanceof RateLimitError) return { error: error.message };
     if (error instanceof NiceJobsError) return { error: error.message };
     if (error instanceof AccessError)
@@ -78,7 +78,7 @@ export async function saveAboutYou(
     const reference = z.uuid().safeParse(form.get("returnApplication")).data;
     redirect(
       reference
-        ? `${paths.gateway}?view=my-applications&reference=${reference}`
+        ? `${paths.gateway}?view=level-details&reference=${reference}`
         : `${paths.signup}/next`,
     );
   }

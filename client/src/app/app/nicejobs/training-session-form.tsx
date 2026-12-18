@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarPlus, Pencil } from "lucide-react";
 import { Link } from "@client/components/ui/navigation";
 import { Form } from "@client/components/ui/form";
@@ -14,7 +15,7 @@ import { timezoneOptions } from "@client/lib/timezone";
 import styles from "./training-sessions.module.css";
 
 export type TrainingSessionDraft = {
-  id?: string; revision?: number; divisionId: string; versionId: string | null; title: string;
+  id?: string; revision?: number; divisionId: string; title: string;
   description: string | null; facilitator: string | null; startDate: string; startTime: string;
   endDate: string; endTime: string; timezone: string; location: string | null;
   joinUrl: string | null; capacity: number | null;
@@ -22,7 +23,7 @@ export type TrainingSessionDraft = {
 
 type Props = {
   areas: { id: string; name: string }[];
-  versions: { id: string; title: string; code: string; number: number; status: string }[];
+  posting: { versionId: string; jobKey: string; title: string };
   initial?: TrainingSessionDraft;
   returnHref: string;
 };
@@ -32,23 +33,36 @@ function Result({ state }: { state: TrainingSessionFormState }) {
   return state.message ? <Feedback tone="success">{state.message}</Feedback> : null;
 }
 
-export function TrainingSessionCancel({ id, revision }: { id: string; revision: number }) {
+export function TrainingSessionCancel({ id, revision, posting }: { id: string; revision: number; posting: Props["posting"] }) {
   const [state, action, pending] = useActionState(saveTrainingSession, {});
   return <Form action={action} className={styles.cancelForm}>
+    <SessionLevel posting={posting}/>
     <HiddenField name="operation" value="cancel"/><HiddenField name="id" value={id}/><HiddenField name="revision" value={String(revision)}/>
     <SubmitButton pending={pending} className={styles.dangerButton}>Cancel session</SubmitButton>
     <Result state={state}/>
   </Form>;
 }
 
-export function TrainingSessionForm({ areas, versions, initial, returnHref }: Props) {
-  const [state, action, pending] = useActionState(saveTrainingSession, {});
+function SessionLevel({ posting }: Pick<Props, "posting">) {
+  return <><HiddenField name="versionId" value={posting.versionId}/><HiddenField name="jobKey" value={posting.jobKey}/></>;
+}
+
+export function TrainingSessionForm({ areas, initial, returnHref, posting }: Props) {
+  const router = useRouter();
+  const [state, action, pending] = useActionState(async (previous: TrainingSessionFormState, form: FormData) => {
+    const result = await saveTrainingSession(previous, form);
+    if (result.message) {
+      router.replace(returnHref, { scroll: false });
+      router.refresh();
+    }
+    return result;
+  }, {});
   const editing = !!initial?.id;
   return <section className={styles.formCard} aria-labelledby="training-session-form-heading">
     <header className={styles.formHead}>
       <span className={styles.formIcon} aria-hidden="true">{editing ? <Pencil size={20}/> : <CalendarPlus size={20}/>}</span>
       <div><h2 id="training-session-form-heading">{editing ? "Edit training session" : "Schedule a training session"}</h2>
-        <p>{editing ? "Update the details participants see in My Training." : "Published sessions appear to participants whose accepted training covers this business area."}</p></div>
+        <p>{editing ? "Update the session details participants see in their job level." : "Set a time and place for participants to meet."}</p></div>
     </header>
     <Form action={action} className={styles.form}>
       <HiddenField name="operation" value={editing ? "update" : "create"}/>
@@ -57,10 +71,8 @@ export function TrainingSessionForm({ areas, versions, initial, returnHref }: Pr
         <legend className={styles.legend}>Session details</legend>
         <ChoiceField name="divisionId" label="Business area" defaultValue={initial?.divisionId ?? areas[0]?.id}
           options={areas.map(area => ({ value: area.id, label: area.name }))} required/>
-        <ChoiceField name="versionId" label="Training programme" defaultValue={initial?.versionId ?? ""}
-          options={[{ value: "", label: "All assigned training in this area" }, ...versions.map(version => ({
-            value: version.id, label: `${version.title} · ${version.code} v${version.number}${version.status === "PUBLISHED" ? "" : " · " + version.status.toLowerCase()}`,
-          }))]}/>
+        <SessionLevel posting={posting}/>
+        <p>Job level · <strong>{posting.title}</strong></p>
         <TextField name="title" label="Session title" defaultValue={initial?.title ?? ""} isRequired maxLength={200}/>
         <TextAreaField name="description" label="What participants will do" defaultValue={initial?.description ?? ""} maxLength={4000} minRows={3}/>
         <TextField name="facilitator" label="Facilitator" defaultValue={initial?.facilitator ?? ""} maxLength={160} description="Name or team leading the session."/>
@@ -85,7 +97,7 @@ export function TrainingSessionForm({ areas, versions, initial, returnHref }: Pr
         <TextField name="capacity" type="number" min={1} max={100000} label="Participant capacity" defaultValue={initial?.capacity ?? ""} description="Leave blank when there is no limit."/>
       </fieldset>
       <div className={styles.actions}>
-        <SubmitButton color="primary" pending={pending} isDisabled={!areas.length}>{editing ? "Save session" : "Schedule session"}</SubmitButton>
+        <SubmitButton color="primary" pending={pending} isDisabled={!areas.length || !!state.message}>{editing ? "Save session" : "Schedule session"}</SubmitButton>
         <Link className={styles.secondary} href={returnHref}>Cancel</Link>
       </div>
       <Result state={state}/>

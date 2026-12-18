@@ -7,24 +7,24 @@ import styles from "@client/app/app/nicejobs/participant-profile.module.css";
 
 const journey = [
   {
-    title: "Introduction and application",
-    description: "Listen to the introduction in English, Malayalam, Hindi, Tamil or Kannada. Complete your application and verify your account. Check My applications for a decision or a request for more information.",
-    view: "my-applications", link: "My applications"
+    title: "Your job levels",
+    description: "Each unlocked level is a job. Open it to review the job details and start your lessons.",
+    view: "journey-map", link: "Your Levels"
   },
   {
-    title: "Opportunities and offers",
-    description: "Academic Advisors support PBA admissions at AIRA Startup Skool. Defence Career Mentors guide learners exploring defence careers. Check the listing for eligibility and incentive terms. If you receive an offer, review the responsibilities and download the PDF.",
-    view: "opportunities", link: "Browse published opportunities"
+    title: "Leads and marketing",
+    description: "Use the Marketing Kit in each job to share approved materials. Add interested learners to My Leads and schedule follow-ups.",
+    view: "journey-map", link: "Choose a job level"
   },
   {
     title: "Your 30-day plan",
-    description: "Choose an earning goal and the time you can commit each day. Once you accept an opportunity, use your plan to see what to practise each day and which milestones to work toward each week.",
+    description: "Choose an earning goal and the time you can commit each day. Use your plan to see what to practise each day and which milestones to work toward each week.",
     view: "vision", link: "My plan"
   },
   {
     title: "Daily learning and work",
-    description: "Open Today for your next task. Use the assigned lesson, script or resource to practise, carry out the approved activity and submit evidence. Your reviewer’s feedback guides the next step.",
-    view: "my-onboarding", link: "My learning"
+    description: "Choose your job to find its lessons, practice tasks and resources. Open a task to submit your work or read feedback.",
+    view: "journey-map", link: "Open levels"
   },
   {
     title: "Earnings and your 30-day review",
@@ -35,13 +35,13 @@ const journey = [
 
 export function ProfileProjectOverview({ base }: { base: string }) {
   return <ProfileSetting id="profile-project-title" title="Your NICEJOBS journey" icon={<Route size={20} />}>
-    <p className={styles.summary}>Learn a role, practise the skills and put them to work on assigned tasks. Your offer explains which verified results qualify for incentives.</p>
+    <p className={styles.summary}>Open a level to see your job details and lessons. Review the earning rules to see which verified results qualify for incentives.</p>
     <LinkButton href={base + "?view=home"} className={styles.nextAction} radius="sm" color="primary"
       startContent={<BookOpen size={16} aria-hidden="true" />} endContent={<ArrowRight size={16} aria-hidden="true" />}>
       See today’s next step
     </LinkButton>
     <Disclosure title="How the programme works">
-      <ol className={styles.journey}>{journey.map(stage => <li key={stage.view}>
+      <ol className={styles.journey}>{journey.map(stage => <li key={stage.title}>
         <h3>{stage.title}</h3>
         <p>{stage.description}</p>
         <Link href={base + "?view=" + stage.view} className={styles.review}>{stage.link}<ArrowRight size={14} aria-hidden="true" /></Link>

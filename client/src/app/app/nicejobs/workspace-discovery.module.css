@@ -6,6 +6,9 @@
 .filters { display: flex; flex-direction: row; align-items: end; gap: var(--nj-space-3); flex-wrap: wrap; }
 .filters > :not(input,[hidden]):not(:last-child) { flex: 1 1 11rem; min-width: 0; }
 .filters [data-slot="trigger"] { min-height: var(--nj-target); }
+.filters [data-slot="input-wrapper"]:has(input[type="search"]) { display:flex; align-items:center; padding-inline:12px; }
+.filters [data-slot="inner-wrapper"]:has(input[type="search"]) { display:flex; align-items:center; width:100%; min-width:0; }
+.filters input[type="search"] { flex:1; min-width:0; }
 .groups { display: grid; gap: var(--nj-space-4); align-items: stretch; grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); }
 .list { list-style: none; padding: 0; margin: 0; }
 .list > li + li { border-top: 1px solid var(--nj-line); }

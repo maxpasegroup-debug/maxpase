@@ -1,3 +1,6 @@
+import { futureChapters } from "@server/services/nicejobs/future-chapters";
+import { niceJobsControlPanel } from "@server/services/nicejobs/control-panel";
+import { JobVersionList } from "./programme-management";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { randomUUID } from "node:crypto";
 import { canUsePostingEditor } from "@server/services/nicejobs/admin-posting";
@@ -7,9 +10,8 @@ import { Archive, CirclePause, Send } from "lucide-react";
 import { HiddenField } from "@client/components/ui/hidden-field";
 import { Form } from "@client/components/ui/form";
 import { Feedback } from "@client/components/ui/feedback";
-import { NativeSelect, TextField, TextAreaField } from "@client/components/ui/form-fields";
+import { TextField, TextAreaField } from "@client/components/ui/form-fields";
 import { ChoiceField } from "@client/components/ui/choice-field";
-import { journeyJobKey } from "@client/lib/journey-job-placement";
 import { Checkbox, Button } from "@client/components/ui/primitives";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { RecordsTable } from "@client/components/ui/records-table";
@@ -36,12 +38,13 @@ import { ProgrammeChecklist } from "@client/app/app/nicejobs/programme-checklist
 import { ProgrammeEditor } from "@client/app/app/nicejobs/programme-editor";
 
 import { JobTemplateLibrary } from "./job-template-library";
+import { adminJobTools } from "./admin-job-tools";
 import { JobTemplateDetails } from "./job-template-details";
 import { JobSetupPicker, type JobSetupSection } from "@client/app/app/nicejobs/job-setup-picker";
 import { JobDraftFields } from "@client/app/app/nicejobs/job-draft-fields";
 import templateStyles from "@client/app/app/nicejobs/job-templates.module.css";
 
-export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
+export async function NiceJobsWorkspace({ userId, realm, base, query, canReadJobLevels, canReadVersions }: { canReadJobLevels?: boolean; canReadVersions?: boolean; userId: string; realm: string; base: string; query: Record<string, string | string[] | undefined> }) {
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : undefined;
   const view = value("view") ?? "templates", mode = ["published", "drafts", "workforce"].includes(view) ? view : "templates";
   const adminJobs = realm === "jobs" && value("control") === "boss" && mode !== "workforce";
@@ -57,7 +60,10 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const filters = { ...(value("companyId") ? { companyId: value("companyId") } : {}), ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), ...(value("jobId") ? { jobId: value("jobId") } : {}), search: value("search") ?? "", ...(value("cursor") ? { after: value("cursor") } : {}), ...(mode === "workforce" ? { ...(value("assignmentStatus") ? { assignmentStatus: value("assignmentStatus") } : {}), ...(value("lifecycle") ? { lifecycle: value("lifecycle") } : {}) } : { ...(mode === "published" ? { status: "PUBLISHED" } : mode === "drafts" ? { status: "DRAFT" } : value("status") ? { status: value("status") } : {}) }) };
     const href = (changes: Record<string, string | undefined>) => { const p = new URLSearchParams(); for (const key of ["view", "companyId", "divisionId", "jobId", "search", "status", "assignmentStatus", "lifecycle", ...workspaceReturnKeys]) if (value(key)) p.set(key, value(key)!); for (const [k, v] of Object.entries(changes)) { if (v) p.set(k, v); else p.delete(k); } return `${base}?${p}`; };
     const composing = adminJobs && value("compose") === "new" && options.divisions.some(d => options.createIds.includes(d.id)) && !value("versionId");
-    const jobs = options.readJobs && !(adminJobs && (value("versionId") || composing)) ? await service.jobs(userId, mode === "workforce" ? { ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), status: "PUBLISHED" } : filters, adminJobs ? "desc" : "asc") : null;
+    const collection = adminJobs && !composing && !value("versionId") && mode === "templates";
+    const levelsOpen = collection && canReadJobLevels && value("section") === "levels";
+    const versionsOpen = collection && canReadVersions && value("section") === "versions";
+    const jobs = options.readJobs && !levelsOpen && !versionsOpen && !(adminJobs && (value("versionId") || composing)) ? await service.jobs(userId, mode === "workforce" ? { ...(value("divisionId") ? { divisionId: value("divisionId") } : {}), status: "PUBLISHED" } : filters, adminJobs ? "desc" : "asc") : null;
     const workers = mode === "workforce" ? await service.workforce(userId, filters) : null;
     const detail = value("versionId") ? await service.detail(userId, value("versionId")!) : null;
     const v = detail?.version;
@@ -66,7 +72,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       const terms = storedConfiguration(v.configuration)?.posting;
       return <div className={templateStyles.workspace}>
         <header className={templateStyles.detailHeader}><AdminNavLink back href={href({cursor: value("cursor")})}>Back to job postings</AdminNavLink><h1>Edit job draft</h1></header>
-        <AdminJobPosting programmes={options.admissionProgrammes} offerIssueIds={options.offerIssueIds} base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
+        <AdminJobPosting programmes={options.admissionProgrammes} base={base} code={v.template.code} levelJobs={options.levelJobs} key={v.id + ":" + v.revision + ":" + options.levelJobs.join(",")} postingKey={randomUUID()} id={v.id} revision={v.revision} selectedDivision={v.areas[0].divisionId} library={await service.postingLibrary(userId)}
           divisions={options.divisions.filter(d => options.postingEditIds.includes(d.id))}
           publishIds={(v.configuration || detail?.capabilities.publish) && options.postingPublishIds.includes(v.areas[0].divisionId) ? options.postingPublishIds : []}
           initial={{ ...terms, title: v.title, description: v.description ?? "", engagement: v.engagement }}/>
@@ -84,7 +90,13 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
     const people = mode === "workforce" && selectedDivision && options.assignIds.includes(selectedDivision) ? await service.people(userId, selectedDivision, value("personSearch") ?? "", value("peopleCursor")) : null;
     if (adminJobs && !detail) {
       const library = composing ? await service.postingLibrary(userId) : [];
-      return <JobTemplateLibrary mode={mode} jobs={jobs} options={options} query={query} href={href} base={base} compose={composing} library={library}/>;
+      const levels = levelsOpen ? await futureChapters.read(userId, true) : undefined;
+      const versions = versionsOpen ? await niceJobsControlPanel.programmes(userId, {
+        companyId: options.companyId, divisionId: selectedDivision,
+      }, value("after")) : undefined;
+      return <JobTemplateLibrary canReadJobLevels={canReadJobLevels} levels={levels} canReadVersions={canReadVersions}
+        versions={versions && <JobVersionList page={versions} versionsHref={href({section: "versions"})}
+          versionLink={(id, suffix = "") => href({versionId: id}) + suffix}/>} mode={mode} jobs={jobs} options={options} query={query} href={href} base={base} compose={composing} library={library}/>;
     }
     const directPublish = adminJobs && detail?.capabilities.publish && v?.engagement !== "INDEPENDENT_PARTNER";
     const publicationActions = !v || !detail || v.template.status === "ARCHIVED" ? [] : [
@@ -118,11 +130,11 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
             </JobForm>
           </div>,
         });
-        editorSections.push({
+        if (!adminJobs) editorSections.push({
           id: "application-setup", group: "Hiring", label: "Application and screening", legacyTitle: "Application and screening configuration",
           content: <ConfigurationEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial}/>,
         });
-        if (detail.capabilities.orientation) editorSections.push({
+        if (!adminJobs && detail.capabilities.orientation) editorSections.push({
           id: "orientation-setup", group: "Training", label: "Pre-offer orientation and policies",
           content: <PreOfferEditor realm={realm} versionId={v.id} revision={v.revision} initial={initial}/>,
         });
@@ -149,12 +161,12 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
         if (trainingAccess && (trainingAccess.orientation || trainingAccess.ojt)) editorSections.push({
           id: "training-setup", group: "Training", label: "Training and readiness", legacyTitle: "Orientation, training curriculum and readiness",
           content: <>
-            <Link href={href({view:"content-management",kind:"RESOURCE",companyId:options.companyId,versionId:undefined})}>Upload and review training files</Link>
+            {!adminJobs && <Link href={href({view:"content-management",kind:"RESOURCE",companyId:options.companyId,versionId:undefined})}>Upload and review training files</Link>}
             <TrainingConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial} access={trainingAccess} jobCode={v.template.code}
               resources={await service.trainingResources(userId, v.id)} accounts={setupChoices.accounts}/>
           </>,
         });
-        editorSections.push({
+        if (!adminJobs) editorSections.push({
           id: "interview-setup", group: "Hiring", label: "Interviews and offers", legacyTitle: "Interview, approval and offer configuration",
           content: <RecruitmentConfiguration key={v.revision} realm={realm} versionId={v.id} revision={v.revision} initial={initial}
             choices={await recruitmentService.configurationChoices(userId, v.id)}/>,
@@ -179,16 +191,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
             const showDestinations = adminJobs && to === "PUBLISHED" && !v.publishedAt && v.template.visibility === "PUBLIC" && v.engagement !== "INDEPENDENT_PARTNER";
             const form = <JobForm key={String(to)} realm={realm} operation="job-state" id={v.id} revision={Number(revision)} label={actionLabel} confirm>
               <HiddenField name="to" value={String(to)}/>
-              {showDestinations && <>
-                {options.levelJobs.map((key, i) => <HiddenField key={i} name="expectedJourney" value={key ?? ""}/>)}
-                {(config?.posting?.roles ?? [{id: "", title: v.title, journeyLevel: undefined}]).map((role, index) => {
-                  const current = options.levelJobs.findIndex(key => key === journeyJobKey(v.template.code, role.id) || (index === 0 && key === v.template.code));
-                  return <label key={role.id}>Post {role.title} to<NativeSelect name="placementLevel" defaultValue={role.journeyLevel ?? current + 1}>
-                    <option value="0">Missions</option>
-                    {options.levelJobs.map((key, i) => <option key={i} value={i + 1} disabled={!!key && key.split("/")[0] !== v.template.code}>Journey · Level {i + 1}</option>)}
-                  </NativeSelect></label>;
-                })}
-              </>}
+              {showDestinations && <p>Each published job appears in Your Levels. Set the order and lesson deadlines in Job postings → Job levels.</p>}
               <TextField name="reason" isRequired maxLength={1000} label="Reason"/>
             </JobForm>;
             const Icon = to === "ARCHIVED" ? Archive : to === "PAUSED" ? CirclePause : Send;
@@ -197,14 +200,15 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
       </>;
       if (adminJobs) {
         const targets = canEditDraft ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []),
-          ...(detail.capabilities.orientation ? ["orientation-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : [];
+          ...(trainingAccess?.ojt ? ["training-setup"] : [])] : [];
         const restoreLabel = canUnarchive ? "Unarchive to edit" : publicationActions.some(([to]) => to === "DRAFT") ? "Return to draft to edit" : null;
         const editAction = canCreateVersion
           ? <JobForm realm={realm} operation="edit-published-job" id={v.id} revision={v.template.revision} label="Edit job in draft"/>
           : restoreLabel && section !== "publication" && <Link href={href({versionId:v.id, section:"publication"}) + "#job-publication"}>{restoreLabel}</Link>;
-        return <JobTemplateDetails base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={href({cursor: value("cursor")})}
-          library={section === "overview" && config?.posting?.roles?.some(role => role.resources?.some(item => item.kind === "library")) ? await service.postingLibrary(userId) : []}
-          sectionHref={(destination, editor) => href({versionId:v.id, section:destination, editor, cursor: value("cursor")}) + (editor ? "#" + editor : "")}
+        const tools = await adminJobTools({ userId, base, query, version: v, href, canReadJobLevels });
+        return <JobTemplateDetails tools={tools} base={base} detail={detail} section={section} canEdit={Boolean(canEditDraft || scopedListingDraft)} editAction={editAction} backHref={value("fromLevels") === "1" && canReadJobLevels ? href({view:"templates", section:"levels", focusJob:tools?.jobKey}) + "#selected-job" : href({cursor: value("cursor")})}
+          library={!tools?.panel && section === "overview" && config?.posting?.roles?.some(role => role.resources?.some(item => item.kind === "library")) ? await service.postingPreviews(userId, v.id, tools?.jobKey) : []}
+          sectionHref={(destination, editor) => href({versionId:v.id, section:destination, jobKey:tools?.jobKey, fromLevels:value("fromLevels"), editor, cursor: value("cursor")}) + (editor ? "#" + editor : "")}
           versionsHref={href({view:"templates", jobId:v.templateId, search:undefined, status:undefined, divisionId:undefined})}
           editors={scopedListingDraft ? <><h2>Edit job details</h2><JobForm realm={realm} operation="edit-listing" id={v.id} revision={v.revision} label="Save job details">
             <TextField name="title" label="Job title" defaultValue={v.title} maxLength={200} isRequired/>
@@ -212,7 +216,7 @@ export async function NiceJobsWorkspace({ userId, realm, base, query }: { userId
           </JobForm></> : draftEditors} targets={targets} actions={Boolean(audience || canUnarchive || publicationActions.length) && <>{audience}{transitions}</>}/>;
       }
       detailContent = <><Link href={href({ versionId: undefined })}>Back to job list</Link><dl className="nj-detail"><dt>Job</dt><dd>{v.template.code} / v{v.number}</dd><dt>Company</dt><dd>{v.template.company.name}</dd><dt>Business areas</dt><dd>{v.areas.map(a => a.division.name).join(" / ")}</dd><dt>Engagement</dt><dd>{v.engagement === "PART_TIME_INCENTIVE" ? "Part-time / incentive-based" : v.engagement.replaceAll("_", " ")}</dd><dt>Status</dt><dd>{v.publishedAt ? v.template.publishedVersionId !== v.id ? "Historical published version" : v.template.status : v.status}</dd><dt>Description</dt><dd>{v.description || "Not configured yet"}</dd></dl>
-        <ProgrammeChecklist setup={detail.setup} status={v.publishedAt ? v.template.publishedVersionId !== v.id ? "HISTORICAL" : v.template.status : v.template.status === "ARCHIVED" ? "ARCHIVED" : v.status} targets={!v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []), ...(detail.capabilities.orientation ? ["orientation-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : []} />
+        <ProgrammeChecklist setup={detail.setup} status={v.publishedAt ? v.template.publishedVersionId !== v.id ? "HISTORICAL" : v.template.status : v.template.status === "ARCHIVED" ? "ARCHIVED" : v.status} targets={!v.publishedAt && v.status === "DRAFT" && detail.capabilities.edit ? ["opportunity-setup", ...(detail.capabilities.programme ? ["programme-setup"] : []), ...(trainingAccess?.ojt ? ["training-setup"] : [])] : []} />
         <section><h2>Opportunity terms</h2><OpportunityDisclosure disclosure={candidateDisclosure(v.configuration)} /></section>
         {!detail.setup.required && (v.template.visibility === "PUBLIC" || candidateDisclosure(v.configuration)) && !!detail.publicationIssues.length && <section><h2>Before publishing</h2><ul>{detail.publicationIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></section>}
         {draftEditors}{audience}<div className="nj-actions">{canEditDraft && <Disclosure title="Edit draft"><JobForm realm={realm} operation="edit" id={v.id} revision={v.revision}>{fields(true)}</JobForm></Disclosure>}{transitions}</div>

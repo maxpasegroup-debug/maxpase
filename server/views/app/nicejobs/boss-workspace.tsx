@@ -29,7 +29,7 @@ import { CompanyRegistry } from "./registry-workspace";
 import { ProductRegistry } from "@client/app/app/nicejobs/product-registry";
 import { MonthlyActivityPlansWorkspace } from "./monthly-activity-plans-workspace";
 import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
-import { AdvisorTrainingManagement } from "./advisor-training";
+import { TrainingJobPostings } from "./admin-job-tools";
 import { ProgrammeManagement } from "./programme-management";
 import { AdminNotifications } from "./admin-notifications";
 import { AdminRecordSearch } from "./admin-record-search";
@@ -49,7 +49,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
   const requested = typeof query.view === "string" ? (realm === "jobs" ? query.view : trainingDestination(query.view, query)) : undefined;
   const scope = Object.fromEntries(["companyId", "divisionId"].flatMap(key => typeof query[key] === "string" && query[key] ? [[key, query[key]]] : []));
   try {
-    const nav = await niceJobsControlPanel.navigation(userId, scope);
+    const nav = await niceJobsControlPanel.navigation(userId, scope, realm);
     const workspace = resolveControlWorkspace(nav.groups, requested, realm === "jobs" ? "office-admin" : "workforce-command");
     if (!workspace) throw new AccessError("This section is not authorized");
     const { view, current } = workspace;
@@ -84,7 +84,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       : view === "founder-programmes" ? <ProductRegistry realm={realm} data={await niceJobsControlPanel.productRegistry(userId, scope)} company={nav.company} division={nav.divisionId ? nav.division : undefined} companiesHref={companiesHref} postingsHref={postingsHref} />
       : view === "admin-reports" ? <AnalyticsWorkspace {...props} views={nav.groups.flatMap(g => g.entries.map(e => e.view))} />
        : view === "registration-review" ? <RegistrationReview {...props}/>
-      : view === "programme-admissions" ? <ProgrammeParticipants userId={userId} base={base} realm={realm} admin
+      : realm !== "jobs" && view === "programme-admissions" ? <ProgrammeParticipants userId={userId} base={base} realm={realm} admin
         programmeId={param("programmeId")} after={param("participantAfter")} editId={param("editParticipant")}
         adding={query.participantForm === "new"} saved={param("savedAdmission")}/>
       : view === "admin-permissions" ? <AdminPermissions userId={userId}/>
@@ -106,7 +106,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       ].map(([destination, label]) => { const url = allowedHref(destination); return url ? <li key={destination}><Link href={url}>{label}</Link></li> : null; })}</ul></nav></>}
       <h2>Human decision boundaries</h2><ul><li>Offers require management approval; acceptance records the candidate and immutable policy versions.</li><li>Activation requires readiness evidence and an authorized human.</li><li>Compensation rules, incentive decisions and settlements retain their independent approvals.</li><li>External messages require a verified provider, current consent, an approved policy and independent human approval followed by explicit dispatch confirmation.</li></ul>
       {realm === "corporate" && <p><Link href="/app/communications">Open separately authorized communication controls</Link></p>}
-    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(financeView) ? <FinanceWorkspace {...props} query={{...props.query,view:financeView}}/> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : view === "training-management" && realm === "jobs" ? <AdvisorTrainingManagement {...props}/> : ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} />;
+    </section> : workforceControlViews.includes(view) ? <WorkforceControlWorkspace {...props} /> : financeViews.includes(financeView) ? <FinanceWorkspace {...props} query={{...props.query,view:financeView}}/> : performanceViews.includes(view) ? <PerformanceWorkspace {...props} /> : knowledgeViews.includes(view) ? <KnowledgeWorkspace {...props} /> : leadViews.includes(view) ? <LeadWorkspace {...props} /> : ["active-workforce", "worker-detail", "activation"].includes(view) ? <EmployeeWorkspace {...props} /> : realm === "jobs" && view === "templates" && nav.trainingOnly ? <TrainingJobPostings {...props}/> : realm !== "jobs" && ["onboarding", "my-reviews", "training-management"].includes(view) ? <OnboardingWorkspace {...props} /> : view === "applications" && realm !== "jobs" ? <ApplicationWorkspace {...props} /> : <NiceJobsWorkspace {...props} canReadJobLevels={nav.canReadJobLevels} canReadVersions={nav.canReadProgrammeVersions} />;
     const controlContent = <div id="nicejobs-control-content" tabIndex={-1} className={realm === "jobs" && view !== "office-admin" ? workspaceStyles.operations : undefined}>
       {content}
     </div>;
@@ -115,7 +115,7 @@ export async function BossWorkspace({ userId, realm, base, homeHref, accountName
       return <DirectorWorkspaceShell preferenceScope={JSON.stringify([userId, nav.companyId, nav.divisionId])} hasUnreadNotifications={hasUnreadNotifications} accountName={accountName} accountEmail={accountEmail}
         accountRole={nav.isNiceJobsOwner ? "NICEJOBS Owner" : accountRole} homeHref={homeHref} groups={nav.groups} activeView={view} base={base} company={nav.company} division={nav.division} query={scopedQuery}>
         <AdminWorkspaceBoundary key={view} title={title}>
-          <Suspense fallback={<AdminWorkspaceLoading/>}>{controlContent}</Suspense>
+          <Suspense fallback={<AdminWorkspaceLoading inline/>}>{controlContent}</Suspense>
         </AdminWorkspaceBoundary>
       </DirectorWorkspaceShell>;
     }

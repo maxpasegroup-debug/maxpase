@@ -14,14 +14,15 @@ export const defaultChapters: FutureChapters = [
   { title: "Future Opportunity", description: "A later chapter of your journey. Check back for a published opportunity." }
 ];
 export const defaultWelcome = { title: "Welcome to NICEJOBS", description: "Set up your account, complete your application profile and choose a monthly planning target." };
-const levelJobs = z.array(z.string().min(1).max(77).nullable()).length(5);
+const levelJobs = z.array(z.string().min(1).max(77).nullable()).max(5000);
 export const defaultLevelJobs = initialJourneyJobs;
-const editorial = z.object({ welcome: chapter, chapters, levelJobs: levelJobs.optional() }).strict();
-export const journeyPublicationInput = z.object({ expected: z.string().datetime().nullable(), chapters, welcome: chapter.optional(), levelJobs: levelJobs.optional() }).strict();
+const days = z.number().int().positive().max(36500);
+const editorial = z.object({ lessonDays: z.record(z.string(), days).optional(), welcome: chapter, chapters, setupCredit: z.boolean().optional(), levelJobs: levelJobs.optional() }).strict();
+export const journeyPublicationInput = z.object({ limits: z.array(days.nullable()).max(5000).optional(), expected: z.string().datetime().nullable(), chapters: chapters.optional(), welcome: chapter.optional(), levelJobs: levelJobs.optional(), jobOrder: z.array(z.string().min(1).max(77)).max(5000).optional() }).strict();
 
 export function readJourneyPublication(raw: string | null | undefined) {
   const value: unknown = raw ? JSON.parse(raw) : defaultChapters;
-  return Array.isArray(value) ? { welcome: defaultWelcome, chapters: chapters.parse(value), levelJobs: undefined } : editorial.parse(value);
+  return Array.isArray(value) ? { welcome: defaultWelcome, chapters: chapters.parse(value), levelJobs: undefined, setupCredit: undefined, lessonDays: undefined } : editorial.parse(value);
 }
 
 // Apply only this posting's changes. Occupied levels can be swapped explicitly in the journey editor.
@@ -39,11 +40,11 @@ export async function publishPostingPlacement(db: Prisma.TransactionClient, comp
   for (const role of roles) {
     if (!role.journeyLevel) continue;
     const slot = role.journeyLevel - 1;
-    if (next[slot]) throw new NiceJobsError("Level " + role.journeyLevel + " already has a job. Choose another level or swap jobs in Journey levels.");
+    if (next[slot]) throw new NiceJobsError("Level " + role.journeyLevel + " already has a job. Choose another level or reorder jobs under Job postings → Job levels.");
     next[slot] = journeyJobKey(code, role.id);
   }
-  if (next.every((key, i) => key === before[i])) return;
-  if (expected && before.some((key, i) => key !== expected[i])) throw new NiceJobsError("Journey levels changed. Reopen the posting before publishing.");
+  if (next.length === before.length && next.every((key, i) => key === before[i])) return;
+  if (expected && (before.length !== expected.length || before.some((key, i) => key !== expected[i]))) throw new NiceJobsError("Journey levels changed. Reopen the posting before publishing.");
   const data = { futureChapters: JSON.stringify({ ...current, levelJobs: next }), updatedByUserId: userId };
   const saved = setting ? await db.niceJobsPortalSetting.updateMany({
     where: { id: "nice-jobs", companyId, updatedAt: setting.updatedAt }, data,

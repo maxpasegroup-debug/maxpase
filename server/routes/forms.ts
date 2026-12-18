@@ -21,11 +21,12 @@ import { niceJobsAction } from "@server/controllers/forms/workforce";
 import { applicationAction } from "@server/controllers/forms/application";
 
 import { advisorLessonForm } from "@server/controllers/forms/advisor-training";
+import { levelLeadForm } from "@server/controllers/forms/level-leads";
 import { trainingSessionForm } from "@server/controllers/forms/training-sessions";
 
 export const forms = Router({ caseSensitive: true });
 forms.use(verifyFormOrigin, urlencoded({ extended: false, limit: "1mb", parameterLimit: 2000 }));
-forms.use(["/dashboard", "/workforce", "/application", "/training", "/candidate-vision", "/monthly-target", "/initial-earning-plan"], requireApprovedDashboard);
+forms.use(["/level-leads", "/dashboard", "/workforce", "/application", "/training", "/candidate-vision", "/monthly-target", "/initial-earning-plan"], requireApprovedDashboard);
 // Registration and PIN setup belong to the participant portal.
 forms.use("/portal", (req, res, next) => {
   if (req.baseUrl === "/api/jobs/admin/forms/portal" && !["/jobs-phone-login", "/jobs-email-login", "/portal-logout"].includes(req.path)) {
@@ -69,6 +70,7 @@ forms.post("/workforce/nice-jobs", runForm(form => niceJobsAction({}, form)));
 forms.post("/application/application", runForm(form => applicationAction({}, form)));
 
 forms.post("/training/advisor-lesson", runForm(advisorLessonForm));
+forms.post("/level-leads", runForm(levelLeadForm));
 forms.post("/training/session", runForm(trainingSessionForm));
 
 forms.post("/registration/update", runForm(updateRegistration));

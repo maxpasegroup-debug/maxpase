@@ -115,8 +115,8 @@ it("shows each job’s level requirement and only links eligible jobs with open 
   expect(html).toContain("Open to all participants");
   expect(html).toContain("Requires 2 completed levels");
   expect(html).toContain("You’ve completed 1");
-  expect(html).toContain("/gateway/apply/v1/open");
-  expect(html).toContain("/gateway/apply/v1/eligible");
+  expect(html).toContain("/gateway?view=level-details&amp;versionId=v1&amp;postingRoleId=open");
+  expect(html).toContain("/gateway?view=level-details&amp;versionId=v1&amp;postingRoleId=eligible");
   expect(html).not.toMatch(/\/apply\/v1\/(locked|full)/);
   reads.opportunities.mockResolvedValue({ records: [{ ...job, roles: [roles[2]] }], nextCursor: null });
   const detail = await render("opportunity-details", { versionId: job.id });

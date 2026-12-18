@@ -3,6 +3,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { OverviewTraining } from "@server/views/app/nicejobs/overview-opportunity-training";
 import { JobJourney, JoinedJobJourneys } from "@server/views/app/nicejobs/job-journey";
 import { ShareResources } from "@server/views/app/nicejobs/share-resources";
+import { JobMaterialDetail } from "@server/views/app/nicejobs/posting-materials";
+import { OverviewSupport } from "@server/views/app/nicejobs/overview-support";
 import type { OverviewPageProps } from "@server/views/app/nicejobs/overview-types";
 
 const assignments = vi.hoisted(() => vi.fn());
@@ -10,18 +12,20 @@ const jobResources = vi.hoisted(() => vi.fn());
 vi.mock("@server/services/nicejobs/referrals", () => ({ referralService: { assignments: vi.fn().mockResolvedValue([]) } }));
 vi.mock("@server/services/nicejobs/applications", async importOriginal => ({
   ...await importOriginal<typeof import("@server/services/nicejobs/applications")>(),
-  applicationService: { jobResources },
+  applicationService: { jobResources, jobTrainingMaterial: vi.fn().mockResolvedValue({ title: "Campaign brief", jobTitle: "Advisor", body: "Read this guide.", steps: [] }) },
 }));
 vi.mock("@server/services/nicejobs/participant-assignments", () => ({ readParticipantAssignments: assignments }));
 const list = vi.hoisted(() => vi.fn());
 const assigned = vi.hoisted(() => vi.fn());
 const journeys = vi.hoisted(() => vi.fn());
 vi.mock("@server/services/nicejobs/advisor-training", () => ({ advisorTraining: { assigned, journeys } }));
-vi.mock("@server/view-actions/ssr-function", () => ({ saveAdvisorTraining: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
+vi.mock("@server/view-actions/ssr-function", () => ({ saveAdvisorTraining: vi.fn(), saveLevelLead: vi.fn() }));
 vi.mock("@server/services/nicejobs/onboarding", async importOriginal => ({
   ...await importOriginal<typeof import("@server/services/nicejobs/onboarding")>(), onboardingService: { list },
 }));
 vi.mock("@server/services/nicejobs/training-sessions", () => ({ trainingSessions: { upcoming: vi.fn().mockResolvedValue([]) } }));
+vi.mock("@server/services/nicejobs/level-leads", () => ({ levelLeads: { link: async () => null } }));
 vi.mock("@server/services/nicejobs/participant-dashboard", () => ({
   dashboardRead: async (read: () => unknown) => ({ status: "AVAILABLE", data: await read() }),
 }));
@@ -41,8 +45,8 @@ beforeEach(() => {
 });
 
 it("shows the advisor’s assigned lesson and current review status", async () => {
-  assigned.mockResolvedValue({ lessons: [{ id: "lesson", title: "Explain the PBA programme", jobTitle: "Academic Advisor", instructions: "Reply to the student.", resources: [],
-    attempts: [{ id: "practice", attempt: 1, status: "COMPLETE", response: "My reply", feedback: "Clear explanation." }] }] });
+  assigned.mockResolvedValue({ lessons: [{ id: "lesson", title: "Explain the PBA programme", jobTitle: "Academic Advisor", practiceTasks: [{ id: "reply", prompt: "Reply to the student." }], resources: [],
+    attempts: [{ id: "practice", taskId: "reply", taskNumber: 1, instructionsSnapshot: "Reply to the student.", attempt: 1, status: "COMPLETE", response: "My reply", feedback: "Clear explanation." }] }] });
   const library = await page();
   expect(library).toContain("Explain the PBA programme · Complete");
   expect(library).toContain("Job · Academic Advisor");
@@ -53,7 +57,7 @@ it("shows the advisor’s assigned lesson and current review status", async () =
 });
 
 it("shows standalone reading and posting materials with their audiences on the same training page", async () => {
-  assigned.mockResolvedValue({ lessons: [{ id: "general", title: "Welcome guide", jobTitle: null, instructions: "",
+  assigned.mockResolvedValue({ lessons: [{ id: "general", title: "Welcome guide", jobTitle: null, practiceTasks: [],
     resources: [{ kind: "text", title: "Getting started", value: "Read the welcome guide." }], attempts: [] }] });
   jobResources.mockResolvedValue([{ reference: "accepted", title: "PBA Programme Counsellor", resources: [
     { kind: "file", id: "training-clip", category: "Training material", mediaType: "VIDEO", title: "Admissions clip" },
@@ -151,7 +155,7 @@ it("opens lessons for the selected job and level and preserves that selection ac
   const home = renderToStaticMarkup(await JoinedJobJourneys(props));
   expect(home).toContain("reference=advisor&amp;tab=journey&amp;level=2");
   expect(home).toContain("reference=tutor&amp;tab=journey&amp;level=1");
-  assigned.mockResolvedValue({ lessons: [{ id: "welcome", title: "Welcome", instructions: "", attempts: [],
+  assigned.mockResolvedValue({ lessons: [{ id: "welcome", title: "Welcome", practiceTasks: [], attempts: [],
     resources: [{ kind: "file", title: "Introduction", mediaType: "AUDIO", value: "recording" }] }], next: "cursor" });
   const html = renderToStaticMarkup(await JobJourney({ ...props, reference: "advisor", query: { level: "2" } }));
   expect(assigned).toHaveBeenCalledWith("learner", undefined, { reference: "advisor", position: 2 });
@@ -161,4 +165,50 @@ it("opens lessons for the selected job and level and preserves that selection ac
   const invalid = renderToStaticMarkup(await JobJourney({ ...props, reference: "advisor", query: { level: "1" } }));
   expect(invalid).toContain("Choose a published level");
   expect(invalid).not.toContain("recording");
+});
+
+it("opens only the unlocked job’s marketing files and library resources without an application", async () => {
+  const job = "JOB-001/advisor";
+  jobResources.mockResolvedValue([{ reference: job, title: "Advisor", resources: [
+    { kind: "file", id: "brochure", category: "Marketing material", mediaType: "PDF", title: "PBA brochure" },
+    { kind: "library", id: "brief", category: "Resource", title: "Campaign brief" },
+    { kind: "file", id: "clip", category: "Training material", mediaType: "VIDEO", title: "Internal walkthrough" },
+  ] }]);
+  const html = renderToStaticMarkup(await ShareResources({ userId: "participant", base: "/gateway", realm: "jobs",
+    view: "share-resources", worker: false, context: {} as OverviewPageProps["context"], query: { job, tool: "share-resources" } })).replaceAll("&amp;", "&");
+  expect(jobResources).toHaveBeenCalledWith("participant", {jobKey: job});
+  expect(html).toContain("/content/brochure?levelJob=JOB-001%2Fadvisor");
+  expect(html).toContain("view=level-details&job=JOB-001%2Fadvisor&material=brief&tool=share-resources");
+  expect(html).toContain("Create referral link");
+  expect(html).not.toContain("Internal walkthrough");
+  expect(html).not.toMatch(/accept a job|active assignment/i);
+});
+
+it("returns a reader to the selected lesson or the same filtered Marketing Kit", async () => {
+  const job = "JOB-001/advisor";
+  const lesson = "280fc08f-acf2-4cc5-a999-80d430ac9de5";
+  const reading = renderToStaticMarkup(await JobMaterialDetail({ userId: "participant", base: "/gateway", job,
+    application: { jobKey: job }, view: "training-resources", material: "brief", origin: { lesson } })).replaceAll("&amp;", "&");
+  expect(reading).toContain("job=JOB-001%2Fadvisor&tool=lessons&lesson=" + lesson + "#lesson-" + lesson);
+
+  jobResources.mockResolvedValue([{ reference: job, title: "Advisor", resources: [
+    { kind: "library", id: "brief", category: "Marketing material", title: "Campaign brief" },
+    { kind: "library", id: "other", category: "Marketing material", title: "Other guide" },
+  ] }]);
+  const props: OverviewPageProps = { userId: "participant", base: "/gateway", realm: "jobs", view: "share-resources",
+    worker: false, context: {} as OverviewPageProps["context"], query: { job, tool: "share-resources", format: "Guides", materialSearch: "Campaign brief" } };
+  const list = renderToStaticMarkup(await ShareResources(props)).replaceAll("&amp;", "&");
+  expect(list).toContain("material=brief&tool=share-resources&materialSearch=Campaign+brief&format=Guides");
+  expect(list).not.toContain("Other guide");
+  const detail = renderToStaticMarkup(await ShareResources({ ...props, query: { ...props.query, material: "brief" } })).replaceAll("&amp;", "&");
+  expect(detail).toContain("job=JOB-001%2Fadvisor&tool=share-resources&materialSearch=Campaign+brief&format=Guides");
+});
+
+it("keeps the chosen job through help topics and opens its own tutorial actions", () => {
+  const html = renderToStaticMarkup(OverviewSupport({ base: "/gateway", realm: "jobs", worker: false,
+    query: { topic: "tutorials", helpJob: "JOB-001/advisor" } })).replaceAll("&amp;", "&");
+  expect(html).toContain("view=worker-help&helpJob=JOB-001%2Fadvisor&topic=request#support-topic");
+  for (const destination of ["&tool=lessons", "&tool=level-leads", "&tool=share-resources"]) {
+    expect(html).toContain("view=level-details&job=JOB-001%2Fadvisor" + destination);
+  }
 });

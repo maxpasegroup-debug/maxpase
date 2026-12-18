@@ -15,6 +15,11 @@ import { linkedTrainingResource } from "./training-resource";
 
 const uploadInput = z.object({ organizationId: z.string().min(1).max(120), postingRoleId: z.uuid().optional(), idempotencyKey: z.string().uuid(), filename: z.string().min(1).max(180), mime: z.string().max(100) }).strict();
 const hash = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
+// Serialize retry checks for the same uploader without blocking other users in the company.
+export async function lockUploader(db: Prisma.TransactionClient, userId: string) {
+  await db.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+}
+
 export function createContentFiles(client: PrismaClient = prisma, storage = r2ContentStorage()) {
   const employee = createEmployeeService(client).internal;
   async function authority(db: Prisma.TransactionClient, userId: string, organizationId: string, manage = true) {
@@ -59,11 +64,9 @@ export function createContentFiles(client: PrismaClient = prisma, storage = r2Co
     try {
       const file = await client.$transaction(async db => {
         const b = await uploadAuthority(db, userId, c.organizationId, c.postingRoleId);
-        await db.$queryRaw`SELECT id FROM "Organization" WHERE id = ${b.company.id} FOR UPDATE`;
+        await lockUploader(db, userId);
         const existing = await db.niceJobsContentFile.findUnique({ where: { uploaderUserId_idempotencyKey: { uploaderUserId: userId, idempotencyKey: c.idempotencyKey } } });
         if (existing) return existing;
-        const totals = await db.niceJobsContentFile.aggregate({ where: { companyId: b.company.id }, _sum: { bytes: true }, _count: true });
-        if ((totals._sum.bytes ?? 0) + bytes.byteLength > 10 * 1024 ** 3 || totals._count >= 10000) throw new NiceJobsError("Content storage quota reached; contact the administrator");
         const file = await db.niceJobsContentFile.create({ data: { id, companyId: b.company.id, organizationId: c.organizationId, postingRoleId: c.postingRoleId, uploaderUserId: userId, idempotencyKey: c.idempotencyKey, fingerprint, digest, ...validated } });
         await operationalEvent(db, { actorUserId: userId, actorPersonId: b.personId, organizationId: c.organizationId, action: "nicejobs.content.uploaded", entityType: "NiceJobsContentFile", entityId: id, result: "SUCCESS", metadata: { bytes: file.bytes, mime: file.mime, digest } });
         return file;

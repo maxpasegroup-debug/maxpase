@@ -911,6 +911,7 @@ model Permission {
 }
 
 model Person {
+  levelLeads NiceJobsLevelLead[]
   writeSequence Int @default(0)
   niceJobsId String? @unique
   id String @id @default(cuid())
@@ -1013,6 +1014,8 @@ model User {
   niceJobsRegistration NiceJobsRegistration? @relation("NiceJobsRegistration_applicant")
   registrationDecisions NiceJobsRegistration[] @relation("NiceJobsRegistration_reviewer")
   authoredAdvisorLessons NiceJobsAdvisorLesson[]
+  lessonProgress NiceJobsLessonProgress[]
+  levelStudies NiceJobsLevelStudy[]
   authoredTrainingSessions NiceJobsTrainingSession[]
   advisorPracticeAttempts NiceJobsAdvisorPractice[] @relation("AdvisorPracticeAuthor")
   reviewedAdvisorPractice NiceJobsAdvisorPractice[] @relation("AdvisorPracticeReviewer")
@@ -2097,6 +2100,7 @@ model Milestone {
 }
 
 model Organization {
+  levelLeads NiceJobsLevelLead[]
   niceJobsIndependentCompanies NiceJobsIndependentCompany[]
   niceJobsRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_company")
   scopedRecipientGroups NiceJobsRecipientGroup[] @relation("RecipientGroup_scope")
@@ -2923,6 +2927,74 @@ model NiceJobsDailyReport {
   @@index([assignmentId, reportDate, id])
 }
 
+// Participant-owned contacts are separate from policy-routed worker enquiries.
+model NiceJobsLevelLead {
+  id String @id @default(uuid())
+  companyId String
+  personId String
+  jobKey String
+  name String
+  phone String
+  stage String @default("New")
+  followUp DateTime? @db.Date
+  notes String
+  divisionId String?
+  jobTitle String?
+  source String @default("DIRECT")
+  admissionStatus String @default("NONE")
+  admissionRef String?
+  submittedAt DateTime? @db.Timestamptz(3)
+  reviewedAt DateTime? @db.Timestamptz(3)
+  reviewerId String?
+  reviewNote String?
+  incentivePaise BigInt?
+  @@unique([companyId, admissionRef])
+  @@index([companyId, divisionId, admissionStatus, submittedAt])
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  company Organization @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  person Person @relation(fields: [personId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([companyId, personId, jobKey, phone])
+  @@index([companyId, personId, jobKey, updatedAt, id])
+}
+
+model NiceJobsLevelShare {
+  id String @id @default(uuid())
+  companyId String
+  personId String
+  ownerId String
+  jobKey String
+  token String @unique @default(uuid())
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([companyId, personId, jobKey])
+}
+
+model NiceJobsJobMilestone {
+  id String @id @default(uuid())
+  companyId String
+  divisionId String
+  jobKey String
+  days Int
+  admissions Int
+  amountPaise BigInt
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  authorId String
+  active Boolean @default(true)
+  awards NiceJobsJobBonusAward[]
+  @@unique([companyId, divisionId, jobKey, days, admissions])
+}
+
+model NiceJobsJobBonusAward {
+  id String @id @default(uuid())
+  personId String
+  milestoneId String
+  milestone NiceJobsJobMilestone @relation(fields: [milestoneId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  amountPaise BigInt
+  awardedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([personId, milestoneId])
+}
+
 model NiceJobsLead {
   id String @id @default(cuid())
   companyId String
@@ -3311,21 +3383,56 @@ model NiceJobsAdvisorLesson {
   authorId String
   title String
   instructions String
+  practiceTasks Json?
   resources Json
+  sortOrder Int @default(0)
+  publication String @default("PUBLISHED")
+  publishedAt DateTime? @default(now()) @db.Timestamptz(3)
+  materialIds String[] @default([])
+  managementRevision Int @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   division Organization @relation(fields: [divisionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   author User @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   attempts NiceJobsAdvisorPractice[]
+  progress NiceJobsLessonProgress[]
   @@index([divisionId, jobKey, journeyLevel, createdAt, id], map: "NiceJobsAdvisorLesson_divisionId_jobKey_journeyLevel_created_id")
   @@index([divisionId, createdAt, id])
+}
+
+model NiceJobsLevelStudy {
+  advisorId String
+  jobKey String
+  attempt Int @default(1)
+  startedAt DateTime @db.Timestamptz(3)
+  deadlineAt DateTime? @db.Timestamptz(3)
+  advisor User @relation(fields: [advisorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@id([advisorId, jobKey])
+}
+
+model NiceJobsLessonProgress {
+  advisorId String
+  lessonId String
+  lastOpenedAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  advisor User @relation(fields: [advisorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lesson NiceJobsAdvisorLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@id([advisorId, lessonId])
+  @@index([lessonId])
 }
 
 model NiceJobsAdvisorPractice {
   id String @id @default(uuid())
   lessonId String
   advisorId String
+  taskId String
+  taskNumber Int?
   attempt Int
+  instructionsSnapshot String
+  allowedTypesSnapshot String[]
+  submittedTypes String[]
   response String
+  files NiceJobsAdvisorPracticeFile[]
+  uploadKey String?
   status String @default("SUBMITTED")
   feedback String?
   reviewerId String?
@@ -3334,15 +3441,51 @@ model NiceJobsAdvisorPractice {
   lesson NiceJobsAdvisorLesson @relation(fields: [lessonId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   advisor User @relation("AdvisorPracticeAuthor", fields: [advisorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reviewer User? @relation("AdvisorPracticeReviewer", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  @@unique([lessonId, advisorId, attempt])
+  @@unique([lessonId, advisorId, taskId, attempt], map: "NiceJobsAdvisorPractice_task_attempt_key")
+  @@unique([advisorId, uploadKey])
   @@index([status, createdAt, id])
 }
 
-// Scheduled live training for participants in an authorized business area.
+model NiceJobsAdvisorPracticeFile {
+  fileId String @id
+  attemptId String
+  position Int
+  submissionType String
+  filename String
+  mime String
+  bytes Int
+  digest String
+  attempt NiceJobsAdvisorPractice @relation(fields: [attemptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@unique([attemptId, position])
+}
+
+// Private attachments awaiting a single task submission. Only committed files are downloadable.
+model NiceJobsPracticeUpload {
+  fileId String @id
+  companyId String
+  advisorId String
+  lessonId String
+  taskId String
+  attempt Int
+  practiceRevision String
+  uploadKey String
+  submissionType String
+  filename String
+  mime String
+  bytes Int
+  digest String
+  expiresAt DateTime @db.Timestamptz(3)
+  @@unique([advisorId, uploadKey])
+  @@index([companyId])
+  @@index([expiresAt])
+}
+
+// jobKey is null only for legacy schedules without an unambiguous job level.
 model NiceJobsTrainingSession {
   id String @id @default(uuid())
   divisionId String
   versionId String?
+  jobKey String?
   authorId String
   title String
   description String?
@@ -3362,6 +3505,7 @@ model NiceJobsTrainingSession {
   author User @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@index([divisionId, startsAt, id])
   @@index([status, startsAt, id])
+  @@index([versionId, jobKey, divisionId, startsAt, id], map: "NiceJobsTrainingSession_level_idx")
 }
 
 // Platform access is reviewed once per participant, independently of applications to specific jobs.

@@ -60,10 +60,11 @@ export function RegisteredParticipantDetail({ data, realm, href, backHref, incom
             {data.aboutYou && <div><dt>Current situation</dt><dd>{readable(data.aboutYou)}</dd></div>}
           </dl>
           {enrollments.length ? <ul className={styles.records}>{enrollments.map(row => <li key={row.reference}>
-            <Link href={href("onboarding", { reference: row.reference })}>{row.application.area.version.title}</Link>
+            {realm === "jobs" ? <strong>{row.application.area.version.title}</strong> :
+              <Link href={href("onboarding", { reference: row.reference })}>{row.application.area.version.title}</Link>}
             <span>{readable(row.status)} · Readiness {readable(row.readinessStatus)}</span>
           </li>)}</ul> : <p className={styles.note}>No opportunity onboarding has started.</p>}
-          {data.moreEnrollments && <AdminNavLink href={href("onboarding", { search: participant.name })}>View more onboarding records</AdminNavLink>}
+          {realm !== "jobs" && data.moreEnrollments && <AdminNavLink href={href("onboarding", { search: participant.name })}>View more onboarding records</AdminNavLink>}
         </section>}
 
         {assignments && <section className={styles.card}>

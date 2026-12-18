@@ -54,13 +54,13 @@ export default async function InitialEarningPlanPage({ params, searchParams }: {
         <div className={styles.group}><h2>Your reason</h2><p>{account.journey.preferences.reason}</p></div>
         <div className={styles.group}><h2>First steps</h2>
           <ol className={styles.steps}>{personalPlanSteps.map(step => <li key={step}>{step}</li>)}</ol></div>
-        <p className={styles.note}>Earnings depend on eligible, verified performance under the policy for an assigned opportunity.</p>
+        <p className={styles.note}>Earnings depend on verified results and the incentive rules for each job.</p>
         <div className={styles.actions}>
           <Form action={completeInitialEarningPlanAction}><HiddenField name="plan" value="personal"/>
             <SubmitButton color="primary" className={styles.primary} pendingLabel="Saving plan…">Save personal plan</SubmitButton></Form>
           <LinkButton variant="light" className={styles.secondary} href={earningPlanSetupHref(paths.gateway)}>Edit goal and daily time</LinkButton>
         </div>
-        {choices.length > 0 && <section className={styles.choices}><h2>Accepted opportunities</h2>
+        {choices.length > 0 && <section className={styles.choices}><h2>Job plans</h2>
           {choices.map(choice => <article className={styles.card} key={choice.reference}><div className={styles.cardBody}>
             <h3>{choice.title}</h3><p>{choice.division}</p>
             <NativeDisclosure title="Opportunity terms"><OpportunityDisclosure disclosure={choice.disclosure}/></NativeDisclosure>

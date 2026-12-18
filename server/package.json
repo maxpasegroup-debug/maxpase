@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@edge-runtime/cookies": "6.0.0",
+    "@file-type/cfbf": "0.2.2",
     "@heroui/accordion": "2.2.29",
     "@heroui/alert": "2.2.32",
     "@heroui/avatar": "2.2.26",

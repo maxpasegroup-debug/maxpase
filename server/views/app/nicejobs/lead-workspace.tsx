@@ -47,7 +47,7 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
     const contextHref = (destination: string) => { const p = new URLSearchParams({ view: destination }); const company = detail?.lead.companyId ?? value("companyId"), division = detail?.lead.divisionId ?? value("divisionId"); if (company) p.set("companyId", company); if (division) p.set("divisionId", division); return base + "?" + p; };
     const workerOptions = detail?.canAssign && detail.canPerform ? await service.workers(userId, detail.lead.policyId, value("workerSearch"), value("workerCursor")) : null;
     const trackerParams = new URLSearchParams({ view: "admission-tracker" });
-    for (const key of ["search", "filter", "stage", "opportunity", "cursor", "reviewAfter"]) {
+    for (const key of ["search", "filter", "stage", "opportunity", "cursor", "reviewAfter", "job", "tool"]) {
       const field = value(key);
       if (field) trackerParams.set(key, field);
     }
@@ -66,7 +66,8 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
       const participant = query.control !== "boss" && (requireOwn || own || detail?.own);
       const origin = participant ? value("fromView") === "my-followups" ? "my-followups" : "my-leads" : "lead-pool";
       const tracker = requireOwn && value("fromTracker") === "1";
-      const back = tracker ? base + "?" + trackerParams : value("fromView") === origin
+      const fromLevels = participant && value("fromView") === "level-leads";
+      const back = fromLevels ? base + "?view=journey-map" : tracker ? base + "?" + trackerParams : value("fromView") === origin
         ? href({ ...detailKeys, view:origin }) : contextHref(origin);
       const queueHref = (next: string) => href({...Object.fromEntries([...leadFilters,"cursor"].map(k=>[k,undefined])), view:next});
       return <section className={[s.page,layout.surface,styles.page].join(" ")}>
@@ -74,7 +75,7 @@ export async function LeadWorkspace({ userId, realm, base, query, requireOwn = f
           <p>{detail ? detail.lead.companyName+" / "+detail.lead.divisionName : view === "my-followups" ?
             "See who needs a follow-up and open the lead to record the outcome." : "Find assigned enquiries, review their priority and open a lead to plan your next contact."}</p></header>
         {participant ? <ParticipantNav base={base} view={view} workspaceId={value("workspaceId")}/> : staffNavigation}
-        {detail ? <Anchor className={s.back} href={back}>{tracker ? "Back to Admission Tracker" : origin === "my-followups" ? "Back to follow-up queue" :
+        {detail ? <Anchor className={s.back} href={back}>{fromLevels ? "Back to Your Levels" : tracker ? "Back to Admission Tracker" : origin === "my-followups" ? "Back to follow-up queue" :
           origin === "lead-pool" ? "Back to lead pool" : "Back to my leads"}</Anchor> :
           <nav aria-label="Lead queues" className={layout.toolbar+" "+styles.queues}>{[["my-leads","Assigned leads"],["my-followups","Follow-up queue"]].map(([key,label])=>
             <Anchor key={key} href={queueHref(key)} aria-current={view===key ? "page" : undefined}>{label}</Anchor>)}</nav>}

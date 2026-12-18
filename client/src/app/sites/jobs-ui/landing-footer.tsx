@@ -22,13 +22,13 @@ export function LandingFooter({ paths, signedIn }: { paths: ReturnType<typeof po
       <div className={styles.overview}>
         <div className={styles.identity}>
           <Link className={styles.wordmark} href={paths.home} aria-label="NICEJOBS home"><NiceJobsLogo /></Link>
-          <p>Explore part-time roles with AIRA Career Hub. Your workspace brings your applications, training and assignments together.</p>
+          <p>Explore part-time roles with AIRA Career Hub. Each level brings your job details, lessons and tools together.</p>
         </div>
         <section className={styles.intro} aria-labelledby="footer-intro-title">
           <IntroIcon size={25} strokeWidth={1.7} aria-hidden="true" />
           <div>
             <h2 id="footer-intro-title">{signedIn ? "Your workspace" : "Create your account"}</h2>
-            <p>{signedIn ? "Review your applications, training and next steps." : "Verify your email to hear the welcome introduction in your preferred language."}</p>
+            <p>{signedIn ? "Open your levels to continue learning and manage leads." : "Use your mobile number and email to get started."}</p>
             {signedIn ? <Link href={paths.gateway} className={styles.listenButton}>Open workspace</Link>
               : <StartNow signup={paths.signup} label="Register now" className={styles.listenButton} />}
           </div>
@@ -40,7 +40,7 @@ export function LandingFooter({ paths, signedIn }: { paths: ReturnType<typeof po
           { label: "Current openings", href: paths.opportunities },
           { label: "How it works", href: "#experience" },
           { label: "Roles and responsibilities", href: "#roles" },
-          { label: "Before you apply", href: "#questions" }
+          { label: "Getting started", href: "#questions" }
         ]} />
         <FooterLinks title="Your account" links={[
           signedIn ? { label: "My profile", href: paths.gateway + "?view=worker-profile" } : { label: "Sign in", href: paths.login },

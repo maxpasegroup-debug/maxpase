@@ -19,9 +19,16 @@ export function applicationLevelStep(base: string, application: NonNullable<Part
 export function levelUnlockPlan(base: string, level: ParticipantLevel, journey: Awaited<ReturnType<typeof readParticipantJourney>>): Plan {
   const rows: Requirement[] = [];
   const map = link(base, "journey-map");
-  const fallback: LevelStep = level.application
+  const fallback: LevelStep = !level.jobKey && level.application
     ? applicationLevelStep(base, level.application)
     : { href: map, label: "View journey map", description: "Continue with an available level while this one is locked." };
+  const previous = level.blockedBy && journey.levels.find(item => item.jobKey === level.blockedBy);
+  if (previous) {
+    const step = { href: link(base, "level-details", { job: previous.jobKey!, tool: "lessons" }), label: "Open " + previous.name,
+      description: "Finish the lessons in " + previous.name + " to continue." };
+    rows.push({ title: previous.name + " lessons", met: false, step,
+      progress: previous.learning ? previous.learning.completed + " of " + previous.learning.total + " complete" : "Pending" });
+  }
   const rule = level.job?.disclosure?.journey?.prerequisite ?? level.application?.disclosure?.journey?.prerequisite;
   const source = rule ? journey.levels.find(chapter => chapter.code === rule.sourceCode) : undefined;
   let note: string | undefined;
@@ -29,12 +36,14 @@ export function levelUnlockPlan(base: string, level: ParticipantLevel, journey: 
     const name = source?.name ?? rule.sourceCode;
     const assignment = source?.assignment ?? journey.assignments.find(row => row.templateCode === rule.sourceCode);
     let entry: LevelStep;
-    if (source?.training) entry = { href: link(base, "my-onboarding", { reference: source.training.reference }), label: "Open training", description: "Review your training and readiness for " + name + "." };
+    if (source?.jobKey) entry = { href: link(base, "level-details", { job: source.jobKey, tool: "lessons" }), label: "Open prerequisite level", description: "Continue learning in " + name + "." };
+    else if (source?.training) entry = { href: link(base, "my-onboarding", { reference: source.training.reference }), label: "Open training", description: "Review your training and readiness for " + name + "." };
+    else if (level.jobKey) entry = fallback;
     else if (source?.application) entry = applicationLevelStep(base, source.application);
     else if (source?.job) entry = { href: link(base, "opportunity-details", { versionId: source.job.id }), label: "View prerequisite opportunity", description: "Start with " + name + " to work toward this level." };
     else entry = { href: link(base, "opportunities"), label: "Browse opportunities", description: "Look for the prerequisite opportunity, " + name + "." };
     if (rule.requireReadiness) {
-      const step = assignment && (assignment.total > 0 || !source?.training) ? {
+      const step = !source?.jobKey && assignment && (assignment.total > 0 || !source?.training) ? {
         href: source?.assignment ? link(base, "level-details", { level: source.id, assignmentId: assignment.id }) + "#level-small-jobs"
           : link(base, "my-work", { workspaceId: assignment.id, workView: "level" }),
         label: "Open practical jobs", description: "Review the practical jobs assigned to you for " + name + ".",
@@ -46,17 +55,20 @@ export function levelUnlockPlan(base: string, level: ParticipantLevel, journey: 
       const goal = rule.verifiedAdmissions;
       const remaining = level.access ? Math.max(0, goal - level.access.verified) : undefined;
       const step = assignment ? { href: link(base, "admission-tracker", { opportunity: assignment.id }), label: "Open admission tracker",
-        description: remaining ? `You need ${remaining} more verified ${remaining === 1 ? "admission" : "admissions"} for ${name}.` : "Check verified admissions for " + name + "." } : entry;
+        description: remaining ? `You need ${remaining} more verified ${remaining === 1 ? "admission" : "admissions"} for ${name}.` : "Check verified admissions for " + name + "." } : source?.jobKey && source.status !== "Locked" ? {
+          href: link(base, "level-details", { job: source.jobKey, tool: "level-leads" }), label: "Open My Leads",
+          description: "Follow up with your leads for " + name + ".",
+        } : entry;
       rows.push({ title: "Verified eligible admissions", progress: level.access ? level.access.verified + " of " + goal + " verified" : "Progress unavailable",
         met: remaining === undefined ? undefined : remaining === 0, step });
-      if (!assignment) note = "Admission tracking opens when your assignment starts.";
+      if (!level.jobKey && !assignment && !source?.jobKey) note = "Admission tracking opens when your assignment starts.";
     }
   }
   const roles = level.job?.roles;
-  if (roles?.length && (!rule || !roles.some(canApplyToRole))) {
+  if (roles?.length && ((!rule && !previous) || !roles.some(canApplyToRole))) {
     const open = roles.filter(role => role.remaining > 0);
     const openStep: LevelStep = { href: map, label: "View journey map", description: "Complete the required levels on your journey, then return here." };
-    const fullStep: LevelStep = { href: link(base, "opportunities"), label: "Explore other jobs", description: "All places for this opportunity are filled. You can explore other openings." };
+    const fullStep: LevelStep = level.jobKey ? { href: map, label: "View Your Levels", description: "All places for this job are filled. Choose another unlocked level." } : { href: link(base, "opportunities"), label: "Explore other jobs", description: "All places for this opportunity are filled. You can explore other openings." };
     const roleStep = level.application ? fallback : open.length ? openStep : fullStep;
     for (const role of roles) {
       const minimum = role.minimumCompletedLevels ?? 0;

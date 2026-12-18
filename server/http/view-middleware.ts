@@ -4,7 +4,7 @@ import { signPortalContext } from "../services/portals/context-proof";
 import { siteByHost } from "../services/portals/sites";
 
 const portalRoutes = new Set([
-  "activate", "activate-pin", "admin", "contact", "content", "gateway", "intro-media", "intro-media-draft",
+  "activate", "activate-pin", "admin", "contact", "enquire", "content", "gateway", "intro-media", "intro-media-draft",
   "intro-session", "intro-video", "legacy-recovery", "login", "offers", "opportunities",
   "privacy", "reset-password", "signup", "terms", "verify-email"
 ]);

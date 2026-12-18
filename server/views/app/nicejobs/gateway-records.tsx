@@ -98,7 +98,7 @@ export function GatewayRecords({ view, base, homeHref, email, training, query, d
         </nav>}
       </section>
       <nav className={styles.related} aria-label="Related participant workspaces">
-        <Link href={base + "?view=opportunities"}>Opportunities</Link><Link href={base + "?view=my-applications"}>My applications</Link>
+        <Link href={base + "?view=journey-map"}>Your Levels</Link>
         {training && <Link href={base + "?view=my-onboarding"}>My onboarding</Link>}
       </nav>
     </main>

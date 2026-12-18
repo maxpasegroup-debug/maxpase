@@ -3,7 +3,7 @@ a.back, a.inlineLink, a.versionLink, a.edit { display: inline-flex; align-items:
 a.back { min-height: 32px; margin: 0 0 10px; color: var(--nj-muted); font-size: .84rem; }
 a.back:hover, a.inlineLink:hover, a.versionLink:hover { color: var(--nj-link-hover); text-decoration: none; }
 .hero, .card { border: 1px solid var(--nj-line); border-radius: 14px; background: var(--nj-surface); box-shadow: var(--nj-shadow); }
-.hero { overflow: hidden; }
+.hero { overflow: hidden; margin-top:12px; }
 .identity { display: flex; align-items: center; gap: 16px; padding: clamp(18px, 2.65vw, 34px); background: linear-gradient(105deg, color-mix(in srgb, var(--nj-brand-soft) 58%, var(--nj-surface)), var(--nj-surface) 70%); }
 .jobIcon { display: grid; place-items: center; flex: none; width: 58px; height: 58px; background: var(--nj-brand-soft); border: 1px solid color-mix(in srgb, var(--nj-brand) 23%, var(--nj-line)); border-radius: 15px; color: var(--nj-brand); }
 .titleBlock { flex: 1; min-width: 0; }
@@ -32,6 +32,7 @@ a.edit:hover { background: var(--nj-button-hover); }
 .record, .configList { margin: 0; }
 .record > div, .configList > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 0; }
 .record > div + div, .configList > div + div { border-top: 1px solid var(--nj-line); }
+.record dt { flex-shrink: 0; }
 .record dd, .configList dd { text-align: end; }
 .record > div:first-child, .configList > div:first-child { padding-top: 0; }
 a.versionLink { width: 100%; justify-content: space-between; min-height: 44px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--nj-line); }

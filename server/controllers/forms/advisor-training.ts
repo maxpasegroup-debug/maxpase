@@ -17,23 +17,41 @@ export async function advisorLessonForm(form: FormData) {
   const operation = form.get("operation");
   try {
     await consumeSecurityBudget(securityKey("authenticated", session.userId), 300, 60);
+    const jobKey = form.get("jobKey");
+    if (workspace === "admin" && (typeof jobKey !== "string" || !jobKey.trim() || jobKey === "general"))
+      return { error: "Open a job in Job postings to manage its lessons and practice reviews." };
     let message: string;
     if (workspace === "admin" && operation === "publish") {
-      const audience = form.get("jobKey");
       await advisorTraining.publish(session.userId, { id: form.get("id"), divisionId: form.get("divisionId"),
-        ...(audience !== null && { jobKey: audience === "general" ? null : audience }),
+        jobKey,
         ...(form.get("journeyLevel") && { journeyLevel: Number(form.get("journeyLevel")) }),
         ...(form.get("newLevelTitle") && { newLevelTitle: form.get("newLevelTitle") }),
-        title: form.get("title"), instructions: form.get("instructions"), resources: JSON.parse(String(form.get("resources"))) });
-      message = "Training published to the selected audience.";
-      revalidatePath(paths.admin + "/workspaces/programme-management");
+        publication: form.get("publication") ?? "PUBLISHED", materialIds: form.getAll("materialIds"), title: form.get("title"), tasks: JSON.parse(String(form.get("tasks"))), resources: JSON.parse(String(form.get("resources"))) });
+      message = form.get("publication") === "DRAFT" ? "Lesson saved as a draft." : "Lesson published for this job.";
+    } else if (workspace === "admin" && operation === "organize") {
+      await advisorTraining.organize(session.userId, { jobKey, id: form.get("id"), revision: Number(form.get("revision")), action: form.get("lessonAction") });
+      message = "Lesson list updated.";
+    } else if (workspace === "admin" && operation === "updateContent") {
+      await advisorTraining.updateContent(session.userId, { jobKey, id: form.get("id"), revision: form.get("revision"), title: form.get("title") ?? undefined, materialIds: form.getAll("materialIds"),
+        tasks: JSON.parse(String(form.get("tasks"))), resources: JSON.parse(String(form.get("resources"))) });
+      message = "Lesson content updated.";
+    } else if (workspace === "participant" && operation === "openTimedLesson") {
+      await advisorTraining.openTimedLesson(session.userId, String(form.get("id")), Number(form.get("cycle")));
+      message = "Lesson opened.";
+    } else if (workspace === "participant" && (operation === "visit" || operation === "completeReading")) {
+      await advisorTraining.recordLesson(session.userId, String(form.get("id")), operation === "completeReading", Number(form.get("cycle")));
+      if (operation === "visit") return { message: "Lesson position saved." };
+      message = "Lesson completed.";
     } else if (workspace === "participant" && operation === "submit") {
-      await advisorTraining.submit(session.userId, { lessonId: form.get("id"), attempt: Number(form.get("attempt")), response: form.get("response") });
-      message = "Practice submitted for review.";
+      if (!form.get("taskId") || !form.get("practiceRevision")) return { error: "Copy your draft and refresh this lesson before submitting." };
+      await advisorTraining.submit(session.userId, { lessonId: form.get("id"), taskId: form.get("taskId"), attempt: Number(form.get("attempt")),
+        practiceRevision: form.get("practiceRevision"), response: form.get("response") });
+      message = "Task submitted for review.";
     } else if (workspace === "admin" && operation === "review") {
-      await advisorTraining.decide(session.userId, { id: form.get("id"), status: form.get("decision"), feedback: form.get("feedback") });
+      await advisorTraining.decide(session.userId, { jobKey, id: form.get("id"), status: form.get("decision"), feedback: form.get("feedback") });
       message = "Feedback sent to the participant.";
     } else return { error: "Open this action from your training dashboard." };
+    if (workspace === "admin") revalidatePath(paths.admin + "/workspaces/templates");
     revalidatePath(paths.admin);
     revalidatePath(paths.gateway);
     return { message };
@@ -42,7 +60,7 @@ export async function advisorLessonForm(form: FormData) {
     if (error instanceof SyntaxError || error instanceof z.ZodError) {
       if (operation === "review") return { error: "Add feedback for the participant, then choose Mark complete or Request revision." };
       if (operation === "submit") return { error: "Enter a practice response of up to 4,000 characters." };
-      return { error: "Check the lesson title, practice task and resources. Each resource needs a title and either text, an HTTPS link or a file." };
+      return { error: "Include a practice task or a resource. Each resource needs a title and either text, an HTTPS link or a file." };
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { error: "This item was already saved. Refresh to see its current status." };
     safeDiagnostic("operation_failed");

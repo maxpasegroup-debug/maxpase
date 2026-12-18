@@ -3,7 +3,7 @@
 import { NiceJobsLogo } from "@client/components/ui/nicejobs-logo";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  Bell, BookOpen, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight,
+  Bell, BriefcaseBusiness, ChartNoAxesCombined, ChevronDown, ChevronRight,
   Inbox, Folders, LayoutDashboard, Menu, Moon,
   ShieldCheck, Star, Sun, UsersRound, Wallet, X, type LucideIcon,
 } from "lucide-react";
@@ -26,7 +26,7 @@ type Destination = Entry & { href: string };
 type Theme = "light" | "dark";
 
 const icons: Record<string, LucideIcon> = {
-  jobs: BriefcaseBusiness, people: UsersRound, learning: BookOpen, finance: Wallet,
+  jobs: BriefcaseBusiness, people: UsersRound, finance: Wallet,
   reports: ChartNoAxesCombined, settings: ShieldCheck, "workforce-command": Inbox,
   "registration-review": UsersRound, "office-admin": LayoutDashboard,
 };
@@ -71,16 +71,21 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
   const sidebarId = useId(), drawerId = useId();
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const contentRef = useViewMotion<HTMLElement>(JSON.stringify([activeView, query]));
-  const items = adminWorkAreas(groups, base, query);
+  const searchable = adminWorkAreas(groups, base, query);
+  // Keep the posting tabs searchable, but use one sidebar entry and pin for the whole workspace.
+  const hasPostings = searchable.some(group => group.entries.some(entry => entry.view === "templates"));
+  const postingTab = (view: string) => hasPostings && (view === "drafts" || view === "published");
+  const items = searchable.map(group => ({ ...group, entries: group.entries.filter(entry => !postingTab(entry.view)) }));
+  const workspaceView = postingTab(activeView) ? "templates" : activeView;
   const entries = items.flatMap(group => group.entries);
   const storageKey = preferenceScope ? "nicejobs.admin.pins." + preferenceScope : "";
   const [saved, setSaved] = useState<{ key: string; views: string[] }>({ key: "", views: [] });
   const pinnedViews = saved.key === storageKey ? saved.views : [];
-  const currentView = niceJobsSidebarView(activeView);
+  const currentView = niceJobsSidebarView(workspaceView);
   const overview = entries.find(entry => entry.view === "office-admin");
   const parentView = currentView === "workforce-command" ? overview?.view : undefined;
   const selectedView = pinnedViews.includes(currentView) ? currentView : parentView ?? currentView;
-  const currentLocation = selectedView === activeView ? "page" : "location";
+  const currentLocation = selectedView === workspaceView ? "page" : "location";
   const pinned = pinnedViews.flatMap(view => entries.filter(entry => entry.view === view));
   useEffect(() => {
     if (!storageKey) return;
@@ -196,7 +201,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
             {overview && activeView !== overview.view ? <Anchor className={shell.crumbRoot} href={overview.href}>Admin</Anchor> : <span className={shell.crumbRoot}>Admin</span>}
             <ChevronRight size={13} aria-hidden="true"/>
             {currentArea && currentArea.key !== "daily" && <span className={shell.crumbArea}>{currentArea.label}<ChevronRight size={13} aria-hidden="true"/></span>}
-            {currentEntry && currentView !== activeView ? <>
+            {currentEntry && currentView !== workspaceView ? <>
               <Anchor className={shell.crumbParent} href={currentEntry.href}>{currentEntry.label}</Anchor>
               <ChevronRight size={13} aria-hidden="true"/><span aria-current="page">Record details</span>
             </> : <span aria-current="page">{currentEntry?.label ?? "Workspace"}</span>}
@@ -206,7 +211,7 @@ export function DirectorWorkspaceShell({ children, groups, activeView, base, hom
             title={(isPinned ? "Unpin " : "Pin ") + currentEntry.label}><Star size={16} aria-hidden="true" fill={isPinned ? "currentColor" : "none"}/></Button>}
         </div>
         <div className={shell.topActions}>
-          <DirectorWorkspaceMenu groups={items} activeView={activeView} theme={theme}/>
+          <DirectorWorkspaceMenu groups={searchable} activeView={activeView} theme={theme}/>
           <div className={shell.headerTools}><DirectorHelp theme={theme}/>{themeButton()}</div>
           {notifications && <Anchor className={shell.iconButton} href={notifications.href} aria-current={activeView === notifications.view ? "page" : undefined}
             title={hasUnreadNotifications ? "My notifications (unread)" : "My notifications"}

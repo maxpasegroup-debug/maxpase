@@ -1,3 +1,4 @@
+import { EarningsNavigation } from "./earnings-overview";
 import { PlanningHeading } from "./planning-summary";
 import { employeeService } from "@server/services/nicejobs/employee";
 import { workspaceAssignments } from "@server/services/nicejobs/participant-lead-assignments";
@@ -5,7 +6,6 @@ import { participantCalendar, type TimelineEntry } from "@client/lib/participant
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
-import { applicationService } from "@server/services/nicejobs/applications";
 import { prisma } from "@server/models/db";
 import { requirePortalAccess } from "@server/services/portals/policy";
 import type { OverviewPageProps } from "./overview-types";
@@ -16,6 +16,7 @@ import {
 import styles from "@client/app/app/nicejobs/participant-calendar.module.css";
 
 type Props = {
+  realm?: OverviewPageProps["realm"];
   base: string;
   query: OverviewPageProps["query"];
   timezone: string;
@@ -35,7 +36,7 @@ const entryIcons = {
 function civilDate(day: string) { return new Date(day + "T12:00:00Z"); }
 function activityCount(count: number) { return count === 1 ? "1 activity" : count + " activities"; }
 
-export function ActivityCalendar({ base, query, timezone, now, entries, partial, unavailable }: Props) {
+export function ActivityCalendar({ base, realm, query, timezone, now, entries, partial, unavailable }: Props) {
   const days = participantCalendar(now, timezone, entries);
   const today = days[days.length - 1];
   const selected = days.find(day => day.day === query.day) ?? today;
@@ -59,6 +60,7 @@ export function ActivityCalendar({ base, query, timezone, now, entries, partial,
   return <div className={styles.page}>
     <PlanningHeading title="30-Day Progress" context={range + " · " + timezone.replaceAll("_", " ")}
       controls={<Link className={styles.reportLink} href={base + "?view=monthly-review&month=" + selected.day.slice(0, 7)}>Monthly review <ArrowUpRight size={16} aria-hidden="true"/></Link>}/>
+    {realm === "jobs" && <EarningsNavigation base={base} current="progress-30"/>}
     {incomplete && <Feedback tone="warning">{unavailable ? <>Some activity could not be loaded. <Anchor href={url(selected.day)}>Retry activity</Anchor></>
       : "Some activity is unavailable in this summary. Open the source for the full history."}</Feedback>}
 
@@ -144,18 +146,17 @@ export function ActivityCalendar({ base, query, timezone, now, entries, partial,
           </div>}
         </div>
         <div className={styles.footerLinks}>
-          <Link href={base + "?view=missions"}><ListTodo size={16} aria-hidden="true"/>Continue a mission</Link>
+          <Link href={base + "?view=journey-map"}><ListTodo size={16} aria-hidden="true"/>Continue a level</Link>
         </div>
       </section>
     </div>
   </div>;
 }
 
-export async function ParticipantCalendar({ userId, context, base, query, worker }: OverviewPageProps) {
+export async function ParticipantCalendar({ userId, context, base, query, worker, realm }: OverviewPageProps) {
   const now = new Date();
   const since = new Date(now.getTime() - 31 * 86400000);
-  const [applications, learning, performance] = await Promise.all([
-    dashboardRead(() => applicationService.list(userId, true, { limit: 100, recent: true })),
+  const [learning, performance] = await Promise.all([
     dashboardRead(() =>
       prisma.$transaction(async (tx) => {
         const scope = await requirePortalAccess(tx, userId, "jobs");
@@ -224,22 +225,14 @@ export async function ParticipantCalendar({ userId, context, base, query, worker
         )
       : null,
   ]);
-  const entries: TimelineEntry[] = (applications.data?.records ?? [])
-    .filter((a) => a.submittedAt)
-    .map((a) => ({
-      id: a.reference,
-      at: a.submittedAt!.toISOString(),
-      kind: "Application",
-      title: a.title + " · submitted",
-      href: base + "?view=my-applications&reference=" + encodeURIComponent(a.reference),
-    }));
+  const entries: TimelineEntry[] = [];
   for (const a of learning.data?.slice(0, 500) ?? [])
     entries.push({
       id: a.id,
       at: (a.completedAt ?? a.dueAt)!.toISOString(),
       kind: a.completedAt ? "Learning" : "Due",
       title: a.phase + " · " + a.key,
-      href: base + "?view=my-onboarding&reference=" + encodeURIComponent(a.onboarding.application.reference),
+      href: base + "?view=level-details&reference=" + encodeURIComponent(a.onboarding.application.reference) + "&activity=" + encodeURIComponent(a.id),
     });
   for (const t of performance?.data?.tasks.slice(0, 500) ?? [])
     entries.push({
@@ -247,7 +240,7 @@ export async function ParticipantCalendar({ userId, context, base, query, worker
       at: (t.completionDate ?? t.dueDate)!.toISOString(),
       kind: t.completionDate ? "Work" : "Due",
       title: t.title,
-      href: base + "?view=mission-details&task=" + encodeURIComponent(t.id),
+      href: base + "?view=level-details&task=" + encodeURIComponent(t.id),
     });
   for (const a of performance?.data?.admissions.slice(0, 500) ?? [])
     entries.push({
@@ -266,13 +259,12 @@ export async function ParticipantCalendar({ userId, context, base, query, worker
     });
   return (
     <ActivityCalendar
-      {...{ base, query, now, entries }}
+      {...{ base, realm, query, now, entries }}
       timezone={context.account.timezone}
-      unavailable={performance?.status === "UNAVAILABLE" || learning.status === "UNAVAILABLE" || applications.status === "UNAVAILABLE"}
+      unavailable={performance?.status === "UNAVAILABLE" || learning.status === "UNAVAILABLE"}
       partial={
         performance?.data?.tasks.length === 501 ||
         performance?.data?.admissions.length === 501 ||
-        applications.data?.hasMore ||
         learning.data?.length === 501
       }
     />

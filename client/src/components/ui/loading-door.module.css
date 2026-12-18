@@ -1,3 +1,33 @@
+.doorway {
+  position: relative;
+  display: block;
+  font-size: clamp(3.5rem, 8vmin, 4.5rem);
+  height: 1em;
+  aspect-ratio: 241 / 320;
+}
+.doorway::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 3%;
+  border: .085em solid currentColor;
+  border-bottom: 0;
+}
+.doorway svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: left 55%;
+  transform: perspective(1.1em) rotateY(32deg);
+}
+@keyframes openDoor {
+  from { transform: perspective(1.1em) rotateY(4deg); }
+  to { transform: perspective(1.1em) rotateY(48deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .doorway svg { animation: openDoor 1s ease-in-out infinite alternate; }
+}
+
 .badge {
   position: relative;
   display: inline-grid;

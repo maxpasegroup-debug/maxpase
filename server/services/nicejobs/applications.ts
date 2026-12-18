@@ -1,7 +1,12 @@
+import { READ_BUDGET, QueryBudgetError } from "@server/services/domain/query-bounds";
 import type { AdminApplicationFacts } from "./admin-application-action";
 import { interviewConfiguration } from "./recruitment-input";
-import { levelRequirementLabel } from "@client/lib/job-level-requirement";
-import { readLevelEligibility } from "./level-eligibility";
+import { canStudyRole, levelRequirementLabel } from "@client/lib/job-level-requirement";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
+import { evaluateLevelRule, readLevelEligibility, type LevelRule } from "./level-eligibility";
+import { readJourneyPublication } from "./journey-publication";
+import { catalogJobKeys } from "./journey-chapter-progress";
+import { EarlierLevelRequired, readLessonSummaries, sequenceStudies } from "./lesson-progress";
 import { orientationInvitationTitle } from "./participant-notifications";
 import { readTransaction } from "@server/models/read-transaction";
 import { PrismaClient, type Prisma } from "@prisma/client";
@@ -14,7 +19,7 @@ import { sanitizePlainText } from "@server/services/security/plain-text";
 import { NiceJobsError, NiceJobsUnavailable, configuration } from "./input";
 import { opportunityProfile, publicationIssues } from "./opportunity-configuration";
 import { publicPostingRole } from "./admin-posting";
-import { attachedPostingFile, postingLibraryScope, visibleResource } from "./posting-resources";
+import { attachedPostingFile, postingLibraryScope, postingMaterialFields, visibleResource } from "./posting-resources";
 import { findPostingApplication, postingVacancies, requirePostingVacancy } from "./posting-vacancies";
 import { programmeChecklist, storedConfiguration } from "./programme-checklist";
 import { opportunityCapacity } from "./capacity";
@@ -28,6 +33,7 @@ const pageInput = z.object({ companyId: z.string().max(200).optional(), division
 const createInput = z.object({ postingRoleId: z.uuid().optional(), versionId: z.string().min(1).max(200), divisionId: z.string().min(1).max(200), answers: z.unknown().default({}) }).strict();
 const mutationInput = z.object({ reference: z.string().uuid(), revision: z.number().int().min(0), action: z.enum(["SAVE", "START", "COMPLETE_DETAILS", "SUBMIT", "WITHDRAW", "APPEAL", "ANSWER_APPEAL", "ELIGIBILITY", "SCREENING", "ELIGIBILITY_REVIEW", "SCREENING_REVIEW", "SHORTLIST", "REJECT", "CLOSE"]), answers: z.unknown().optional(), acceptApplicationTerms: z.literal(true).optional(), reason: z.string().trim().max(1000).optional(), candidateMessage: z.string().trim().max(1000).optional(), category: z.string().trim().max(120).optional(), reviewResult: z.enum(["ELIGIBLE", "INELIGIBLE", "PASSED", "FAILED"]).optional() }).strict();
 const parseConfig = (raw: string | null) => raw ? configuration.parse(JSON.parse(raw)) : null;
+type MaterialAccess = string | { jobKey: string };
 
 export function submittedAnswers(config: FormConfiguration, raw: unknown, submit: boolean, phase: "ALL" | "SHORT" = "ALL", previous?: Answers) {
   try {
@@ -87,21 +93,44 @@ export function createApplicationService(client: PrismaClient = prisma) {
         area: { division: { parentId: b.company.id, status: "ACTIVE" }, version: { template: { companyId: b.company.id,
           productId: b.product.id, status: { not: "ARCHIVED" } } } } },
       select: { reference: true, divisionId: true, postingRoleId: true, area: { select: { version: { select: { template: { select: {
-        publishedVersion: { select: { configuration: true, publishedAt: true, areas: { select: { divisionId: true } } } }
+        code: true, publishedVersion: { select: { configuration: true, publishedAt: true, areas: { select: { divisionId: true } } } }
       } } } } } } }, orderBy: { reference: "asc" }
     });
     return rows.flatMap(row => {
       const version = row.area.version.template.publishedVersion;
       if (!version?.publishedAt || !version.areas.some(area => area.divisionId === row.divisionId)) return [];
       const role = storedConfiguration(version.configuration)?.posting?.roles?.find(item => item.id === row.postingRoleId);
-      return role?.resources?.length ? [{ reference: row.reference, divisionId: row.divisionId, role }] : [];
+      return role?.resources?.length ? [{ reference: row.reference, divisionId: row.divisionId, role,
+        jobKey: journeyJobKey(row.area.version.template.code, role.id) }] : [];
     });
   }
-  async function jobResources(userId: string, reference?: string) {
-    if (reference !== undefined) z.uuid().parse(reference);
+  async function materialRoles(db: Prisma.TransactionClient, b: Boundary, access?: MaterialAccess) {
+    if (typeof access !== "object") return acceptedRoles(db, b, access === undefined ? undefined : z.uuid().parse(access));
+    const job = await unlockedJob(db, b, access.jobKey).catch(error => {
+      if (error instanceof EarlierLevelRequired) return null;
+      throw error;
+    });
+    if (!job?.role || job.areas.length !== 1) return [];
+    const roleId = job.role.id;
+    const version = await db.niceJobsVersion.findUnique({ where: { id: job.id }, select: { configuration: true } });
+    const role = storedConfiguration(version?.configuration ?? null)?.posting?.roles?.find(item => item.id === roleId);
+    if (!role?.resources?.length) return [];
+    const divisionId = job.areas[0].divisionId;
+    // Resolve live posting resources only for lessons the participant can open.
+    const links = await db.niceJobsAdvisorLesson.findMany({
+      where: { jobKey: access.jobKey, divisionId, NOT: { materialIds: { isEmpty: true } } },
+      select: { id: true, publication: true, materialIds: true },
+    });
+    const linked = new Set(links.flatMap(row => row.materialIds));
+    const visible = new Set(links.filter(row => row.publication === "PUBLISHED" && !job.learning.expired &&
+      !job.learning.needsStart && job.learning.unlockedIds.includes(row.id)).flatMap(row => row.materialIds));
+    const resources = role.resources.filter(item => !linked.has(item.id) || visible.has(item.id));
+    return resources.length ? [{ reference: access.jobKey, jobKey: access.jobKey, divisionId, role: { ...role, resources } }] : [];
+  }
+  async function jobResources(userId: string, access?: MaterialAccess) {
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
-      const groups = await acceptedRoles(db, b, reference);
+      const groups = await materialRoles(db, b, access);
       const items = groups.flatMap(({role}) => role.resources!);
       const libraryIds = items.flatMap(item => item.kind === "library" ? [item.contentId] : []);
       const fileIds = items.flatMap(item => item.kind === "file" ? [item.fileId] : []);
@@ -113,7 +142,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       const files = fileIds.length ? await db.niceJobsContentFile.findMany({ where: { companyId: b.company.id, id: { in: fileIds } },
         select: { id: true, organizationId: true, postingRoleId: true, mediaType: true } }) : [];
       const filesById = new Map(files.map(file => [file.id, file]));
-      return groups.flatMap(({ reference, role, divisionId }) => {
+      return groups.flatMap(({ reference, jobKey, role, divisionId }) => {
         const resources = role.resources!.flatMap<ReturnType<typeof visibleResource>>(item => {
           if (item.kind === "link") return [item];
           if (item.kind === "file") {
@@ -123,22 +152,20 @@ export function createApplicationService(client: PrismaClient = prisma) {
           const source = byId.get(item.contentId);
           return source && (source.audience === "COMPANY" || source.organizationId === divisionId) ? [{ ...item, title: source.title }] : [];
         });
-        return resources.length ? [{ reference, title: role.title, resources }] : [];
+        return resources.length ? [{ reference, jobKey, title: role.title, resources }] : [];
       });
     });
   }
-  async function jobTrainingMaterial(userId: string, reference: string, resourceId: string) {
-    z.uuid().parse(reference);
+  async function jobTrainingMaterial(userId: string, access: MaterialAccess, resourceId: string) {
     z.uuid().parse(resourceId);
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
-      const [entry] = await acceptedRoles(db, b, reference);
+      const [entry] = await materialRoles(db, b, access);
       const item = entry?.role.resources?.find(resource => resource.id === resourceId);
       if (!entry || item?.kind !== "library") throw new AccessError("Training resource unavailable");
       const source = await db.niceJobsKnowledgeVersion.findFirst({
         where: { ...postingLibraryScope(b.company.id, [entry.divisionId]), contentId: item.contentId },
-        select: { title: true, summary: true, purpose: true, body: true, url: true, privateReference: true, organizationId: true, transcript: true,
-          steps: { orderBy: { order: "asc" }, select: { title: true, instruction: true, checklist: true, warning: true, escalation: true } } },
+        select: postingMaterialFields,
       });
       if (!source) throw new AccessError("Training resource unavailable");
       const { privateReference, organizationId, ...material } = source;
@@ -147,12 +174,11 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { ...material, jobTitle: entry.role.title, hasFile: Boolean(file), mediaType: file ? file.mediaType : null };
     });
   }
-  async function jobResourceFile(userId: string, reference: string, resourceId: string) {
-    z.uuid().parse(reference);
+  async function jobResourceFile(userId: string, access: MaterialAccess, resourceId: string) {
     z.uuid().parse(resourceId);
     return readTransaction(client, async db => {
       const b = await boundary(db, userId, true);
-      const [entry] = await acceptedRoles(db, b, reference);
+      const [entry] = await materialRoles(db, b, access);
       if (!entry) throw new AccessError("Job file unavailable");
       return attachedPostingFile(db, b.company.id, entry.divisionId, entry.role, resourceId);
     });
@@ -182,7 +208,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
   }
   async function publishedJobs(db: Prisma.TransactionClient, b: Boundary, q: z.infer<typeof pageInput>, codes?: string[], includeFilledRoles = false) {
     if (q.companyId && q.companyId !== b.company.id) throw new AccessError("Access denied");
-    const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", ...(codes && { code: { in: codes } }) } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, publishedAt: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
+    const records = await db.niceJobsVersion.findMany({ where: { status: "PUBLISHED", publishedAt: { not: null }, engagement: { notIn: ["INDEPENDENT_PARTNER", "NOT_CONFIRMED"] }, publishedFor: { is: { companyId: b.company.id, productId: b.product.id, status: "PUBLISHED", visibility: "PUBLIC", ...(codes && { code: { in: codes } }) } }, ...(q.versionId ? { id: q.versionId } : q.after ? { id: { gt: q.after } } : {}), title: { contains: q.search }, areas: { some: { ...(q.divisionId ? { divisionId: q.divisionId } : {}), division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } }, every: { division: { parentId: b.company.id, type: "DIVISION", status: "ACTIVE" } } } }, select: { id: true, templateId: true, publishedAt: true, title: true, description: true, engagement: true, configuration: true, template: { select: { code: true, createdAt:true, company: { select: { name: true } } } }, areas: { take: 12, select: { divisionId: true, division: { select: { name: true } } } } }, orderBy: { id: "asc" }, take: q.limit + 1 });
     const ready = [];
     for (const v of records.slice(0, q.limit)) {
       const profile = opportunityProfile(v.configuration);
@@ -190,28 +216,95 @@ export function createApplicationService(client: PrismaClient = prisma) {
       if (profile?.programme && (await partnerProgrammeIssues(db, b.company.id, profile)).length) continue;
       const capacity = await opportunityCapacity(db, b.company.id, v.id, profile);
       if (capacity && !capacity.available) continue;
-      const roles = await postingVacancies(db, v);
+      const roles = await postingVacancies(db, v, undefined, includeFilledRoles ? b.personId : undefined);
       if (v.engagement === "INTERNSHIP" && !roles) continue;
       if (includeFilledRoles || !roles || roles.some(role => role.remaining > 0)) ready.push({ ...v, roles });
     }
-    return { records: ready.map(v => ({ id: v.id, publishedAt: v.publishedAt, title: v.title, description: v.description, engagement: v.engagement, code: v.template.code, company: v.template.company.name, ...(v.roles && { roles: v.roles }), areas: v.areas, disclosure: candidateDisclosure(v.configuration), form: formConfiguration(parseConfig(v.configuration)) })), nextCursor: records.length > q.limit ? records[q.limit - 1].id : null };
+    return { records: ready.map(v => ({ id: v.id, listedAt:v.template.createdAt, publishedAt: v.publishedAt, title: v.title, description: v.description, engagement: v.engagement, code: v.template.code, company: v.template.company.name, ...(v.roles && { roles: v.roles }), areas: v.areas, disclosure: candidateDisclosure(v.configuration), form: formConfiguration(parseConfig(v.configuration)) })), nextCursor: records.length > q.limit ? records[q.limit - 1].id : null };
   }
-  async function completedLevels(db: Prisma.TransactionClient, b: Boundary): Promise<number> {
+  async function allPublished(db: Prisma.TransactionClient, b: Boundary) {
+    const all = [];
+    let after: string | undefined;
+    do {
+      const page = await publishedJobs(db, b, { search: "", limit: 100, after }, undefined, true);
+      all.push(...page.records);
+      if (all.length > READ_BUDGET) throw new QueryBudgetError();
+      after = page.nextCursor ?? undefined;
+    } while (after);
+    return all;
+  }
+
+  async function studyProgress(db: Prisma.TransactionClient, b: Boundary) {
+    const jobs = await allPublished(db, b);
+    const settings = await db.niceJobsPortalSetting.findFirst({ where: { id: "nice-jobs", companyId: b.company.id },
+      select: { futureChapters: true } });
+    const publication = readJourneyPublication(settings?.futureChapters);
+    const order = catalogJobKeys(jobs, [], publication.levelJobs);
+    const summaries = await readLessonSummaries(db, b.ctx.user!.id, jobs, publication.lessonDays);
+    const unavailable = new Set(jobs.flatMap(job => (job.roles ?? []).filter(role => !role.remaining && !role.reservedForParticipant)
+      .map(role => journeyJobKey(job.code, role.id))));
+    const studies = sequenceStudies(order, summaries, unavailable);
+    const earned = new Set([...studies].filter(([, state]) => state.learning.complete && !state.blockedBy).map(([key]) => key));
+    return { jobs, earned, studies, placements: publication.levelJobs };
+  }
+
+  async function completedLevels(db: Prisma.TransactionClient, b: Boundary, progress?: Awaited<ReturnType<typeof studyProgress>>) {
+    const { jobs, earned } = progress ?? await studyProgress(db, b);
     const { readCompletedPostingLevels } = await import("./posting-level-progress");
     return readCompletedPostingLevels(db, { userId: b.ctx.user!.id, personId: b.personId, companyId: b.company.id,
       productId: b.product.id, trainingAccess: () => b.ctx.decide("nicejobs.onboarding.self", { organizationId: b.product.division!.id }) },
-      async codes => (await publishedJobs(db, b, { search: "", limit: codes.length }, codes, true)).records);
+      async () => jobs, earned);
+  }
+
+  async function journeyEligibility(db: Prisma.TransactionClient, b: Boundary, rule: LevelRule, earned?: Set<string>) {
+    const access = await readLevelEligibility(db, { companyId: b.company.id, productId: b.product.id, personId: b.personId }, rule);
+    if (access.ready || !rule.requireReadiness) return access;
+    const credits = earned ?? (await studyProgress(db, b)).earned;
+    return evaluateLevelRule(rule, [...credits].some(key => key.split("/")[0] === rule.sourceCode), access.verified);
+  }
+
+  async function studyPlan(db: Prisma.TransactionClient, b: Boundary) {
+    const progress = await studyProgress(db, b);
+    const { jobs, studies, earned, placements } = progress;
+    const completed = jobs.some(job => job.roles?.some(role => role.minimumCompletedLevels))
+      ? await completedLevels(db, b, progress) : undefined;
+    const records = jobs.map(job => ({ ...job, roles: job.roles?.map(role =>
+      ({ ...role, completedLevels: role.minimumCompletedLevels ? completed : undefined })) }));
+    const eligibility = new Map<string, Awaited<ReturnType<typeof readLevelEligibility>>>();
+    for (const job of jobs) {
+      const rule = job.disclosure?.journey?.prerequisite;
+      if (!rule) continue;
+      eligibility.set(job.id, await journeyEligibility(db, b, rule, earned));
+    }
+    return { records, nextCursor: null, eligibility, studies, placements };
+  }
+  async function levelCatalog(userId: string) {
+    return readTransaction(client, async db => studyPlan(db, await boundary(db, userId, true)));
+  }
+  async function participantJobs(db: Prisma.TransactionClient, b: Boundary, q: z.infer<typeof pageInput>, includeFilledRoles: boolean, codes?: string[]) {
+    const page = await publishedJobs(db, b, q, codes, includeFilledRoles);
+    const gated = page.records.some(job => job.roles?.some(role => role.minimumCompletedLevels > 0));
+    const completed = gated ? await completedLevels(db, b) : undefined;
+    return { ...page, records: page.records.map(job => ({ ...job, roles: job.roles?.map(role =>
+      ({ ...role, completedLevels: role.minimumCompletedLevels ? completed : undefined })) })) };
   }
   async function opportunities(userId: string, raw: unknown = {}, includeFilledRoles = false) {
     const q = pageInput.parse(raw);
-    return readTransaction(client, async db => {
-      const b = await boundary(db, userId, true);
-      const page = await publishedJobs(db, b, q, undefined, includeFilledRoles);
-      const gated = page.records.some(job => job.roles?.some(role => role.minimumCompletedLevels > 0));
-      const completed = gated ? await completedLevels(db, b) : undefined;
-      return { ...page, records: page.records.map(job => ({ ...job, roles: job.roles?.map(role =>
-        ({ ...role, completedLevels: role.minimumCompletedLevels ? completed : undefined })) })) };
-    });
+    return readTransaction(client, async db => participantJobs(db, await boundary(db, userId, true), q, includeFilledRoles));
+  }
+  async function unlockedJob(db: Prisma.TransactionClient, b: Boundary, jobKey: string) {
+    const code = jobKey.split("/")[0];
+    const plan = await studyPlan(db, b);
+    const study = plan.studies.get(jobKey);
+    if (study?.blockedBy) throw new EarlierLevelRequired("Unlock this job by finishing the previous level first.");
+    if (!study) return null;
+    const job = plan.records.find(row => row.code === code);
+    if (!job) return null;
+    const role = job.roles?.find(item => journeyJobKey(job.code, item.id) === jobKey);
+    if (job.roles ? !role || !canStudyRole(role) : jobKey !== job.code) return null;
+    const rule = job.disclosure?.journey?.prerequisite;
+    if (rule && !plan.eligibility.get(job.id)?.eligible) return null;
+    return { id: job.id, areas: job.areas, role, learning: study.learning };
   }
   async function applicationForPosting(userId: string, versionId: string, postingRoleId?: string) {
     return readTransaction(client, async db => {
@@ -227,7 +320,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
     const rule = opportunityProfile(version.configuration)?.journey?.prerequisite;
     if (!rule) return;
     if (version.template.code === rule.sourceCode) throw new NiceJobsError("The published level prerequisite must refer to an earlier opportunity.");
-    const access = await readLevelEligibility(db, { personId: b.personId, companyId: b.company.id, productId: b.product.id }, rule);
+    const access = await journeyEligibility(db, b, rule);
     if (!access.eligible) throw new NiceJobsError("Complete the published level requirements in My Journey before applying.");
   }
   async function levelEligibility(userId: string, versionId: string) {
@@ -237,7 +330,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
         publishedFor: { is: { companyId: b.company.id, productId: b.product.id, visibility: "PUBLIC", status: "PUBLISHED" } } },
         select: { configuration: true } });
       const rule = version && opportunityProfile(version.configuration)?.journey?.prerequisite;
-      return rule ? readLevelEligibility(db, { personId: b.personId, companyId: b.company.id, productId: b.product.id }, rule) : null;
+      return rule ? journeyEligibility(db, b, rule) : null;
     });
   }
   async function create(userId: string, raw: unknown) {
@@ -524,7 +617,7 @@ export function createApplicationService(client: PrismaClient = prisma) {
       return { ...common, management: { ...(facts && { adminFacts: facts }), candidate: row.candidate.displayName, version: row.area.version.number, history: history.slice(0, 25).map(h => ({ ...h, actor: actors.get(h.eventId) ?? "Audit evidence unavailable" })), nextRevision: history.length > 25 ? history[24].revision : null, permissions: Object.fromEntries(permissions) as Record<string, boolean> } };
     });
   }
-  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, applicationForPosting, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels, requireJourneyEligibility } };
+  return { create, mutate, list, detail, jobResources, jobTrainingMaterial, jobResourceFile, opportunities, levelCatalog, applicationForPosting, publicOpportunities, levelEligibility, options, navigation, internal: { boundary, load, record, notification, completedLevels, requireJourneyEligibility, unlockedJob, studyPlan } };
 }
 export function candidateDisclosure(configuration: string | null) {
   const profile = opportunityProfile(configuration);

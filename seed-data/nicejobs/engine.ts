@@ -1,7 +1,6 @@
 import { applyExperience, type ExperienceCommand, type Experience } from "./participant-activity";
-import { demoQuizPolicy, levels, missions, participant, quizzes, type DemoLevel, type DemoMission, type DemoTask } from "./catalog";
+import { demoQuizPolicy, levels, missions, opportunities, participant, quizzes, type DemoLevel, type DemoMission, type DemoTask } from "./catalog";
 import { incentivePolicy, incentiveTotal, type DemoOpportunityId, type DemoIncentivePolicy } from "./policy";
-import { demoAgreementForTask } from "./agreements";
 import { updateEnquiry, type EnquiryCommand, type Enquiry } from "./enquiries";
 import type { ScenarioId } from "./scenarios";
 
@@ -10,7 +9,6 @@ export class DemoRuleError extends Error {}
 export type DemoStatus = "Locked" | "Available" | "In Progress" | "Pending Verification" | "Completed";
 export type LevelStatus = "Completed" | "Active" | "Available" | "Locked" | "Coming Soon";
 type TaskRecord = { startedAt: string; completedAt: string | null; answer?: string; draft?:string; quizAttempts?: number };
-type Assignment = { id: string; opportunityId: DemoOpportunityId; acceptedAt: string; acceptedBy?: string; version?: string; terms?: string[] };
 type Application = { id: string; enquiryId: string; createdAt: string };
 export type DemoAdmission = {
   id: string; applicationId: string; opportunityId: DemoOpportunityId; learner: string; eligible: boolean;
@@ -22,7 +20,7 @@ export type DemoState = {
   onboardedAt?: string;
   cycles: { month: string; target: number; policy?: DemoIncentivePolicy }[];
   taskProgress: Record<string, TaskRecord>; levelCompletions: Record<string, string>;
-  assignments: Assignment[]; enquiries: Enquiry[]; applications: Application[]; admissions: DemoAdmission[];
+  enquiries: Enquiry[]; applications: Application[]; admissions: DemoAdmission[];
 };
 export type DemoCommand =
   | ExperienceCommand
@@ -45,7 +43,13 @@ export function blankState(scenarioId: ScenarioId, month: string): DemoState {
   nextMonth(month);
   return { scenarioId, participantId: participant.id, month, clock: month + "-01T09:00:00.000Z",
     cycles: [{ month, target: participant.monthlyTarget, policy: structuredClone(incentivePolicy) }], taskProgress: {}, levelCompletions: {},
-    assignments: [], enquiries: [], applications: [], admissions: [] };
+    enquiries: [], applications: [], admissions: [] };
+}
+
+function jobUnlockedAt(state: DemoState, opportunityId: DemoOpportunityId) {
+  const index = levels.findIndex(level => level.opportunityId === opportunityId && level.publication === "published");
+  if (index < 0) return undefined;
+  return index === 0 ? state.onboardedAt : state.levelCompletions[levels[index - 1].id];
 }
 
 function eligibleRows(state: DemoState) {
@@ -58,10 +62,10 @@ function eligibleRows(state: DemoState) {
     || (a.verifiedAt ?? a.submittedAt).localeCompare(b.verifiedAt ?? b.submittedAt));
   for (const row of candidates) {
     if (!row.eligible) continue;
-    const assignment = state.assignments.find(a => a.opportunityId === row.opportunityId);
+    const unlockedAt = jobUnlockedAt(state, row.opportunityId);
     const application = applications.get(row.applicationId);
     const enquiry = application && enquiries.get(application.enquiryId);
-    if (!assignment || assignment.acceptedAt > row.submittedAt || enquiry?.opportunityId !== row.opportunityId) continue;
+    if (!unlockedAt || unlockedAt > row.submittedAt || enquiry?.opportunityId !== row.opportunityId) continue;
     if (row.status === "verified" && (!row.verifiedAt || !row.verifiedBy || row.verifiedAt < row.submittedAt)) continue;
     if (seenApplications.has(row.applicationId) || seenAdmissions.has(row.id)) continue;
     seenApplications.add(row.applicationId);
@@ -174,11 +178,15 @@ function describeJourney(state: DemoState, catalogLevels: readonly DemoLevel[] =
     const required = rows.filter(m => m.required);
     const done = Boolean(state.levelCompletions[level.id]) || (open && required.length > 0 && required.every(m => m.status === "Completed"));
     const status: LevelStatus = level.publication === "coming-soon" ? "Coming Soon" : done ? "Completed" : !open ? "Locked"
-      : level.activatesOnAssignment && !state.assignments.some(a => a.opportunityId === level.opportunityId) ? "Available" : "Active";
+      : level.opportunityId && !rows.some(mission => mission.tasks.some(task => state.taskProgress[task.id])) ? "Available" : "Active";
     const progress = required.length ? Math.floor(required.reduce((n, m) => n + m.progress, 0) / required.length) : 0;
     return { ...level, status, progress };
   });
   return { levels: levelViews, missions: missionViews, verified };
+}
+
+export function unlockedDemoJobs(state: DemoState) {
+  return opportunities.filter(job => jobUnlockedAt(state, job.id));
 }
 
 export function derive(state: DemoState, catalogLevels: readonly DemoLevel[] = levels) {
@@ -233,19 +241,12 @@ function completeTask(state: DemoState, task: TaskView, answer = "") {
     state.taskProgress[task.id] = { ...record, answer:text, quizAttempts:(record.quizAttempts ?? 0)+1 };
     if (answerIndex !== quiz.correctIndex) return;
   }
-  if (task.type === "accept-agreement" && text !== "accept") throw new DemoRuleError("Confirm the demo assignment terms first.");
   if ((task.type === "practice-ai" || task.type === "submit-activity") && text.length < 12) {
     throw new DemoRuleError("Add a response of at least 12 characters.");
   }
   const mission = missions.find(m => m.id === task.missionId)!;
   const opportunityId = levels.find(l => l.id === mission.levelId)?.opportunityId;
-  if (opportunityId && task.type === "accept-agreement" && !state.assignments.some(a => a.opportunityId === opportunityId)) {
-    const agreement = demoAgreementForTask(task.id);
-    if (!agreement) throw new DemoRuleError("Choose a published assignment agreement.");
-    state.assignments.push({ id: "assignment-" + opportunityId, opportunityId, acceptedAt: state.clock, acceptedBy: state.participantId, version: agreement.version, terms: agreement.terms });
-  }
   if (opportunityId && (task.type === "record-enquiry" || task.type === "track-application")) {
-    if (!state.assignments.some(a => a.opportunityId === opportunityId)) throw new DemoRuleError("Accept this opportunity assignment first.");
     if (task.type === "record-enquiry") newEnquiry(state, opportunityId, task.id);
     else newApplication(state, opportunityId, task.id);
   }
@@ -300,8 +301,8 @@ export function applyCommand(input: DemoState, command: DemoCommand): DemoState 
       break;
     }
     case "submit-admission": {
-      if (!incentivePolicy.opportunityIds.includes(command.opportunityId) || !state.assignments.some(a => a.opportunityId === command.opportunityId)) {
-        throw new DemoRuleError("Accept an approved demo opportunity assignment first.");
+      if (!incentivePolicy.opportunityIds.includes(command.opportunityId) || !jobUnlockedAt(state, command.opportunityId)) {
+        throw new DemoRuleError("Unlock this job level before submitting an admission.");
       }
       if (typeof command.requestId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(command.requestId)) throw new DemoRuleError("Invalid demo admission reference.");
       const key = command.opportunityId + "-" + command.requestId;

@@ -50,7 +50,8 @@ it("only shows monthly goal progress when earnings are known, including a verifi
   const unavailable = renderToStaticMarkup(createElement(TodayDashboard, props));
   expect(unavailable).toContain("Your progress will appear when earnings are posted.");
   expect(unavailable).toContain("?view=vision");
-  expect(unavailable).toContain("?view=my-applications");
+  expect(unavailable).not.toMatch(/my-applications|My applications|view=apply/);
+  expect(unavailable).toContain("?view=journey-map");
   expect(unavailable).not.toContain("Goal reached");
   const zero = renderToStaticMarkup(createElement(TodayDashboard, { ...props, earned: 0n, remaining: 1000000n, percentage: 0 }));
   expect(zero).toContain("Goal reached");
@@ -74,11 +75,11 @@ it("shows each workspace shortcut once and keeps its counts when missions are up
   const html = renderToStaticMarkup(createElement(TodayDashboard, {
     base, name: "Participant", greeting: "Welcome", intro: "Level 2", target: null,
     earned: null, remaining: null, percentage: null, title: "Up to date", description: "",
-    missionHref: base + "?view=missions", button: "View missions", active: 2, pipeline: "3 open enquiries",
+    missionHref: base + "?view=missions", button: "View missions", pipeline: "3 open enquiries",
   }));
-  for (const view of ["missions", "opportunities", "admission-tracker", "progress-30"]) {
+  for (const view of ["missions", "level-leads", "share-resources", "progress-30"]) {
     expect(html.split('href="' + base + '?view=' + view + '"')).toHaveLength(2);
   }
-  expect(html).toContain("2 active opportunities");
+  expect(html).not.toMatch(/view=opportunities|view=my-applications/);
   expect(html).toContain("3 open enquiries");
 });

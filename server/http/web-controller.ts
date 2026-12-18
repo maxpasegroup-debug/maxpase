@@ -12,6 +12,12 @@ export function webController<P extends Record<string, string>>(
   return async (req, res) => {
     const context = requestContext(req);
     const options: RequestInit & { duplex?: "half" } = { method: req.method, headers: context.requestHeaders };
+    if (req.method === "GET") {
+      // Let long-running reads (including document conversion) stop on disconnect.
+      const controller = new AbortController();
+      options.signal = controller.signal;
+      res.once("close", () => { if (!res.writableEnded) controller.abort(); });
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       // Next middleware can replay a request with duplex stream state. Only
       // consume its readable side so request.json() receives EOF on keep-alive connections.
@@ -21,6 +27,7 @@ export function webController<P extends Record<string, string>>(
     const request = new Request(new URL(req.originalUrl, "http://" + req.get("host")), options);
     try {
       const response = await requests.run(context, () => handle(request, { params: Promise.resolve({ ...req.params, ...fixedParams } as P) }));
+      if (request.signal.aborted) { await response.body?.cancel(); return; }
       res.status(response.status);
       response.headers.forEach((value, key) => { if (key !== "set-cookie") res.set(key, value); });
       setResponseCookies(res, response.headers);

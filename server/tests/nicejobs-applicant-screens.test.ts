@@ -79,7 +79,7 @@ describe("applicant screens", () => {
       company: row.company, areas: [] }], nextCursor: null });
     const page = await render({ view: "apply", search: "coordinator", cursor: "page2" });
     expect(page).toContain('aria-label="Find available jobs"');
-    expect(page).toContain("/gateway/apply/job?search=coordinator&amp;cursor=page2");
+    expect(page).toContain("/gateway?view=level-details&amp;versionId=job&amp;search=coordinator&amp;cursor=page2");
     expect(page).toContain("search=coordinator");
     expect(page).not.toContain('name="operation" value="CREATE"');
   });

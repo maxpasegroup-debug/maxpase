@@ -1,6 +1,5 @@
 import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { adminWorkspaceLabels } from "@client/lib/admin-work-areas";
-import { niceJobsControlHref } from "@client/lib/nicejobs-control-navigation";
 import { EnrollmentList, enrollmentQueues, trainingLabel } from "./enrollment-list";
 import { ActivityActions, EnrollmentDetail, EnrollmentFollowUp, EnrollmentTeamControls, enrollmentPhaseAction, enrollmentReadinessAction } from "./enrollment-detail";
 import styles from "@client/app/app/nicejobs/enrollments.module.css";
@@ -43,7 +42,7 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
     if (own && !nav.own && !value("reference")) {
       const words = participantLabels(language);
       return <ParticipantSectionIntro kind="learn" title={words.learn} message={participantPlanCopy(language).learnGate}
-        actions={[{ href: href({ view: "my-applications" }), label: words.records }, { href: href({ view: "opportunities" }), label: words.explore }]} />;
+        actions={[{ href: href({ view: "journey-map" }), label: "Your Levels" }]} />;
     }
     const today = own && view === "my-day" && !value("reference") ? await service.list(userId, true, { limit: 5,activeOnly:true }) : null;
     const selected = value("reference") ?? today?.records.find(r => !["READY", "CANCELLED"].includes(r.status))?.reference;
@@ -52,13 +51,13 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
     const list = !d ? await service.list(userId, own, { ...filters, ...(value("cursor") ? { after: value("cursor") } : {}) }, view === "my-reviews") : null;
     const options = !d && !own ? await service.options(userId) : null;
     const command = (operation: string, extra = {}) => ({ applicationReference: d!.reference, revision: d!.revision, operation, idempotencyKey: randomUUID(), ...extra });
-    const navigationLinks = own ? <ParticipantNav base={base} view={view} /> : adminViews ? null : <nav aria-label="Nice Jobs training">{[["my-onboarding", "My Onboarding", nav.own && query.control !== "boss"], ["onboarding", "Onboarding", nav.manage], ["my-reviews", "My Reviews", nav.reviews], ["training-management", "Training management", nav.manage]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), cursor: undefined, status: undefined, readinessStatus: undefined })} aria-current={view === key ? "page" : undefined}>{label}</Link>)}<Link href={href({ view: own ? "my-applications" : "applications", status: undefined, readinessStatus: undefined, reviewerUserId: undefined })}>Applications</Link></nav>;
+    const navigationLinks = own ? <ParticipantNav base={base} view={view} /> : adminViews ? null : <nav aria-label="Nice Jobs training">{[["my-onboarding", "My Onboarding", nav.own && query.control !== "boss"], ["onboarding", "Onboarding", nav.manage], ["my-reviews", "My Reviews", nav.reviews], ["training-management", "Training management", nav.manage]].filter(([, , allowed]) => allowed).map(([key, label]) => <Link key={String(key)} href={href({ view: String(key), cursor: undefined, status: undefined, readinessStatus: undefined })} aria-current={view === key ? "page" : undefined}>{label}</Link>)}<Link href={href({ view: "applications", status: undefined, readinessStatus: undefined, reviewerUserId: undefined })}>Applications</Link></nav>;
     const filtered = filterKeys.some(k => k !== "companyId" && value(k) && !(k === "queue" && value(k) === "ALL"));
     const reset = href({ ...Object.fromEntries(filterKeys.filter(k => k !== "companyId").map(k => [k, undefined])),
       reviewerSearch: undefined, section: own ? "records" : undefined });
     const managementDirectory = themed && view === "onboarding" && !!adminViews;
     const searchField = <TextField name="search" maxLength={120} defaultValue={value("search")}
-      label={own ? "Job title or application ID" : "Participant, job title or application ID"}/>;
+      label={own ? "Job title" : "Participant, job title or application ID"}/>;
     const advancedFields = <><ChoiceField name="status" defaultValue={value("status") ?? ""} label="Status"
       options={[{ value: "", label: "All" }, ...onboardingStates.map(s => ({ value: s, label: trainingLabel(s) }))]} /><ChoiceField name="readinessStatus" defaultValue={value("readinessStatus") ?? ""} label="Readiness"
       options={[{ value: "", label: "All" }, ...["PENDING", "READY", "NOT_READY", "NEEDS_REVIEW"].map(s => ({ value: s, label: trainingLabel(s) }))]} />{options && <><ChoiceField name="companyId" defaultValue={value("companyId") ?? options.company.id} label="Company"
@@ -83,18 +82,19 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
       </>}
     </Form>;
     if (themed) {
-      const sectionNav = own ? <Anchor className={styles.hub} href={base + "?view=my-onboarding"}>My Training</Anchor> : navigationLinks;
+      const job = own ? value("job") : undefined;
+      const sectionNav = own ? <Anchor className={styles.hub} href={base + "?view=journey-map"}>Your Levels</Anchor> : navigationLinks;
       const listContext = (changes: Record<string, string | undefined>) => href({
         cursor: value("cursor"), section: own ? "records" : undefined, ...changes,
+        ...(job && (!changes.view || changes.view === view) && {view:"level-details",job,tool:"training-record"}),
         ...(changes.view && changes.view !== view ? { cursor: undefined, section: undefined } : {}),
       });
       if (d) return <EnrollmentDetail detail={d} own={own} realm={realm} base={base} href={listContext}
-        back={listContext({ reference: undefined, reviewerSearch: undefined })} backLabel={listTitle}
+        back={job ? base + "?" + new URLSearchParams({ view:"level-details",job }) + "&tool=lessons" : listContext({ reference: undefined, reviewerSearch: undefined })} backLabel={job ? "Job lessons" : listTitle}
         reviewerSearch={value("reviewerSearch")} reviewOnly={!own && value("queue") === "REVIEW_REQUIRED"}
         navigation={own ? null : sectionNav} command={command}/>;
       if (list) return <EnrollmentList title={listTitle} rows={list.records} own={own} assigned={view === "my-reviews"} href={listContext}
-        directory={managementDirectory ? {queue: value("queue") ?? "ALL",
-          applicationsHref: adminViews?.includes("applications") ? niceJobsControlHref(base, "applications", query) : undefined} : undefined}
+        directory={managementDirectory ? {queue: value("queue") ?? "ALL"} : undefined}
         filters={own || managementDirectory ? listFilters : <section><AdminDirectoryFilters title="Enrollment filters" active={filtered}>{listFilters}</AdminDirectoryFilters></section>}
         filtered={filtered} reset={reset} next={list.nextCursor} cursor={value("cursor")} navigation={sectionNav}/>;
     }
@@ -118,7 +118,7 @@ export async function OnboardingWorkspace({ userId, realm, base, query, language
         {enrollmentReadinessAction(d, own, realm, command)}
         {d.reviews.map(r => <p key={r.id}>{r.outcome.replaceAll("_", " ")} / {r.reviewedAt.toISOString()} {r.feedback}{r.cycle && <><br/>Day 30 · {r.cycle.direction.toLowerCase()} · {r.cycle.nextMonth}</>}</p>)}
         <EnrollmentFollowUp detail={d} realm={realm} command={command}/>
-      </> : <>{listFilters}<div className="nj-application-list">{!list?.records.length && <p>No onboarding records match these filters in your authorized scope.{own && " Accept an offer and enroll from My Applications."}</p>}{list?.records.map(r => <article key={r.id}><h2><Link href={href({ reference: r.reference })}>{r.title}</Link></h2><p>{r.candidate} / {r.division} / v{r.version}</p><strong>{r.status.replaceAll("_", " ")}</strong><p>Readiness: {r.readinessStatus.replaceAll("_", " ")}</p><p>Orientation: {r.configuration.orientation ? `${r.orientation.completed} / ${r.orientation.required} mandatory requirements` : "NOT CONFIGURED"}</p><p>OJT: {r.configuration.ojt ? `${r.ojt.completed} / ${r.ojt.required} mandatory requirements` : "NOT CONFIGURED"}</p><p>Trainer: {r.reviewer}</p><p>Awaiting review: {r.reviewQueue} / Pending milestones: {r.pendingMilestones} / Overdue: {r.overdue}</p>{r.oldestReviewAt && <p>Oldest pending evidence: {r.oldestReviewAt.toISOString()} UTC</p>}{r.paused && <p>Training paused / Calendar unchanged</p>}<p>Readiness reviewer: {r.readinessReviewer}</p><p>Attention: {r.attention.replaceAll("_", " ")}</p>{Object.entries(r.configuration).filter(([, configured]) => !configured).map(([key]) => <p key={key}>{key}: NOT CONFIGURED</p>)}</article>)}</div>{list?.nextCursor && <Link href={href({ cursor: list.nextCursor })}>Next page</Link>}</>}
+      </> : <>{listFilters}<div className="nj-application-list">{!list?.records.length && <p>No onboarding records match these filters in your authorized scope.{own && " Open Your Levels to find your job lessons."}</p>}{list?.records.map(r => <article key={r.id}><h2><Link href={href({ reference: r.reference })}>{r.title}</Link></h2><p>{r.candidate} / {r.division} / v{r.version}</p><strong>{r.status.replaceAll("_", " ")}</strong><p>Readiness: {r.readinessStatus.replaceAll("_", " ")}</p><p>Orientation: {r.configuration.orientation ? `${r.orientation.completed} / ${r.orientation.required} mandatory requirements` : "NOT CONFIGURED"}</p><p>OJT: {r.configuration.ojt ? `${r.ojt.completed} / ${r.ojt.required} mandatory requirements` : "NOT CONFIGURED"}</p><p>Trainer: {r.reviewer}</p><p>Awaiting review: {r.reviewQueue} / Pending milestones: {r.pendingMilestones} / Overdue: {r.overdue}</p>{r.oldestReviewAt && <p>Oldest pending evidence: {r.oldestReviewAt.toISOString()} UTC</p>}{r.paused && <p>Training paused / Calendar unchanged</p>}<p>Readiness reviewer: {r.readinessReviewer}</p><p>Attention: {r.attention.replaceAll("_", " ")}</p>{Object.entries(r.configuration).filter(([, configured]) => !configured).map(([key]) => <p key={key}>{key}: NOT CONFIGURED</p>)}</article>)}</div>{list?.nextCursor && <Link href={href({ cursor: list.nextCursor })}>Next page</Link>}</>}
     </section>;
   } catch (e) {
     if (themed && (e instanceof AccessError || e instanceof NiceJobsUnavailable || e instanceof ZodError)) {

@@ -445,7 +445,7 @@ async function main() {
       const bothCookies = sessionCookie + "; " + adminCookie;
       for (const [path, operation] of [["/api/jobs/forms/", "publish"], ["/api/jobs/forms/", "review"], ["/api/jobs/admin/forms/", "submit"]]) {
         const crossWorkspace = await internalForm(origin + path + "training/advisor-lesson", {
-          method: "POST", headers: { origin, cookie: bothCookies }, body: new URLSearchParams({ operation }),
+          method: "POST", headers: { origin, cookie: bothCookies }, body: new URLSearchParams({ operation, jobKey: "JOB-001" }),
         });
         assert.equal(crossWorkspace.status, 200);
         assert.equal((await crossWorkspace.json()).state.error, "Open this action from your training dashboard.");

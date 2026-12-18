@@ -12,7 +12,7 @@ export function PostedJobList({ base, openings, timezone = "UTC" }: {
   return <ul className={s.cards}>{openings.map(({ versionId, title, company, division, location, publishedAt, slots, role }) => {
     const locked = role && !canApplyToRole(role);
     const params = locked ? new URLSearchParams({ view: "journey-map" })
-      : new URLSearchParams({ view: role ? "apply" : "opportunity-details", versionId, ...(role && { postingRoleId: role.id }) });
+      : new URLSearchParams({ view: "level-details", versionId, ...(role && { postingRoleId: role.id }) });
     return <li key={versionId + (role?.id ?? "")}><Link className={s.card} href={participantWorkspaceHref(base, params)} prefetch={false}>
       <div className={s.cardTop}><span className={s.cardIcon}><Building2 size={19} aria-hidden="true"/></span><span>{division || company}</span></div>
       <h3>{title}</h3>

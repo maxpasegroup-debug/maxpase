@@ -7,7 +7,7 @@
 .nav { display: flex; flex-direction: column; gap: 18px; padding: 12px 12px max(20px, env(safe-area-inset-bottom)); }
 .group { display: grid; gap: 2px; }
 .groupTitle { margin: 0 10px 6px; color: #b8cbdc; font-size: .65rem; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }
-.navItem { padding: 8px 10px; min-height: 37px; display: flex; align-items: center; gap: 11px; border-radius: 8px; color: #e3edf5; text-decoration: none; font-size: .86rem; font-weight: 520; line-height: 1.3; }
+.navItem { padding: 8px 10px; min-height: var(--nj-target); display: flex; align-items: center; gap: 11px; border-radius: 8px; color: #e3edf5; text-decoration: none; font-size: .86rem; font-weight: 520; line-height: 1.3; }
 .navItem svg { flex: none; }
 .navItem:hover { background: #ffffff12; }
 .nav a.navItem[aria-current] { color: #18354a; background: #d8eaf7; font-weight: 680; }
@@ -27,12 +27,12 @@
   .content { padding: 18px var(--workspace-gutter) 32px; }
 }
 .quickNav { grid-area: nav; position: sticky; top: var(--masthead-height); display: flex; flex-direction: column; gap: 4px; height: calc(100dvh - var(--masthead-height)); padding: 18px 10px; overflow-y: auto; background: var(--nj-surface); border-right: 1px solid var(--nj-line); }
-.drawerQuickNav { display: none; }
+.drawerQuickNav { display: grid; gap: 4px; padding: 8px 12px; }
 .quickNav a, .drawerQuickNav a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 44px; color: var(--nj-muted); text-decoration: none; border-radius: 9px; font-size: .9rem; font-weight: 620; }
 .quickNav a:hover { background: var(--nj-paper); }
-.quickNav a[aria-current] { color: var(--nj-primary); background: var(--nj-tint); }
+.quickNav a[aria-current] { color: var(--nj-primary); background: var(--nj-tint); box-shadow: inset 3px 0 var(--nj-primary); }
 @media (max-width: 900px) {
-  .quickNav { grid-area: auto; height: auto; gap: 0; border-right: 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); position: fixed; inset: auto 0 0; z-index: 11; padding: 4px 4px max(4px,env(safe-area-inset-bottom)); background: var(--nj-surface); border-top: 1px solid var(--nj-line); }
+  .quickNav { grid-area: auto; height: auto; gap: 0; border-right: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); position: fixed; inset: auto 0 0; z-index: 11; padding: 4px 4px max(4px,env(safe-area-inset-bottom)); background: var(--nj-surface); border-top: 1px solid var(--nj-line); }
   .quickNav a { display: flex; padding: 3px; min-height: 48px; align-items: center; justify-content: center; flex-direction: column; gap: 3px; color: var(--nj-muted); text-decoration: none; border-radius: 10px; font-size: .68rem; font-weight: 600; }
   .quickNav a[aria-current] { color: var(--nj-primary); background: var(--nj-tint); }
   .content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
@@ -76,16 +76,22 @@
   .location { gap: 4px; }
 }
 
-/* The phone drawer carries the same destinations as the desktop rail. */
+.drawerQuickNav a { color: #e3edf5; }
+.drawerQuickNav a[aria-current] { color: #18354a; background: #d8eaf7; }
+/* On tablets, only hide the quick links if the drawer has a separate menu. */
+@media (width >= 48rem) {
+  .drawerQuickNav:not(:only-of-type) { display: none; }
+}
 @media (width < 48rem) {
   .quickNav { display: none; }
-  .drawerQuickNav { display: grid; gap: 4px; padding: 8px 12px; }
-  .drawerQuickNav a { color: #e3edf5; }
-  .drawerQuickNav a[aria-current] { color: #18354a; background: #d8eaf7; }
   .shell .content { padding-bottom: max(32px, env(safe-area-inset-bottom)); font-size: 1rem; line-height: 1.5; }
   .content :where([id]) { scroll-margin-bottom: 1rem; }
 }
 @media (max-width: 22.5rem) {
   .topbar :global(.nj-dashboard-tools) { gap: 2px; }
   .location { gap: 2px; }
+}
+
+@media (min-width: 901px) {
+  .content :where([id]) { scroll-margin-block-start: calc(var(--masthead-height) + 1rem); }
 }

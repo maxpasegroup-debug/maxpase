@@ -32,24 +32,39 @@ it("opens bookmarked published jobs at their own URL and uses the path to choose
     params: Promise.resolve({ site:"jobs", workspace }), searchParams: Promise.resolve(query),
   }));
   expect(await render("published", {view:"applications", companyId:"company"})).toContain("Admin director /sites/jobs/admin published company");
-  expect(await render("applications", {companyId:"company", reference:"candidate-1"})).toContain("Admin director /sites/jobs/admin applications company candidate-1");
+  await expect(render("applications", {companyId:"company", reference:"candidate-1"})).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=company;"),
+  });
+  await expect(AdminEntry(props({ view:"applications", divisionId:"east", reference:"candidate-1", status:"OFFER" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=templates&divisionId=east;"),
+  });
   await expect(render("not-a-workspace", {})).rejects.toThrow("404");
 });
 
-it("preserves the enrollment destination of an older training record link", async () => {
-  session.mockResolvedValue(admin);
-  await expect(AdminEntry(props({view:"training-management", reference:"enrollment"}))).rejects.toMatchObject({
-    digest: expect.stringContaining("/sites/jobs/admin/workspaces/onboarding?reference=enrollment;"),
-  });
-});
+it.each(["training-management", "onboarding", "my-reviews", "content-management", "knowledge-detail"])(
+  "sends old %s bookmarks to Job postings with just the business scope", async view => {
+    session.mockResolvedValue(admin);
+    const query = { companyId: "co", divisionId: "area", reference: "enrollment", versionId: "content", trainingTab: "content", editLesson: "lesson" };
+    const redirect = { digest: expect.stringContaining("/sites/jobs/admin/workspaces/templates?companyId=co&divisionId=area;") };
+    await expect(AdminEntry(props({ view, ...query }))).rejects.toMatchObject(redirect);
+    await expect(AdminWorkspacePage({ params: Promise.resolve({site:"jobs", workspace:view}), searchParams: Promise.resolve(query) }))
+      .rejects.toMatchObject(redirect);
+  },
+);
 
-it("redirects old launch setup bookmarks to the scoped job listing or Journey editor", async () => {
+it("redirects old setup and journey bookmarks to Job postings", async () => {
   session.mockResolvedValue(admin);
   const query = { view: "job-setup", companyId: "co", divisionId: "area" };
   await expect(Gateway(props(query))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=job-setup&companyId=co&divisionId=area;") });
   await expect(AdminEntry(props(query))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=co&divisionId=area;") });
   await expect(AdminEntry(props({ ...query, arrange: "1" }))).rejects.toMatchObject({
-    digest: expect.stringContaining("/sites/jobs/admin?view=programme-management&companyId=co&divisionId=area&arrange=1#journey-levels;"),
+    digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=co&divisionId=area&section=levels;"),
+  });
+  await expect(AdminEntry(props({ ...query, view: "programme-management" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=co&divisionId=area&section=levels;"),
+  });
+  await expect(AdminEntry(props({ ...query, view: "programme-management", section: "versions", after: "v1" }))).rejects.toMatchObject({
+    digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=co&divisionId=area&section=versions&after=v1;"),
   });
 });
 
@@ -68,7 +83,7 @@ it("retires the admin Mentor workspace and sends retired participant links home"
   }
 });
 
-it("returns retired admission verification bookmarks to the admin overview", async () => {
+it("returns old admission bookmarks to Job postings without bringing programme or learner filters along", async () => {
   session.mockResolvedValue(admin);
   expect(niceJobsControlGroup("admissions")).toBeNull();
   for (const view of ["applications", "finance-exceptions"]) {
@@ -77,9 +92,15 @@ it("returns retired admission verification bookmarks to the admin overview", asy
   await expect(Gateway(props({ view: "admissions" }))).rejects.toMatchObject({
     digest: expect.stringContaining("/sites/jobs/admin?view=admissions;"),
   });
-  await expect(AdminEntry(props({ view: "admissions", section: "intake" }))).rejects.toMatchObject({
-    digest: expect.stringContaining("/sites/jobs/admin;"),
-  });
+  const oldFilters = { companyId: "company", divisionId: "north", programmeId: "programme", editParticipant: "learner", section: "intake" };
+  const redirect = { digest: expect.stringContaining("/sites/jobs/admin?view=templates&companyId=company&divisionId=north;") };
+  for (const view of ["admissions", "programme-admissions"]) {
+    await expect(AdminEntry(props({ view, ...oldFilters }))).rejects.toMatchObject(redirect);
+  }
+  await expect(AdminWorkspacePage({
+    params: Promise.resolve({ site: "jobs", workspace: "programme-admissions" }),
+    searchParams: Promise.resolve({ ...oldFilters, view: "templates" }),
+  })).rejects.toMatchObject(redirect);
 });
 
 it("keeps legacy admin links and their filters in one console", async () => {
@@ -111,10 +132,10 @@ it("renders the identity belonging to each dashboard with both sessions present"
   expect(renderToStaticMarkup(await Gateway(props({ view: "home" })))).toContain("Participant advisor");
 });
 
-it("opens training management for an admin following the old personal onboarding link", async () => {
+it("opens Job postings for an admin following the old personal onboarding link", async () => {
   session.mockImplementation((_site, _allow, workspace) => workspace === "admin" ? admin : null);
   for (const page of [Gateway, AdminEntry]) {
-    await expect(page(props({ view: "my-onboarding" }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin?view=onboarding") });
+    await expect(page(props({ view: "my-onboarding" }))).rejects.toMatchObject({ digest: expect.stringContaining("/sites/jobs/admin/workspaces/templates") });
   }
 });
 

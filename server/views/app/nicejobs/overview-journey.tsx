@@ -1,8 +1,7 @@
-import { JoinedJobJourneys } from "./job-journey";
 import { ResourceMedia } from "@client/app/app/nicejobs/resource-media";
 import { READ_BUDGET } from "@server/services/domain/query-bounds";
 import { randomUUID } from "node:crypto";
-import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, FileText, Headphones, ListChecks } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, FileText, Headphones, ListChecks } from "lucide-react";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Feedback } from "@client/components/ui/feedback";
@@ -15,8 +14,7 @@ import { OnboardingCommand } from "@client/app/app/nicejobs/onboarding-form";
 import { MissionBack, MissionList, PracticeDetail, type MissionSummary } from "@client/app/app/nicejobs/overview-journey-missions";
 import { onboardingService } from "@server/services/nicejobs/onboarding";
 import { employeeService, localDay } from "@server/services/nicejobs/employee";
-import { latestJobPostings, readMissionJobs, readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
-import { JobBoard } from "./posted-job-list";
+import { readParticipantJourney, readParticipantEnrollments, readTrainingMissions } from "@server/services/nicejobs/participant-journey-read";
 import board from "@client/app/app/nicejobs/participant-job-board.module.css";
 import { dashboardRead } from "@server/services/nicejobs/participant-dashboard";
 import { dailyMentor, participantNextStep } from "@server/services/nicejobs/daily-mentor";
@@ -35,7 +33,7 @@ function value(props: OverviewPageProps, key: string) {
   return typeof item === "string" ? item : undefined;
 }
 
-async function Today({ userId, context, base, worker, realm }: OverviewPageProps) {
+async function Today({ userId, context, base, worker }: OverviewPageProps) {
   const { account, navigation } = context;
   const [space, finance, pipeline] = await Promise.all([
     readParticipantJourney(userId, account.journey, !!account.target, navigation.data?.training.own),
@@ -43,7 +41,7 @@ async function Today({ userId, context, base, worker, realm }: OverviewPageProps
     worker ? dashboardRead(() => readTodayPipeline(userId)) : null
   ]);
   const { action, workProgress } = await dailyMentor(userId, worker, space, { target: account.target, vision: account.vision, minutes: account.journey.preferences?.minutes });
-  const next = participantNextStep(base, action, worker, account.journey, account.target, !!space.applications.data?.records.some(row => row.status === "OFFER_ACCEPTED"));
+  const next = participantNextStep(base, action, worker, account.journey, account.target);
   const target = account.target;
   const earned = finance?.data?.earnedMinor ?? null;
   const goalMinor = target ? BigInt(target) * 100n : null;
@@ -51,26 +49,18 @@ async function Today({ userId, context, base, worker, realm }: OverviewPageProps
   const percentage = goalMinor && earned !== null ? Number(100n * earned / goalMinor) : null;
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: account.timezone, hour: "2-digit", hourCycle: "h23" }).format(new Date()));
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const application = !next.planning && action.action === "apply"
-    ? space.applications.data?.records.find(row => row.reference === action.reference) : undefined;
-  const description = application?.status === "DRAFT" ? "Finish your answers and submit when you’re ready."
-    : application ? "Open your application to see its status and any steps waiting for you." : next.description;
   return <TodayDashboard base={base} name={account.name} greeting={greeting}
-    jobBoard={realm === "jobs" && space.published.status !== "UNAUTHORIZED" && <JobBoard base={base} title="Latest jobs"
-      timezone={account.timezone} retryHref={href(base, "home")} openings={space.published.data ? latestJobPostings(space.published.data.records) : null}/>}
     date={new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: account.timezone }).format(new Date())}
-    jobJourneys={realm === "jobs" && space.applications.data?.records.some(row => row.status === "OFFER_ACCEPTED") ? await JoinedJobJourneys({ userId, base }) : undefined}
     levels={space.error ? [] : space.levels.map(level => ({ name: level.name, state: level.status,
       href: href(base, "level-details", { level: level.id, ...(level.assignment && { assignmentId: level.assignment.id }) }) }))}
     intro={space.error ? "Level progress is temporarily unavailable." : "Level " + (space.levels.indexOf(space.active)+1) + " · " + space.active.name}
-    active={worker ? pipeline?.data?.activeCount : navigation.status === "AVAILABLE" ? 0 : undefined}
     pipeline={pipeline?.data?.pipeline ? pipeline.data.pipeline.open + " open enquiries of " + pipeline.data.pipeline.total + " · " + pipeline.data.pipeline.roles.join(" and ")
       : pipeline?.status === "UNAVAILABLE" ? "Admission pipeline temporarily unavailable" : undefined}
     progress={workProgress && workProgress.total > 0 ? Math.floor(100 * workProgress.completed / workProgress.total) : undefined}
     target={target} earned={earned} remaining={remaining} percentage={percentage}
     admissionLabel={finance?.data ? finance.data.admissions + (finance.data.admissions === 1 ? " verified admission" : " verified admissions") : undefined}
     earningsUnavailable={finance?.status === "UNAVAILABLE"}
-    title={next.title} description={description} button={application?.status === "DRAFT" ? "Continue application" : next.button} missionHref={next.href} retry={action.action === "retry" && !next.planning}/>;
+    title={next.title} description={next.description} button={next.button} missionHref={next.href} retry={action.action === "retry" && !next.planning}/>;
 }
 
 type Training = Awaited<ReturnType<typeof onboardingService.detail>>;
@@ -109,19 +99,9 @@ async function readMissions({ userId, worker, context, base }: OverviewPageProps
     unavailable: context.navigation.status === "UNAVAILABLE" || work?.status === "UNAVAILABLE" || enrollments?.status === "UNAVAILABLE" || trainingUnavailable };
 }
 async function Missions(props: OverviewPageProps) {
-  const [{ missions, unavailable, incomplete }, openings] = await Promise.all([
-    readMissions(props),
-    props.realm === "jobs" && props.context.navigation.status === "AVAILABLE" ? dashboardRead(() => readMissionJobs(props.userId)) : null,
-  ]);
+  const { missions, unavailable, incomplete } = await readMissions(props);
   const filters = Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  const showJobs = openings && openings.status !== "UNAUTHORIZED";
-  return <div className={s.page}><header className={board.hero}>
-    <h1>{showJobs ? "Jobs & missions" : "My missions"}</h1>
-    <nav aria-label="On this page">{showJobs && <Anchor href="#job-openings"><BriefcaseBusiness size={16} aria-hidden="true"/>Job openings</Anchor>}
-      <Anchor href="#mission-board"><ListChecks size={17} aria-hidden="true"/>My missions</Anchor></nav>
-  </header>
-    {showJobs && <JobBoard base={props.base} title="Job openings" timezone={props.context.account.timezone}
-      retryHref={href(props.base, "missions", filters)} openings={openings.data}/>}
+  return <div className={s.page}>
     <section id="mission-board" aria-labelledby="my-missions" className={board.missions}>
       <header className={board.boardHead}><h2 id="my-missions"><ListChecks size={23} aria-hidden="true"/>My missions</h2>
         <Link href={href(props.base, "training-resources")}>Training resources <ArrowRight size={16} aria-hidden="true"/></Link></header>
@@ -131,18 +111,28 @@ async function Missions(props: OverviewPageProps) {
     </section></div>;
 }
 
-function Resources({ base }: { base: string }) {
+function Resources({ base, job }: { base: string; job?: string }) {
+  if (job) {
+    const level = href(base, "level-details", { job });
+    return <aside className={s.panel}><h2>In this job</h2>
+      <Link className={s.resource} href={level + "&tool=lessons"}><BookOpen size={16}/>Job lessons</Link>
+      <Link className={s.resource} href={level + "#job-tools"}><ArrowRight size={16}/>Job tools</Link>
+    </aside>;
+  }
   return <aside className={s.panel}><h2>Resources</h2>{[
     { label: "Training & Resources", view: "training-resources", Icon: BookOpen }, { label: "Practice scripts", view: "practice-room", Icon: Headphones },
-    { label: "Opportunity details", view: "opportunity-details", Icon: FileText }
+    { label: "Your Levels", view: "journey-map", Icon: FileText }
   ].map(({ label, view, Icon }) => <Link prefetch={false} key={view} className={s.resource} href={href(base, view)}><Icon size={16}/>{label}<ArrowRight size={14}/></Link>)}</aside>;
 }
-function TrainingDetail({ detail, activity, props }: { detail: Training; activity: Training["progress"][number]; props: OverviewPageProps }) {
+export function TrainingDetail({ detail, activity, props }: { detail: Training; activity: Training["progress"][number]; props: OverviewPageProps }) {
+  const job = value(props, "job");
+  const lessonLink = (id:string) => job ? href(props.base, "level-details", {job, activity:id})
+    : href(props.base, "mission-details", {reference:detail.reference, activity:id});
   const record = { realm:props.realm,reference:detail.reference,activityId:activity.id,second:activity.playbackSecond };
   const accessible = activity.actionable || activity.complete || !!activity.attempt;
   return <MissionActivity caption={detail.title + " · " + activity.phase.replaceAll("_", " ")} title={activity.title}
     status={activity.complete ? "Completed" : activity.status === "SUBMITTED" ? "Pending Verification" : !activity.actionable ? "Locked" : activity.startedAt ? "In Progress" : "Available"}
-    resources={<Resources base={props.base}/>} introduction={<>{accessible && activity.learningText && <p>{activity.learningText}</p>}
+    resources={<Resources base={props.base} job={value(props,"job")}/>} introduction={<>{accessible && activity.learningText && <p>{activity.learningText}</p>}
     {accessible && activity.resource && <ContentPreview realm={props.realm} base={props.base} versionId={activity.resource.id} management={false} applicationReference={detail.reference} learningRecord={activity.actionable ? record : undefined}
       filename={activity.resource.file.filename} mime={activity.resource.file.mime} captions={activity.resource.captions} transcript={activity.resource.transcript}/>}
     {accessible && activity.link && <ResourceMedia src={activity.link} title={activity.title} type={activity.contentType} record={activity.actionable ? record : undefined}/>}{accessible && activity.link && <Link href={activity.link} target="_blank" rel="noopener noreferrer" className={s.textLink}>Open lesson <ArrowUpRight size={15}/></Link>}
@@ -156,14 +146,14 @@ function TrainingDetail({ detail, activity, props }: { detail: Training; activit
     {activity.form && <small>Attempts used: {activity.attempt} of {activity.maxAttempts}</small>}
     {activity.submissions.length>0 && <section><h3>Submission history</h3><ul>{activity.submissions.map(row=><li key={row.id}>{row.result.replaceAll("_"," ")} · {row.submittedAt.toISOString().slice(0,10)}
       {row.score!==null && <> · Score {row.score}</>}{row.feedback && <p>{row.feedback}</p>}</li>)}</ul></section>}
-    <nav className={s.tabs} aria-label="Lesson navigation">{activity.previousId && <Link href={href(props.base,"mission-details",{reference:detail.reference,activity:activity.previousId})}>Previous lesson</Link>}
-      {activity.nextId && <Link href={href(props.base,"mission-details",{reference:detail.reference,activity:activity.nextId})}>Next lesson</Link>}</nav>
-    {detail.nextRequirement && detail.nextRequirement.id!==activity.id && <Link className={s.textLink} href={href(props.base,"mission-details",{reference:detail.reference,activity:detail.nextRequirement.id})}>Continue to {detail.nextRequirement.title}</Link>}
-    <Link className={s.textLink} href={href(props.base, "my-onboarding", { reference: detail.reference })}>Full training record <ArrowRight size={14}/></Link>
+    <nav className={s.tabs} aria-label="Lesson navigation">{activity.previousId && <Link href={lessonLink(activity.previousId)}>Previous lesson</Link>}
+      {activity.nextId && <Link href={lessonLink(activity.nextId)}>Next lesson</Link>}</nav>
+    {detail.nextRequirement && detail.nextRequirement.id!==activity.id && <Link className={s.textLink} href={lessonLink(detail.nextRequirement.id)}>Continue to {detail.nextRequirement.title}</Link>}
+    <Link className={s.textLink} href={job ? href(props.base,"level-details",{job,tool:"training-record"}) : href(props.base, "my-onboarding", { reference: detail.reference })}>Full training record <ArrowRight size={14}/></Link>
   </MissionActivity>;
 }
-function WorkDetail({ task, canPerform, lockReason, props, evidence }: { lockReason:string|null; evidence: {id:string;text:string;date:Date}[]; task: Pick<Task, "id" | "title" | "status" | "description" | "priority" | "revision" | "evidenceRequired" | "isLevelTraining">; canPerform: boolean; props: OverviewPageProps }) {
-  return <MissionActivity caption={(task.isLevelTraining ? "Practical training" : "Assigned work") + " · " + task.priority} title={task.title} status={task.status === "TODO" ? "To do" : task.status === "IN_PROGRESS" ? "In Progress" : task.status === "COMPLETED" ? "Completed" : task.status.replaceAll("_", " ").toLowerCase()} resources={<Resources base={props.base}/>}>
+export function WorkDetail({ task, canPerform, lockReason, props, evidence }: { lockReason:string|null; evidence: {id:string;text:string;date:Date}[]; task: Pick<Task, "id" | "title" | "status" | "description" | "priority" | "revision" | "evidenceRequired" | "isLevelTraining">; canPerform: boolean; props: OverviewPageProps }) {
+  return <MissionActivity caption={(task.isLevelTraining ? "Practical training" : "Assigned work") + " · " + task.priority} title={task.title} status={task.status === "TODO" ? "To do" : task.status === "IN_PROGRESS" ? "In Progress" : task.status === "COMPLETED" ? "Completed" : task.status.replaceAll("_", " ").toLowerCase()} resources={<Resources base={props.base} job={value(props,"job")}/>}>
     <p>{task.description ?? "Check with your manager for the task instructions."}</p>
     {evidence.length>0 && <section><h3>Submitted evidence</h3>{evidence.map(row=><p key={row.id}>{row.text || "Evidence recorded"} · {row.date.toISOString().slice(0,10)}</p>)}</section>}
     {canPerform && task.status==="TODO" ? <EmployeeCommand realm={props.realm} label="Start task" command={{ operation:"TASK_STATE", taskId:task.id,revision:task.revision,to:"IN_PROGRESS",idempotencyKey:randomUUID() }}/> : canPerform && task.status==="IN_PROGRESS" ? <EmployeeCommand realm={props.realm} label="Mark as Completed"
@@ -203,8 +193,8 @@ async function MissionDetails(props: OverviewPageProps) {
       media={starter === "learn" ? <IntroMedia base={base} language={context.account.introductionLanguage}/> : null}/>;
   }
   const retryParams = Object.fromEntries(Object.entries(props.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return <div className={s.page + " " + u.page}>{taskId && /^level-[1-5]$/.test(value(props, "level") ?? "") ? <Link className={s.back} href={href(base, "level-details", {
-      level: value(props, "level")!, ...(value(props, "assignmentId") ? { assignmentId: value(props, "assignmentId")! } : {}), ...(value(props, "jobsAfter") ? { jobsAfter: value(props, "jobsAfter")! } : {}),
+  return <div className={s.page + " " + u.page}>{taskId && /^level-[1-9]\d*$/.test(value(props, "level") ?? "") ? <Link className={s.back} href={href(base, "level-details", {
+      level: value(props, "level")!, ...(value(props, "job") ? { job:value(props, "job")! } : {}), ...(value(props, "assignmentId") ? { assignmentId: value(props, "assignmentId")! } : {}), ...(value(props, "jobsAfter") ? { jobsAfter: value(props, "jobsAfter")! } : {}),
     }) + "#level-small-jobs"}>Back to level</Link> : <MissionBack base={base}/>}
     {content ?? <section className={s.panel}><h1>{taskId ? "Small job details" : "Mission details"}</h1>
       {unavailable ? <Feedback tone="warning">Your mission could not be loaded. <Anchor href={href(base, "mission-details", retryParams)}>Retry mission</Anchor></Feedback>

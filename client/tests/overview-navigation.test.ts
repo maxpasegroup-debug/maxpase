@@ -20,8 +20,8 @@ it("gives the quick navigation and secondary menu distinct, routable destination
 
 it("keeps the matching sidebar section active inside existing participant workflows", () => {
   expect(overviewSection("level-details")).toBe("journey-map");
-  for (const view of ["opportunity-details", "opportunity-agreement", "apply"]) {
-    expect(overviewSection(view)).toBe("opportunities");
+  for (const view of ["opportunity-details", "opportunity-agreement", "apply", "my-applications", "job-space"]) {
+    expect(overviewSection(view)).toBe("journey-map");
     expect(isParticipantDashboardView(view)).toBe(true);
   }
   expect(overviewSection("lead-detail")).toBe("admission-tracker");

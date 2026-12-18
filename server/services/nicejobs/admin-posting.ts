@@ -1,5 +1,4 @@
 import { educationLevels } from "@client/lib/job-offer-matching";
-import { journeyLevelCount } from "@client/lib/job-level-requirement";
 import { durationUnits, validJobBonusAmount } from "@client/lib/posting-terms";
 import { z } from "zod";
 import { isHttpsResource } from "@server/services/security/urls";
@@ -22,10 +21,10 @@ export const postingRole = z.object({
   completionIncentiveINR: z.string().regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/).optional(),
   bonus: z.object({ amountINR: z.string().refine(validJobBonusAmount, "Enter a positive bonus in INR with up to two decimal places."),
     condition: z.string().trim().max(1000) }).strict().optional(),
-  // Draft intent only. Published placement is owned by the five journey slots.
-  journeyLevel: z.number().int().min(0).max(journeyLevelCount).optional(),
+  // Draft intent only. Published placement is owned by the published journey order.
+  journeyLevel: z.number().int().min(0).max(5000).optional(),
   slots: z.number().int().positive().max(2147483647).nullable(),
-  minimumCompletedLevels: z.number().int().min(0).max(journeyLevelCount).optional(),
+  minimumCompletedLevels: z.number().int().min(0).max(5000).optional(),
   resources: z.array(postingResource).max(30).refine(items => new Set(items.map(item => item.id)).size === items.length).optional(),
 }).strict();
 export type PostingRole = z.infer<typeof postingRole>;
@@ -36,12 +35,17 @@ export function roleIncentive(role: Pick<PostingRole, "incentive" | "admissionIn
 export function publicPostingRole(role: PostingRole) {
   const { id, title, slots, minimumCompletedLevels, bonus } = role;
   const incentive = roleIncentive(role);
-  return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0, ...(bonus && { bonus }) };
+  return { id, title, incentive, slots, minimumCompletedLevels: minimumCompletedLevels ?? 0,
+    ...(role.admissionIncentiveINR && { admissionIncentiveINR: role.admissionIncentiveINR }), ...(bonus && { bonus }) };
 }
+
+const profileCriteria = z.object({ education: z.enum(educationLevels).nullable(), minimumDailyMinutes: z.number().int().min(0).max(720) }).strict();
 
 export const postingTerms = z.object({
   programmeDuration: z.object({ amount: z.number().int().positive(), unit: z.enum(durationUnits) }).strict().optional(),
-  matching: z.object({ education: z.enum(educationLevels).nullable(), minimumDailyMinutes: z.number().int().min(0).max(720) }).strict().optional(),
+  // Only legacy hiring postings use matching. Level jobs use criteria for programme access alone.
+  matching: profileCriteria.optional(),
+  programmeMatching: profileCriteria.optional(),
   companyName: z.string().trim().max(200).optional(),
   roles: z.array(postingRole).min(1).max(40).refine(rows => new Set(rows.map(row => row.id)).size === rows.length).optional(),
   location: z.string().trim().max(4000),
@@ -53,7 +57,7 @@ export const postingTerms = z.object({
 
 export const adminPostingInput = z.object({
   intent: z.enum(["draft", "publish"]),
-  expectedJourney: z.array(z.string().max(77).nullable()).length(journeyLevelCount).optional(),
+  expectedJourney: z.array(z.string().max(77).nullable()).max(5000).optional(),
   postingKey: z.string().uuid(),
   id: z.string().min(1).max(200).optional(),
   revision: z.number().int().nonnegative(),

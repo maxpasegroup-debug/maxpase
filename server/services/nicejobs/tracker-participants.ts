@@ -11,7 +11,7 @@ import { buildAuditEventData } from "@server/services/audit/audit-service";
 import { AccessError } from "@server/services/authorization/engine";
 import { createEmployeeService } from "./employee";
 import { createApplicationService } from "./applications";
-import { automaticOfferPolicy, matchedParticipantScope, matchingDivisionAccess } from "./automatic-offer-policy";
+import { programmeAccessPolicy, matchedParticipantScope, matchingDivisionAccess } from "./automatic-offer-policy";
 import { journeyProfile } from "./journey-profile";
 import { opportunityProfile } from "./opportunity-configuration";
 import { storedConfiguration } from "./programme-checklist";
@@ -135,7 +135,7 @@ export function createTrackerParticipants(client: PrismaClient = prisma) {
       select: { postingRoleId: true, divisionId: true, area: { select: { version: { select: { templateId: true } } } } } });
     const excludedRoles = new Set(exclusions.map(row => JSON.stringify([row.area.version.templateId, row.divisionId, row.postingRoleId])));
     const matchingRoles = versions.flatMap(version => {
-      const policy = automaticOfferPolicy(version);
+      const policy = programmeAccessPolicy(version);
       if (!policy || policy.profile.legalEmployer.organizationId !== b.company.id || !profileMatchesJob(policy.criteria, profile)) return [];
       const divisionId = version.areas[0].divisionId;
       if (excludedAreas.has(areaKey(version.templateId, divisionId))) return [];

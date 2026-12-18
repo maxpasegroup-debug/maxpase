@@ -53,7 +53,14 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   await assert.rejects(access.ctx.requireAccess("nicejobs.command.read", { organizationId: otherDivisionId }));
   const control = createNiceJobsControlPanel(db);
   const nav = await control.navigation(userId, { divisionId });
-  assert.deepEqual(nav.groups.flatMap(group => group.entries.map(e => e.view)), niceJobsControlGroups.flatMap(group => group.entries.map(e => e[0])));
+  // These shared workspaces no longer have standalone entries in the NICEJOBS console.
+  const consolidatedViews = new Set([
+    "applications", "content-management", "my-reviews", "onboarding",
+    "programme-admissions", "programme-management", "training-management",
+  ]);
+  const expectedViews = niceJobsControlGroups.flatMap(group => group.entries.map(([view]) => view))
+    .filter(view => !consolidatedViews.has(view));
+  assert.deepEqual(nav.groups.flatMap(group => group.entries.map(entry => entry.view)), expectedViews);
   const brands = await control.companyRegistry(userId);
   assert.ok(brands.canCreateBrand);
   const niceJobsBrand = await db.brand.findUniqueOrThrow({ where: { organizationId_slug: { organizationId: brands.companyId, slug: "nice-jobs" } } });

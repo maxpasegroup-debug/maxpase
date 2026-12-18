@@ -97,7 +97,42 @@ describe("future chapter publication",() => {
       where: { divisionId: { in: ["east", "west"] }, jobKey: { in: ["ADVISOR", "MENTOR"] } }, orderBy: { position: "asc" },
     }));
   });
-  it("opens a lesson in its job and level and directs unassigned levels to their job selector", async () => {
+  it("publishes practice alone and updates only the selected lesson with authorized resources", async () => {
+    const id = "840fd620-db3c-4851-8ba3-9ed7d05acb5f";
+    const file = "451cfeb0-32fe-41c8-9bf2-7d3e1daa1275";
+    const lesson = { id, materialIds: [], title: "Introductions", divisionId: "east", jobKey: "ADVISOR", instructions: "Write a greeting.", resources: [] };
+    const area = { id: "east", name: "East", type: "DIVISION", parentId: "co" };
+    scope.mockResolvedValue({ company: { id: "co" }, product: { id: "jobs" }, ctx: { nodes: [area], organizationIds: () => ["east"] } });
+    const records = { create: vi.fn(), findMany: vi.fn().mockResolvedValue([lesson]), findFirst: vi.fn().mockResolvedValue(lesson),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
+    const tx = { niceJobsAdvisorLesson: records, niceJobsAdvisorPractice: { findMany: async () => [] },
+      niceJobsVersion: { findMany: async () => [{ title: "Advisor", template: { code: "ADVISOR" }, areas: [{ divisionId: "east" }] }] },
+      niceJobsApplication: { findMany: async () => [] }, organization: { findMany: async () => [area] } };
+    const authorizeIn = vi.fn();
+    const service = createAdvisorTraining({ $transaction: (run: (db: typeof tx) => unknown) => run(tx) } as unknown as PrismaClient,
+      { authorizeIn } as unknown as Parameters<typeof createAdvisorTraining>[1]);
+    await expect(service.publish("admin", { ...lesson, instructions: " " })).rejects.toThrow("Add a practice task or a lesson resource");
+    await service.publish("admin", lesson);
+    expect(records.create).toHaveBeenCalledWith({ data: { ...lesson, publication: "PUBLISHED", publishedAt: expect.any(Date), practiceTasks: [{ id: expect.any(String), prompt: lesson.instructions, submissionTypes: ["text"] }], authorId: "admin", jobTitle: "Advisor" } });
+    const { revision } = (await service.management("admin")).lessons[0];
+    const resources = [{ kind: "file", value: file, title: "Script" }];
+    const update = { id, revision, instructions: "Write two greetings.", resources, jobKey: "OTHER", divisionId: "west" };
+    await service.updateContent("admin", update);
+    expect(authorizeIn).toHaveBeenCalledWith(tx, "admin", "east", file);
+    expect(records.updateMany).toHaveBeenCalledWith({
+      where: { id, divisionId: "east", title: lesson.title, materialIds: { equals: [] }, instructions: lesson.instructions, practiceTasks: { equals: expect.anything() }, resources: { equals: [] } },
+      data: { materialIds: [], instructions: update.instructions, practiceTasks: [{ id: "legacy", prompt: update.instructions, submissionTypes: ["text"] }], resources },
+    });
+    await service.updateContent("admin", { ...update, instructions: lesson.instructions });
+    expect(records.updateMany.mock.calls.at(-1)?.[0].where).not.toHaveProperty("attempts");
+    records.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.updateContent("admin", update)).rejects.toThrow("lesson changed");
+    await expect(service.updateContent("admin", { ...update, revision: "0".repeat(64) })).rejects.toThrow("lesson changed");
+    records.findFirst.mockResolvedValueOnce(null);
+    await expect(service.updateContent("viewer", update)).rejects.toThrow("cannot edit");
+    expect(records.updateMany).toHaveBeenCalledTimes(3);
+  });
+  it("opens a lesson by job and preserves links to existing lesson groups", async () => {
     const props = { userId: "admin", realm: "jobs", base: "/admin", adminViews: ["training-management"], canReadVersions: false, canArrangeJourney: true };
     const levels = [{ divisionId: "east", jobKey: "ADVISOR", position: 2, title: "Outreach", _count: { lessons: 1 } }];
     async function render(query: Record<string, string>) {
@@ -105,13 +140,17 @@ describe("future chapter publication",() => {
         levelJobs: [null, "ADVISOR", null, null, null], jobChoices: [{ key: "ADVISOR", id: "v1", title: "Advisor", template: { code: "ADVISOR" } }],
         expected: null, canPublish: true });
       vi.spyOn(advisorTraining, "levelsByJob").mockResolvedValueOnce([
-        { key: "ADVISOR", title: "Advisor", areas: [{ id: "east", name: "East", canManage: true, levels }] },
+        { key: "ADVISOR", title: "Advisor", materials: [], areas: [{ id: "east", name: "East", canManage: true, levels }] },
       ]);
       return renderToStaticMarkup(await ProgrammeManagement({ ...props, query }));
     }
     const overview = await render({});
-    expect(overview).toContain("lessonJob=ADVISOR&amp;lessonLevel=2");
-    expect(overview).toContain("arrange=1&amp;assignLevel=3#assign-level-3");
+    expect(overview).toContain('lessonJob=ADVISOR"');
+    expect(overview).not.toContain("Assign job to add lessons");
+    const direct = await render({ lessonJob: "ADVISOR" });
+    expect(direct).toContain("Add job lesson");
+    for (const action of ["Add practice task", "Attach a file", "Add reading", "Add resource link"]) expect(direct).toContain(action);
+    expect(direct).toContain('name="jobKey" value="ADVISOR"');
     const editor = await render({ lessonJob: "ADVISOR", lessonLevel: "2" });
     expect(editor).toContain("Add lesson to level 2");
     expect(editor).toContain('name="jobKey" value="ADVISOR"');
@@ -165,6 +204,37 @@ describe("future chapter publication",() => {
     expect(JSON.parse(saved.futureChapters).levelJobs).toEqual(config.levelJobs);
     f.settings.findFirst.mockResolvedValue({...saved,updatedAt:new Date()});
     expect((await f.service.read("participant")).levelJobs).toEqual(config.levelJobs);
+  });
+  it("reorders a growing catalog while preserving assignments outside the publisher’s business areas", async () => {
+    const f = fixture(true);
+    const codes = Array.from({length:7}, (_,i) => "ROLE-" + i);
+    f.versions.findMany.mockResolvedValue(codes.map(code => ({ template:{code}, id:code, title:code })));
+    const previous = { welcome: defaultWelcome, chapters: defaultChapters, levelJobs:[null, codes[0], "ANOTHER-AREA"] };
+    const updatedAt = new Date();
+    f.settings.findUnique.mockResolvedValue({ companyId:"co", updatedAt, futureChapters:JSON.stringify(previous) });
+    const jobOrder = [...codes].reverse();
+    await f.service.publish("publisher", { expected:updatedAt.toISOString(), jobOrder });
+    const saved = JSON.parse(f.settings.updateMany.mock.calls[0][0].data.futureChapters);
+    expect(saved.levelJobs).toEqual([jobOrder[0], "ANOTHER-AREA", ...jobOrder.slice(1)]);
+    expect(saved.setupCredit).toBe(true);
+    await expect(f.service.publish("publisher", { expected:updatedAt.toISOString(), jobOrder:[...codes,"UNKNOWN"] })).rejects.toThrow("Reload");
+  });
+  it("keeps lesson limits attached to jobs across moves and preserves other areas", async () => {
+    const f = fixture(true);
+    f.versions.findMany.mockResolvedValue(["ADVISOR", "TUTOR"].map(code => ({ template: { code }, id: code, title: code })));
+    const updatedAt = new Date();
+    const previous = { welcome: defaultWelcome, chapters: defaultChapters, levelJobs: ["ADVISOR", "TUTOR", "OTHER"],
+      lessonDays: { ADVISOR: 2, TUTOR: 5, OTHER: 3 } };
+    f.settings.findUnique.mockResolvedValue({ companyId: "co", updatedAt, futureChapters: JSON.stringify(previous) });
+    const input = { expected: updatedAt.toISOString(), jobOrder: ["TUTOR", "ADVISOR"] };
+    for (const limits of [[7], [0, 1], [-1, 1], [1.5, 3]]) {
+      await expect(f.service.publish("publisher", { ...input, limits })).rejects.toThrow();
+    }
+    await f.service.publish("publisher", { ...input, limits: [7, null] });
+    expect(JSON.parse(f.settings.updateMany.mock.calls[0][0].data.futureChapters)).toMatchObject({
+      levelJobs: ["TUTOR", "ADVISOR", "OTHER"], lessonDays: { TUTOR: 7, OTHER: 3 },
+    });
+    expect(JSON.parse(f.settings.updateMany.mock.calls[0][0].data.futureChapters).lessonDays.ADVISOR).toBeUndefined();
   });
   it("persists and audits only editorial fields and rejects a stale revision",async () => {
     const f=fixture(true), input={expected:null,chapters:defaultChapters};

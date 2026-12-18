@@ -54,7 +54,7 @@ describe("participant gateway record lists", () => {
     expect(mocks.read).toHaveBeenCalledWith("participant", "jobs", view, "p2");
     expect(page).toContain("participant@example.invalid"); expect(page).toContain("Sign out");
     for (const target of gatewayRecordViews) expect(href(page,gatewayRecordLabels[target]).searchParams.get("view")).toBe(target);
-    for (const [name, target] of [["My workspace","overview"],["Opportunities","opportunities"],["My applications","my-applications"],["My onboarding","my-onboarding"]]) {
+    for (const [name, target] of [["My workspace","overview"],["Your Levels","journey-map"],["My onboarding","my-onboarding"]]) {
       expect(href(page,name).searchParams.get("view")).toBe(target);
     }
     if (view === "programs") { expect(page).toContain("Foundation intake"); expect(page).toContain("Course"); expect(page).not.toContain("Intake review"); }

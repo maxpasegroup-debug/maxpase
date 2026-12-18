@@ -15,7 +15,8 @@ import { publishFutureChapters, type IntroVideoActionState } from "@server/view-
 import styles from "./admin-programme.module.css";
 
 type JourneyPublicationProps = {
-  chapters: FutureChapters;
+  lessonDays?: Record<string, number>;
+  catalog?: boolean; chapters: FutureChapters;
   welcome?: FutureChapters[number];
   expected: string | null;
   realm: string;
@@ -40,7 +41,7 @@ export function JourneyPublicationForm(props: JourneyPublicationProps) {
     return result;
   }, {});
   return <section className={styles.editor} aria-label="Journey level settings">
-    <p>Choose a job for each level. Moving an assigned job swaps the two levels. Clearing a job returns it to Missions.</p>
+    <p>Choose the job for each level. Moving a job swaps its position with the job at the destination. Its lessons move with it.</p>
     {props.jobChoices?.length === 0 && <p>No published jobs are available in your business areas.</p>}
     <Form key={props.expected} action={action} className={`nj-form ${styles.form}`}>
       <JourneyFields {...props}/>
@@ -50,10 +51,25 @@ export function JourneyPublicationForm(props: JourneyPublicationProps) {
   </section>;
 }
 
-function JourneyFields({ chapters, welcome, expected, realm, opportunityChapters, levelJobs, jobChoices }: JourneyPublicationProps) {
+function JourneyFields({ lessonDays, catalog, chapters, welcome, expected, realm, opportunityChapters, levelJobs, jobChoices }: JourneyPublicationProps) {
   const [selected, setSelected] = useState(() => (levelJobs ?? initialJourneyJobs).map(key =>
     jobChoices?.find(job => job.template.code === key)?.key ?? key));
+  const [days, setDays] = useState<Record<string, string>>({});
   const choices = jobChoices?.map(job => ({ value: job.key, label: job.title + " · " + job.template.code }));
+  if (catalog) return <>
+    <HiddenField name="expected" value={expected ?? ""}/><HiddenField name="realm" value={realm}/>
+    <HiddenField name="catalogOrder" value="1"/>
+    <p>Participants have this many days from starting their first lesson. On-time submissions can be approved later. Leave blank for no deadline. Changes apply to new starts and restarts.</p>
+    {selected.map((key, index) => <fieldset key={index} className={styles.levelField}>
+      <legend>Level {index + 1}</legend>
+      <ChoiceField aria-label={"Job for level " + (index + 1)} value={key ?? ""} options={choices ?? []}
+        onValueChange={value => setSelected(current => moveJourneyJob(current, index, value))}/>
+      <HiddenField name="orderedJob" value={key ?? ""}/>
+      {key && <TextField label={"Lesson time limit for level " + (index + 1) + " (days)"} type="number" min={1} step={1} max={36500}
+        name="lessonDays" placeholder="No time limit" value={days[key] ?? String(lessonDays?.[key] ?? "")}
+        onValueChange={value => setDays(current => ({ ...current, [key]: value }))}/>}
+    </fieldset>)}
+  </>;
   return <>
     <HiddenField name="expected" value={expected ?? ""}/><HiddenField name="realm" value={realm}/>
     {selected.map((code, index) => {

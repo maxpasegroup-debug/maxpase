@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { earningPlanSetupHref, nextPlanningStep, type journeyProfile } from "./journey-profile";
+import { nextPlanningStep, type journeyProfile } from "./journey-profile";
 import type { GuidanceAction } from "@client/lib/participant-language";
 import type { participantDashboard } from "./participant-dashboard";
 import { employeeService } from "./employee";
@@ -14,38 +14,30 @@ export function candidateActions(space: Space): MentorAction[] {
   const enrollments = space.learning.data?.records.filter(row => row.status !== "CANCELLED") ?? [];
   const learning = enrollments.map((row): MentorAction => ({
     action: row.paused || row.status === "READY" ? "wait" : row.reviewQueue || row.status === "READINESS_REVIEW" ? "review" : "train",
-    view: "my-onboarding", reference: row.reference, detail: row.title
+    view: "level-details", reference: row.reference, detail: row.title
   }));
-  const records = space.applications.data?.records ?? [];
-  const applications = records.filter(row => !["REJECTED", "CLOSED", "WITHDRAWN", "OFFER_DECLINED"].includes(row.status)
-    && !enrollments.some(e => e.reference === row.reference)).map((row): MentorAction => ({
-    action: row.status === "OFFER" ? "offer" : row.status === "OFFER_ACCEPTED" ? "enroll" : "apply", view: "my-applications", reference: row.reference, detail: row.title
-  }));
-  if (learning.length || applications.length) return [...applications.filter(a => a.action === "offer"), ...learning, ...applications.filter(a => a.action !== "offer")];
-  if (space.applications.status !== "AVAILABLE" || space.learning.status === "UNAVAILABLE") return [{ action: "retry", view: "home" }];
-  return [{ action: "explore", view: "opportunities" }];
+  if (learning.length) return learning;
+  if (space.learning.status === "UNAVAILABLE") return [{ action: "retry", view: "home" }];
+  return [{ action: "explore", view: "journey-map" }];
 }
 
 /** Resolve one participant action for Today, the earning plan and Mentor. */
-export function participantNextStep(base: string, action: MentorAction, worker: boolean, profile: ReturnType<typeof journeyProfile>, target: number | null, acceptedOffer: boolean) {
+export function participantNextStep(base: string, action: MentorAction, worker: boolean, profile: ReturnType<typeof journeyProfile>, target: number | null) {
+  if (action.action === "offer" || action.action === "apply" || action.action === "enroll") return {
+    title: "Your Levels", description: "Open an unlocked job to continue learning.", button: "Open Your Levels",
+    href: base + "?view=journey-map", planning: false,
+  };
   const step = !worker && action.action === "explore" ? nextPlanningStep(profile, target, base) : null;
   if (step) return {
     title: step.title, description: "Continue setting up your participant journey.", button: "Continue setup",
     href: step.href, planning: true,
   };
-  if (!worker && !profile.plan && action.action !== "offer" && acceptedOffer) return {
-    title: "Plan your first 30 days", description: "Choose a monthly goal and the time you can commit.",
-    button: "Set my goal", href: earningPlanSetupHref(base), planning: true,
-  };
-  const copy: Record<GuidanceAction, [string, string]> = {
-    explore: ["Explore opportunities", "Review published roles, training and eligibility."],
-    offer: ["Review your offer", "Read the offer and record your decision."],
-    apply: ["Review application", "Check the latest next step on your application."],
-    enroll: ["View enrollment", "Check the training arrangements for your accepted offer."],
+  const copy: Record<Exclude<GuidanceAction, "offer" | "apply" | "enroll">, [string, string]> = {
+    explore: ["Open Your Levels", "Choose an unlocked job to start lessons or manage leads."],
     wait: ["View status", "Check your training status and reviewer feedback."],
     review: ["View review", "Review the latest feedback on your assigned activity."],
     report: ["Open daily report", "Record your work and follow-ups for today."],
-    retry: ["Try again", "Your mission records could not be loaded."],
+    retry: ["Try again", "Your level records could not be loaded."],
     train: ["Continue training", "Continue the next activity in your training plan."],
     task: ["Open assigned task", "Open your assigned task and review its instructions."],
   };
@@ -55,11 +47,11 @@ export function participantNextStep(base: string, action: MentorAction, worker: 
   if (action.workspaceId) params.set("workspaceId", action.workspaceId);
   let anchor = action.anchor;
   if (action.action === "task" && anchor?.startsWith("task-")) {
-    params = new URLSearchParams({view:"mission-details",task:anchor.slice(5)});
+    params = new URLSearchParams({view:"level-details",task:anchor.slice(5)});
     anchor = undefined;
-  } else if (action.action === "train" && action.reference) params.set("view","mission-details");
+  } else if (action.action === "train" && action.reference) params.set("view","level-details");
   return {
-    title: action.detail ?? (action.action === "explore" ? "Find your first opportunity" : button),
+    title: action.detail ?? (action.action === "explore" ? "Your job levels" : button),
     description, button, planning:false, href:base + "?" + params + (anchor ? "#" + encodeURIComponent(anchor) : ""),
   };
 }
@@ -116,12 +108,10 @@ export async function dailyMentor(userId: string, worker: boolean, space: Space,
       }));
       if (!actions.length) actions = work.report
         ? [{action:"report",view:"my-day",workspaceId:work.report.id,detail:work.report.title}]
-        : [{action:"wait",view:"missions",detail:"No assigned work is ready to start"}];
+        : [{action:"wait",view:"journey-map",detail:"No assigned work is ready to start"}];
     }
   }
-  // An outstanding offer has an acceptance window and must stay ahead of optional guidance.
-  const urgent = actions.filter(item => item.action === "offer");
-  return { action: rankActions(urgent.length ? urgent : actions, preferences)[0], workProgress };
+  return { action: rankActions(actions, preferences)[0], workProgress };
 }
 
 type TrainingDetail = Awaited<ReturnType<typeof import("./onboarding").onboardingService.detail>>;

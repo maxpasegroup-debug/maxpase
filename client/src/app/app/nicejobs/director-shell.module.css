@@ -250,7 +250,7 @@
   color: var(--admin-navigation-accent); background: var(--admin-nav-active); font-weight: 640;
 }
 .navigation .navRow[aria-current]::after, .navEntries a[aria-current]::after {
-  content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: 2px; background: currentColor; pointer-events: none;
+  content: ""; position: absolute; inset-block: 8px; inset-inline-end: 0; width: 3px; border-radius: 3px; background: currentColor; pointer-events: none;
 }
 .navigation details[open] > summary[aria-current] { background: transparent; }
 .navigation details[open] > summary[aria-current]::after { content: none; }
@@ -285,7 +285,7 @@
 .topActions { flex: none; gap: 3px; }
 .headerTools { gap: 2px; }
 .crumb { display: flex; min-width: 0; align-items: center; gap: 9px; font-size: .84rem; }
-.crumb .crumbRoot { flex: none; color: var(--nj-muted); text-decoration: none; }
+.crumb .crumbRoot { display:inline-flex; align-items:center; min-height:var(--admin-control-height); flex: none; color: var(--nj-muted); text-decoration: none; }
 .crumb .crumbParent { display: block; min-width: 0; color: var(--nj-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .crumbArea { display: inline-flex; align-items: center; gap: 9px; color: var(--nj-muted); white-space: nowrap; }
 @media (max-width: 70rem) { .crumb .crumbArea { display: none; } }
@@ -347,6 +347,7 @@
 .searchResults a { color: var(--nj-ink); }
 .searchResults .recordLink { color: var(--nj-primary); background: var(--nj-brand-soft); margin: 12px 0 0; }
 .main { width: 100%; max-width: var(--nj-content-max); margin-inline: auto; padding: clamp(21px, 2.3vw, 36px) var(--admin-pad) 42px; }
+.main :where([id]) { scroll-margin-block-start: 5rem; }
 .navigation :is(a,button,summary):is(:focus-visible,[data-focus-visible="true"]) { outline: 2px solid var(--admin-navigation-accent); outline-offset: -3px; }
 .sidebar :is(a,button,summary):focus-visible, .drawer :is(a,button,summary):focus-visible { --nj-focus: #bddbff; }
 .shell :focus-visible, .shell [data-focus-visible="true"], .menuPanel :focus-visible, .searchPanel :focus-visible, .drawer :focus-visible {

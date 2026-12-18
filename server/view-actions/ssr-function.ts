@@ -35,5 +35,6 @@ export { submitPbaDemo, type PbaFormState } from "./pba-demo";
 
 export { saveParticipantAccount, saveParticipantPayoutDetails } from "./participant-account";
 export { saveAdvisorTraining, type TrainingFormState } from "./advisor-training";
+export { saveLevelLead } from "./level-leads";
 export { saveTrainingSession, type TrainingSessionFormState } from "./training-sessions";
 export { updateRegistration } from "./registration";

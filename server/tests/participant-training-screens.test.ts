@@ -22,10 +22,10 @@ it("opens the chosen Mission role and directs a locked participant to their Jour
   const html = renderToStaticMarkup(createElement(PostedJobList, {base, openings:[job,
     {...job,title:"Advisor",role:{...role,id:"advisor",minimumCompletedLevels:3}},
     {versionId:"office",company:"Campus",title:"Coordinator"}]}));
-  expect(html).toContain("/gateway/apply/campus/mentor");
+  expect(html).toContain("/gateway?view=level-details&amp;versionId=campus&amp;postingRoleId=mentor");
   expect(html).toContain("Requires 3 completed levels");
   expect(html).toContain('href="/sites/jobs/gateway?view=journey-map"');
-  expect(html).toContain("view=opportunity-details&amp;versionId=office");
+  expect(html).toContain("view=level-details&amp;versionId=office");
 });
 async function mission() {
   const props = { base, userId: "worker", worker: true, realm: "jobs", view: "mission-details",

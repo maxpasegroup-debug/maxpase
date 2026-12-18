@@ -1,5 +1,4 @@
 import { niceJobsControlHref, niceJobsControlRecordHref, niceJobsSidebarView } from "./nicejobs-control-navigation";
-import { adminApplicationAction, pendingAppealAction } from "@server/services/nicejobs/admin-application-action";
 import type { workforceCommandCenter } from "@server/services/nicejobs/command-center";
 import type { WorkQueue } from "@client/app/app/nicejobs/director-work-queue";
 
@@ -25,29 +24,17 @@ export function adminCommandQueues({ data, base, query, hasView, registrationRev
   }
   const numbers = new Intl.NumberFormat("en-IN");
   const queues: WorkQueue[] = [];
-  const appealRefs = new Set(data.appeals.map(item => item.reference));
-  const applicationReviews = (data.screening ?? []).filter(item => !appealRefs.has(item.reference)).map(item => {
-    // Interview policy and management decisions are available on the full application.
-    const action = item.status === "MANAGEMENT_REVIEW" || item.status === "SHORTLISTED"
-      ? { owner: null, instruction: (item.status === "SHORTLISTED" ? "Shortlisted" : "Management review") + " · Open the application to see who acts next." }
-      : adminApplicationAction({ status: item.status, eligibilityStatus: item.eligibility, screeningStatus: item.screening });
-    return { id: "application-" + item.reference, title: item.title, owner: action.owner, detail: action.instruction, href: recordHref(item.href) };
-  });
   const registrations = hasView("registration-review") && registrationReviews ? [
     { count: registrationReviews.pending, title: "Registrations awaiting review", status: "PENDING" },
     { count: registrationReviews.underReview, title: "Registrations under review", status: "UNDER_REVIEW" },
   ].filter(item => item.count > 0).map(item => ({ id: "registration-" + item.status, title: item.title,
     owner: "Registration reviewer", detail: numbers.format(item.count) + (item.count === 1 ? " registration" : " registrations"),
     href: actionHref("registration-review") + "&status=" + item.status + "#application-queue" })) : [];
-  if ((registrationReviews && hasView("registration-review")) || data.screening !== null || data.managerQueue.offers !== null || data.managerQueue.training !== null || data.appeals.length) {
+  const training = hasView("my-reviews") ? data.managerQueue.training : null;
+  if ((registrationReviews && hasView("registration-review")) || training !== null) {
     queues.push({ key: "reviews", label: "Reviews", items: [
       ...registrations,
-      ...data.appeals.map(item => ({ id: "appeal-" + item.reference, title: item.title, owner: pendingAppealAction.owner, detail: pendingAppealAction.instruction + " · " + (item.applicationId ?? item.reference),
-        href: hasView("applications") ? actionHref("applications") + "&reference=" + encodeURIComponent(item.reference) : null })),
-      ...applicationReviews,
-      ...(data.managerQueue.offers ?? []).filter(item => !appealRefs.has(new URL(item.href, "https://nicejobs.local").searchParams.get("reference") ?? "")).map(item => ({
-        id: "offer-" + item.id, title: item.title, owner: "Offer issuer", detail: "Issue the approved offer.", href: recordHref(item.href) })),
-      ...(data.managerQueue.training ?? []).map(item => ({ id: "training-" + item.id, title: item.title,
+      ...(training ?? []).map(item => ({ id: "training-" + item.id, title: item.title,
         owner: "Assigned training reviewer", detail: item.detail, href: recordHref(item.href) })),
     ] });
   }

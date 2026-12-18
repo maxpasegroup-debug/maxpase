@@ -305,7 +305,7 @@ export function createEmployeeService(client: PrismaClient = prisma, now: () => 
       const b=await boundary(db,userId), a=await taskAssignment(db,b,id), t=await task(db,b,a,id);
       const evidence=await db.taskEvidence.findMany({where:{taskId:t.id,actorPersonId:b.personId},orderBy:{createdAt:"desc"},take:10,select:{id:true,data:true,createdAt:true}});
       const lockReason = workLockReason(t,(await b.ctx.decide("nicejobs.work.perform",{organizationId:a.divisionId})).allowed,now());
-      return {opportunityCode:a.version.template.code,lockReason,task:{id:t.id,isLevelTraining:t.isLevelTraining,title:t.title,status:t.status,description:t.description,priority:t.priority,revision:t.revision,evidenceRequired:t.evidenceRequired},
+      return {assignmentId:a.id,opportunityCode:a.version.template.code,lockReason,task:{id:t.id,isLevelTraining:t.isLevelTraining,title:t.title,status:t.status,description:t.description,priority:t.priority,revision:t.revision,evidenceRequired:t.evidenceRequired},
         canPerform:!lockReason,
         evidence:evidence.map(row=>({id:row.id,text: String(JSON.parse(row.data).text ?? ""), date:row.createdAt}))};
     });

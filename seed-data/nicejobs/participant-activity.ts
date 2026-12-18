@@ -38,13 +38,11 @@ export function demoGuidance(state: DemoState, data: Journey, question: string) 
     );
   if (/unlock|level|opportunit/.test(topic))
     return (
-      "You are at level " +
-      data.currentLevel +
-      ". " +
+      (data.currentLevel === 1 ? "Finish orientation to open your first job. " : "You are at level " + (data.currentLevel - 1) + ". ") +
       (data.currentLevel === 2
         ? data.remainingToUnlock +
-          " more verified AIRA admissions toward Level 3. The level detail also shows required training and agreement progress."
-        : "Open My Journey to see your required milestones and assignment status.")
+          " more verified AIRA admissions toward Level 2. Check the required lessons in Your Levels."
+        : "Open Your Levels to see your jobs and milestones.")
     );
   if (/enquir|admission|pipeline|follow/.test(topic))
     return (
@@ -52,16 +50,15 @@ export function demoGuidance(state: DemoState, data: Journey, question: string) 
       state.enquiries.length +
       " enquiries and " +
       state.applications.length +
-      " applications. Review the latest counselling status and follow up only through the agreed contact channel."
+      " student applications. Review the latest counselling status and follow up only through the agreed contact channel."
     );
-  if (/role|assign/.test(topic))
-    return state.assignments.length
-      ? "Your accepted demo assignments are " +
-          state.assignments.map((a) => opportunities.find((o) => o.id === a.opportunityId)?.role).join(", ") +
-          ". Open the assignment to review its terms."
-      : "You have no accepted assignment yet. Check the opportunity requirements.";
+  if (/role|assign|job/.test(topic)) {
+    const jobs = opportunities.filter(job => data.levels.some(level => level.id === job.levelId && level.status !== "Locked" && level.status !== "Coming Soon"));
+    return jobs.length ? "Your unlocked jobs are " + jobs.map(job => job.role).join(", ") + ". Open a level for lessons, leads and marketing materials."
+      : "Open Your Levels to see the unlock requirements.";
+  }
   return next
-    ? "Your next available mission is “" +
+    ? "Your next activity is “" +
         next.title +
         "”. " +
         next.description +
@@ -69,7 +66,7 @@ export function demoGuidance(state: DemoState, data: Journey, question: string) 
         next.minutes +
         " minutes. " +
         next.completionCriteria
-    : "There are no actionable missions at the moment. Review submitted evidence and your admissions tracker.";
+    : "You’re up to date. Review submitted work and follow-ups in your job level.";
 }
 export function applyExperience(state: DemoState, cmd: ExperienceCommand, data: Journey) {
   const experience = (state.experience ??= {});

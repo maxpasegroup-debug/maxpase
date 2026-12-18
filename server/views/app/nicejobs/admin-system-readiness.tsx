@@ -24,7 +24,7 @@ export function AdminSystemReadiness() {
     </section>
     <section className={layout.panel} aria-labelledby="required-approvals"><h2 id="required-approvals">Required approvals</h2>
       <dl className={styles.approvalList}>
-        <div><dt>Job offers</dt><dd>Jobs set for individual review require management approval. Automatic offers use the published matching requirements. The participant accepts the issued offer.</dd></div>
+        <div><dt>Job levels</dt><dd>Participants can open each unlocked job directly. Review practice tasks and verify admissions in Job postings.</dd></div>
         <div><dt>Activation reviews</dt><dd>An authorized reviewer checks the readiness evidence before approving activation.</dd></div>
         <div><dt>Earnings and settlements</dt><dd>Compensation rules, incentive decisions and settlements each retain their independent approval steps.</dd></div>
         <div><dt>External messages</dt><dd>Verify the provider, participant consent and approved policy. An independent reviewer approves the message before staff confirm dispatch.</dd></div>

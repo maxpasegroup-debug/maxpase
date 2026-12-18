@@ -1,6 +1,7 @@
+import { missionUrl } from "./demo-mission-detail";
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
-import { opportunities, participant } from "@demo/catalog";
+import { participant } from "@demo/catalog";
 import { derive } from "@demo/engine";
 import { demoProfile } from "@demo/participant-activity";
 import { bundledIntroductions } from "@server/services/nicejobs/bundled-introductions";
@@ -127,7 +128,7 @@ export function DemoCalendar({ state, base, query }: DemoViewProps) {
           at: task.completedAt,
           title: task.title,
           kind: "Learning",
-          href: base + "?" + new URLSearchParams({ view: "mission-details", mission: m.id, task: task.id }),
+          href: missionUrl(base, m.id, task.id),
         });
     }
   for (const a of state.admissions)
@@ -138,18 +139,8 @@ export function DemoCalendar({ state, base, query }: DemoViewProps) {
       kind: "Admission",
       href: base + "?" + new URLSearchParams({ view: "admission-tracker", admissionId: a.id }),
     });
-  for (const a of state.assignments) {
-    const role = opportunities.find(opportunity => opportunity.id === a.opportunityId);
-    entries.push({
-      id: a.id,
-      at: a.acceptedAt,
-      title: "Assignment accepted · " + (role?.title ?? a.opportunityId),
-      kind: "Assignment",
-      href: base + "?" + new URLSearchParams(role ? { view: "opportunity-agreement", level: role.levelId } : { view: "opportunities" }),
-    });
-  }
   return (
-    <ActivityCalendar
+    <ActivityCalendar realm="jobs"
       {...{ base, query, entries }}
       now={new Date(state.clock)}
       timezone={demoProfile(state).timezone}

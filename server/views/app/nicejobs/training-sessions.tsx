@@ -2,12 +2,12 @@ import { CalendarDays, CalendarPlus, Clock3, MapPin, Users, Video } from "lucide
 import { Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
 import { TrainingSessionCancel, TrainingSessionForm } from "@client/app/app/nicejobs/training-session-form";
-import { trainingSessions } from "@server/services/nicejobs/training-sessions";
+import { trainingSessions, type SessionPosting } from "@server/services/nicejobs/training-sessions";
 import { formatUserTime } from "@client/lib/timezone";
 import styles from "@client/app/app/nicejobs/training-sessions.module.css";
 
 type Query = Record<string, string | string[] | undefined>;
-type Props = { userId: string; base: string; query: Query };
+type Props = { userId: string; query: Query; posting: SessionPosting & { href: string; title: string } };
 type Row = Awaited<ReturnType<typeof trainingSessions.management>>["rows"][number];
 
 function wallClock(instant: Date, timezone: string) {
@@ -30,7 +30,7 @@ function statusOf(row: Row, now: Date) {
   return "SCHEDULED";
 }
 
-function SessionItem({ row, now, editHref, canManage }: { row: Row; now: Date; editHref: string; canManage: boolean }) {
+function SessionItem({ row, now, editHref, canManage, posting }: { posting: Props["posting"]; row: Row; now: Date; editHref: string; canManage: boolean }) {
   const status = statusOf(row, now);
   const date = dateBadge(row.startsAt, row.timezone);
   return <li className={styles.item}>
@@ -44,37 +44,30 @@ function SessionItem({ row, now, editHref, canManage }: { row: Row; now: Date; e
         {row.location && <span><MapPin size={13} aria-hidden="true"/> {row.location}</span>}
         {row.joinUrl && <span><Video size={13} aria-hidden="true"/> Online</span>}
       </div>
-      <p>{row.version ? `${row.version.title} · ${row.version.template.code} v${row.version.number}` : "All assigned training in this area"}</p>
       {row.description && <p>{row.description}</p>}
     </div>
     <div className={styles.actions}>
       <span className={styles.chip} data-status={status}>{status === "SCHEDULED" ? "Scheduled" : status === "CANCELLED" ? "Cancelled" : "Completed"}</span>
-      {canManage && status === "SCHEDULED" && <><Link href={editHref}>Edit</Link><TrainingSessionCancel id={row.id} revision={row.revision}/></>}
+      {canManage && status === "SCHEDULED" && <><Link href={editHref}>Edit</Link><TrainingSessionCancel id={row.id} posting={posting} revision={row.revision}/></>}
     </div>
   </li>;
 }
 
-export async function TrainingSessionsPanel({ userId, base, query }: Props) {
+export async function TrainingSessionsPanel({ userId, query, posting }: Props) {
   const divisionId = typeof query.divisionId === "string" ? query.divisionId : undefined;
   const [page, requested] = await Promise.all([
-    trainingSessions.management(userId, divisionId, typeof query.after === "string" ? query.after : undefined),
-    typeof query.session === "string" ? trainingSessions.detail(userId, query.session) : null,
+    trainingSessions.management(userId, divisionId, typeof query.after === "string" ? query.after : undefined, posting),
+    typeof query.session === "string" && query.session !== "new" ? trainingSessions.detail(userId, query.session, posting) : null,
   ]);
   const now = new Date();
-  const listHref = (after?: string) => {
-    const params = new URLSearchParams({ view: "training-management", trainingTab: "sessions" });
-    for (const key of ["companyId", "divisionId"])
-      if (typeof query[key] === "string" && query[key]) params.set(key, query[key] as string);
-    if (after) params.set("after", after);
-    return base + "?" + params;
-  };
+  const listHref = (after?: string) => posting.href + (after ? "&after=" + encodeURIComponent(after) : "");
   const returnHref = listHref();
   const editHref = (id: string) => returnHref + "&session=" + encodeURIComponent(id);
   const creating = query.session === "new";
   const editing = requested ? (() => {
     const start = wallClock(requested.startsAt, requested.timezone), end = wallClock(requested.endsAt, requested.timezone);
     return {
-      id: requested.id, revision: requested.revision, divisionId: requested.divisionId, versionId: requested.versionId,
+      id: requested.id, revision: requested.revision, divisionId: requested.divisionId,
       title: requested.title, description: requested.description, facilitator: requested.facilitator,
       startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time,
       timezone: requested.timezone, location: requested.location, joinUrl: requested.joinUrl, capacity: requested.capacity,
@@ -82,25 +75,26 @@ export async function TrainingSessionsPanel({ userId, base, query }: Props) {
   })() : undefined;
   const upcoming = page.rows.filter(row => statusOf(row, now) === "SCHEDULED").sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const past = page.rows.filter(row => statusOf(row, now) !== "SCHEDULED");
-  const showForm = page.canManage && (creating || !!editing);
-  return <section className={styles.management} aria-label="Live training sessions">
-    <header className={styles.header}><div><h2>Live training sessions</h2>
-      <p>Schedule orientation, practice and refresher sessions. Published sessions appear in each participant’s My Training.</p></div>
+  const canEdit = (id: string) => page.canManage && page.areas.some(area => area.id === id);
+  const showForm = page.canManage && (creating || !!editing && canEdit(editing.divisionId));
+  return <section className={styles.management} aria-label="Live sessions">
+    <header className={styles.header}><div><h2>Live sessions · {posting.title}</h2>
+      <p>Only participants who unlock this job level can see these sessions.</p></div>
       {page.canManage && !showForm && <Link className={styles.primary} href={returnHref + "&session=new"}><CalendarPlus size={17} aria-hidden="true"/>Schedule session</Link>}
     </header>
     {!page.canManage && !page.rows.length && <Feedback>No training sessions are available in your authorized business areas.</Feedback>}
-    {query.session && query.session !== "new" && !requested && <Feedback tone="warning">That session is unavailable or outside your business area.</Feedback>}
-    {showForm && <TrainingSessionForm areas={page.areas} versions={page.versions} initial={editing} returnHref={returnHref}/>}
+    {query.session && query.session !== "new" && !requested && <Feedback tone="warning">That session is unavailable for this job level.</Feedback>}
+    {showForm && <TrainingSessionForm posting={posting} areas={page.areas} initial={editing} returnHref={returnHref}/>}
     {!showForm && <>
       <section className={styles.panel} aria-labelledby="upcoming-sessions-heading">
         <h3 id="upcoming-sessions-heading">Upcoming sessions</h3>
-        {upcoming.length ? <ul className={styles.list}>{upcoming.map(row => <SessionItem key={row.id} row={row} now={now} editHref={editHref(row.id)} canManage={page.canManage}/>)}</ul>
-          : <div className={styles.empty}><CalendarDays size={28} aria-hidden="true"/><h3>No upcoming sessions</h3><p>{page.canManage ? "Schedule the next live session for your participants." : "Sessions scheduled in your business area will appear here."}</p></div>}
+        {upcoming.length ? <ul className={styles.list}>{upcoming.map(row => <SessionItem key={row.id} posting={posting} row={row} now={now} editHref={editHref(row.id)} canManage={canEdit(row.divisionId)}/>)}</ul>
+          : <div className={styles.empty}><CalendarDays size={28} aria-hidden="true"/><h3>No upcoming sessions</h3><p>{page.canManage ? "Schedule the next live session for your participants." : "Sessions scheduled for this job level will appear here."}</p></div>}
         {page.next && <Link href={listHref(page.next)}>Older sessions</Link>}
       </section>
       {past.length > 0 && <section className={styles.panel} aria-labelledby="past-sessions-heading">
         <h3 id="past-sessions-heading">Past and cancelled</h3>
-        <ul className={styles.list}>{past.map(row => <SessionItem key={row.id} row={row} now={now} editHref={editHref(row.id)} canManage={page.canManage}/>)}</ul>
+        <ul className={styles.list}>{past.map(row => <SessionItem key={row.id} posting={posting} row={row} now={now} editHref={editHref(row.id)} canManage={canEdit(row.divisionId)}/>)}</ul>
       </section>}
     </>}
   </section>;

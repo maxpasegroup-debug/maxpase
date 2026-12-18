@@ -1,7 +1,7 @@
 "use client";
 
 import { inView } from "framer-motion";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams, useSelectedLayoutSegments } from "next/navigation";
 import {
   createContext,
   Suspense,
@@ -81,6 +81,9 @@ function RouteMotion({ root }: { root: RefObject<HTMLDivElement | null> }) {
 
 export function AppMotion({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+  const segments = useSelectedLayoutSegments();
+  // Let the admin route's own loader show on the very first paint, before hydration.
+  const admin = segments?.[0] === "sites" && segments[2] === "admin";
   const [phase, setPhase] = useState<"initial" | "loading" | "ready">(
     "initial",
   );
@@ -106,7 +109,7 @@ export function AppMotion({ children }: { children: ReactNode }) {
           <RouteMotion root={root} />
         </Suspense>
       )}
-      {phase !== "ready" && (
+      {!admin && phase !== "ready" && (
         <div className={styles.splash} data-launch-splash="" data-loading={phase === "loading"}>
           <MainLoader />
         </div>

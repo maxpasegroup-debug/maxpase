@@ -1,0 +1,43 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /MediaBox [0 0 460 320] /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /MediaBox [0 0 460 320] /Contents 7 0 R >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Length 146 >>
+stream
+0.3 0.18 0.8 rg 38 235 50 5 re f BT /F1 12 Tf 38 210 Td (PRACTICE  /  01) Tj 0.12 0.09 0.23 rg /F1 24 Tf 0 -38 Td (Starting a conversation) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Length 135 >>
+stream
+0.3 0.18 0.8 rg 38 235 50 5 re f BT /F1 12 Tf 38 210 Td (PRACTICE  /  02) Tj 0.12 0.09 0.23 rg /F1 24 Tf 0 -38 Td (Following up) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000000373 00000 n 
+0000000443 00000 n 
+0000000639 00000 n 
+trailer
+<< /Root 1 0 R /Size 8 >>
+startxref
+824
+%%EOF

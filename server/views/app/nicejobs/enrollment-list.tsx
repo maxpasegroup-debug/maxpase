@@ -69,7 +69,7 @@ function ProgressPair({ row }: { row: Enrollment }) {
 
 export function EnrollmentList({ title, rows, own, assigned, href, filters, filtered, reset, next, cursor, navigation, directory }: {
   title: string; rows: Enrollment[]; own: boolean; assigned: boolean; href: Href; filters: ReactNode; filtered: boolean;
-  reset: string; next?: string | null; cursor?: string; navigation: ReactNode; directory?: {queue: string; applicationsHref?: string};
+  reset: string; next?: string | null; cursor?: string; navigation: ReactNode; directory?: {queue: string};
 }) {
   const detailUrl = (row: Enrollment) => href({ reference: row.reference, cursor, section: own ? "records" : undefined });
   return <section className={styles.page}>
@@ -90,10 +90,9 @@ export function EnrollmentList({ title, rows, own, assigned, href, filters, filt
       {own ? <BookOpenCheck aria-hidden="true"/> : <ClipboardCheck aria-hidden="true"/>}
       <h2>{cursor ? "No more enrollments on this page" : filtered ? "No matching enrollments" : own ? "No enrollments yet" : assigned ? "No assigned reviews" : "No enrollments yet"}</h2>
       <p>{cursor ? "Return to the first page to see earlier records." : filtered ? "Try changing the search or clearing the filters." : own
-        ? "Your training record appears after you accept an offer and enroll." : assigned ? "Enrollments assigned to you for review will appear here." : "Participants appear here after accepting a job offer. Open an enrollment to follow their orientation and practical training."}</p>
+        ? "Open an unlocked level to start your job lessons." : assigned ? "Enrollments assigned to you for review will appear here." : "Open an enrollment to follow a participant’s orientation and practical training."}</p>
       {filtered && !cursor && !directory && <Anchor href={reset}>Clear filters</Anchor>}
-      {directory?.applicationsHref && !cursor && !filtered && <Anchor href={directory.applicationsHref}>View applications <ArrowRight size={16} aria-hidden="true"/></Anchor>}
-      {own && !filtered && !cursor && <Anchor href={href({ view: "my-applications", section: undefined })}>My Applications <ArrowRight size={16}/></Anchor>}
+      {own && !filtered && !cursor && <Anchor href={href({ view: "journey-map", section: undefined })}>Your Levels <ArrowRight size={16}/></Anchor>}
     </section> : own ? <div className={cards.list}>{rows.map(row => <article className={cards.job} key={row.id}>
       <div className={cards.cardTop}><span className={cards.brand}><BookOpenCheck size={18} aria-hidden="true"/>{row.division}</span><TrainingStatus value={row.status}/></div>
       <h2 className={styles.cardTitle}>{row.title}</h2><p className={styles.secondary}>Job version {row.version}</p>

@@ -35,6 +35,8 @@ export function postingIssues(intent: "draft" | "publish", values: PostingValues
   for (const [index, role] of roles.entries()) {
     const prefix = roles.length > 1 ? "Role " + (index + 1) + " · " : "";
     const valid = (key: string, label: string, present: boolean) => need(role.id + "-" + key, prefix + label, present);
+    const minimum = Number(role.minimumCompletedLevels);
+    valid("prerequisite", "Enter a whole number of completed levels from 0 to 5000", Number.isSafeInteger(minimum) && minimum >= 0 && minimum <= 5000);
     if (role.admissionIncentiveINR) valid("admission-rate", "Enter a positive admission incentive with up to two decimal places", validJobBonusAmount(role.admissionIncentiveINR));
     if (role.bonusAmount || role.bonusCondition?.trim()) {
       valid("bonus", "Enter a positive bonus amount in rupees", validJobBonusAmount(role.bonusAmount?.trim() ?? ""));

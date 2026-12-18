@@ -32,19 +32,24 @@ export async function findPostingApplication(db: Prisma.TransactionClient, versi
 }
 
 export async function postingVacancies(db: Prisma.TransactionClient, version: PostingVersion,
-  roles = storedConfiguration(version.configuration)?.posting?.roles) {
+  roles = storedConfiguration(version.configuration)?.posting?.roles, participantId?: string) {
   if (!roles) return undefined;
-  const counts = await db.niceJobsApplication.groupBy({
-    by: ["postingRoleId"], _count: true,
-    where: { postingRoleId: { in: roles.map(role => role.id) }, area: { version: { templateId: version.templateId } },
+  const where: Prisma.NiceJobsApplicationWhereInput = {
+      postingRoleId: { in: roles.map(role => role.id) }, area: { version: { templateId: version.templateId } },
       status: { notIn: released }, OR: [
         { submittedAt: { not: null } },
         { status: "OFFER_ACCEPTED", offers: { some: { status: "ACCEPTED" } } },
         { status: "OFFER", offers: { some: { status: { in: ["ISSUED", "VIEWED"] }, expiresAt: { gt: new Date() } } } },
-      ] }
-  });
+      ]
+  };
+  const counts = await db.niceJobsApplication.groupBy({ by: ["postingRoleId"], _count: true, where });
   const filled = new Map(counts.map(row => [row.postingRoleId, row._count]));
-  return roles.map(role => ({ ...publicPostingRole(role), remaining: Math.max(0, (role.slots ?? 0) - (filled.get(role.id) ?? 0)) }));
+  // The participant's own application or issued offer can occupy the last vacancy.
+  const held = participantId && counts.length ? await db.niceJobsApplication.findMany({
+    where: { ...where, candidateId: participantId }, select: { postingRoleId: true },
+  }) : [];
+  return roles.map(role => ({ ...publicPostingRole(role), remaining: Math.max(0, (role.slots ?? 0) - (filled.get(role.id) ?? 0)),
+    ...(held.some(row => row.postingRoleId === role.id) && { reservedForParticipant: true }) }));
 }
 
 export async function lockPublishedPosting(db: Prisma.TransactionClient, version: PostingVersion) {

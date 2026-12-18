@@ -77,19 +77,21 @@ export async function readTrainingMissions(userId:string, reference:string) {
   return {reference:first.reference,title:first.title,progress:[...activities.values()]};
 }
 
-export async function readParticipantJourney(userId:string, profile:ReturnType<typeof journeyProfile>, target:boolean, canLearn:boolean|undefined, previews = true, selectedAssignmentId?: string) {
+export async function readParticipantJourney(userId:string, profile:ReturnType<typeof journeyProfile>, target:boolean, canLearn:boolean|undefined, previews = true, selectedAssignmentId?: string, jobsOnly = false) {
   const [published, applications, learning, teasers, assignments] = await Promise.all([
-    dashboardRead(() => readPublishedParticipantJobs(userId, true)),
+    dashboardRead<Awaited<ReturnType<typeof readPublishedParticipantJobs>> &
+      Partial<Pick<Awaited<ReturnType<typeof applicationService.levelCatalog>>, "studies" | "eligibility" | "placements">>>(
+      () => jobsOnly ? applicationService.levelCatalog(userId) : readPublishedParticipantJobs(userId, true)),
     dashboardRead(() => readPages(after => applicationService.list(userId,true,{limit:100,after})), "workspace_applications"),
     canLearn === false ? {status:"UNAUTHORIZED" as const,data:null} : dashboardRead(() => readParticipantEnrollments(userId), "workspace_training"),
     previews ? dashboardRead(() => futureChapters.read(userId)) : null,
     dashboardRead(() => readParticipantAssignments(userId)),
   ]);
   const jobs = published.data?.records ?? [];
-  const checks = await Promise.all(jobs.filter(job => job.disclosure?.journey?.prerequisite).map(async job =>
+  const checks = jobsOnly ? [] : await Promise.all(jobs.filter(job => job.disclosure?.journey?.prerequisite).map(async job =>
     [job.id, await dashboardRead(() => applicationService.levelEligibility(userId, job.id))] as const));
-  const levels = buildParticipantLevels({profile:!!profile.applicant,target:target && !!profile.preferences,orientation:{ecosystem:!!profile.ecosystemComplete,plan:!!(profile.initialPlanComplete || profile.plan)},jobs,applications:applications.data?.records ?? [],training:learning.data?.records ?? [],assignments:assignments.data ?? [],selectedAssignmentId,
-    levelJobs:teasers?.data?.levelJobs,welcome:teasers?.data?.welcome,future:teasers?.data?.chapters,eligibility:new Map(checks.map(([id,result]) => [id,result.data]))});
+  const levels = buildParticipantLevels({profile:!!profile.applicant,target:target && !!profile.preferences,orientation:{ecosystem:!!profile.ecosystemComplete,plan:!!(profile.initialPlanComplete || profile.plan)},jobs,applications:applications.data?.records ?? [],training:learning.data?.records ?? [],assignments:assignments.data ?? [],selectedAssignmentId, jobsOnly,
+    studies: published.data?.studies, levelJobs:published.data?.placements ?? teasers?.data?.levelJobs,welcome:teasers?.data?.welcome,future:teasers?.data?.chapters,eligibility:published.data?.eligibility ?? new Map(checks.map(([id,result]) => [id,result.data]))});
   const active = [...levels].reverse().find(level => level.status === "Active") ?? levels.find(level => level.status === "Available")
     ?? [...levels].reverse().find(level => level.status === "Completed") ?? levels[0];
   const error = published.status === "UNAVAILABLE" || applications.status === "UNAVAILABLE" || learning.status === "UNAVAILABLE"

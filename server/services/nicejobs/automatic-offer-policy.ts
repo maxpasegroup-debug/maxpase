@@ -11,14 +11,24 @@ import { storedConfiguration } from "./programme-checklist";
 type Version = Parameters<typeof canUsePostingEditor>[0] & { description: string | null };
 
 /** Only the simple posting editor publishes a complete, machine-checkable set of requirements. */
-export function automaticOfferPolicy(version: Version) {
+function postingPolicy(version: Version, purpose: "programme" | "offer") {
   if (!isPublicInHouseOpportunity(version.engagement) || !canUsePostingEditor(version)) return null;
   const config = storedConfiguration(version.configuration);
   const terms = config?.posting, profile = config?.opportunity;
-  if (!terms?.matching || !terms.roles?.length || !profile ||
-      terms.eligibility !== matchQualifications(terms.matching) || profile.eligibility !== terms.eligibility ||
+  const criteria = purpose === "programme" ? terms?.programmeMatching ?? terms?.matching
+    : terms?.programmeMatching ? undefined : terms?.matching;
+  if (!criteria || !terms?.roles?.length || !profile ||
+      terms.eligibility !== matchQualifications(criteria) || profile.eligibility !== terms.eligibility ||
       publicationIssues(profile, version.description, version.engagement).length) return null;
-  return { criteria: terms.matching, roles: terms.roles, programmeDuration: terms.programmeDuration, profile };
+  return { criteria, roles: terms.roles, programmeDuration: terms.programmeDuration, profile };
+}
+
+export function automaticOfferPolicy(version: Version) {
+  return postingPolicy(version, "offer");
+}
+
+export function programmeAccessPolicy(version: Version) {
+  return postingPolicy(version, "programme");
 }
 
 type MatchPolicy = NonNullable<ReturnType<typeof automaticOfferPolicy>>;

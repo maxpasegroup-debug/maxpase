@@ -12,7 +12,9 @@ describe("Nice Jobs focused management navigation", () => {
       companyId: "company", divisionId: "division",
     });
     const destinations = areas.flatMap(area => area.entries);
-    expect(destinations.map(item => item.view).sort()).toEqual(groups.flatMap(group => group.entries.map(item => item.view)).sort());
+    const retired = ["onboarding", "my-reviews", "training-management", "content-management"];
+    expect(destinations.map(item => item.view).sort()).toEqual(groups.flatMap(group =>
+      group.entries.map(item => item.view).filter(view => !retired.includes(view))).sort());
     for (const entry of destinations) {
       const url = new URL(entry.href, "https://nicejobs.online");
       expect(url.pathname).toBe("/admin/workspaces/" + entry.view);
@@ -20,11 +22,13 @@ describe("Nice Jobs focused management navigation", () => {
     }
     expect(areas.find(area => area.key === "jobs")?.entries.map(entry => entry.view)).toEqual(expect.arrayContaining(["applications", "programme-management"]));
     expect(areas.find(area => area.key === "settings")?.entries.map(entry => entry.view)).toContain("admin-audit");
-    const learning = areas.find(area => area.key === "learning")!;
-    const orientation = learning.entries.find(entry => entry.view === "onboarding")!;
-    expect(orientation.label).toBe("Job orientation & practical training");
-    expect(matchesControlWorkspace(learning.label, orientation, "OJT")).toBe(true);
-    expect(areas.find(area => area.key === "learning")?.entries.map(entry => entry.view)).toContain("intro-video");
+    expect(areas.some(area => area.key === "learning" || area.key === "resources")).toBe(false);
+    expect(areas.find(area => area.key === "settings")?.entries.map(entry => entry.view)).toContain("intro-video");
+    expect(areas.find(area => area.key === "people")?.entries.map(entry => entry.view)).toContain("admin-communications");
+    for (const term of ["training", "resources", "content library", "practice reviews", "OJT"]) {
+      const results = areas.flatMap(area => area.entries.filter(entry => matchesControlWorkspace(area.label, entry, term)));
+      expect(results.map(entry => entry.view)).toEqual(["templates"]);
+    }
     expect(destinations.find(item => item.view === "templates")?.href).toBe("/admin/workspaces/templates?companyId=company&divisionId=division");
     const limited = adminWorkAreas([{ key: "admissions", label: "Admissions", entries: [{ view: "applications", label: "Applications and offers" }] }], "/admin", {});
     expect(limited.map(area => [area.key, area.entries.map(item => item.view)])).toEqual([["jobs", ["applications"]]]);
@@ -35,7 +39,11 @@ describe("Nice Jobs focused management navigation", () => {
     const results = (query: string) => entries.filter(entry => matchesControlWorkspace(entry.group, entry, query)).map(entry => entry.view);
     expect(results("mission & task builder")).toContain("programme-management");
     expect(results("set up launch jobs")).toEqual(["templates"]);
-    expect(results("reorder journey levels")).toEqual(["programme-management"]);
+    expect(results("reorder journey levels")).toEqual(["templates"]);
+    expect(results("lesson deadline")).toEqual(["templates"]);
+    expect(results("admission verification")).toEqual(["templates"]);
+    expect(results("programme admissions")).toContain("templates");
+    expect(matchesControlWorkspace("Earnings & payouts", { view: "finance-exceptions", label: "Reconciliation exceptions" }, "admissions")).toBe(false);
     expect(results("assign small job")).toContain("active-workforce");
     expect(results("payout")).not.toContain("programme-management");
   });

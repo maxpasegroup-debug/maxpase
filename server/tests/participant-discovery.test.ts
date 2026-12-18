@@ -7,22 +7,30 @@ import { NotificationCenter, NotificationRecord, notificationHref } from "@serve
 import { participantNotificationLinks } from "@server/services/nicejobs/participant-notifications";
 import { prisma } from "@server/models/db";
 import { DiscoveryFilters } from "@server/views/app/nicejobs/discovery-layout";
-import { DemoAssignments } from "@server/views/app/nicejobs/demo-opportunity-hub";
-import { seedScenario, type ScenarioId } from "@demo/scenarios";
+import { participantJobView } from "@client/lib/nicejobs-dashboard";
 vi.mock("server-only", () => ({}));
 vi.mock(import("@server/services/nicejobs/participant-dashboard"), async original => ({
   ...await original(), participantDashboard: { ...((await original()).participantDashboard), search:vi.fn(), notificationPage:vi.fn() }
 }));
 const base="/sites/jobs/gateway";
-it("opens agreements for the participant’s accepted demo roles", () => {
-  const render = (scenario: ScenarioId) => renderToStaticMarkup(createElement(DemoAssignments, {
-    base, query: {}, view: "my-applications", revision: 1, state: seedScenario(scenario),
-  }));
-  expect(render("new")).toContain("You have no accepted assignments yet.");
-  const both = render("both-active");
-  for (const level of ["level-2", "level-3"]) {
-    expect(both).toContain('href="' + base + '?view=opportunity-agreement&amp;level=' + level + '"');
+it("maps retired participant hiring links to levels without exposing application actions", () => {
+  for (const view of ["my-applications", "apply", "opportunity-agreement", "opportunity-details", "job-space", "opportunities"]) {
+    expect(participantJobView(view, {})).toBe("journey-map");
+    expect(participantJobView(view, {reference:"old-record"})).toBe("level-details");
+    expect(participantJobView(view, {job:"JOB-001"})).toBe("level-details");
   }
+  expect(participantJobView("admission-tracker", {})).toBe("admission-tracker");
+});
+it("requires a level for live sessions, leads and marketing while keeping Get Help available everywhere", () => {
+  for (const tool of ["job-details", "lessons", "live-sessions", "level-leads", "share-resources"]) {
+    expect(participantJobView(tool, {})).toBe("journey-map");
+    expect(participantJobView(tool, { list: "assigned" })).toBe("journey-map");
+    expect(participantJobView("level-details", { tool })).toBe("journey-map");
+    expect(participantJobView(tool, { job: "JOB-001" })).toBe("level-details");
+    expect(participantJobView("level-details", { job: "JOB-001", tool })).toBe("level-details");
+  }
+  expect(participantJobView("worker-help", {})).toBe("worker-help");
+  expect(participantJobView("level-details", { job: "JOB-001", tool: "worker-help" })).toBe("worker-help");
 });
 it("keeps the selected role and the search term when a different record source fails", async () => {
   vi.mocked(participantDashboard.search).mockResolvedValue({
@@ -30,9 +38,9 @@ it("keeps the selected role and the search term when a different record source f
     learning:{status:"UNAVAILABLE",data:null},resources:null
   } as Awaited<ReturnType<typeof participantDashboard.search>>);
   const html=renderToStaticMarkup(await ParticipantSearch({base,worker:false,userId:"fixture",search:"Learner & support"}));
-  expect(html).toContain("view=opportunity-details&amp;versionId=one&amp;search=Learner+%26+support");
+  expect(html).toContain("view=level-details&amp;versionId=one&amp;search=Learner+%26+support");
   expect(html).toContain('href="'+base+'?view=search&amp;search=Learner+%26+support"');
-  expect(html).toContain("after worker activation");
+  expect(html).toContain("Marketing Kit");
 });
 it("preserves the inbox filter and page when retrying",async()=>{
   vi.mocked(participantDashboard.notificationPage).mockResolvedValue({status:"UNAVAILABLE",data:null});
@@ -47,6 +55,15 @@ it("keeps the assignment while resetting a library search",()=>{
   expect(html).toContain('href="'+base+'?view=share-resources&amp;assignmentId=role"');
 });
 
+it("keeps old learning links in the participant’s levels", () => {
+  for (const view of ["missions", "training-resources", "worker-training", "my-onboarding", "mission-details", "practice-room"]) {
+    expect(participantJobView(view, {})).toBe("journey-map");
+    expect(participantJobView(view, { job: "JOB-001" })).toBe("level-details");
+  }
+  expect(participantJobView("training-resources", { application: "old", material: "guide" })).toBe("level-details");
+  expect(participantJobView("mission-details", { task: "owned-task" })).toBe("level-details");
+  expect(participantJobView("training-management", {})).toBe("training-management");
+});
 it("opens the matching orientation, training or work record from an existing notification", async () => {
   const lookup = vi.spyOn(prisma.niceJobsApplication, "findMany").mockResolvedValue([
     {id:"application-a",reference:"public-a"}, {id:"application-b",reference:"public-b"}
@@ -59,16 +76,15 @@ it("opens the matching orientation, training or work record from an existing not
       {id:"four",resourceType:"NICE_JOBS_APPLICATION",resourceId:"unavailable"},
       {id:"five",resourceType:"ORGANIZATION",resourceId:"org"}
     ]);
-    expect(lookup).toHaveBeenCalledWith({where:{id:{in:["application-a","application-b","unavailable"]},creatorUserId:"participant"},select:{id:true,reference:true}});
+    expect(lookup).toHaveBeenCalledWith({where:{id:{in:["application-b"]},creatorUserId:"participant"},select:{id:true,reference:true}});
     expect(targets.map(item => item.destination)).toEqual([
-      "?view=my-applications&reference=public-a#application-orientation",
-      "?view=my-onboarding&reference=public-b", "?view=mission-details&task=task%2F1", undefined, undefined
+      "?view=level-details&reference=public-b", "?view=level-details&task=task%2F1", undefined
     ]);
     const html = renderToStaticMarkup(createElement(NotificationRecord, {
-      id:"one",title:"Orientation invitation",read:false,href:base+targets[0].destination,children:createElement("button",null,"Mark read")
+      id:"two",title:"Training activity",read:false,href:base+targets[0].destination,children:createElement("button",null,"Mark read")
     }));
-    expect(html).toContain('href="'+base+'?view=my-applications&amp;reference=public-a#application-orientation"');
-    expect(html).toMatch(/Orientation invitation<\/a>[\s\S]*<button>Mark read<\/button>/);
+    expect(html).toContain('href="'+base+'?view=level-details&amp;reference=public-b"');
+    expect(html).toMatch(/Training activity<\/a>[\s\S]*<button>Mark read<\/button>/);
   } finally { lookup.mockRestore(); }
 });
 
@@ -82,7 +98,7 @@ it("opens a scheduled training reminder using the recipient’s application refe
     const [notice] = await participantNotificationLinks("participant", [
       { id:"notice", type:"REMINDER", resourceType:"ORGANIZATION", resourceId:"division", reference:"reminder:reminder-id" }
     ]);
-    expect(notice.destination).toBe("?view=my-onboarding&reference=public-ref");
+    expect(notice.destination).toBe("?view=level-details&reference=public-ref");
     expect(reminders.mock.calls[0][0]?.where).toMatchObject({ recipientUserId:"participant" });
     expect(enrollments.mock.calls[0][0]?.where).toMatchObject({ application:{creatorUserId:"participant"} });
   } finally { reminders.mockRestore(); enrollments.mockRestore(); }

@@ -59,7 +59,7 @@ async function PayoutSettings({ base, realm, userId }: Pick<OverviewPageProps, "
 export function OverviewProfile({ base, context, worker, userId, query, realm }: OverviewPageProps) {
   const { account } = context;
   const href = (view: string) => base + "?view=" + view;
-  if (query.section === "activity") redirect(href("my-applications"));
+  if (query.section === "activity") redirect(href("progress-30"));
   if (query.section === "journey") redirect(href("journey-map"));
   const portalBase = base.startsWith("/sites/") ? "/sites/jobs" : "";
   const resetHref = portalBase + "/reset-password";
@@ -70,7 +70,7 @@ export function OverviewProfile({ base, context, worker, userId, query, realm }:
       { section: "edit", label: "Personal details", Icon: Pencil,
         panel: <ProfileSetting id="account-edit-heading" title="Personal details" icon={<Pencil size={20}/>}
           action={<Link className={profileStyles.review} href={portalBase + "/signup/about-you"}>
-            {account.journey.applicant ? "Edit application details" : "Add application details"}
+            {account.journey.applicant ? "Edit personal details" : "Add personal details"}
           </Link>}>
           <CurrentSituation userId={userId}/>
           <ParticipantAccountForm type="profile" realm={realm} label="Save changes">
@@ -103,9 +103,9 @@ export function OverviewProfile({ base, context, worker, userId, query, realm }:
     summary={realm === "jobs" && (context.navigation.data?.canReadOwnWallet
       ? <ConfirmedAdmissionEarnings userId={userId} base={base} linkWallet/>
       : context.navigation.status === "AVAILABLE" && <ProfileSetting id="admission-incentives" title="Admission incentives" icon={<GraduationCap size={20}/>}>
-          <p>When you join an eligible role, admissions confirmed by an admin earn credit in your wallet.</p>
+          <p>Eligible admissions confirmed by an admin earn credit in your wallet.</p>
         </ProfileSetting>)}
     participantId={account.participantId ?? undefined} groups={groups}
-    status={worker ? "Active worker assignment verified" : context.navigation.status === "UNAVAILABLE" ? "Account status temporarily unavailable" : "Candidate account"}
+    status={worker ? "Active worker assignment verified" : context.navigation.status === "UNAVAILABLE" ? "Account status temporarily unavailable" : "Participant account"}
     termsHref={portalBase + "/terms"} privacyHref={portalBase + "/privacy"}/>;
 }

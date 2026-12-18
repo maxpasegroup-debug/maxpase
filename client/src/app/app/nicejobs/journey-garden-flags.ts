@@ -123,7 +123,7 @@ export function projectFlagBounds(corners: T.Vector3[], camera: T.PerspectiveCam
     visible: right > 0 && left < w && bottom > 0 && top < h };
 }
 
-export function addJourneyFlags(scene: T.Scene, states: JourneyFlagState[], progress: (number | undefined)[] = []) {
+export function addJourneyFlags(scene: T.Scene, states: JourneyFlagState[], progress: (number | undefined)[] = [], startNumber = 1) {
   const metal = new T.MeshStandardMaterial({ color: 0xffc45b, metalness: 0.74, roughness: 0.28 });
   const bronze = new T.MeshStandardMaterial({ color: 0x98612c, metalness: 0.68, roughness: 0.38 });
   const radius = Math.tan((gardenFov * Math.PI) / 360);
@@ -131,7 +131,7 @@ export function addJourneyFlags(scene: T.Scene, states: JourneyFlagState[], prog
   const group = new T.Group();
   group.name = "Milestone standards";
   scene.add(group);
-  const standards = gardenLandings.map((base, i) => {
+  const standards = gardenLandings.slice(0, states.length).map((base, i) => {
     const marker = journeyMarkers[i];
     const pole = new T.Group();
     pole.name = "Level " + (i + 1);
@@ -167,7 +167,7 @@ export function addJourneyFlags(scene: T.Scene, states: JourneyFlagState[], prog
     const geometry = new T.PlaneGeometry(width, height, cols, rows);
     geometry.translate(width / 2, -height / 2, 0);
     const original = geometry.getAttribute("position").array.slice();
-    const weave = embroideredCloth(i + 1, states[i], progress[i]);
+    const weave = embroideredCloth(i + startNumber, states[i], progress[i]);
     const material = new T.MeshStandardMaterial({
       map: weave,
       side: T.DoubleSide,

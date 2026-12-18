@@ -1,4 +1,4 @@
-import { niceJobsAdminWorkspaceHref } from "./nicejobs-control-navigation";
+import { isJobTrainingView, niceJobsAdminWorkspaceHref } from "./nicejobs-control-navigation";
 
 type Entry = { view: string; label: string };
 export type AdminGroup = { key: string; label: string; entries: Entry[] };
@@ -16,12 +16,11 @@ export function adminWorkspaceLabel(view: string, fallback: string) {
 
 const areas = [
   { key: "daily", label: "Daily work", groups: [], views: ["office-admin", "workforce-command"] },
-  { key: "jobs", label: "Jobs & applications", groups: ["opportunities", "admissions"], views: [] },
-  { key: "people", label: "People & support", groups: ["participants"], views: [] },
-  { key: "learning", label: "Training & resources", groups: ["resources"], views: ["onboarding", "training-management", "my-reviews", "intro-video"] },
+  { key: "jobs", label: "Jobs", groups: ["opportunities", "admissions"], views: [] },
+  { key: "people", label: "People & support", groups: ["participants"], views: ["admin-communications"] },
   { key: "finance", label: "Earnings & payouts", groups: ["incentives"], views: ["finance-exceptions"] },
   { key: "reports", label: "Reports", groups: ["reports"], views: [] },
-  { key: "settings", label: "Settings", groups: ["office", "companies", "programmes"], views: ["admin-audit", "boss-system", "automation-workflows", "automation-runs"] },
+  { key: "settings", label: "Settings", groups: ["office", "companies", "programmes"], views: ["intro-video", "admin-audit", "boss-system", "automation-workflows", "automation-runs"] },
 ];
 
 // Group the destinations already authorized by the server. Unclassified workspaces
@@ -35,6 +34,7 @@ export function adminWorkAreas(groups: AdminGroup[], base: string, query: Record
   const sections = new Map(areas.map(area => [area.key, { key: area.key, label: area.label, entries: [] as Destination[] }]));
   for (const group of groups) {
     for (const entry of group.entries) {
+      if (isJobTrainingView(entry.view)) continue;
       const area = areas.find(item => item.views.includes(entry.view)) ?? areas.find(item => item.groups.includes(group.key)) ?? group;
       let section = sections.get(area.key);
       if (!section) {

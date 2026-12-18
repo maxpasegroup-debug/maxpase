@@ -1,3 +1,4 @@
+import { startPracticeUploadCleanup } from "@server/services/nicejobs/practice-upload-cleanup";
 import { startJobMatching } from "@server/services/nicejobs/automatic-offers";
 import { startRegistrationApprovals } from "@server/services/nicejobs/registration-approval";
 import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
@@ -16,6 +17,7 @@ createApp().listen(port, host, error => {
     return;
   }
   startRegistrationMail();
+  startPracticeUploadCleanup();
   startRegistrationApprovals();
   startJobMatching();
   console.log(`Nice Jobs API listening at http://${host}:${port}`);

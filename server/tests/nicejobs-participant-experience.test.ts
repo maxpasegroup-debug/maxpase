@@ -14,18 +14,18 @@ import { ActivityCalendar } from "@server/views/app/nicejobs/participant-calenda
 describe("the shared Today, Mentor and earning-plan action", () => {
   const base = "/sites/jobs/gateway";
   const profile = journeyProfile(null);
-  it("resumes personal setup for a new participant and preserves an outstanding offer's priority", () => {
-    expect(participantNextStep(base, { action: "explore", view: "opportunities" }, false, profile, null, false).href)
+  it("resumes personal setup for a new participant and returns stale offer actions to levels", () => {
+    expect(participantNextStep(base, { action: "explore", view: "opportunities" }, false, profile, null).href)
       .toBe("/sites/jobs/signup/about-you");
-    const next = participantNextStep(base, { action: "offer", view: "my-applications", reference: "test-offer" }, false, profile, null, false);
-    expect(next.href).toBe(base + "?view=my-applications&reference=test-offer");
+    const next = participantNextStep(base, { action: "offer", view: "my-applications", reference: "test-offer" }, false, profile, null);
+    expect(next.href).toBe(base + "?view=journey-map");
     expect(next.planning).toBe(false);
   });
   it("links assigned work and training to their actual detail screens", () => {
-    expect(participantNextStep(base, { action: "task", view: "my-work", anchor: "task-abc" }, true, profile, null, true).href)
-      .toBe(base + "?view=mission-details&task=abc");
-    expect(participantNextStep(base, { action: "train", view: "my-onboarding", reference: "training" }, true, profile, null, true).href)
-      .toBe(base + "?view=mission-details&reference=training");
+    expect(participantNextStep(base, { action: "task", view: "my-work", anchor: "task-abc" }, true, profile, null).href)
+      .toBe(base + "?view=level-details&task=abc");
+    expect(participantNextStep(base, { action: "train", view: "my-onboarding", reference: "training" }, true, profile, null).href)
+      .toBe(base + "?view=level-details&reference=training");
   });
 });
 
@@ -50,11 +50,11 @@ describe("participant calendar and navigation", () => {
 describe("30-Day Progress date selection", () => {
   const base = "/sites/jobs/gateway";
   const entries: TimelineEntry[] = [
-    { id: "lesson", at: "2027-01-01T08:00:00Z", kind: "Learning", title: "Read the role overview", href: base + "?view=my-onboarding&reference=lesson" },
-    { id: "task", at: "2027-01-01T18:35:00Z", kind: "Work", title: "Welcome a learner", href: base + "?view=mission-details&task=welcome" },
-    { id: "practice", at: "2027-01-01T09:00:00Z", kind: "Learning", title: "Finish practice", href: base + "?view=my-onboarding&reference=practice" },
+    { id: "lesson", at: "2027-01-01T08:00:00Z", kind: "Learning", title: "Read the role overview", href: base + "?view=level-details&reference=lesson" },
+    { id: "task", at: "2027-01-01T18:35:00Z", kind: "Work", title: "Welcome a learner", href: base + "?view=level-details&task=welcome" },
+    { id: "practice", at: "2027-01-01T09:00:00Z", kind: "Learning", title: "Finish practice", href: base + "?view=level-details&reference=practice" },
     { id: "admission", at: "2026-12-27T09:00:00Z", kind: "Admission", title: "Record an admission", href: base + "?view=admission-tracker" },
-    { id: "old-task", at: "2026-12-03T09:00:00Z", kind: "Due", title: "Outside the window", href: base + "?view=mission-details&task=old-task" },
+    { id: "old-task", at: "2026-12-03T09:00:00Z", kind: "Due", title: "Outside the window", href: base + "?view=level-details&task=old-task" },
   ];
   function render(day: string, partial = false) {
     return renderToStaticMarkup(createElement(ActivityCalendar, {

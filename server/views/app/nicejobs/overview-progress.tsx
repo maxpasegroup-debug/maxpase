@@ -1,3 +1,5 @@
+import { JobIncentives } from "./level-admissions";
+import { levelAdmissions } from "@server/services/nicejobs/level-admissions";
 import { ConfirmedAdmissionEarnings } from "./confirmed-admission-earnings";
 import { ProgrammeParticipants } from "./tracker-participants";
 import { PlanningHeading, TargetSummary } from "./planning-summary";
@@ -7,7 +9,7 @@ import { MonthlyTargetForm } from "@client/app/app/nicejobs/monthly-target-form"
 import { NativeDisclosure } from "@client/components/ui/native-disclosure";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { EarningsSummary } from "./earnings-summary";
-import { EarningsCard, EarningsHeading, EarningsLinks } from "./earnings-overview";
+import { EarningsCard, EarningsNavigation, EarningsHeading, EarningsLinks } from "./earnings-overview";
 import earningsStyles from "@client/app/app/nicejobs/earnings-overview.module.css";
 import { targetForCycle, planCalendarMonth, followingCalendarMonth } from "@server/services/nicejobs/monthly-target-history";
 import { formatMinor } from "@server/services/nicejobs/money";
@@ -59,7 +61,9 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
     const value = str(key);
     if (value) registerParams[key] = value;
   }
-  const leadFilters = { ...filters, ...registerParams };
+  const scoped = query.tool === "level-leads" && typeof query.job === "string";
+  const jobFields: Record<string,string> = scoped ? { job:String(query.job), tool:"level-leads" } : {};
+  const leadFilters = { ...filters, ...registerParams, ...jobFields };
   const listParams = { ...leadFilters, filter: tab, ...(cursor ? {cursor} : {}) };
   if (str("admissionId") || str("admission")) {
     const result = await dashboardRead(() => readOwnedAdmission(userId,str("opportunity"),str("admissionId") || str("admission")));
@@ -81,14 +85,14 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
   const referral = tracker && !tracker.intake.length && !tracker.canCreate ? await dashboardRead(() => referralService.own(userId,tracker.assignmentId)) : null;
   const unavailable = result?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE";
   const filtered = Boolean(filters.search || filters.stage);
-  const clearHref = pageLink(base, "admission-tracker", { ...registerParams, filter: tab, ...(tracker ? { opportunity: tracker.assignmentId } : {}) });
+  const clearHref = pageLink(base, "admission-tracker", { ...registerParams, ...jobFields, filter: tab, ...(tracker ? { opportunity: tracker.assignmentId } : {}) });
   const emptyTitle = filtered ? "No matching leads" : tab === "all" ? "No assigned leads yet" : tab === "completed" ? "No completed leads" : "No leads in progress";
   const emptyNote = unavailable ? "Your leads could not be loaded. Try opening the tracker again."
     : !tracker ? worker ? "Your assignment needs lead access to open this tracker." : "Your assigned leads will appear here when your work assignment is active."
     : filtered ? "Try a different learner name or workflow stage." : tab === "all" ? "New enquiries assigned to you will appear here." : "Check My Leads to see the rest of your queue.";
   return <div className={ui.page}>
-    {participants}
-    {(tracker || worker || unavailable) && <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
+    {scoped ? <h1 className={ui.heading}>My Leads</h1> : participants}
+    {(scoped || tracker || worker || unavailable) && <Card as="section" shadow="none" className={ui.card} aria-label="Admission leads">
       <div className={styles.pageHeader}><h2>Assigned enquiries</h2>
       {tracker && <nav className={ui.actions} aria-label="Admission actions">
       {tracker.intake.length > 0 && <Link href="#add-enquiry">Add enquiry</Link>}
@@ -96,10 +100,10 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
       </nav>}</div>
       {tracker && <AdmissionFilters base={base} tab={tab} counts={tracker.counts} filters={leadFilters}/>}
       {tracker && <NativeDisclosure title="Filter enquiries" defaultOpen={filtered}><Form action={base} method="get" className="nj-filters" key={JSON.stringify([filters.search, filters.stage, tracker.assignmentId])}><HiddenField name="view" value="admission-tracker"/><HiddenField name="filter" value={tab}/>
-        {Object.entries(registerParams).map(([name, value]) => <HiddenField key={name} name={name} value={value}/>)}
+        {Object.entries({ ...registerParams, ...jobFields }).map(([name, value]) => <HiddenField key={name} name={name} value={value}/>)}
         <TextField type="search" name="search" label="Find learner name or reference" defaultValue={filters.search} maxLength={120}/>
         <TextField name="stage" label="Workflow stage" defaultValue={filters.stage} maxLength={120}/>
-        <ChoiceField name="opportunity" label="Opportunity" defaultValue={tracker.assignmentId} options={tracker.assignments.map(a=>({value:a.id,label:a.title}))}/>
+        {scoped ? <HiddenField name="opportunity" value={tracker.assignmentId}/> : <ChoiceField name="opportunity" label="Opportunity" defaultValue={tracker.assignmentId} options={tracker.assignments.map(a=>({value:a.id,label:a.title}))}/>}
         <Button type="submit">Search</Button>{filtered && <Link href={clearHref}>Clear filters</Link>}
         <Link href={pageLink(base,"admission-tracker",{...leadFilters,filter:tab})}>Refresh</Link></Form></NativeDisclosure>}
       {tracker?.rows.length ? <ul className={styles.leads}>{tracker.rows.map(lead => {
@@ -132,7 +136,7 @@ async function AdmissionTracker({ base, worker, userId, query, realm, context }:
           <p>{a.status.replaceAll("_"," ").toLowerCase()} · {a.verifiedAt ? "Reviewed "+a.verifiedAt.toISOString().slice(0,10) : "Submitted "+a.recordedAt.toISOString().slice(0,10)}</p></li>)}</ul>:<p>No admission reviews attributed to this assignment.</p>}
         {tracker.hasMoreAdmissions && <Link href={pageLink(base,"admission-tracker",{...listParams,opportunity:tracker.assignmentId,reviewAfter:tracker.admissions[tracker.admissions.length-1].id})}>Older admission reviews</Link>}</section>}
     </Card>}
-    {realm === "jobs" && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
+    {realm === "jobs" && !scoped && <PbaAdvisorIntake open={query.pbaEntry === "manual"} receipt={query.pbaSaved}/>}
   </div>;
 }
 
@@ -168,12 +172,25 @@ async function IncentiveTerms({ base, userId, worker, month }: OverviewPageProps
   </section>;
 }
 
-function recordedEarningsFacts(earnings: bigint | null, admissions: number | null, remaining: bigint | null) {
+function recordedEarningsFacts(earnings: bigint | null, admissions: number | null, remaining: bigint | null, includesJobs: boolean) {
   return [
-    ...(earnings === null ? [] : [{ label: "Posted earnings", value: formatOverviewMoney(earnings) }]),
+    ...(earnings === null ? [] : [{ label: includesJobs ? "Monthly earnings" : "Posted earnings", value: formatOverviewMoney(earnings) }]),
     ...(admissions === null ? [] : [{ label: "Verified admissions", value: admissions }]),
     ...(remaining === null ? [] : [{ label: "Remaining to target", value: formatOverviewMoney(remaining) }])
   ];
+}
+
+async function monthlyIncome({ context, realm, userId }: OverviewPageProps, month: string) {
+  const [wallet, jobEarnings] = await Promise.all([
+    context.navigation.data?.canReadOwnWallet ? dashboardRead(() => readMonthlyEarnings(userId, month)) : null,
+    realm === "jobs" ? dashboardRead(() => levelAdmissions.earnings(userId, month)) : null,
+  ]);
+  const income = jobEarnings?.data;
+  const hasLevelEarnings = !!income?.jobs.length;
+  const failed = wallet?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE" || jobEarnings?.status === "UNAVAILABLE";
+  const value = failed ? null : hasLevelEarnings ? (wallet?.data?.earnedMinor ?? 0n) + income.amount : wallet?.data?.earnedMinor ?? null;
+  const admissions = failed ? null : hasLevelEarnings ? (wallet?.data?.admissions ?? 0) + income.admissions : wallet?.data?.admissions ?? null;
+  return { wallet, income, hasLevelEarnings, failed, value, admissions };
 }
 
 export async function OverviewProgress(props: OverviewPageProps) {
@@ -184,11 +201,10 @@ export async function OverviewProgress(props: OverviewPageProps) {
   const month = /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])$/.test(requested) && requested <= current ? requested : current;
   const review = view === "monthly-review";
   const nextMonth = followingCalendarMonth(current);
-  const earnings = context.navigation.data?.canReadOwnWallet ? await dashboardRead(() => readMonthlyEarnings(userId, month)) : null;
+  const { wallet: earnings, income, hasLevelEarnings, failed, value, admissions } = await monthlyIncome(props, month);
   const activity = review && worker ? await dashboardRead(() => readMonthlyActivity(userId, month)) : null;
   const storedTarget=month===current ? context.account.target : targetForCycle(context.account.targetCycles??[],month);
   const target=storedTarget ? BigInt(storedTarget)*100n : null;
-  const value = earnings?.data?.earnedMinor ?? null, admissions = earnings?.data?.admissions ?? null;
   const difference = value !== null && target !== null ? target - value : null;
   const remaining = difference !== null && difference < 0n ? 0n : difference;
   const percent = value !== null && target !== null ? Math.max(0, Math.min(100, Number(value * 100n / target))) : null;
@@ -196,21 +212,22 @@ export async function OverviewProgress(props: OverviewPageProps) {
   const plan = context.account.journey.plan;
   const activityData = activity?.data;
   const picker = <OverviewMonthPicker base={base} view={view} current={current} selected={month} label={monthLabel(month)}/>;
-  const failed = earnings?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE";
   const retryHref = pageLink(base, view, { month });
   if (!review) {
-    const source = value !== null ? "Includes posted INR credits and corrections for the selected month."
+    const source = hasLevelEarnings ? "Includes verified job incentives, awarded bonuses and posted wallet activity for this month."
+      : value !== null ? "Includes posted INR credits and corrections for the selected month."
       : failed ? "Try loading this month’s earnings again."
       : earnings?.status === "AVAILABLE" ? "No INR wallet was open for this reporting month."
       : "Posted earnings appear here once you have access to an INR wallet.";
     return <div className={earningsStyles.page}>
-      <EarningsHeading timezone={context.account.planTimezone} picker={picker}/>
+      <EarningsHeading base={props.realm === "jobs" ? base : undefined} timezone={context.account.planTimezone} picker={picker}/>
       {failed && <Feedback tone="warning">Financial records could not be loaded. <Anchor href={retryHref}>Retry earnings</Anchor></Feedback>}
-      <EarningsCard base={base} goal={target} currentMonth={month === current} percent={percent} value={value}
+      <EarningsCard jobEarnings={hasLevelEarnings} base={base} goal={target} currentMonth={month === current} percent={percent} value={value}
         admissions={admissions} remaining={remaining} source={source} emptyLabel={failed ? "Unavailable" : earnings?.status === "AVAILABLE" ? "No wallet this month" : "Not available"}/>
+      {income && <JobIncentives data={income} base={base} timezone={context.account.planTimezone} remainingGoal={remaining}/>}
       {props.realm === "jobs" && context.navigation.data?.canReadOwnWallet && <ConfirmedAdmissionEarnings userId={userId} base={base} linkWallet/>}
       <div className={earningsStyles.details}>
-        <IncentiveTerms {...props} month={month}/>
+        {(!hasLevelEarnings || worker) && <IncentiveTerms {...props} month={month}/>}
         <EarningsLinks base={base} month={month}/>
       </div>
       {worker && context.navigation.data?.canReadOwnWallet &&
@@ -222,8 +239,8 @@ export async function OverviewProgress(props: OverviewPageProps) {
     <PlanningHeading title="Monthly Review" context={monthLabel(month) + " · Reporting calendar · " + context.account.planTimezone} controls={picker}/>
     {failed && <Feedback tone="warning">Financial records could not be loaded. {retry}</Feedback>}
     <TargetSummary title={monthLabel(month) + " results"} percent={percent}
-      facts={[{label:"Monthly target", value: target !== null ? goal : "No recorded target"}, ...recordedEarningsFacts(value, admissions, remaining)]}
-      note={earnings?.status === "AVAILABLE" && value === null ? "There was no INR wallet for this reporting month." : value === null ? "Posted earnings are unavailable for this month." : "Earnings include posted INR credits and corrections for the selected month."}>
+      facts={[{label:"Monthly target", value: target !== null ? goal : "No recorded target"}, ...recordedEarningsFacts(value, admissions, remaining, hasLevelEarnings)]}
+      note={failed ? "Financial records are unavailable for this month." : hasLevelEarnings ? "Includes verified job incentives, awarded bonuses and posted wallet activity for the selected month." : earnings?.status === "AVAILABLE" && value === null ? "There was no INR wallet for this reporting month." : value === null ? "Posted earnings are unavailable for this month." : "Earnings include posted INR credits and corrections for the selected month."}>
       <div className={planning.actions}><Link href={pageLink(base, "earnings-overview", {month})}>View earnings</Link>
         <Link href={pageLink(base, "worker-profile") + "&section=target#nicejobs-monthly-target"}>Manage current target</Link></div>
     </TargetSummary>
@@ -257,9 +274,10 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
   const month = !setupRequested && query.planMonth === next ? next : current;
   const editorOpen = setupRequested || query.editTarget === "1";
   const target=targetForCycle(context.account.targetCycles??[],month)??context.account.target;
-  const [facts,rates]=await Promise.all([context.navigation.data?.canReadOwnWallet && month===current ? dashboardRead(()=>readMonthlyEarnings(userId,month)):null,
+  const [facts,rates]=await Promise.all([month === current ? monthlyIncome(props, month) : null,
     props.worker ? dashboardRead(()=>readParticipantIncentives(userId,month)):null]);
-  const value=facts?.data?.earnedMinor??null, count=facts?.data?.admissions??null;
+  const value = facts?.value ?? null, count = facts?.admissions ?? null;
+  const jobRates = facts?.income?.jobs.filter(job => job.rate) ?? [];
   const remaining=value!==null && target!==null ? BigInt(target)*100n-value : null;
   const safeRemaining=remaining!==null && remaining<0n?0n:remaining;
   const percent = target && value !== null ? Math.max(0, Math.min(100, Number(value * 100n / (BigInt(target) * 100n)))) : null;
@@ -269,11 +287,12 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
       href={pageLink(base, "vision", { planMonth: period })}>{monthLabel(period)}</Link>)}</nav>;
   return <>
     <PlanningHeading title="My Earning Plan" context={monthLabel(month) + " · Planning calendar · " + timezone} controls={periods}/>
-    {(facts?.status === "UNAVAILABLE" || context.navigation.status === "UNAVAILABLE") && <Feedback tone="warning">Earnings could not be loaded. {retry}</Feedback>}
+    {props.realm === "jobs" && <EarningsNavigation base={base} current="vision"/>}
+    {facts?.failed && <Feedback tone="warning">Earnings could not be loaded. {retry}</Feedback>}
     <TargetSummary title={month === next ? "Next month’s target" : "This month’s target"} percent={percent}
       facts={[{label:"Planning target", value: target === null ? "Not set" : formatOverviewMoney(BigInt(target)*100n)},
-        ...recordedEarningsFacts(value, count, safeRemaining)]}
-      note={month === next ? "This target is for the next calendar month. Posted earnings will appear when that month begins." : facts?.status === "AVAILABLE" && value === null ? "Earnings will appear when an INR wallet is opened for this month." : value === null ? "Progress will appear when posted earnings are available." : "Progress uses verified, posted INR credits and corrections."}>
+        ...recordedEarningsFacts(value, count, safeRemaining, !!facts?.hasLevelEarnings)]}
+      note={month === next ? "This target is for the next calendar month. Posted earnings will appear when that month begins." : facts?.hasLevelEarnings ? "Progress includes verified job incentives, awarded bonuses and posted wallet activity." : facts?.wallet?.status === "AVAILABLE" && value === null ? "Earnings will appear when an INR wallet is opened for this month." : value === null ? "Progress will appear when posted earnings are available." : "Progress uses verified, posted INR credits and corrections."}>
       <NativeDisclosure id="plan-target" key={month + String(editorOpen)} defaultOpen={editorOpen} title={target === null ? "Set monthly target" : "Edit monthly target"}>
         <MonthlyTargetForm initial={target} key={month + String(setupRequested)} targetMonth={month} mode={setupRequested ? "ONBOARDING" : "PROFILE"}
           reason={journey.preferences?.reason} minutes={journey.preferences?.minutes ?? journey.applicant?.minutes}/>
@@ -281,12 +300,14 @@ export async function ParticipantEarningPlan(props: OverviewPageProps) {
     </TargetSummary>
     <div className={planning.columns}>
       <section className={ui.card}><h2>Estimated admissions needed</h2>
+        {safeRemaining !== null && jobRates.map(job => job.rate && <p key={job.jobKey}><strong>{job.title}</strong> · {
+          ((safeRemaining + job.rate - 1n) / job.rate).toLocaleString("en-IN")} more at {formatOverviewMoney(job.rate)} per verified admission</p>)}
         {rates?.status === "UNAVAILABLE" ? <Feedback tone="warning">Incentive policies could not be loaded. {retry}</Feedback> :
           rates?.data?.length && target ? rates.data.map(p=>{
             const estimate=admissionEstimate(target,p);
             return <p key={p.id}><strong>{p.name}</strong> · {estimate ? estimate.admissions+" total verified admissions for this target" : "Estimate unavailable under these terms"}.</p>;
-          }) : <p>{target === null ? "Set a target to estimate the admissions you need." : "An estimate requires a published admission policy."}</p>}
-        <Link href={pageLink(base,"earnings-overview",{month:current})+"#incentive-policy"}>View policy and calculations</Link>
+          }) : (!jobRates.length || target === null) && <p>{target === null ? "Set a target to estimate the admissions you need." : "An estimate requires a published admission policy."}</p>}
+        <Link href={pageLink(base,"earnings-overview",{month:current})+(facts?.hasLevelEarnings ? "#job-incentives" : "#incentive-policy")}>View policy and calculations</Link>
       </section>
       <section className={ui.card}><h2>Suggested activity plan</h2>{context.account.journey.personalPlan && !context.account.journey.plan ?
         <><p>{dailyAvailabilityLabel(context.account.journey.personalPlan.minutes)} · {context.account.journey.personalPlan.reason}</p>

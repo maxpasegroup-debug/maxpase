@@ -1,6 +1,8 @@
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { useSelectedLayoutSegments } from "next/navigation";
+import { AppMotion } from "@client/components/ui/app-motion";
 import { DashboardShell } from "@client/app/app/nicejobs/dashboard-shell";
 import { AppearanceProvider } from "@client/components/ui/appearance";
 import { DirectorWorkspaceShell } from "@client/app/app/nicejobs/director-dashboard";
@@ -10,7 +12,9 @@ import { OpportunitiesSkeleton, ProfileSkeleton, WorkspaceSkeleton } from "@clie
 import { niceJobsControlGroups } from "@client/lib/nicejobs-control-navigation";
 import { portalPaths, siteById } from "@server/services/portals/sites";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({}), useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({}), useSearchParams: () => new URLSearchParams(), useSelectedLayoutSegments: vi.fn(),
+}));
 vi.mock("@server/view-actions/ssr-function", () => ({ portalLogoutAction: vi.fn() }));
 
 function directorWorkspace(props: ComponentProps<typeof DirectorWorkspaceShell>, savedTheme?: string) {
@@ -53,19 +57,35 @@ it.each(["light", "dark"] as const)("renders the participant header switch in th
   expect(header).not.toContain('href="/gateway?view=worker-profile"');
 });
 
-it.each(["drafts", "published"])("opens %s directly and highlights its own sidebar entry", activeView => {
+it("keeps training and resources out of the admin sidebar, even with older workspace entries", () => {
+  const html = renderToStaticMarkup(directorWorkspace({
+    homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
+    query: {}, activeView: "templates", preferenceScope: "director",
+    groups: [
+      { key: "opportunities", label: "Jobs", entries: [{ view: "templates", label: "Job postings" }] },
+      { key: "resources", label: "Resources", entries: [{ view: "content-management", label: "Content library" }] },
+      { key: "participants", label: "Participants", entries: [{ view: "training-management", label: "Training" },
+        { view: "my-reviews", label: "Assigned training reviews" }, { view: "onboarding", label: "Orientation and OJT" }] },
+    ],
+  }));
+  expect(html).toContain("Job postings");
+  expect(html).not.toMatch(/Training &amp; resources|Content library|Assigned training reviews|Orientation and OJT|workspaces\/training-management/);
+});
+
+it.each(["templates", "drafts", "published"])("keeps Job postings selected in the sidebar for %s", activeView => {
   const render = (views: string[]) => renderToStaticMarkup(directorWorkspace({
     homeHref: "/", base: "/admin", company: "AIRA", division: "Career Hub", children: null,
-    query: { divisionId: "career" }, activeView,
-    groups: [{ key: "opportunities", label: "Opportunities", entries: views.map(view => ({ view, label: view })) }],
-  })).match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-  const sidebar = render(["templates", "drafts", "published"]);
+    query: { divisionId: "career" }, activeView, preferenceScope: "director",
+    groups: [{ key: "opportunities", label: "Opportunities", entries: views.map(view => ({ view, label: view === "templates" ? "Job postings" : view })) }],
+  }));
+  const html = render(["templates", "drafts", "published"]);
+  const sidebar = html.match(/<nav[^>]*aria-label="Admin workspaces"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
   const links = sidebar.match(/<a\b[^>]*>/g) ?? [];
-  for (const view of ["templates", "drafts", "published"]) {
-    const matching = links.filter(link => link.includes('href="/admin/workspaces/' + view + '?divisionId=career"'));
-    expect(matching).toHaveLength(1);
-    expect(matching[0].includes('aria-current="page"')).toBe(view === activeView);
-  }
+  expect(links).toHaveLength(1);
+  expect(links[0]).toContain('href="/admin/workspaces/templates?divisionId=career"');
+  expect(links[0]).toContain('aria-current="page"');
+  expect(html).toContain('aria-label="Pin Job postings to sidebar"');
+  expect(html).toContain('<span aria-current="page">Job postings</span>');
   const limited = render([activeView]);
   expect(limited).toContain(`/workspaces/${activeView}?divisionId=career`);
   expect(limited).toContain('aria-current="page"');
@@ -93,6 +113,25 @@ it.each(["light", "dark"])("renders the admin loading state and dashboard in the
   const workspace = directorWorkspace({ homeHref: "/", base: "/admin", groups: [], activeView: "office-admin",
     company: "AIRA", division: "Career Hub", query: {}, children: null }, theme);
   expect(renderToStaticMarkup(workspace)).toContain(`aria-label="Switch to ${theme === "light" ? "dark" : "light"} theme"`);
+});
+
+it.each([false, true])("shows just the opening door when the admin panel loads (inline %s)", inline => {
+  vi.mocked(useSelectedLayoutSegments).mockReturnValueOnce(inline
+    ? ["sites", "jobs", "admin", "workspaces", "templates"] : ["sites", "jobs", "admin"]);
+  const html = renderToStaticMarkup(createElement(AppMotion, { children: createElement(AdminWorkspaceLoading, { inline }) }));
+  expect(html.match(/role="status"/g)).toHaveLength(1);
+  expect(html).toContain("Loading admin workspace");
+  expect(html.match(/<svg\b/g)).toHaveLength(1);
+  expect(html).toContain('aria-hidden="true"');
+  expect(html.includes('data-inline="true"')).toBe(inline);
+  expect(html).not.toMatch(/data-launch-splash|<i\b|Loading…/);
+});
+
+it("keeps the regular launch animation on the participant gateway", () => {
+  vi.mocked(useSelectedLayoutSegments).mockReturnValue(["sites", "jobs", "gateway"]);
+  const html = renderToStaticMarkup(createElement(AppMotion, { children: null }));
+  expect(html).toContain("data-launch-splash");
+  expect(html).toContain("Loading…");
 });
 
 it("shows all authorized People & support destinations and retains specialist-only access", () => {
@@ -131,6 +170,38 @@ it("defaults to dark mode and shows one registration review link under People & 
   expect(navigation.match(/href="\/admin\/workspaces\/registration-review"/g)).toHaveLength(1);
   expect(navigation).toContain("People &amp; support");
   expect(navigation).toMatch(/aria-current="page"[^>]*>Registration reviews/);
+});
+
+it.each(["journey-map", "level-details", "job-details", "lessons", "live-sessions", "level-leads", "share-resources", "worker-help", "worker-profile"])("keeps help global and job tools and profile out of the sidebar on %s", view => {
+  const html = renderToStaticMarkup(createElement(DashboardShell, {
+    base: "/gateway", homeHref: "/", levelWorkspace: true, view, name: "Alex", email: "alex@example.invalid",
+    notifications: { status: "AVAILABLE", count: 0, items: [] }, children: null,
+  }));
+  const nav = html.match(/<nav\b[^>]*aria-label="Quick navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  expect(nav).not.toMatch(/Live Sessions|live-sessions|My Leads|Marketing Kit|level-leads|share-resources|Profile|worker-profile/);
+  expect(nav.match(/Get Help/g)).toHaveLength(1);
+  expect(nav).toContain('href="/gateway?view=worker-help"');
+  expect(nav).not.toContain("tool=worker-help");
+  if (view === "worker-profile") {
+    expect(nav).not.toContain("aria-current");
+    expect(html).toContain('aria-label="Account menu · Alex"');
+    expect(html).toContain(">Profile</span>");
+  } else {
+    expect(nav).toContain('aria-current="' + (view === "journey-map" || view === "worker-help" ? "page" : "location") + '"');
+  }
+});
+
+it.each(["earnings-overview", "vision", "progress-30", "monthly-review"])("highlights only My Earnings in the jobs sidebar for %s", view => {
+  const html = renderToStaticMarkup(createElement(DashboardShell, {
+    base: "/gateway", homeHref: "/", levelWorkspace: true, view, name: "Alex", email: "alex@example.invalid",
+    notifications: { status: "AVAILABLE", count: 0, items: [] }, children: null,
+  }));
+  const nav = html.match(/<nav\b[^>]*aria-label="Quick navigation"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  expect(nav).not.toMatch(/My Earning Plan|30-Day Progress|view=vision|view=progress-30/);
+  const current = nav.match(/<a\b[^>]*aria-current="(?:page|location)"[^>]*>/g) ?? [];
+  expect(current).toHaveLength(1);
+  expect(current[0]).toContain('href="/gateway?view=earnings-overview"');
+  if (view !== "earnings-overview") expect(html).toMatch(/aria-label="Breadcrumb"[^>]*>.*?view=earnings-overview"[^>]*>My Earnings/);
 });
 
 it.each([true, false])("links both dashboard brands to the landing page (local=%s)", local => {

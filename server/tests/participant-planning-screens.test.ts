@@ -10,11 +10,24 @@ import { createElement } from "react";
 vi.mock("server-only", () => ({}));
 
 const reads = vi.hoisted(() => ({ readMonthlyEarnings: vi.fn(), readMonthlyActivity: vi.fn(), readParticipantIncentives: vi.fn(), readWorkerTerms: vi.fn() }));
+const jobEarnings = vi.hoisted(() => vi.fn());
+vi.mock("@server/services/nicejobs/level-admissions", () => ({ levelAdmissions: { earnings: jobEarnings } }));
 vi.mock("@server/views/app/nicejobs/earnings-summary", () => ({ EarningsSummary: () => null }));
+vi.mock("@server/views/app/nicejobs/confirmed-admission-earnings", () => ({ ConfirmedAdmissionEarnings: () => null }));
 vi.mock(import("@server/services/nicejobs/overview-progress"), async original => ({ ...await original(), ...reads }));
 const current = currentEarningsMonth("Asia/Kolkata");
 const next = followingCalendarMonth(current);
 const base = "/sites/jobs/gateway";
+function checkEarningsNavigation(html: string, current: string) {
+  const nav = html.match(/<nav\b[^>]*aria-label="My Earnings"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  expect(nav.replace(/<[^>]*>/g, "")).toBe("OverviewMy Earning Plan30-Day Progress");
+  for (const view of ["earnings-overview", "vision", "progress-30"]) {
+    expect(nav).toContain('href="' + base + '?view=' + view + '"');
+  }
+  const selected = nav.match(/<a\b[^>]*aria-current="page"[^>]*>/g) ?? [];
+  expect(selected).toHaveLength(1);
+  expect(selected[0]).toContain('href="' + base + '?view=' + current + '"');
+}
 function props(view: string, query: OverviewPageProps["query"]): OverviewPageProps {
   return { base, view, realm: "jobs", userId: "participant", worker: true, query, context: {
     navigation: { status: "AVAILABLE", data: { canReadOwnWallet: true } },
@@ -24,10 +37,34 @@ function props(view: string, query: OverviewPageProps["query"]): OverviewPagePro
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  jobEarnings.mockResolvedValue({ jobs: [], amount: 0n, admissions: 0 });
   reads.readMonthlyEarnings.mockResolvedValue({ earnedMinor: 0n, admissions: 0 });
   reads.readParticipantIncentives.mockResolvedValue([]);
   reads.readWorkerTerms.mockResolvedValue([]);
   reads.readMonthlyActivity.mockResolvedValue({ trainingTotal: 0, trainingDone: 0, tasksTotal: 0, tasksDone: 0 });
+});
+it("uses verified job earnings and the remaining goal for the next admission estimate", async () => {
+  const overview = props("earnings-overview", {});
+  reads.readMonthlyEarnings.mockResolvedValue({ earnedMinor: 120000n, admissions: 1 });
+  jobEarnings.mockResolvedValue({ amount: 200025n, admissions: 1, jobs: [{
+    jobKey: "JOB-1/advisor", title: "Advisor", count: 1, rate: 50025n, incentives: 50025n, bonus: 150000n, pending: 0, milestones: [],
+  }] });
+  const render = async () => {
+    const stream = await renderToReadableStream(await OverviewProgress(overview));
+    await stream.allReady;
+    return new Response(stream).text();
+  };
+  const html = await render();
+  expect(html).toContain("₹3,200.25");
+  expect(html).toContain("₹6,799.75 to go");
+  expect(html.replaceAll("<!-- -->", "")).toContain("14 more verified admissions");
+  const plan = renderToStaticMarkup(await ParticipantEarningPlan(props("vision", {})));
+  expect(plan).toContain("₹3,200.25");
+  expect(plan).toContain("14 more at ₹500.25 per verified admission");
+  jobEarnings.mockRejectedValueOnce(new NiceJobsUnavailable());
+  const failed = await render();
+  expect(failed).toContain("Retry earnings");
+  expect(failed).not.toContain("₹1,200");
 });
 it("shows actual earnings separately from the selected month’s goal and preserves its review link", async () => {
   const overview = props("earnings-overview", { month: "2000-02" });
@@ -37,6 +74,7 @@ it("shows actual earnings separately from the selected month’s goal and preser
     return new Response(stream).text();
   };
   const zero = await render();
+  checkEarningsNavigation(zero, "earnings-overview");
   expect(zero).toContain("₹0");
   expect(zero).toContain("₹2,000");
   expect(zero).toContain("<progress");
@@ -49,6 +87,7 @@ it("shows actual earnings separately from the selected month’s goal and preser
   expect(missing).not.toContain("₹0");
   reads.readMonthlyEarnings.mockRejectedValueOnce(new NiceJobsUnavailable());
   const failed = await render();
+  checkEarningsNavigation(failed, "earnings-overview");
   expect(failed).toContain("Retry earnings");
   expect(failed).not.toContain("No wallet this month");
 });
@@ -85,6 +124,7 @@ it("opens the workspace goal editor with saved planning details when arriving fr
   journey.preferences = { reason: "Pay for classes", minutes: 90 };
   const html = renderToStaticMarkup(await ParticipantEarningPlan(plan));
   expect(html).toContain("My Earning Plan");
+  checkEarningsNavigation(html, "vision");
   expect(html).toMatch(/<details[^>]*id="plan-target"[^>]*open/);
   expect(html).toContain('name="mode" value="ONBOARDING"');
   expect(html).toContain('name="targetMonth" value="' + current + '"');
@@ -107,9 +147,10 @@ it("offers a retry for an unavailable policy source while retaining the selected
 });
 it("honors the selected day when retrying and keeps adjacent navigation within the 30-day window", () => {
   const calendar = (day: string) => renderToStaticMarkup(createElement(ActivityCalendar, {
-    base, query: {day}, now: new Date("2027-01-02T12:00:00Z"), timezone: "UTC", entries: [], unavailable: true
+    base, realm: "jobs", query: {day}, now: new Date("2027-01-02T12:00:00Z"), timezone: "UTC", entries: [], unavailable: true
   }));
   const first = calendar("2026-12-04");
+  checkEarningsNavigation(first, "progress-30");
   expect(first).not.toContain("Previous day");
   expect(first).toContain("Next day");
   expect(first).toContain("view=monthly-review&amp;month=2026-12");

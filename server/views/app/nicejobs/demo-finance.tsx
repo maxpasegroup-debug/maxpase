@@ -18,7 +18,7 @@ import { TextField } from "@client/components/ui/form-fields";
 import { OverviewMonthPicker } from "@client/app/app/nicejobs/overview-progress-month";
 import { demoCommandAction } from "@server/view-actions/ssr-function";
 import { monthLabel } from "./overview-progress";
-import { EarningsCard, EarningsHeading } from "./earnings-overview";
+import { EarningsCard, EarningsNavigation, EarningsHeading } from "./earnings-overview";
 import earningsStyles from "@client/app/app/nicejobs/earnings-overview.module.css";
 import { ArrowRight, Target } from "lucide-react";
 import { ProfileSetting } from "./participant-profile";
@@ -62,6 +62,7 @@ export function DemoPlan({ state, revision, base, view }: Pick<DemoViewProps, "s
   const admissionsNeeded = !remaining ? 0 : required ? Math.max(0,required.admissions-monthly.verifiedAdmissions) : null;
   return <div className={planning.page} id="nicejobs-monthly-target">
     <PlanningHeading title="My Earning Plan" context={monthLabel(state.month) + " · Planning calendar · " + monthly.policy.timezone}/>
+    <EarningsNavigation base={base} current="vision"/>
     <TargetSummary title="This month’s target" percent={Math.min(100, Math.floor(100*monthly.earned/monthly.target))}
       facts={[{label:"Planning target",value:money(monthly.target)},{label:"Verified earnings",value:money(monthly.earned)},
         {label:"Verified admissions",value:monthly.verifiedAdmissions},{label:"Remaining to target",value:money(remaining)}]}
@@ -84,7 +85,7 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
   const picker = <OverviewMonthPicker base={base} view={view} current={state.month} selected={requested} label={monthLabel(requested)}/>;
   if (!summary) return <section className={review ? planning.page : earningsStyles.page}>{review
     ? <PlanningHeading title="Monthly Review" context={monthLabel(requested)} controls={picker}/>
-    : <EarningsHeading demo timezone={incentivePolicy.timezone} picker={picker}/>}
+    : <EarningsHeading base={base} demo timezone={incentivePolicy.timezone} picker={picker}/>}
     <p>No demo cycle exists for {monthLabel(requested)}.</p><Link href={base+"?view="+view}>Return to current month</Link></section>;
   const entries=summary.ledger.filter(e=>!filter || e.type===filter);
   const table=incentiveTable(summary.policy);
@@ -97,7 +98,7 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
         note="Figures follow verified demo credits and recorded corrections.">
         <div className={planning.actions}><Link href={path({view:"earnings-overview"})}>View earnings</Link>
           <Link href={base+"?view=worker-profile&section=target#nicejobs-monthly-target"}>Manage current target</Link></div>
-      </TargetSummary></> : <><EarningsHeading demo timezone={summary.policy.timezone} picker={picker}/>
+      </TargetSummary></> : <><EarningsHeading base={base} demo timezone={summary.policy.timezone} picker={picker}/>
       <EarningsCard base={base} currentMonth={requested === state.month} goal={BigInt(summary.target)*100n} percent={percent}
         value={BigInt(summary.earned)*100n} admissions={summary.verifiedAdmissions} remaining={BigInt(Math.max(summary.target-summary.earned,0))*100n}
         source={"Verified demo credits and recorded corrections in "+summary.policy.timezone+"."}/></>}
@@ -124,7 +125,7 @@ export function DemoEarnings({ state, revision, view, query, base }: DemoViewPro
       <StatementDownload filename={"nicejobs-demo-"+requested+".csv"} rows={[["Date","Opportunity","Admission","Status","INR","Reason"],...entries.map(e=>[e.at,e.opportunityId,e.admissionId,e.type,e.amount,e.reason])]}/></section>
     <section className={ui.card}><h2>Monthly history</h2>{state.cycles.map(c=><p key={c.month}><Link href={path({month:c.month})}>{monthLabel(c.month)}</Link>
       {" · "+money(monthSummary(state,c.month).earned)}</p>)}</section>
-    <div className={ui.actions}><Link href={base+"?view=admission-tracker"}>Open Admission Tracker</Link><Link href={base+"?view=worker-help"}>Ask for support</Link></div></div>;
+    <div className={ui.actions}><Link href={base+"?view=admission-tracker"}>Open Admission Tracker</Link></div></div>;
 }
 
 export { DemoAdmissions } from "./demo-admissions";

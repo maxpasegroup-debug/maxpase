@@ -9,7 +9,7 @@ import s from "./journey-flags.module.css";
 
 export type JourneyFlagState = "completed" | "active" | "available" | "locked";
 export type Milestone = {
-  name: string;
+  number?: number; name: string;
   role: string;
   state: string;
   link: string;
@@ -52,7 +52,7 @@ export function JourneyFlags({
   return (
     <div ref={layerRef} className={s.layer} role="group" aria-label="Choose a milestone">
       {milestones.map((level, index) => {
-        const title = `Level ${index + 1}: ${level.name}`,
+        const title = `Level ${level.number ?? index + 1}: ${level.name}`,
           desc = `${id}-level-${index}`;
         const props = {
           className: s.target,
@@ -69,7 +69,7 @@ export function JourneyFlags({
             key={level.link}
             className={s.anchor}
             data-state={level.visualState}
-            data-level={index + 1}
+            data-level={level.number ?? index + 1}
           >
             <Button
               {...props}
@@ -94,7 +94,7 @@ export function JourneyFlags({
       })}
       {busyLevel !== null && (
         <div role="status" className={navigating ? s.opening : "sr-only"}>
-          {navigating ? <PendingLabel>Opening level {busyLevel + 1}…</PendingLabel> : `Focusing on level ${busyLevel + 1}…`}
+          {navigating ? <PendingLabel>Opening level {milestones[busyLevel].number ?? busyLevel + 1}…</PendingLabel> : `Focusing on level ${milestones[busyLevel].number ?? busyLevel + 1}…`}
         </div>
       )}
     </div>

@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, LockKeyhole } from "lucide-react";
-import { demoAgreementForTask } from "@demo/agreements";
-import { demoQuizPolicy, opportunities, practiceScenarios, quizzes, resources } from "@demo/catalog";
+import { demoQuizPolicy, missions, opportunities, practiceScenarios, quizzes, resources } from "@demo/catalog";
 import type { DemoCommand, derive } from "@demo/engine";
 import { demoCommandAction } from "@server/view-actions/ssr-function";
 import { ChoiceField } from "@client/components/ui/choice-field";
@@ -12,7 +11,7 @@ import { HiddenField } from "@client/components/ui/hidden-field";
 import { LinkButton } from "@client/components/ui/link-button";
 import { Link } from "@client/components/ui/navigation";
 import { SubmitButton } from "@client/components/ui/submit-button";
-import { Checkbox, Chip, Progress } from "@client/components/ui/primitives";
+import { Chip, Progress } from "@client/components/ui/primitives";
 import { OverviewPractice } from "@client/app/app/nicejobs/overview-opportunity-practice";
 import { RecordedLesson } from "@client/app/app/nicejobs/recorded-lesson";
 import { MissionActivity } from "./mission-activity";
@@ -30,9 +29,13 @@ const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: 
 export function dest(base: string, view: string, extra: Record<string, string> = {}) {
   return base + "?" + new URLSearchParams({ view, ...extra }).toString();
 }
-export function levelUrl(base: string, id: string) { return dest(base, "level-details", { level: id }); }
+export function levelUrl(base: string, id: string, extra: Record<string, string> = {}) {
+  const job = opportunities.find(row => row.levelId === id);
+  return dest(base, "level-details", { ...(job ? { job: job.code } : { level: id }), ...extra });
+}
 export function missionUrl(base: string, mission: string, task?: string) {
-  return dest(base, "mission-details", task ? { mission, task } : { mission });
+  const owner = missions.find(item => item.id === mission);
+  return owner ? levelUrl(base, owner.levelId, task ? { mission, task } : { mission }) : dest(base, "journey-map");
 }
 export function Back({ href, children }: { href: string; children: string }) {
   return <Link href={href} prefetch={false} className={s.back}><ArrowLeft size={15}/>{children}</Link>;
@@ -61,8 +64,6 @@ export function TaskForm({ task, revision, returnTo, monthlyTarget }: { task: Ta
     ]}/>}
     {quiz && <ChoiceField required name="answer" label={quiz.question} placeholder="Choose your answer"
       options={quiz.options.map((label, i) => ({ label, value: String(i) }))}/>}
-    {task.type === "accept-agreement" && <HiddenField name="agreementVersion" value={demoAgreementForTask(task.id)?.version ?? ""}/>}
-    {task.type === "accept-agreement" && <Checkbox name="answer" value="accept" isRequired>I accept this opportunity’s demo assignment terms.</Checkbox>}
     {monthlyTarget !== undefined && <TextField key={monthlyTarget} name="target" type="number" label="Monthly target in rupees" min={1}
       max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={monthlyTarget} isRequired/>}
     {(task.type === "submit-activity" || task.type === "practice-ai") && <TextAreaField name="answer" label={task.type === "practice-ai" ? "What would you say on your next call?" : "Your activity notes"}
@@ -103,12 +104,12 @@ function TaskWork({ task, mission, level, base, revision, data, response }: { ta
       {quiz && <p>{quiz.explanation}</p>}
       {(task.type === "submit-activity" || task.type === "practice-ai") && response && <><h3>Your response</h3><p>{response}</p></>}
       {next ? <Link className={s.textLink} href={missionUrl(base, mission.id, next.id)}>Continue to {next.title} <ArrowRight size={15}/></Link>
-        : <Link className={s.textLink} href={levelUrl(base, level.id)}>Return to level missions <ArrowRight size={15}/></Link>}</>;
+        : <Link className={s.textLink} href={levelUrl(base, level.id)}>Return to level <ArrowRight size={15}/></Link>}</>;
   }
   if (task.type === "verify-admission" || task.status === "Pending Verification") {
     const count = level.opportunityId === "aira" ? data.airaAdmissions : data.nidusAdmissions;
     return <><p>{count} verified eligible {count === 1 ? "admission" : "admissions"} for {level.title}. The verification register updates this milestone.</p>
-      <LinkButton href={dest(base, "admission-tracker")} prefetch={false} className={s.primary}>Open admission tracker</LinkButton></>;
+      <LinkButton href={levelUrl(base, level.id, { tool: "level-leads" })} prefetch={false} className={s.primary}>Open My Leads</LinkButton></>;
   }
   if (task.status === "Available") return <StartTask task={task} revision={revision} returnTo={url}/>;
   if (task.type === "practice-ai") return <PracticeSession task={task} mission={mission} revision={revision} returnTo={url}/>;
@@ -119,8 +120,10 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
   base: string; mission: Mission; taskId?: string; data: JourneyData; revision: number; response?: string;
 }) {
   const level = data.levels.find(l => l.id === mission.levelId)!;
+  const jobIndex = opportunities.findIndex(job => job.levelId === level.id);
+  const caption = (jobIndex < 0 ? "Orientation" : "Level " + (jobIndex + 1)) + " · " + mission.category;
   const task = mission.tasks.find(t => t.id === taskId);
-  if (taskId && !task) return <section className={s.page + " " + u.page}><h1>Task unavailable</h1><Feedback><Link href={missionUrl(base, mission.id)}>Open its mission</Link> to choose a task.</Feedback></section>;
+  if (taskId && !task) return <section className={s.page + " " + u.page}><h1>Task unavailable</h1><Feedback><Link href={missionUrl(base, mission.id)}>Open its lesson</Link> to choose a task.</Feedback></section>;
   const levelTasks=data.missions.filter(m=>m.levelId===mission.levelId).flatMap(m=>m.tasks.filter(t=>t.status!=="Locked").map(t=>({mission:m.id,task:t})));
   const index=task ? levelTasks.findIndex(item=>item.task.id===task.id) : -1;
   const previous=index>0 ? levelTasks[index-1] : null, next=index>=0 ? levelTasks[index+1] : null;
@@ -140,19 +143,22 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
     </section>;
   const nextTask = mission.tasks.find(item => item.status === "In Progress") ?? mission.tasks.find(item => item.status === "Available");
   const common = <aside className={s.stack}>
-    <section className={s.panel}><h2 className={s.withIcon}><BookOpen size={18}/> Learning resources</h2><ResourceList ids={mission.resourceIds}/>
-      <Link className={s.textLink} href={dest(base, "training-resources")}>Training library <ArrowRight size={14}/></Link></section>
+    {mission.resourceIds.length > 0 && <section className={s.panel}>
+      <h2 className={s.withIcon}><BookOpen size={18} aria-hidden/>Lesson resources</h2>
+      <ResourceList ids={mission.resourceIds}/>
+    </section>}
     <section className={s.panel}><h2>Completion criteria</h2><p>{mission.completionCriteria}</p><h3>Verification</h3><p>{mission.verificationMethod}</p>
       </section>
   </aside>;
-  const agreement = task?.type === "accept-agreement" ? level.opportunityId : null;
   return <div className={s.page + " " + u.page}>
-      <Back href={task ? missionUrl(base, mission.id) : levelUrl(base, level.id)}>{task ? mission.title : level.title}</Back>
-    {!task && <header className={u.hero}><div className={u.meta}>Level {level.number} · {mission.category}<Status value={mission.status}/></div>
+      <Back href={task ? missionUrl(base, mission.id) : levelUrl(base, level.id, jobIndex >= 0 ? { tool: "lessons" } : {})}>{task ? mission.title : opportunities[jobIndex]?.role ?? level.title}</Back>
+    {!task && <header className={u.hero}><div className={u.meta}>{caption}<Status value={mission.status}/></div>
       <h1>{mission.title}</h1><p>{mission.description}</p>
-      {nextTask && <LinkButton className={s.primary} href={missionUrl(base, mission.id, nextTask.id)}>{nextTask.status === "In Progress" ? "Continue" : "Open"} {nextTask.title}</LinkButton>}</header>}
-    {task ? <MissionActivity title={task.title} caption={"Level " + level.number + " · " + mission.category} status={task.status} resources={common} introduction={<><p>{mission.description}</p><div className={d.meta}>
-      <span>{mission.required ? "Required mission" : "Optional mission"}</span></div></>}>
+      {nextTask && <LinkButton className={s.primary} href={missionUrl(base, mission.id, nextTask.id)}>
+        {nextTask.status === "In Progress" ? "Continue task" : nextTask.title}
+      </LinkButton>}</header>}
+    {task ? <MissionActivity title={task.title} caption={caption} status={task.status} resources={common} introduction={<><p>{mission.description}</p><div className={d.meta}>
+      <span>{mission.required ? "Required activity" : "Optional activity"}</span></div></>}>
       <Instructions steps={task.instructions}/>
       <nav className={s.tabs} aria-label="Task navigation">{previous && <Link href={missionUrl(base,previous.mission,previous.task.id)}>Previous task</Link>}
         {next && <Link href={missionUrl(base,next.mission,next.task.id)}>Next task</Link>}</nav>
@@ -164,12 +170,11 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
         completion={task.status !== "Completed" && <TaskForm task={task} revision={revision} returnTo={missionUrl(base, mission.id, task.id)}/>}/>}
       {task.type === "read-content" && <div className={d.reading}>{resources.filter(r => mission.resourceIds.includes(r.id)).map(r =>
         <section key={r.id}><h3>{r.title}</h3>{r.body.map(p => <p key={p}>{p}</p>)}</section>)}</div>}
-      {agreement && <AssignmentTerms opportunityId={agreement}/>}
       {(task.type !== "watch-video" || task.status === "Completed") &&
         <TaskWork task={task} mission={mission} level={level} base={base} data={data} revision={revision} response={response}/>}
     </MissionActivity> : <div className={s.split}><section className={s.panel}>
       <div className={d.meta}><span>{mission.minutes} min</span><span>{mission.required ? "Required" : "Optional"}</span></div>
-      <Progress size="sm" aria-label="Mission progress" value={mission.progress} showValueLabel/>
+      <Progress size="sm" aria-label="Activity progress" value={mission.progress} showValueLabel/>
       <h2>Instructions</h2><Instructions steps={mission.instructions}/>
       {mission.prerequisites.length > 0 && <div><h3>Prerequisites</h3><ul className={d.dependencies}>{mission.prerequisites.map(id => {
         const pre = data.missions.find(m => m.id === id);
@@ -182,9 +187,4 @@ export function MissionDetail({ base, mission, taskId, data, revision, response 
       {mission.completedAt && <p>Completed {dates.format(new Date(mission.completedAt))}</p>}
     </section>{common}</div>}
   </div>;
-}
-export function AssignmentTerms({ opportunityId }: { opportunityId: string }) {
-  const opportunity = opportunities.find(item => item.id === opportunityId);
-  return opportunity && <div className={d.reading}><h3>Demo assignment terms</h3><ul className={d.instructions}>
-    {opportunity.assignmentTerms.map(term => <li key={term}>{term}</li>)}</ul></div>;
 }

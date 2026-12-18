@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { enquiryStages } from "@demo/enquiries";
-import { demoAgreementForTask } from "@demo/agreements";
 import { DemoRuleError, type DemoCommand } from "@demo/engine";
 
 const identifier = z.string().min(1).max(128);
@@ -40,9 +39,6 @@ export function participantCommand(form: FormData): DemoCommand {
   if (command.type === "complete-task") {
     if (command.taskId === "l1-m01-t1" && form.get("introductionCheck") !== "verified")
       throw new DemoRuleError("Review the walkthrough. An admission generates demo entitlement after eligibility and verification.");
-    const agreement = demoAgreementForTask(command.taskId);
-    if (agreement && (form.get("agreementVersion") !== agreement.version || form.get("answer") !== "accept"))
-      throw new DemoRuleError("Review and accept the current version of this assignment.");
     if (form.has("answer") || form.has("response")) command.answer = form.get("answer") ?? form.get("response");
   }
   if ((command.type === "set-target" || command.type === "complete-task") && form.has("target")) command.target = Number(form.get("target"));

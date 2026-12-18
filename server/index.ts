@@ -1,3 +1,4 @@
+import { startPracticeUploadCleanup } from "@server/services/nicejobs/practice-upload-cleanup";
 import { startJobMatching } from "@server/services/nicejobs/automatic-offers";
 import { startRegistrationApprovals } from "@server/services/nicejobs/registration-approval";
 import { startRegistrationMail } from "@server/services/nicejobs/registration-email";
@@ -32,6 +33,7 @@ async function main() {
     const { createApp } = await import("./app");
     const { routeView } = await import("./http/view-middleware");
     startRegistrationMail();
+    startPracticeUploadCleanup();
     startRegistrationApprovals();
     if (!values.dev) startJobMatching();
     const app = createApp();

@@ -40,7 +40,7 @@ export default async function Opportunities({ params, searchParams }: { params: 
   const session = page ? await getPortalSession(site) : null;
   return <main className={styles.page}>
     <header className={styles.bar}><JobsAuthBrand href={paths.home}/><Link href={session ? paths.gateway : paths.login}>{session ? "My workspace" : "Sign in"}</Link></header>
-    <DiscoveryPage title="Opportunities" context="Explore published openings and review the terms before you apply.">
+    <DiscoveryPage title="Opportunities" context="Review job details and open your levels to get started.">
       <section className={ui.card}><Form action={paths.opportunities} method="get" key={url()} role="search" aria-label="Filter opportunities" className={filters.filters}>
         <TextField name="code" label="Exact job code" maxLength={40} defaultValue={code}/>
         <ChoiceField name="engagement" label="Engagement" defaultValue={engagement} options={[{value:"all",label:"All openings"},{value:"jobs",label:"Jobs"},{value:"internships",label:"Internships"}]}/>
@@ -52,9 +52,10 @@ export default async function Opportunities({ params, searchParams }: { params: 
           {job.disclosure && <strong>{job.disclosure.posting?.companyName || job.disclosure.legalEmployer}</strong>}{job.description && <p>{job.description}</p>}
           <PostingAccessList roles={job.roles}/>
           <NativeDisclosure title="Review opportunity terms"><OpportunityDisclosure roles={job.roles} disclosure={job.disclosure}/></NativeDisclosure>
-          <Link className={styles.apply} href={session ? paths.gateway+"?"+new URLSearchParams({view:"apply",versionId:job.id}) : paths.signup+"?"+new URLSearchParams({versionId:job.id})}>{job.roles?.some(role => role.minimumCompletedLevels) ? "View application options" : "Apply now"} <ArrowRight size={16} aria-hidden="true"/></Link>
+          <Link className={styles.apply} href={session ? paths.gateway+"?"+new URLSearchParams({view:"level-details",versionId:job.id}) : paths.signup}>
+            {session ? job.roles && job.roles.length > 1 ? "View my levels" : "Open job level" : "Create an account"} <ArrowRight size={16} aria-hidden="true"/></Link>
         </article>)}</div> : <section className={ui.card}><h2>{code || engagement!=="all" ? "No openings match these filters" : "No openings available"}</h2>
-          <p>{code || engagement!=="all" ? "Try another job code or select all openings." : "Published jobs will appear here when applications open."}</p></section>}
+          <p>{code || engagement!=="all" ? "Try another job code or select all openings." : "Jobs will appear here when they are published."}</p></section>}
       {(after || page?.nextCursor) && <nav aria-label="Opportunity pages" className={filters.actions}>{after && <Link href={url()}>First page</Link>}{page?.nextCursor && <Link href={url(page.nextCursor)}>More opportunities</Link>}</nav>}
       <ProgrammeVacancies heading="h2"/>
     </DiscoveryPage>

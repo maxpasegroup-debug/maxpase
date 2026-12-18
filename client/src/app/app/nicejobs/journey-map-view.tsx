@@ -30,7 +30,7 @@ function Terrain({ milestones, current, selected, dark, onPick }: {
   const terrain = useRef<TerrainHandle | null>(null);
   // The scene is keyed by level, palette and flag appearance. Route refreshes may send an equivalent array.
   const [flagData] = useState(() => ({
-    states: milestones.map(m => m.visualState), progress: milestones.map(m => m.progress),
+    startNumber: milestones[0]?.number ?? 1, states: milestones.map(m => m.visualState), progress: milestones.map(m => m.progress),
   }));
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const project = useCallback((bounds: FlagBounds[]) => {
@@ -49,7 +49,7 @@ function Terrain({ milestones, current, selected, dark, onPick }: {
       if (abort.signal.aborted) return;
       terrain.current = mountJourneyTerrain(element, {
         signal: abort.signal, dark, ...flagData,
-        level: current, onProject: project, onError: fail
+        level: Math.max(0, current), onProject: project, onError: fail
       });
       setStatus("ready");
     }
@@ -77,7 +77,7 @@ function Terrain({ milestones, current, selected, dark, onPick }: {
 
 function MilestoneList({ milestones, current }: { milestones: Milestone[]; current: number }) {
   return <ol className={s.list}>{milestones.map((item, i) => {
-    const content = <><span className={s.listNumber} aria-label={`Level ${i + 1}`}>{i + 1}</span>
+    const content = <><span className={s.listNumber} aria-label={`Level ${item.number ?? i + 1}`}>{item.number ?? i + 1}</span>
       <span className={s.listText}><strong>{item.name}</strong><span>{item.role}{item.role !== item.state && ` · ${item.state}`}{item.visualState === "active" && item.progress !== undefined && ` · ${item.progress}% complete`}</span></span>
       <ArrowUpRight size={16} aria-hidden="true"/></>;
     return <li key={item.link} aria-current={i === current ? "step" : undefined}>
@@ -90,9 +90,9 @@ export function JourneyMapView({ milestones, current }: { milestones: Milestone[
   const defaultView = useSyncExternalStore(subscribeToMotion, preferredView, serverView);
   const dark = useAppearanceMode() === "dark";
   const [mode, setMode] = useState<"3d" | "list" | null>(null);
-  const [selection, setSelection] = useState<{ level: number; selected: number }>({ level: current, selected: current });
-  if (selection.level !== current) setSelection({ level: current, selected: current });
-  const selected = selection.level === current ? selection.selected : current;
+  const [selection, setSelection] = useState<{ level: number; selected: number }>({ level: current, selected: Math.max(0, current) });
+  if (selection.level !== current) setSelection({ level: current, selected: Math.max(0, current) });
+  const selected = selection.level === current ? selection.selected : Math.max(0, current);
   const mapVisible = (mode ?? defaultView) === "3d";
   const item = milestones[selected];
 
@@ -110,7 +110,7 @@ export function JourneyMapView({ milestones, current }: { milestones: Milestone[
         onPick={index => setSelection({ level: current, selected: index })}/>
       <div className={s.details}>
         <div className={s.detail} aria-live="polite" aria-atomic="true"><div>
-          <span className={s.eyebrow}>Level {selected + 1}{selected === current && " · Your current level"}</span>
+          <span className={s.eyebrow}>Level {item.number ?? selected + 1}{selected === current && " · Your current level"}</span>
           <h3>{item.name}</h3><p>{item.role}{item.role !== item.state && ` · ${item.state}`}{item.visualState === "active" && item.progress !== undefined && ` · ${item.progress}% complete`}</p>
         </div>
         <Link href={item.link} prefetch={false} className={s.action}>{item.action}<ArrowUpRight size={15}/></Link>

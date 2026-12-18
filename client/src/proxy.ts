@@ -4,8 +4,7 @@ import { portalViewPath, publicAssetPath } from "@server/http/view-middleware";
 import { randomBytes } from "node:crypto";
 import { csrfCookie, validSeed } from "@server/services/security/csrf";
 import { jobsWorkspaceForPath, jobsWorkspaceHeader } from "@server/services/portals/jobs-workspace";
-import { niceJobsAdminWorkspaceHref, niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
-import { trainingDestination } from "@client/lib/nicejobs-training-navigation";
+import { isJobTrainingView, jobTrainingRedirect, niceJobsAdminWorkspaceHref, niceJobsControlGroup } from "@client/lib/nicejobs-control-navigation";
 import { selectedJobPath } from "@client/lib/job-application-navigation";
 
 const backendPath =
@@ -62,11 +61,11 @@ export function proxy(request: NextRequest) {
       /^\/(?:sites\/jobs\/)?admin\/?$/.test(request.nextUrl.pathname)) {
     const params = request.nextUrl.searchParams;
     const views = params.getAll("view");
-    if (views.length === 1 && niceJobsControlGroup(views[0])) {
-      const view = trainingDestination(views[0], Object.fromEntries(params));
+    if (views.length === 1 && (niceJobsControlGroup(views[0]) || isJobTrainingView(views[0]))) {
+      const view = views[0];
       const local = localHost(host);
       const base = local ? "/sites/jobs/admin" : "/admin";
-      const location = niceJobsAdminWorkspaceHref(base, view, params);
+      const location = isJobTrainingView(view) ? jobTrainingRedirect(base, view, Object.fromEntries(params)) : niceJobsAdminWorkspaceHref(base, view, params);
       const origin = local ? request.nextUrl.protocol + "//" + host : "https://" + host;
       return NextResponse.redirect(new URL(location, origin), { status: 307, headers: { "Cache-Control": "private, no-store" } });
     }

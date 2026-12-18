@@ -35,7 +35,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         if ((bonuses.length || conditions.length) && (bonuses.length !== titles.length || conditions.length !== titles.length))
           throw new NiceJobsError("Check the bonus for each role.");
         if (minimums.length && (minimums.length !== titles.length || minimums.some(value => !/^\d+$/.test(String(value)))))
-          throw new NiceJobsError("Choose who can apply for each job.");
+          throw new NiceJobsError("Choose how many completed levels each job requires.");
         const levels = form.getAll("journeyLevel");
         if (levels.length && (levels.length !== titles.length || levels.some(level => !/^([0-5]?)$/.test(String(level)))))
           throw new NiceJobsError("Choose a valid destination for each job.");
@@ -53,7 +53,7 @@ export async function niceJobsAction(_state: JobActionState, form: FormData): Pr
         }));
         const terms = { ...Object.fromEntries(["location", "workArrangement", "eligibility", "compensation"].map(key => [key, form.get(key)])),
           ...(form.get("durationAmount") && { programmeDuration: { amount: Number(form.get("durationAmount")), unit: form.get("durationUnit") } }),
-          ...(form.get("offerMode") === "automatic" && { matching: { education: form.get("matchEducation") || null, minimumDailyMinutes: Number(form.get("matchHours")) * 60 } }),
+          ...(form.has("matchHours") && { programmeMatching: { education: form.get("matchEducation") || null, minimumDailyMinutes: Number(form.get("matchHours")) * 60 } }),
           companyName: form.get("companyName"), roles, incentives: "" };
         const result = await service.savePosting(userId, { expectedJourney: form.has("expectedJourney") ? form.getAll("expectedJourney").map(key => key || null) : undefined, intent: form.get("intent"), postingKey: form.get("postingKey"), id: id || undefined,
           revision, title: version.title, description: version.description ?? "", engagement: version.engagement, divisionId: form.get("divisionId"), terms });

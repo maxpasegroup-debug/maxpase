@@ -1,4 +1,4 @@
-// An application for a specific posting has its own route in both portal URL formats.
+// Keep bookmarked postings and roles usable through their job levels on both portal domains.
 export function selectedJobPath(base: string, params: URLSearchParams) {
   const version = params.get("versionId");
   const role = params.get("postingRoleId");
@@ -9,7 +9,9 @@ export function selectedJobPath(base: string, params: URLSearchParams) {
 
   const rest = new URLSearchParams(params);
   for (const key of ["view", "versionId", "postingRoleId", "_rsc"]) rest.delete(key);
-  return base + "/apply/" + version + (role ? "/" + role : "") + (rest.size ? "?" + rest : "");
+  const level = new URLSearchParams({ view: "level-details", versionId: version });
+  if (role) level.set("postingRoleId", role);
+  return base + "?" + level + (rest.size ? "&" + rest : "");
 }
 
 export function participantWorkspaceHref(base: string, params: URLSearchParams) {

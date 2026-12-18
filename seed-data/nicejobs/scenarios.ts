@@ -5,13 +5,13 @@ import type { DemoOpportunityId } from "./policy";
 export const scenarios = [
   { id: "new", label: "Newly registered participant" },
   { id: "onboarded", label: "Onboarding completed" },
-  { id: "orientation-complete", label: "Level 1 completed" },
-  { id: "aira-training", label: "Level 2 training in progress" },
-  { id: "aira-one", label: "Level 2 · 1 verified admission" },
-  { id: "aira-two", label: "Level 2 · 2 verified admissions" },
-  { id: "aira-three", label: "Level 2 · 3 verified admissions" },
-  { id: "nidus-unlocked", label: "Level 3 unlocked" },
-  { id: "both-active", label: "Both opportunities active" },
+  { id: "orientation-complete", label: "Level 1 unlocked" },
+  { id: "aira-training", label: "Level 1 lessons in progress" },
+  { id: "aira-one", label: "Level 1 · 1 verified admission" },
+  { id: "aira-two", label: "Level 1 · 2 verified admissions" },
+  { id: "aira-three", label: "Level 1 · 3 verified admissions" },
+  { id: "nidus-unlocked", label: "Level 2 unlocked" },
+  { id: "both-active", label: "Both jobs active" },
   { id: "five-verified", label: "Five verified admissions" },
   { id: "target-achieved", label: "Monthly earning target achieved" },
   { id: "new-month", label: "New month started" }
@@ -21,7 +21,6 @@ export const defaultScenario: ScenarioId = "aira-one";
 
 function sampleAnswer(task: DemoTask) {
   if (task.type === "complete-quiz") return String(quizzes.find(q => q.id === task.quizId)!.correctIndex);
-  if (task.type === "accept-agreement") return "accept";
   if (task.type === "submit-activity") {
     const notes: Record<string, string> = {
       "l1-m02": "I study during the day and can follow up on learner enquiries on Tuesday and Thursday evenings.",
@@ -55,7 +54,7 @@ function seedVerified(state: DemoState, opportunityId: DemoOpportunityId, number
   return applyCommand(submitted, { type: "verify-admission", admissionId: "admission-" + opportunityId + "-" + requestId });
 }
 
-/** Replay the same prerequisite, assignment and verification rules used by interactive demo actions. */
+/** Replay the same prerequisite and verification rules used by interactive demo actions. */
 export function seedScenario(id: ScenarioId = defaultScenario, month = "2026-11"): DemoState {
   if (!scenarios.some(s => s.id === id)) throw new DemoRuleError("Choose a listed demo scenario.");
   let state = blankState(id, month);
@@ -68,7 +67,7 @@ export function seedScenario(id: ScenarioId = defaultScenario, month = "2026-11"
   if (id === "aira-training") {
     return applyCommand(state, { type: "start-task", taskId: "l2-m03-t1" });
   }
-  state = finishMissions(onDay(state, 4), ["l2-m03", "l2-m05", "l2-m06"]);
+  state = finishMissions(onDay(state, 4), ["l2-m03", "l2-m05"]);
   state = seedVerified(onDay(state, 7), "aira", 1);
   if (id !== "aira-one") state = seedVerified(onDay(state, 11), "aira", 2);
   if (id !== "aira-one" && id !== "aira-two") state = seedVerified(onDay(state, 15), "aira", 3);
@@ -76,7 +75,7 @@ export function seedScenario(id: ScenarioId = defaultScenario, month = "2026-11"
     return applyCommand(state, { type: "submit-admission", opportunityId: "aira", requestId: "counselling-followup" });
   }
   if (id === "nidus-unlocked") return applyCommand(onDay(state, 16), { type: "start-task", taskId: "l3-m01-t1" });
-  state = finishMissions(onDay(state, 17), ["l3-m01", "l3-m02", "l3-m03", "l3-m04", "l3-m06", "l3-m07"]);
+  state = finishMissions(onDay(state, 17), ["l3-m01", "l3-m02", "l3-m03", "l3-m04", "l3-m06"]);
   if (id === "both-active") {
     return applyCommand(state, { type: "submit-admission", opportunityId: "nidus", requestId: "counselling-followup" });
   }

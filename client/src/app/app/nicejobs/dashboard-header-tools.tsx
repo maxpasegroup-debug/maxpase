@@ -31,8 +31,8 @@ function HeaderSearch({ base, compact = false }: { base: string; compact?: boole
   </Form>;
 }
 
-export function DashboardHeaderTools({ base, view, name, email, language, notifications, exitDemo }: {
-  base: string; view: string; name: string; email: string; language?: string; notifications: NotificationPreview; exitDemo?: (form: FormData) => Promise<void>;
+export function DashboardHeaderTools({ base, view, name, email, language, notifications, exitDemo, levelWorkspace }: {
+  levelWorkspace?: boolean; base: string; view: string; name: string; email: string; language?: string; notifications: NotificationPreview; exitDemo?: (form: FormData) => Promise<void>;
 }) {
   const words = participantLabels(language);
   const copy = participantHeaderCopy(language);
@@ -53,7 +53,7 @@ export function DashboardHeaderTools({ base, view, name, email, language, notifi
   const available = notifications.status === "AVAILABLE";
   const accountItems = [
     { key: "worker-profile", label: name, Icon: UserRound },
-    { key: "worker-help", label: words.help, Icon: CircleHelp },
+    ...(!levelWorkspace ? [{ key: "worker-help", label: words.help, Icon: CircleHelp }] : []),
     ...(!exitDemo ? [{ key: "programs", label: copy.records, Icon: FolderOpen }] : []),
     { key: "logout", label: exitDemo ? "Exit demo" : copy.signOut, Icon: LogOut }
   ];

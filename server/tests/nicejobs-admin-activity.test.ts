@@ -196,7 +196,7 @@ it("puts the authorized work queue first and links reviewers to the scoped regis
   expect(render(3, [])).not.toMatch(/work-queue-title|Registrations awaiting review/);
 });
 
-it("prioritizes appeals and uses the application’s screening result for the next action", async () => {
+it("keeps old application, appeal and offer records out of the admin review queue", async () => {
   const findMany = vi.fn().mockResolvedValue([]);
   const db = { organization: { findMany }, auditEvent: { findMany }, $queryRaw: vi.fn().mockResolvedValue([]) };
   const data = await createWorkforceCommandCenter(db as unknown as PrismaClient).executiveOverview("director", { divisionId: "career" });
@@ -205,16 +205,14 @@ it("prioritizes appeals and uses the application’s screening result for the ne
     ...application, title, reference: "ref" + index, href: "/app/nicejobs?view=applications&reference=ref" + index,
   }));
   const html = renderToStaticMarkup(createElement(DirectorDashboard, {
-    data: { ...data, screening, appeals: [{ reference: "ref0", applicationId: "NJ-123", title: "Appealed role" }] },
+    data: { ...data, screening, appeals: [{ reference: "ref0", applicationId: "NJ-123", title: "Appealed role" }],
+      managerQueue: { ...data.managerQueue, offers: [{ id: "offer1", title: "Old offer", detail: "Issue", href: "/app/nicejobs?view=applications&reference=old" }] } },
     groups: [{ key: "jobs", label: "Jobs", entries: [{ view: "applications", label: "Applications" }] }],
     base: "/admin", query: { companyId: "company", divisionId: "career" }, division: "Career Hub",
   }));
-  const queue = html.match(/<section[^>]*aria-labelledby="work-queue-title"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
-  expect(queue.match(/Appealed role/g)).toHaveLength(1);
-  expect(queue).toContain("Independent reviewer · Review the participant’s appeal and send a response.");
-  expect(queue).toContain("Application reviewer · Shortlist the participant or record a rejection.");
-  expect(queue).toContain("reference=ref0");
-  expect(queue).toContain("reference=ref1");
+  expect(html).not.toMatch(/Appealed role|Other role|Old offer|Application reviewer|Offer issuer|reference=ref[01]/);
+  expect(data.metrics.some(metric => ["submittedApplications", "screeningApplications", "recruitment"].includes(metric.key))).toBe(false);
+  expect(data.metrics.some(metric => metric.key === "tasks")).toBe(true);
 });
 
 it.each(["JOB-001", "JOB-DCM"])("applies %s to the referral and assignment within the admission grant", async opportunity => {

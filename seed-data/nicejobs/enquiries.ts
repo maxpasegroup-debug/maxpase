@@ -1,4 +1,4 @@
-import { DemoRuleError, type DemoState } from "./engine";
+import { DemoRuleError, unlockedDemoJobs, type DemoState } from "./engine";
 import type { DemoOpportunityId } from "./policy";
 
 export const enquiryStages = ["New", "Contacted", "Counselling", "Closed"] as const;
@@ -22,7 +22,7 @@ function note(value: string, max: number) {
 export function updateEnquiry(state: DemoState, cmd: EnquiryCommand) {
   const existing = "enquiryId" in cmd ? state.enquiries.find(e => e.id === cmd.enquiryId) : undefined;
   const opportunityId = cmd.type === "create-enquiry" ? cmd.opportunityId : existing?.opportunityId;
-  if (!opportunityId || !state.assignments.some(a => a.opportunityId === opportunityId)) throw new DemoRuleError("Open an enquiry in an accepted assignment.");
+  if (!opportunityId || !unlockedDemoJobs(state).some(job => job.id === opportunityId)) throw new DemoRuleError("Unlock this job level to manage enquiries.");
   if (cmd.type === "create-enquiry") {
     if (cmd.consent !== true || !/^[\w-]{1,80}$/.test(cmd.requestId)) throw new DemoRuleError("Record permission for the agreed follow-up.");
     const learner = note(cmd.learner, 70).replace(/\s+/g," "), question = note(cmd.question, 400), agreedContact = note(cmd.agreedContact, 160);

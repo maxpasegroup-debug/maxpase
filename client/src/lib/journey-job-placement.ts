@@ -12,3 +12,20 @@ export function moveJourneyJob(current: (string | null)[], target: number, job: 
   next[target] = job;
   return next;
 }
+
+// Stored maps can contain empty chapters or a posting code that predates role-specific jobs.
+export function orderedJourneyJobs(placements: readonly (string | null)[], available: readonly string[]) {
+  const keys = new Set(available);
+  const firstRole = new Map<string, string>();
+  for (const key of keys) {
+    const code = key.split("/")[0];
+    if (!firstRole.has(code)) firstRole.set(code, key);
+  }
+  const ordered = new Set<string>();
+  for (const saved of placements) {
+    const key = saved && (keys.has(saved) ? saved : firstRole.get(saved));
+    if (key) ordered.add(key);
+  }
+  for (const key of keys) ordered.add(key);
+  return [...ordered];
+}

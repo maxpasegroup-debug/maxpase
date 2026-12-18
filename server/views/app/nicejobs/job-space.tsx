@@ -1,4 +1,5 @@
 import { JobJourney } from "./job-journey";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
 import { trainingJobsHref } from "@server/services/nicejobs/in-house-opportunity";
 import { Anchor, Link } from "@client/components/ui/navigation";
 import { Feedback } from "@client/components/ui/feedback";
@@ -37,7 +38,9 @@ export async function JobSpace({ userId, realm, base, query, worker }: Props) {
   const tab = tabs.includes(requested) ? requested : "overview";
   const href = (next: string) => `${base}?view=job-space&reference=${encodeURIComponent(reference)}&tab=${next}`;
   const shared = { userId, realm, base, query: { ...query, reference } };
-  const trainingState = enrollment?.status === "UNAVAILABLE" ? "Training information is temporarily unavailable. Try again later." : enrollment?.status === "UNAUTHORIZED" ? "Training is not available to this account." : job.status === "OFFER_ACCEPTED" ? "Your training enrollment is being prepared automatically from the accepted offer." : "Training opens automatically after an accepted offer.";
+  const levelHref = base + "?" + new URLSearchParams({ view: "level-details", job: journeyJobKey(job.code, job.postingRoleId) });
+  const trainingState = realm === "jobs" ? <Link href={levelHref}>View level and job lessons</Link>
+    : enrollment?.status === "UNAVAILABLE" ? "Training information is temporarily unavailable. Try again later." : enrollment?.status === "UNAUTHORIZED" ? "Training is not available to this account." : job.status === "OFFER_ACCEPTED" ? "Your training enrollment is being prepared automatically from the accepted offer." : "Training opens automatically after an accepted offer.";
   const workState = workReadStatus === "UNAVAILABLE" ? "Work access could not be checked right now. Try again later." : workReadStatus === "UNAUTHORIZED" ? "Work is not authorized for this account." : "Work opens after separate readiness and activation approval.";
   return <div className={styles.space}>
     <Link className={styles.back} href={`${base}?view=home`}><ArrowLeft size={17} aria-hidden="true" /> My Workspace</Link>

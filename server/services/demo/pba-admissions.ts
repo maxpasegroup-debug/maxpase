@@ -1,3 +1,4 @@
+import { unlockedDemoJobs } from "@demo/engine";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -40,7 +41,7 @@ export async function pbaAdvisorActor(host: string | null) {
     const id = (await cookies()).get(demoCookie)?.value;
     if (validDemoId(id)) {
       const demo = readDemoSession(id);
-      if (demo) return demo.state.assignments.some(a => a.opportunityId === "aira")
+      if (demo) return unlockedDemoJobs(demo.state).some(job => job.id === "aira")
         ? "demo:" + demoWorkspaceLabel(id) : null;
     }
   }

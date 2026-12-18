@@ -1,12 +1,13 @@
 .loading {
-  box-sizing: border-box;
-  color: var(--nj-ink, #202333);
-  font-family: var(--nj-font, system-ui, sans-serif);
-}
-.loading {
-  padding: clamp(1rem, 2.5vw, 2.5rem);
-  border-radius: 1rem;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
   background: var(--nj-canvas);
+  color: var(--nj-primary);
+}
+.loading[data-inline] {
+  /* Leave room for the existing workspace header and content padding. */
+  min-height: max(12rem, 100dvh - 10rem);
 }
 .srOnly {
   position: absolute;
@@ -16,23 +17,3 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.preview { display: grid; gap: 1.25rem; }
-.loadingHeader { display: flex; align-items: center; gap: .875rem; --loading-door-size: 3rem; }
-.loadingHeader .heading { flex: 1; }
-.heading, .table { display: grid; gap: .625rem; }
-.preview i {
-  display: block;
-  background: color-mix(in srgb, var(--nj-line) 80%, var(--nj-brand));
-  border-radius: .375rem;
-  animation: pulse 1.6s ease-in-out infinite alternate;
-}
-.heading i:first-child { width: min(17rem, 65%); height: 1.75rem; }
-.heading i:last-child { width: min(11rem, 45%); height: .875rem; }
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
-.tiles i { height: 5.5rem; }
-.table { padding: 1.125rem; background: var(--nj-surface); border-radius: .75rem; }
-.table i { height: 1.5rem; }
-.table i:nth-child(even) { width: 78%; }
-@keyframes pulse { to { opacity: .55; } }
-@media (max-width: 40rem) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion: reduce) { .preview i { animation: none; } }

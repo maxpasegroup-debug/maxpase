@@ -29,12 +29,17 @@ export async function trainingSessionForm(form: FormData) {
   const operation = form.get("operation");
   try {
     await consumeSecurityBudget(securityKey("authenticated", session.userId), 300, 60);
+    const versionId = value(form, "versionId");
+    const jobKey = value(form, "jobKey");
+    if (!versionId || !jobKey) return { error: "Open Live sessions for the selected job level." };
     if (operation === "create" || operation === "update") {
+      const id = value(form, "id") ?? undefined;
+      if ((operation === "update") !== !!id) return { error: "Reopen the session from this job’s Live sessions tab." };
       await trainingSessions.save(session.userId, {
-        id: value(form, "id") ?? undefined,
+        id, jobKey,
         revision: number(form, "revision") ?? 0,
         divisionId: value(form, "divisionId"),
-        versionId: value(form, "versionId"),
+        versionId,
         title: value(form, "title"),
         description: value(form, "description"),
         facilitator: value(form, "facilitator"),
@@ -47,12 +52,14 @@ export async function trainingSessionForm(form: FormData) {
         joinUrl: value(form, "joinUrl"),
         capacity: number(form, "capacity"),
       });
+      revalidatePath(paths.admin + "/workspaces/templates");
       revalidatePath(paths.admin);
       revalidatePath(paths.gateway);
       return { message: operation === "update" ? "Training session updated." : "Training session scheduled." };
     }
     if (operation === "cancel") {
-      await trainingSessions.cancel(session.userId, { id: value(form, "id"), revision: number(form, "revision") ?? 0 });
+      await trainingSessions.cancel(session.userId, { versionId, jobKey, id: value(form, "id"), revision: number(form, "revision") ?? 0 });
+      revalidatePath(paths.admin + "/workspaces/templates");
       revalidatePath(paths.admin);
       revalidatePath(paths.gateway);
       return { message: "Training session cancelled." };

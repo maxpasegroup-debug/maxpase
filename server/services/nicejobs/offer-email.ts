@@ -1,11 +1,10 @@
 import { sendNiceJobsEmail } from "./resend-mail";
-import { niceJobsLoginUrl } from "../portals/sites";
 
 type OfferMail = { reference: string; recipient: string; pdf: Buffer; accepted?: boolean };
 
 export async function sendOfferEmail(mail: OfferMail, env = process.env, transport = fetch) {
   return sendNiceJobsEmail({ to: [mail.recipient], subject: mail.accepted ? "Your accepted NICEJOBS agreement" : "Your NICEJOBS offer letter",
-      text: mail.accepted ? "Your electronically accepted agreement is attached. A copy is also available in your NICEJOBS account." : `Your offer letter from NICEJOBS is attached. Sign in at ${niceJobsLoginUrl} to review the offer and policies.`,
+      text: mail.accepted ? "A copy of your previously accepted agreement is attached." : "Your NICEJOBS offer letter is attached for your records.",
       attachments: [{ filename: `NICEJOBS-offer-${mail.reference}.pdf`, content: mail.pdf.toString("base64") }]
   }, `nicejobs-offer${mail.accepted ? "-accepted" : ""}/${mail.reference}`, env, transport);
 }

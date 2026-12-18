@@ -25,7 +25,8 @@
   },
   "deploy": {
     "base": { "image": "node:24-bookworm" },
-    "aptPackages": ["...", "chromium", "chromium-sandbox", "fonts-noto-core"],
+    "aptPackages": ["...", "chromium", "chromium-sandbox", "fonts-noto-core", "fonts-liberation2",
+      "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "poppler-utils", "python3", "libseccomp2"],
     "variables": {
       "HOME": "/home/node",
       "NICEJOBS_CHROME_BIN": "/usr/bin/chromium"

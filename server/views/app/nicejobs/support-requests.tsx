@@ -18,18 +18,20 @@ export async function SupportRequests({
   base,
   staff = false,
   after,
-  caseId, caseStatus, historyCursor,
+  caseId, caseStatus, historyCursor, query,
 }: {
   userId: string;
   realm: string;
   base: string;
   staff?: boolean;
+  query?: { helpJob?: string | string[] };
   after?: string;
   caseId?: string; caseStatus?: string; historyCursor?: string;
 }) {
   const result = await dashboardRead(() => participantAccount.list(userId, staff, after, caseStatus));
   const routing = staff ? await dashboardRead(() => participantAccount.routing(userId)) : null;
-  const href = base + (staff ? "?view=participant-support-queue" : "?view=worker-help&topic=request");
+  const job = realm === "jobs" && typeof query?.helpJob === "string" ? query.helpJob.slice(0, 256) : "";
+  const href = base + (staff ? "?view=participant-support-queue" : "?view=worker-help&topic=request" + (job ? "&helpJob=" + encodeURIComponent(job) : ""));
   const queue = href + (staff && caseStatus ? "&caseStatus=" + encodeURIComponent(caseStatus) : "");
   const page = queue + (after ? "&after=" + encodeURIComponent(after) : "");
   const history = caseId ? await dashboardRead(() => participantAccount.history(userId, caseId, staff, historyCursor)) : null;

@@ -12,15 +12,15 @@ export function DiscoveryPage({ title, context, children }: { title: string; con
   return <div className={cards.explore + " " + styles.page}><header className={cards.heading}><h1>{title}</h1><p>{context}</p></header>{children}</div>;
 }
 
-export function DiscoveryFilters({ base, view, label, search, fields = {}, children, clearHref }: {
-  base: string; view: string; label: string; search: string; fields?: Record<string,string>; children?: ReactNode; clearHref?: string;
+export function DiscoveryFilters({ base, view, label, search, searchName = "search", fields = {}, children, clearHref }: {
+  base: string; view: string; label: string; search: string; searchName?: string; fields?: Record<string,string>; children?: ReactNode; clearHref?: string;
 }) {
-  const id = view + "-query";
+  const id = view + "-" + searchName + "-query";
   return <Form action={base} method="get" role="search" aria-label={label} className={styles.filters}>
     <HiddenField name="view" value={view}/>
     {Object.entries(fields).map(([name, value]) => <HiddenField key={name} name={name} value={value}/>)}
     <div className={cards.field}><label htmlFor={id}>{label}</label>
-      <TextField id={id} aria-label={label} type="search" name="search" defaultValue={search} maxLength={120} isRequired={view === "search"}
+      <TextField id={id} aria-label={label} type="search" name={searchName} defaultValue={search} maxLength={120} isRequired={view === "search"}
         startContent={<Search size={16} aria-hidden="true"/>}/></div>
     {children}<div className={cards.filterActions}><Button type="submit" color="primary">Search</Button>
       {clearHref && <Link href={clearHref} className={cards.clear}>{view === "search" ? "Clear search" : "Clear filters"}</Link>}</div>

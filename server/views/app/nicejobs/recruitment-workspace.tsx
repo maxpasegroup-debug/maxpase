@@ -4,7 +4,7 @@ import { Feedback } from "@client/components/ui/feedback";
 import { TextAreaField, TextField } from "@client/components/ui/form-fields";
 import { Disclosure } from "@client/components/ui/disclosure";
 import { ChoiceField } from "@client/components/ui/choice-field";
-import { Checkbox, Button } from "@client/components/ui/primitives";
+import { Button } from "@client/components/ui/primitives";
 import { Link } from "@client/components/ui/navigation";
 import { recruitmentService } from "@server/services/nicejobs/recruitment";
 import { RecruitmentCommand } from "@client/app/app/nicejobs/recruitment-command";

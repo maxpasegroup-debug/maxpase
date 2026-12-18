@@ -28,7 +28,7 @@ export function shiftMonth(month: string, offset: number) {
   return date.toISOString().slice(0, 7);
 }
 
-function monthWindow(month: string, timezone: string) {
+export function monthWindow(month: string, timezone: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new RangeError("Invalid month");
   return { gte: dayBounds(month + "-01", timezone).start, lt: dayBounds(shiftMonth(month, 1) + "-01", timezone).start };
 }

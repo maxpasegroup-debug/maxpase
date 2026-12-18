@@ -27,6 +27,8 @@ export function createParticipantDashboard(services: Omit<typeof dependencies, "
     return dashboardRead(async () => {
       const nav = navigation ?? await services.employee.navigation(userId);
       if (!nav.notificationOrganizationIds.length) throw new AccessError("Notification access unavailable");
+      if (services === dependencies && read !== "read")
+        await dashboardRead(async () => (await import("./level-notifications")).syncJobNotices(userId, nav.notificationOrganizationIds), "workspace_notifications");
       const rows = await services.operations.list(userId, "notifications", { read });
       const visible = rows.filter(row => nav.notificationOrganizationIds.includes(String(row.organizationId))) as (Record<string, unknown> & { id: string })[];
       return participantNotificationLinks(userId, visible);

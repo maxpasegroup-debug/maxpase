@@ -1,7 +1,7 @@
 export type OpportunityId = "aira" | "nidus";
 export type LevelId = `level-${1 | 2 | 3 | 4 | 5}`;
-export type DemoTaskType = "watch-video" | "read-content" | "complete-quiz" | "practice-ai" | "submit-activity" | "record-enquiry" | "track-application" | "verify-admission" | "accept-agreement";
-export type DemoMissionCategory = "Orientation" | "Learning" | "Readiness" | "Practice" | "Assignment" | "Outreach" | "Admissions";
+export type DemoTaskType = "watch-video" | "read-content" | "complete-quiz" | "practice-ai" | "submit-activity" | "record-enquiry" | "track-application" | "verify-admission";
+export type DemoMissionCategory = "Orientation" | "Learning" | "Readiness" | "Practice" | "Outreach" | "Admissions";
 export type DemoTask = {
   id: string; missionId: string; title: string; type: DemoTaskType; instructions: string[]; primaryAction: string;
   quizId?: string; practiceId?: string; admissionsRequired?: number;
@@ -13,9 +13,8 @@ export type DemoMission = {
 export type DemoLevel = {
   id: LevelId; number: number; title: string; role: string; opportunityId: OpportunityId | null; about: string; objectives: string[]; teaser: string;
   publication: "published" | "coming-soon";
-  activatesOnAssignment?: boolean;
 };
-export type DemoOpportunity = { id: OpportunityId; code: string; title: string; role: string; levelId: LevelId; assignmentTerms: string[] };
+export type DemoOpportunity = { id: OpportunityId; code: string; title: string; role: string; levelId: LevelId; responsibilities: string[] };
 export type DemoResource = { id: string; title: string; topic: string; body: string[] };
 export const demoQuizPolicy = { maxAttempts: 3 } as const;
 export type DemoQuiz = { id: string; question: string; options: string[]; correctIndex: number; explanation: string };
@@ -27,15 +26,15 @@ export const participant = {
 };
 
 export const opportunities: DemoOpportunity[] = [
-  { id: "aira", code: "JOB-001", title: "AIRA Startup Skool", role: "Academic Advisor", levelId: "level-2", assignmentTerms: [
+  { id: "aira", code: "JOB-001", title: "AIRA Startup Skool", role: "Academic Advisor", levelId: "level-2", responsibilities: [
     "Help interested learners explore PBA using the program brief. Route questions about current fees, entry requirements and dates to the program counsellor.",
     "Use the agreed follow-up channel, record the learner’s request once and keep its application reference with the referral.",
     "Demo earnings are calculated from eligible admissions verified by the reviewing team. Counselling requests and applications are earlier pipeline stages."
   ] },
-  { id: "nidus", code: "JOB-DCM", title: "Nidus Academy", role: "Defence Career Mentor", levelId: "level-3", assignmentTerms: [
+  { id: "nidus", code: "JOB-DCM", title: "Nidus Academy", role: "Defence Career Mentor", levelId: "level-3", responsibilities: [
     "Help a candidate and their family organise questions about preparation pathways. Refer entry criteria and current notices to the academy counsellor.",
     "Request permission before arranging a call. Record the candidate’s own interest and use one application reference for each application.",
-    "Accepting this demo assignment adds a second opportunity. Eligible, verified admissions from either assignment contribute to the same monthly demo tier."
+    "Verified eligible admissions from both jobs count toward the same monthly earnings tier."
   ] }
 ];
 
@@ -45,10 +44,10 @@ export const levels: DemoLevel[] = [
     objectives: ["Complete orientation and the participant profile", "Set a monthly earning target", "Distinguish enquiries, applications and verified admissions"], teaser: "" },
   { id: "level-2", number: 2, publication: "published", title: "AIRA Startup Skool", role: "Academic Advisor", opportunityId: "aira",
     about: "Help prospective PBA learners make an informed decision, arrange counselling with permission and follow their applications through review.",
-    objectives: ["Complete Academic Advisor readiness and accept the assignment", "Practise an accurate PBA introduction", "Achieve three verified eligible AIRA admissions"], teaser: "" },
-  { id: "level-3", number: 3, publication: "published", activatesOnAssignment: true, title: "Nidus Academy", role: "Defence Career Mentor", opportunityId: "nidus",
+    objectives: ["Complete the Academic Advisor readiness check", "Practise an accurate PBA introduction", "Achieve three verified eligible AIRA admissions"], teaser: "" },
+  { id: "level-3", number: 3, publication: "published", title: "Nidus Academy", role: "Defence Career Mentor", opportunityId: "nidus",
     about: "Build on Rahul’s advisory experience by guiding candidates and parents through a separate academy preparation enquiry.",
-    objectives: ["Learn the scope of the mentor role", "Pass readiness and accept the Nidus assignment", "Support an eligible verified admission alongside the AIRA opportunity"], teaser: "" },
+    objectives: ["Learn the scope of the mentor role", "Pass the Nidus readiness check", "Support an eligible verified admission alongside the AIRA opportunity"], teaser: "" },
   { id: "level-4", number: 4, publication: "coming-soon", title: "Future Opportunity", role: "", opportunityId: null, about: "This chapter is reserved for a future NICEJOBS opportunity.", objectives: [], teaser: "The next chapter will appear here when NICEJOBS publishes it." },
   { id: "level-5", number: 5, publication: "coming-soon", title: "Future Opportunity", role: "", opportunityId: null, about: "A later chapter of the opportunity journey.", objectives: [], teaser: "A future opportunity is waiting to be revealed." }
 ];
@@ -60,10 +59,9 @@ export const resources: DemoResource[] = [
   { id: "aira-brief", title: "Academic Advisor briefing", topic: "aira", body: ["Start by asking what the learner would like to explore through startup learning. Reflect one priority back before discussing PBA.", "Use the program team’s latest material for fees, dates and eligibility. Record unanswered questions and offer a counsellor call with permission."] },
   { id: "pba-conversation", title: "PBA conversation notes", topic: "aira", body: ["Meera is interested in developing an idea and wants to compare her available study time with the program schedule. Ask which part of her idea she wants to investigate first.", "Explain how to access the current program information and collect the questions that need a counsellor. Close by asking whether she would like the information or a follow-up."] },
   { id: "communications", title: "Approved communication checklist", topic: "communication", body: ["Identify yourself and the opportunity. Ask how the learner prefers to receive information and get permission for the next contact.", "Quote only details in the current program information. Refer fee, admission, selection or outcome questions to the responsible team.", "Keep concise notes about the learner’s question and agreed next step. Omit identity documents, bank details and unrelated personal information."] },
-  { id: "assignment-brief", title: "Before accepting an assignment", topic: "basics", body: ["Check the opportunity name, responsibilities, communication limits and where questions go. The demo agreement applies to the named opportunity only.", "Reviewing a brief and accepting it are separate steps. Acceptance is recorded once against the specific opportunity."] },
   { id: "enquiry-card", title: "Consent and enquiry card", topic: "outreach", body: ["Fictional example: a learner asks for a PBA overview and agrees to one follow-up on Saturday. Note the opportunity, the request, the preferred contact window and consent.", "Search the demo register first. Reuse the existing enquiry reference if this learner is already in the same opportunity pipeline."] },
   { id: "counselling-card", title: "Counselling handoff checklist", topic: "communication", body: ["Include the enquiry reference, the question in the learner’s own words and the time they agreed to be contacted.", "The counsellor answers questions from published material. Record the agreed next step and check the learner still wants a follow-up."] },
-  { id: "application-path", title: "Application and verification checklist", topic: "outreach", body: ["Link the application to its original enquiry and opportunity. Record the reference when the learner decides to apply.", "A submission enters the review queue. An independent reviewer checks eligibility, opportunity attribution and the application reference before confirming an admission.", "Follow one application through the ledger. A repeated verification for the same admission must not create additional earnings."] },
+  { id: "application-path", title: "Student application and verification checklist", topic: "outreach", body: ["Link the application to its original enquiry and opportunity. Record the reference when the learner decides to apply.", "A submission enters the review queue. An independent reviewer checks eligibility, opportunity attribution and the application reference before confirming an admission.", "Follow one application through the ledger. A repeated verification for the same admission must not create additional earnings."] },
   { id: "nidus-brief", title: "Defence Career Mentor briefing", topic: "nidus", body: ["A candidate may have questions about academy preparation, official entry routes and the difference between training and selection. Begin by asking what they have explored already.", "Describe the academy’s support only within current program material. Take eligibility or selection questions to the academy counsellor and refer official-entry questions to the relevant published notice."] },
   { id: "family-conversation", title: "A student and parent conversation", topic: "nidus", body: ["Fictional case: Dev wants to understand preparation options, while a parent asks whether enrolment ensures selection. Invite each person to state one question.", "Summarise both questions. Explain that the selection decision belongs to the relevant authority and offer a counselling appointment to discuss preparation."] }
 ];
@@ -91,11 +89,11 @@ export const practiceScenarios: DemoPractice[] = [
 type TaskContent = Pick<DemoTask, "type" | "title" | "instructions" | "quizId" | "practiceId" | "admissionsRequired">;
 const actions: Record<DemoTaskType, string> = {
   "watch-video": "Complete introduction", "read-content": "Mark as read", "complete-quiz": "Submit answer", "practice-ai": "Finish rehearsal",
-  "submit-activity": "Submit activity", "record-enquiry": "Record enquiry", "track-application": "Track application", "verify-admission": "View admission evidence", "accept-agreement": "Accept demo assignment"
+  "submit-activity": "Submit activity", "record-enquiry": "Record enquiry", "track-application": "Track application", "verify-admission": "View admission evidence"
 };
 const checks: Record<DemoTaskType, string> = {
   "watch-video": "Participant viewing acknowledgement", "read-content": "Reading acknowledgement", "complete-quiz": "Scored knowledge check", "practice-ai": "Practice-room rehearsal record",
-  "submit-activity": "Submitted exercise", "record-enquiry": "Demo enquiry reference", "track-application": "Demo application reference", "verify-admission": "Eligible admission verification record", "accept-agreement": "Opportunity-specific acceptance record"
+  "submit-activity": "Submitted exercise", "record-enquiry": "Demo enquiry reference", "track-application": "Demo application reference", "verify-admission": "Eligible admission verification record"
 };
 function task(type: DemoTaskType, title: string, instructions: string[], extra: Pick<DemoTask, "quizId" | "practiceId" | "admissionsRequired"> = {}): TaskContent {
   return { type, title, instructions, ...extra };
@@ -109,7 +107,7 @@ function mission(id: string, title: string, description: string, category: DemoM
 function admissionMission(id: string, title: string, school: string, threshold: number, prerequisites: string[]) {
   const count = `${threshold} eligible verified ${threshold === 1 ? "admission" : "admissions"}`;
   return mission(id, title, `Use verified ${school} records to reach this career milestone.`, "Admissions", 3, true, prerequisites,
-    ["application-path", "earnings-guide"], `The admission register contains at least ${count} attributed to Rahul’s ${school} assignment across his journey.`, [
+    ["application-path", "earnings-guide"], `The admission register contains at least ${count} attributed to Rahul’s ${school} job across his journey.`, [
       task("verify-admission", `Review the ${school} admission register`, [
         `Open Admission Tracker and inspect the application references attributed to ${school}.`,
         `Find ${count}. Pending reviews remain in the separate estimate until a reviewer confirms eligibility.`
@@ -150,22 +148,19 @@ export const missions: DemoMission[] = [
   mission("l2-m05", "Understand approved communication guidelines", "Choose a respectful follow-up and recognise when a claim needs confirmation.", "Readiness", 5, true, ["l2-m03"], ["communications"], "Pass the consent and follow-up knowledge check.", [
     task("complete-quiz", "Check follow-up consent", ["Read the approved communication checklist. Choose the follow-up that honours Meera’s request for time."], { quizId: "communication-check" })
   ]),
-  mission("l2-m06", "Accept opportunity assignment", "Review the terms of Rahul’s Academic Advisor demo assignment.", "Assignment", 4, true, ["l2-m03", "l2-m05"], ["assignment-brief", "aira-brief"], "Record one acceptance of the AIRA Academic Advisor demo assignment.", [
-    task("accept-agreement", "Accept the AIRA assignment", ["Check the Academic Advisor role, permitted communications and independent admission review in the AIRA assignment brief.", "Accept the assignment to activate Rahul’s AIRA opportunity."])
-  ]),
-  mission("l2-m07", "Identify interested learners", "Recognise genuine interest and permission to follow up.", "Outreach", 5, false, ["l2-m06"], ["enquiry-card", "pba-conversation"], "Submit one permission-based next step for the fictional prospective learner.", [
+  mission("l2-m07", "Identify interested learners", "Recognise genuine interest and permission to follow up.", "Outreach", 5, false, ["l2-m05"], ["enquiry-card", "pba-conversation"], "Submit one permission-based next step for the fictional prospective learner.", [
     task("submit-activity", "Identify a permission-based next step", ["Meera requested a program overview; a second learner has only seen a group announcement.", "Describe which learner Rahul should follow up with, the request he received and what permission he still needs."])
   ]),
-  mission("l2-m08", "Record enquiries", "Create a traceable enquiry for a learner who asked about PBA.", "Outreach", 4, false, ["l2-m06"], ["enquiry-card"], "A fictional AIRA enquiry is recorded once against the opportunity.", [
+  mission("l2-m08", "Record enquiries", "Create a traceable enquiry for a learner who asked about PBA.", "Outreach", 4, false, ["l2-m05"], ["enquiry-card"], "A fictional AIRA enquiry is recorded once against the opportunity.", [
     task("record-enquiry", "Record an AIRA enquiry", ["Use a fictional learner from the demo register. Check for an existing enquiry before creating a reference.", "Record the learner’s PBA question and agreed contact window in the AIRA pipeline."])
   ]),
   mission("l2-m09", "Support counselling coordination", "Turn a learner request into a concise counsellor handoff.", "Outreach", 5, false, ["l2-m08"], ["counselling-card", "communications"], "Submit a handoff with the question, consent and an agreed follow-up window.", [
     task("submit-activity", "Write a PBA counselling handoff", ["Meera wants to compare evening study with her existing commitments. She agreed to a Saturday call.", "Write a short handoff with that question, the opportunity name and the agreed time. Leave credentials and private documents out of the note."])
   ]),
-  mission("l2-m10", "Track applications", "Link an application to the AIRA enquiry that prompted it.", "Admissions", 4, false, ["l2-m08"], ["application-path"], "The demo AIRA application is linked to a distinct enquiry and enters review.", [
+  mission("l2-m10", "Track student applications", "Link an application to the AIRA enquiry that prompted it.", "Admissions", 4, false, ["l2-m08"], ["application-path"], "The demo AIRA application is linked to a distinct enquiry and enters review.", [
     task("track-application", "Track an AIRA application", ["Open the AIRA enquiry in the tracker. Match the fictional learner and opportunity to the application reference.", "Record its submission for review. The admissions milestone will update after independent verification."])
   ]),
-  admissionMission("l2-m11", "Achieve 1 verified admission", "AIRA Startup Skool", 1, ["l2-m06"]),
+  admissionMission("l2-m11", "Achieve 1 verified admission", "AIRA Startup Skool", 1, ["l2-m05"]),
   admissionMission("l2-m12", "Achieve 2 verified admissions", "AIRA Startup Skool", 2, ["l2-m11"]),
   admissionMission("l2-m13", "Achieve 3 verified admissions", "AIRA Startup Skool", 3, ["l2-m12"]),
   mission("l3-m01", "Introduction to Nidus Academy", "Explore the second opportunity while Rahul’s AIRA work stays available.", "Learning", 5, true, ["l2-m13"], ["nidus-brief"], "Read the Defence Career Mentor brief and identify the academy counselling contact function.", [
@@ -187,22 +182,19 @@ export const missions: DemoMission[] = [
   mission("l3-m06", "Pass the readiness assessment", "Show that Rahul can handle a question about academy preparation accurately.", "Readiness", 4, true, ["l3-m04"], ["nidus-brief", "family-conversation"], "Answer the mentor readiness question correctly.", [
     task("complete-quiz", "Take the mentor readiness check", ["Choose the response that describes the academy’s role accurately and points the parent to current information."], { quizId: "mentor-check" })
   ]),
-  mission("l3-m07", "Accept the opportunity assignment", "Review and accept the Nidus-specific demo assignment alongside AIRA.", "Assignment", 4, true, ["l3-m04", "l3-m06"], ["assignment-brief", "nidus-brief"], "One acceptance is recorded for the Nidus Defence Career Mentor assignment.", [
-    task("accept-agreement", "Accept the Nidus assignment", ["Check the Nidus responsibilities and review how verified admissions join the shared monthly tier.", "Accept this assignment to work on both opportunities."])
-  ]),
-  mission("l3-m08", "Identify interested candidates", "Recognise a candidate’s own request for guidance.", "Outreach", 5, false, ["l3-m07"], ["family-conversation", "enquiry-card"], "Record a permission-based next step for the candidate example.", [
+  mission("l3-m08", "Identify interested candidates", "Recognise a candidate’s own request for guidance.", "Outreach", 5, false, ["l3-m06"], ["family-conversation", "enquiry-card"], "Record a permission-based next step for the candidate example.", [
     task("submit-activity", "Prepare a Nidus follow-up", ["Dev asked to learn about preparation; his friend has not requested contact.", "Write a next step for Dev that asks about his preferences and respects his friend’s privacy."])
   ]),
-  mission("l3-m09", "Record enquiries", "Keep the academy enquiry in its own opportunity pipeline.", "Outreach", 4, false, ["l3-m07"], ["enquiry-card", "nidus-brief"], "One fictional candidate enquiry is recorded under Nidus Academy.", [
+  mission("l3-m09", "Record enquiries", "Keep the academy enquiry in its own opportunity pipeline.", "Outreach", 4, false, ["l3-m06"], ["enquiry-card", "nidus-brief"], "One fictional candidate enquiry is recorded under Nidus Academy.", [
     task("record-enquiry", "Record a Nidus candidate enquiry", ["Check for the candidate in the Nidus register first. Record their preparation question and their agreed counselling window."])
   ]),
   mission("l3-m10", "Coordinate counselling", "Hand the candidate’s questions to the academy counsellor.", "Outreach", 4, false, ["l3-m09"], ["counselling-card", "family-conversation"], "Submit a handoff summarising the candidate’s question, parent’s question and agreed follow-up.", [
     task("submit-activity", "Prepare the academy handoff", ["Use the Nidus enquiry reference and note Dev’s question about his study hours.", "Include his parent’s question about the selection process and the agreed time for a conversation with the academy."])
   ]),
-  mission("l3-m11", "Track applications", "Follow a Nidus application from enquiry to review.", "Admissions", 4, false, ["l3-m09"], ["application-path"], "An application reference links the candidate’s Nidus enquiry to its review record.", [
+  mission("l3-m11", "Track student applications", "Follow a Nidus application from enquiry to review.", "Admissions", 4, false, ["l3-m09"], ["application-path"], "An application reference links the candidate’s Nidus enquiry to its review record.", [
     task("track-application", "Track a Nidus application", ["Match the fictional candidate and Nidus opportunity to the application reference. Open its review status in Admission Tracker.", "Retain the original reference when following up on a pending review."])
   ]),
-  admissionMission("l3-m12", "Complete verified admissions", "Nidus Academy", 1, ["l3-m07"])
+  admissionMission("l3-m12", "Complete verified admissions", "Nidus Academy", 1, ["l3-m06"])
 ];
 
 export const tasks = missions.flatMap(item => item.tasks);

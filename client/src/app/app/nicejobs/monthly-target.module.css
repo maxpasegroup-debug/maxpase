@@ -174,12 +174,8 @@
 .planFields { min-width: 0; display: grid; align-content: center; gap: 1.2rem; }
 .planFields > div { min-width: 0; display: grid; gap: .45rem; }
 .planFields .label { font-size: .94rem; font-weight: 650; }
-.minutesField {
-  display: flex; align-items: center; gap: .65rem; min-height: var(--nj-target); padding-inline: .8rem;
-  color: var(--nj-ink); background: var(--nj-surface); border: 1px solid var(--nj-field-border); border-radius: var(--nj-control-radius);
-}
-.minutesField:focus-within { outline: 2px solid var(--nj-focus); outline-offset: 2px; }
-.minutesField:has([aria-invalid="true"]) { border-color: var(--nj-danger-ink); }
+.minutesField [data-slot="input-wrapper"] { padding-inline: .8rem; }
+.minutesField [data-slot="inner-wrapper"] { display:flex; align-items:center; gap:.65rem; width:100%; }
 .minutesField input {
   flex: 1; width: 100%; min-width: 0; min-height: var(--nj-target); margin: 0; padding: 0; border: 0;
   background: transparent; color: inherit; font: inherit; font-size: 1rem; appearance: textfield;

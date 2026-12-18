@@ -1,4 +1,4 @@
-import type { PostingLibraryChoice } from "@server/services/nicejobs/posting-resources";
+import { journeyJobKey } from "@client/lib/journey-job-placement";
 import { PostingMaterials } from "./posting-materials";
 import { AdminNavLink } from "@client/app/app/nicejobs/admin-nav-link";
 import { AdminTabNav } from "@client/app/app/nicejobs/admin-tab-nav";
@@ -40,7 +40,7 @@ function ConfigurationSummary({ configuration }: { configuration: string | null 
   try { saved = JSON.parse(configuration ?? "{}") ?? {}; }
   catch { return <p>The configuration summary for this version could not be read.</p>; }
   return <dl className={styles.configList}>
-    {configurationSections.map(key => <div key={key}><dt>{sections[key]}</dt>
+    {configurationSections.filter(key => !["application", "screening", "interview", "management", "offer"].includes(key)).map(key => <div key={key}><dt>{sections[key]}</dt>
       <dd className={saved[key] ? styles.configured : undefined}>{saved[key] ? <><Check size={14} aria-hidden="true"/>{saved[key]?.reference || "Configured"}</> : "Not set"}</dd>
     </div>)}
   </dl>;
@@ -75,9 +75,10 @@ function PublicationChecklist({ detail, targets, sectionHref }: {detail: Detail;
   </section>;
 }
 
-export function JobTemplateDetails({detail, base, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction, library}: {
+export function JobTemplateDetails({detail, base, tools, section, backHref, versionsHref, sectionHref, editors, actions, targets, canEdit, editAction, library}: {
+  tools?: { controls: ReactNode; panel?: ReactNode; jobKey?: string };
   detail: Detail; base: string; section: Section; backHref: string; versionsHref: string; sectionHref: SectionHref;
-  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode; library?: PostingLibraryChoice[];
+  editors: ReactNode; actions: ReactNode; targets: string[]; canEdit: boolean; editAction?: ReactNode; library?: Awaited<ReturnType<typeof niceJobsService.postingPreviews>>;
 }) {
   const job = detail.version;
   const posting = storedConfiguration(job.configuration)?.posting;
@@ -103,9 +104,10 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
         {canEdit && section !== "setup" && <Anchor className={styles.edit} href={sectionHref("setup", "job-basics")}><PencilLine size={16}/> Edit draft</Anchor>}
       </div>
       <AdminTabNav aria-label="Job version sections" className={styles.nav}>{navigation.map(({key,label,Icon}) =>
-        <Anchor key={key} href={sectionHref(key)} aria-current={section === key ? "page" : undefined}><Icon size={16}/>{label}</Anchor>)}</AdminTabNav>
+        <Anchor key={key} href={sectionHref(key)} aria-current={!tools?.panel && section === key ? "page" : undefined}><Icon size={16}/>{label}</Anchor>)}</AdminTabNav>
     </header>
-    <div className={styles.layout}>
+    {tools?.controls}
+    {tools?.panel ?? <div className={styles.layout}>
       <div className={styles.main}>
         {section === "overview" && <>
           <section className={styles.card}><h2><FileText/>Role overview</h2>
@@ -116,7 +118,7 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
               {job.context && <div><dt>Department or context</dt><dd>{job.context}</dd></div>}
             </dl>
           </section>
-          {posting?.roles?.filter(role => role.resources?.length).map(role => <div key={role.id} className={styles.card}>
+          {posting?.roles?.filter(role => role.resources?.length && (!tools?.jobKey || tools.jobKey === journeyJobKey(job.template.code, role.id))).map(role => <div key={role.id} className={styles.card}>
             <PostingMaterials library={library} title={role.title} resources={role.resources!} base={base} access={{jobVersion:job.id, role:role.id}}/></div>)}
           <section className={styles.card}><h2><ScrollText/>Opportunity terms</h2><div className={styles.terms}>{!disclosure && posting?.roles && <PostingJobs companyName={posting.companyName} programmeDuration={posting.programmeDuration} roles={posting.roles}/>}<OpportunityDisclosure disclosure={disclosure}/></div></section>
         </>}
@@ -143,6 +145,6 @@ export function JobTemplateDetails({detail, base, section, backHref, versionsHre
           <Anchor className={styles.versionLink} href={versionsHref}>View all versions <ArrowRight size={15}/></Anchor>
         </section>
       </aside>
-    </div>
+    </div>}
   </div>;
 }

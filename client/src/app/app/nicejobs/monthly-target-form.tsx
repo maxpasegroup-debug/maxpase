@@ -80,14 +80,12 @@ export function MonthlyTargetForm({ initial, mode, reason = "", minutes, targetM
     {!isProfile && <div className={styles.planFields}>
       <div>
         <label className={styles.label} id="target-minutes-label" htmlFor="target-minutes">Daily time commitment</label>
-        <div className={styles.minutesField}>
-          <input id="target-minutes" name="minutes" type="number" inputMode="numeric" required min={5} max={720} step={1}
-            value={dailyMinutes} onChange={event => setDailyMinutes(event.target.value)} placeholder="e.g. 45"
-            onBlur={() => setTimeTouched(true)} onInvalid={() => setTimeTouched(true)}
-            aria-invalid={timeInvalid || undefined} aria-describedby={timeInvalid ? "target-time-unit target-time-error" : "target-time-unit"}/>
-          <span className={styles.unit} id="target-time-unit">min / day</span>
-        </div>
-        {timeInvalid && <p className={styles.error} id="target-time-error" role="alert">Enter a whole number from 5 to 720 minutes.</p>}
+        <TextField className={styles.minutesField} id="target-minutes" name="minutes" type="number" inputMode="numeric"
+          aria-labelledby="target-minutes-label" aria-describedby="target-time-unit" isRequired min={5} max={720} step={1}
+          value={dailyMinutes} onChange={event => setDailyMinutes(event.target.value)} placeholder="e.g. 45"
+          onBlur={() => setTimeTouched(true)} onInvalid={() => setTimeTouched(true)} isInvalid={timeInvalid || undefined}
+          errorMessage="Enter a whole number from 5 to 720 minutes."
+          endContent={<span className={styles.unit} id="target-time-unit">min / day</span>}/>
         <div className={styles.timeOptions} role="group" aria-label="Daily time shortcuts">
           {[30, 60, 120].map(value => <Button key={value} type="button" variant="bordered" size="sm"
             aria-pressed={Number(dailyMinutes) === value} onPress={() => setDailyMinutes(String(value))}>

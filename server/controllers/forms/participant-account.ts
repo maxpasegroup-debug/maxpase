@@ -1,7 +1,7 @@
 import { changeParticipantPin } from "@server/services/auth/jobs-pin-activation";
 import { z } from "zod";
 import { requestPortal } from "@server/services/portals/request";
-import { getPortalSession } from "@server/services/portals/session";
+import { getPortalSession, getWorkspacePortalSession, requestJobsWorkspace } from "@server/services/portals/session";
 import { requireSession } from "@server/services/auth/guards";
 import { headers, revalidatePath } from "@server/http/context";
 import { siteByHost } from "@server/services/portals/sites";
@@ -14,15 +14,19 @@ import { safeDiagnostic } from "@server/services/security/diagnostics";
 
 export async function saveParticipantAccount(form: FormData): Promise<{ message?: string; error?: string }> {
   try {
-    const portal = form.get("realm") === "jobs";
+    const command = Object.fromEntries(form);
+    const portal = command.realm === "jobs";
     if (!portal && siteByHost((await headers()).get("host")))
       throw new AccessError("Use the correct account portal.");
+    const staffAction = ["resolve", "reassign", "escalate", "route"].includes(String(command.type));
+    if (portal && (await requestJobsWorkspace() === "admin") !== staffAction)
+      throw new AccessError("Open this action from its workspace.");
     const session = portal
-      ? await getPortalSession((await requestPortal("jobs", true)).site)
+      ? await getWorkspacePortalSession((await requestPortal("jobs", true)).site)
       : await requireSession();
     if (!session) throw new AccessError("Sign in to continue.");
     await consumeSecurityBudget(securityKey("nicejobs:participant-account", session.userId), 20, 60);
-    if (form.get("type") === "pin") {
+    if (command.type === "pin") {
       if (!portal) throw new AccessError("Open security settings in the NICEJOBS portal.");
       await consumeSecurityBudget(securityKey("nicejobs:change-pin", session.userId), 5, 900);
       await changeParticipantPin(session.userId, session.sessionId, {
@@ -33,13 +37,13 @@ export async function saveParticipantAccount(form: FormData): Promise<{ message?
       return { message: "PIN changed. Your other sessions have been signed out." };
     }
     const languages =
-      (form.get("type") === "profile" || form.get("type") === "language") && form.has("language")
+      (command.type === "profile" || command.type === "language") && form.has("language")
         ? (await niceJobsIntroMedia.publicCatalog()).items.map((r) => r.languageCode)
         : [];
-    await participantAccount.save(session.userId, Object.fromEntries(form), languages);
+    await participantAccount.save(session.userId, command, languages);
     return {
       message:
-        form.get("type") === "request" ? "Your request was sent to the support queue." : "Changes saved.",
+        command.type === "request" ? "Your request was sent to the support queue." : "Changes saved.",
     };
   } catch (e) {
     if (e instanceof AccessError) return { error: e.message };

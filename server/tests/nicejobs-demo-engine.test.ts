@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { levels, missions, participant, quizzes, tasks } from "../../seed-data/nicejobs/catalog";
-import { applyCommand, DemoRuleError, derive, monthSummary, nextMonth, type DemoState } from "../../seed-data/nicejobs/engine";
+import { applyCommand, DemoRuleError, derive, unlockedDemoJobs, monthSummary, nextMonth, type DemoState } from "../../seed-data/nicejobs/engine";
 import { incentivePolicy, incentiveTable, incentiveTotal } from "../../seed-data/nicejobs/policy";
 import { defaultScenario, scenarios, seedScenario } from "../../seed-data/nicejobs/scenarios";
 
@@ -23,7 +23,7 @@ describe("Rahul’s isolated opportunity journey", () => {
       expect(state.scenarioId).toBe(id);
       expect(JSON.parse(JSON.stringify(state))).toEqual(seedScenario(id, "2027-12"));
       expect(state.participantId).toBe(participant.id);
-      expect(derive(state).missions).toHaveLength(30);
+      expect(derive(state).missions).toHaveLength(28);
     }
     const original = seedScenario(defaultScenario);
     verifyNext(original);
@@ -69,14 +69,14 @@ describe("Rahul’s isolated opportunity journey", () => {
     const state = seedScenario("aira-two");
     expect(missionStatus(state, "l2-m13").status).toBe("Pending Verification");
     expect(() => applyCommand(state, { type: "complete-task", taskId: "l2-m13-t1" })).toThrow(/verified/);
-    expect(() => applyCommand(state, { type: "submit-admission", opportunityId: "nidus", requestId: "early" })).toThrow(/assignment/);
+    expect(() => applyCommand(state, { type: "submit-admission", opportunityId: "nidus", requestId: "early" })).toThrow(/Unlock/);
     const unlocked = verifyNext(state);
     expect(unlocked.levelCompletions["level-2"]).toBe(unlocked.clock);
     expect(derive(unlocked).levels[2].status).toBe("Available");
     expect(missionStatus(unlocked, "l2-m04").status).toBe("Available");
     expect(missionStatus(unlocked, "l3-m01").status).toBe("Available");
-    expect(missionStatus(unlocked, "l3-m07").status).toBe("Locked");
-    expect(unlocked.assignments.map(a => a.opportunityId)).toEqual(["aira"]);
+    expect(missionStatus(unlocked, "l3-m08").status).toBe("Locked");
+    expect(unlockedDemoJobs(unlocked).map(job => job.id)).toEqual(["aira", "nidus"]);
     expect(derive(seedScenario("both-active")).levels[2].status).toBe("Active");
     expect(derive(unlocked).levels.slice(3).map(l => l.status)).toEqual(["Coming Soon", "Coming Soon"]);
   });
@@ -88,7 +88,7 @@ describe("Rahul’s isolated opportunity journey", () => {
     const view = derive(seeded);
     expect(view.airaAdmissions).toBe(3);
     expect(view.levels[2].status).toBe("Locked");
-    expect(view.missions.find(m => m.id === "l2-m06")!.status).toBe("Locked");
+    expect(view.missions.find(m => m.id === "l2-m08")!.status).toBe("Locked");
   });
 
   it("uses catalog publication and permanent progress to determine each future chapter's availability", () => {
@@ -122,7 +122,7 @@ describe("Rahul’s isolated opportunity journey", () => {
     expect(() => applyCommand(state, { type: "verify-admission", admissionId: pending.id })).toThrow(/verification requirements/);
   });
 
-  it("keeps enquirer, application, assignment and verification references linked across repeated operations", () => {
+  it("keeps enquirer, learner application and verification references linked across repeated operations", () => {
     let state = seedScenario("aira-one");
     state = applyCommand(state, { type: "complete-task", taskId: "l2-m08-t1" });
     expect(applyCommand(state, { type: "complete-task", taskId: "l2-m08-t1" })).toBe(state);
@@ -137,13 +137,13 @@ describe("Rahul’s isolated opportunity journey", () => {
     expect(reviewed.admissions.at(-1)).toMatchObject({ verifiedAt: reviewed.clock, verifiedBy: "Demo admissions desk" });
   });
 
-  it("preserves historical earning cycles, training, and assignments when a missed target rolls over", () => {
+  it("preserves historical earning cycles, training, and unlocked jobs when a missed target rolls over", () => {
     const four = verifyNext(seedScenario("both-active"));
     expect(monthSummary(four)).toMatchObject({ verifiedAdmissions: 4, earned: 36000, target: 50000 });
     const next = applyCommand(four, { type: "start-month", month: nextMonth(four.month) });
     expect(monthSummary(next)).toMatchObject({ verifiedAdmissions: 0, earned: 0, target: 50000 });
     expect(monthSummary(next, four.month)).toEqual(monthSummary(four));
-    expect(next.assignments).toEqual(four.assignments);
+    expect(unlockedDemoJobs(next)).toEqual(unlockedDemoJobs(four));
     expect(next.taskProgress).toEqual(four.taskProgress);
     expect(next.levelCompletions).toEqual(four.levelCompletions);
     expect(applyCommand(next, { type: "start-month", month: next.month })).toBe(next);
@@ -178,7 +178,7 @@ describe("Rahul’s isolated opportunity journey", () => {
 
   it("keeps deterministic mission and task IDs unique across every configured level", () => {
     expect(new Set(tasks.map(t => t.id)).size).toBe(tasks.length);
-    expect([1, 2, 3, 4, 5].map(n => missions.filter(m => m.levelId === "level-" + n).length)).toEqual([5, 13, 12, 0, 0]);
-    expect(new Set(tasks.map(t => t.type)).size).toBe(9);
+    expect([1, 2, 3, 4, 5].map(n => missions.filter(m => m.levelId === "level-" + n).length)).toEqual([5, 12, 11, 0, 0]);
+    expect(new Set(tasks.map(t => t.type)).size).toBe(8);
   });
 });

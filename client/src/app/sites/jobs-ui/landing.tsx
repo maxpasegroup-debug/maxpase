@@ -36,9 +36,9 @@ const closingBenefits = [
 ] as const;
 
 const workspaceTools = [
-  { name: "Today", icon: Compass, text: "Pick up where you left off. Today shows the next action available for your application, training or assignment." },
+  { name: "Levels", icon: Compass, text: "Each level is a job. Open an unlocked level to see the details, lessons and tools for that job." },
   { name: "Learn", icon: NotebookPen, text: "Open your assigned lesson, practise the task and check what you need to submit for review." },
-  { name: "My Plan", icon: CalendarDays, text: "Once you accept an opportunity, use your goal and the time you have available to build a 30-day plan." },
+  { name: "My Plan", icon: CalendarDays, text: "Use your goal and the time you have available to build a 30-day plan." },
   { name: "Earnings", icon: Wallet, text: "See which incentives are pending, which credits have been approved and which payments have a transfer receipt." }
 ] as const;
 
@@ -55,7 +55,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
       <div className={styles.heroLayout}>
       <div className={styles.heroContent}>
         <h1 id="hero-title" tabIndex={-1}>Your Future<br/>Starts <span>Here.</span></h1>
-        <p className={styles.heroDescription}>Find a role, learn the work with a mentor and put your skills into practice on a real assignment.</p>
+        <p className={styles.heroDescription}>Open a job level, learn with a mentor and put your skills into practice.</p>
         <div className={styles.actions}>
           {action}
           <Anchor className={styles.secondaryDark} href="#experience">How NICEJOBS Works <ArrowDownRight size={17} aria-hidden="true"/></Anchor>
@@ -114,7 +114,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
     <section id="workspace" className={styles.workspace} aria-labelledby="workspace-title">
       <div className={styles.workspaceIntro} data-home-reveal="">
         <h2 id="workspace-title" className={styles.sectionHeading}>Inside your workspace</h2>
-        <p className={styles.sectionLead}>After you sign in, the workspace follows your progress from application to assignment. Here’s where to find what you need.</p>
+        <p className={styles.sectionLead}>Sign in to see your levels, continue your lessons and track your progress.</p>
       </div>
       <dl className={styles.workspaceTools} data-home-stagger="">
         {workspaceTools.map(({ name, icon: Icon, text }) => (
@@ -128,7 +128,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
 
     <section id="questions" className={styles.questions} aria-labelledby="questions-title">
       <div className={styles.questionsIntro} data-home-reveal="">
-        <h2 id="questions-title" className={styles.sectionHeading}>Before you apply</h2>
+        <h2 id="questions-title" className={styles.sectionHeading}>Getting started</h2>
         {/* Reading Side by Pablo Stanley, Open Doodles (opendoodles.com). */}
         <Image className={styles.faqIllustration} src="/images/before-you-apply.png" alt=""
           width={2048} height={1536} sizes="(max-width: 760px) 100px, (max-width: 1150px) 216px, 268px" />
@@ -142,7 +142,7 @@ export function JobsLanding({ paths, name, vacancies }: { paths: Paths; name: st
       </div>
       <div className={styles.invitationContent} data-home-reveal="">
         <h2 id="invitation-title">Make Your<br/>Next <span>Move.</span></h2>
-        <p className={styles.invitationDescription}>{signedIn ? "Return to your workspace to see your next step." : "Register with your mobile number and email. After you verify your email, you can listen to the introduction in your preferred language."}</p>
+        <p className={styles.invitationDescription}>{signedIn ? "Return to your workspace to see your next step." : "Start with the optional introduction, then create your account and complete your application."}</p>
         {action}
         <ul className={styles.closingBenefits}>
           {closingBenefits.map(({ label, icon: Icon }) => <li key={label}><Icon aria-hidden="true" size={25} strokeWidth={1.7}/>{label}</li>)}

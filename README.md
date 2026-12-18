@@ -19,6 +19,14 @@ On subsequent runs, `npm --prefix client run dev` starts the project-managed dat
 
 Participants can [sign in locally](http://localhost:3000/sites/jobs/login). The administrator uses the [local admin dashboard](http://localhost:3000/sites/jobs/admin). Both accounts can stay signed in using separate tabs. Signing out of either dashboard ends only that session. Configure the [private R2 bucket](client/README.md#database-and-private-file-storage) to enable uploads and media playback.
 
+## Practice review previews
+
+In **Training → Practice reviews**, an authorized reviewer can open a submission and select **Preview** on any attachment. Documents appear as read-only page images. **Download** always returns the original. The viewer uses the signed-in admin session and keeps the files within NiceJobs.
+
+The document worker runs on Linux x86-64 or arm64 with Landlock ABI 3 or newer and seccomp. Railpack installs Python 3, libseccomp2, LibreOffice Writer, Calc and Impress, Poppler utilities and fonts. The worker needs a writable private temporary directory and a local Unix socket for the LibreOffice profile. If isolation or conversion fails, the review retains the download link. The server removes single-page work files after rendering and keeps up to four multipage documents for two minutes of inactivity.
+
+Run `cd server && node_modules/.bin/tsx scripts/test-practice-preview.ts` to check all seven document formats using the sample files without connecting to production storage.
+
 ## Railway build and runtime
 
 Use the repository root as the Railway service's build directory. [railpack.json](railpack.json) installs dependencies from `server/package-lock.json`, builds the client, and starts the Express server. To reproduce those steps locally with production runtime settings, run these commands from the repository root.

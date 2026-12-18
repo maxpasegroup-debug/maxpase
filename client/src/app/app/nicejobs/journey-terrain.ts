@@ -13,7 +13,7 @@ export type JourneyTerrainOptions = {
   signal: AbortSignal;
   level: number;
   dark: boolean;
-  states: JourneyFlagState[];
+  states: JourneyFlagState[]; startNumber?: number;
   progress?: (number | undefined)[];
   onProject(bounds: FlagBounds[]): void;
   onError(): void;
@@ -32,7 +32,7 @@ type FlagFlight = {
 const flightDuration = 700;
 const arrivalHold = 180;
 
-export function buildJourneyGarden(dark: boolean, states: JourneyFlagState[], manager?: T.LoadingManager, progress?: (number | undefined)[]) {
+export function buildJourneyGarden(dark: boolean, states: JourneyFlagState[], manager?: T.LoadingManager, progress?: (number | undefined)[], startNumber = 1) {
   const scene = new T.Scene();
   scene.name = "Cherry Blossom Mountain";
   scene.background = new T.Color(dark ? 0x43365f : 0xdacbd5);
@@ -79,7 +79,7 @@ export function buildJourneyGarden(dark: boolean, states: JourneyFlagState[], ma
   const animateWater = addJourneyGround(scene, dark, manager);
   addJourneyArchitecture(scene, dark);
   addJourneySakura(scene, dark);
-  const flags = addJourneyFlags(scene, states, progress);
+  const flags = addJourneyFlags(scene, states, progress, startNumber);
   return {
     scene,
     flags,
@@ -137,7 +137,7 @@ export function mountJourneyTerrain(
     renderer.shadowMap.type = T.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     const manager = new T.LoadingManager();
-    const garden = buildJourneyGarden(dark, options.states, manager, options.progress);
+    const garden = buildJourneyGarden(dark, options.states, manager, options.progress, options.startNumber);
     resources.push(() => releaseScene(garden.scene));
     const probe = new RoomEnvironment(),
       baker = new T.PMREMGenerator(renderer);

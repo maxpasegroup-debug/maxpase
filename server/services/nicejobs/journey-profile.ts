@@ -24,9 +24,9 @@ export const personalPlan = earningPreferences.extend({
   version: z.literal(1), target: z.number().int().positive(), confirmedAt: z.iso.datetime()
 });
 export const personalPlanSteps = [
-  "Review the published opportunities and shortlist a role that fits your interests.",
-  "Compare its eligibility, training and time requirements with your availability.",
-  "Apply when eligible and check your application before preparing for assigned learning."
+  "Open an unlocked level and review the job details.",
+  "Start the first lesson and set aside time each day to practise.",
+  "Use the Marketing Kit to share approved materials and My Leads to track follow-ups."
 ];
 function readJourneyMetadata(raw: string | null) {
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }

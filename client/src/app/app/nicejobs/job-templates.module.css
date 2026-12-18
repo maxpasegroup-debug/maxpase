@@ -136,3 +136,5 @@ form.filters { display: flex; flex-direction: row; flex-wrap: wrap; align-items:
   .record :is(.jobIdentity, .area, .state, .updated) { grid-column: 1; grid-row: auto; }
   .record .state { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem .75rem; }
 }
+
+.libraryHeader .jobHint { margin:6px 0 0; color:var(--nj-muted); font-size:.88rem; line-height:1.5; }
