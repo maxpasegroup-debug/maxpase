@@ -38,9 +38,25 @@ export function hasActiveNiceJobsDirectorRole(input: {
     input.organizationId === divisionId && hasStaffWorkspaceCapabilities("nicejobs-director", input.permissions);
 }
 
+function localPinOwnerMetadata(metadata: string | null | undefined) {
+  try {
+    const value = JSON.parse(metadata ?? "{}");
+    return value?.authenticationRealm === "jobs" && value.identitySource === "HR_APPOINTMENT" &&
+      value.staffOnboarding === "ACTIVE" && value.staffVerificationMethod === "LOCAL_PIN";
+  } catch {
+    return false;
+  }
+}
+
 export async function activeDirectorMembership(db: import("@prisma/client").Prisma.TransactionClient, userId: string, divisionId: string) {
   const account = await db.user.findUnique({ where: { id: userId }, select: { personId: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true, person: { select: { status: true, metadata: true } } } });
-  if (!account?.personId || !isActiveNiceJobsDirectorIdentity({ userId, personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata })) return null;
+  if (!account?.personId) return null;
+  const activeIdentity = isActiveNiceJobsDirectorIdentity({ userId, personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata });
+  // The platform owner is explicitly bound to one membership. Keep its LOCAL_PIN appointment usable outside local development.
+  const owner = !activeIdentity && account.status === "ACTIVE" && account.person?.status === "ACTIVE" && localPinOwnerMetadata(account.person?.metadata)
+    ? await db.niceJobsPlatformOwner.findUnique({ where: { userId }, select: { membershipId: true } })
+    : null;
+  if (!activeIdentity && !owner) return null;
   const division = await db.organization.findUnique({ where: { id: divisionId }, select: { slug: true, type: true, status: true, parent: { select: { id: true, slug: true, type: true, status: true, company: { select: { status: true } } } } } });
   const company = division?.parent;
   if (division?.slug !== "aira-career-hub" || division.type !== "DIVISION" || division.status !== "ACTIVE" || company?.slug !== "aira-skill-city" || company.type !== "COMPANY" || company.status !== "ACTIVE" || company.company?.status !== "ACTIVE") return null;
@@ -52,6 +68,7 @@ export async function activeDirectorMembership(db: import("@prisma/client").Pris
     include: { roles: { include: { role: { include: { permissions: { include: { permission: { select: { key: true } } } } } } } } }, take: 2
   });
   if (memberships.length !== 1 || memberships[0].roles.length !== 1) return null;
+  if (owner && owner.membershipId !== memberships[0].id) return null;
   const role = memberships[0].roles[0].role;
   const adminAppointment = ["EMAIL", "LOCAL_PIN"].includes(JSON.parse(account.person!.metadata!).staffVerificationMethod);
   return hasActiveNiceJobsDirectorRole({ ...role, organizationId: role.organizationId ?? "", permissions: role.permissions.map(row => row.permission.key) }, divisionId, adminAppointment) ? memberships[0].id : null;
