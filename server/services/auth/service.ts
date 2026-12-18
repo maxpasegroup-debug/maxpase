@@ -11,7 +11,7 @@ import { requirePortalAccess } from "@server/services/portals/policy";
 import { JobsAccountRestricted, requireActivePinAccount } from "./jobs-account-status";
 import { siteById, type PortalId } from "@server/services/portals/sites";
 import { AccessError } from "@server/services/authorization/engine";
-import { isConfiguredNiceJobsRailwayOwnerEmail } from "@server/services/nicejobs/admin-account";
+import { isConfiguredNiceJobsPlatformOwnerEmail } from "@server/services/nicejobs/admin-account";
 import { developmentApplicant, developmentPinSignup } from "./development-signup";
 import { isLocalPinAdmin } from "./local-admin-pin";
 import { accountPortalRealm } from "./account-realm";
@@ -58,7 +58,7 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
           await db.auditEvent.create({ data: buildAuditEventData({ actorUserId: user.id, actorPersonId: user.personId, organizationId: portalScope?.divisionId, action: "auth.email_verified", entityType: "EmailAuthChallenge", entityId: proof!.challengeId, result: "SUCCESS", metadata: { portal: "jobs", purpose: proof?.purpose ?? "LOGIN" } }) });
         }
       }
-      const jobsWorkspace: JobsWorkspace | undefined = portal === "jobs" ? (portalScope?.directorAppointment || user.email === BOSS_EMAIL || isConfiguredNiceJobsRailwayOwnerEmail(user.email) ? "admin" : "participant") : undefined;
+      const jobsWorkspace: JobsWorkspace | undefined = portal === "jobs" ? (portalScope?.directorAppointment || user.email === BOSS_EMAIL || isConfiguredNiceJobsPlatformOwnerEmail(user.email) ? "admin" : "participant") : undefined;
       const expiresAt = new Date(now().getTime() + lifetimeMs);
       const session = await db.session.create({ data: { userId, expiresAt } });
       if (portal === "startup" && accountRealm === "startup" && !user.emailVerifiedAt) throw new AccessError("Verified email required");
@@ -153,7 +153,7 @@ export function createAuthenticationService(client: PrismaClient = prisma, now =
     if (portal === "startup" && accountRealm === "startup" && (!session?.user.emailVerifiedAt || payload.verifiedEmail !== session.user.email || payload.verifiedAt !== session.user.emailVerifiedAt.toISOString())) return null;
     if (accountRealm === "brand" ? !!portal : accountRealm && portal !== accountRealm) return null;
     const jobsWorkspace: JobsWorkspace | undefined = portal === "jobs" && session
-      ? (session.user.email === BOSS_EMAIL || isConfiguredNiceJobsRailwayOwnerEmail(session.user.email) || JSON.parse(session.user.person?.metadata ?? "{}")?.identitySource === "HR_APPOINTMENT" ? "admin" : "participant")
+      ? (session.user.email === BOSS_EMAIL || isConfiguredNiceJobsPlatformOwnerEmail(session.user.email) || JSON.parse(session.user.person?.metadata ?? "{}")?.identitySource === "HR_APPOINTMENT" ? "admin" : "participant")
       : undefined;
     if (payload.jobsWorkspace !== undefined && payload.jobsWorkspace !== jobsWorkspace) return null;
     return session ? { jobsWorkspace, legacyJobsWorkspace: portal === "jobs" && payload.jobsWorkspace === undefined, expiresAt: session.expiresAt, userId: session.userId, sessionId: session.id, email: session.user.email, personId: session.user.personId, needsPinChange: portal === "labs" && JSON.parse(session.user.person?.metadata ?? "{}").labsPinChangeRequired === true, needsJobsPinActivation: portal === "jobs" && !session.user.jobsPinHash } : null;

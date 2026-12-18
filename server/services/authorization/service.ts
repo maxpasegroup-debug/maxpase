@@ -7,7 +7,7 @@ import { activeMembershipWhere, ancestry } from "./business-scope";
 import type { Prisma } from "@prisma/client";
 import { AuthorizationReadBudget, loadAncestry, type ScopeNode } from "./reads";
 import { READ_BUDGET, QueryBudgetError } from "@server/services/domain/query-bounds";
-import { isConfiguredNiceJobsRailwayOwnerEmail } from "@server/services/nicejobs/admin-account";
+import { isConfiguredNiceJobsPlatformOwnerEmail } from "@server/services/nicejobs/admin-account";
 
 export async function getPermissionGrantsForUser(userId: string, db: Prisma.TransactionClient = prisma, existingNodes?: ScopeNode[], budget = new AuthorizationReadBudget(), platform?: "nicejobs" | "nicejobs-finance"): Promise<PermissionGrant[]> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, status: true, personId: true, person: { select: { status: true } } } });
@@ -20,7 +20,7 @@ export async function getPermissionGrantsForUser(userId: string, db: Prisma.Tran
     where: { membershipId: directorId },
     select: { userId: true, product: { select: { slug: true, status: true, divisionId: true, organizationId: true } } },
   }) : null;
-  const configuredAdmin = isConfiguredNiceJobsRailwayOwnerEmail(user.email);
+  const configuredAdmin = isConfiguredNiceJobsPlatformOwnerEmail(user.email);
   const ownerProduct = platform && directorId && configuredAdmin && ownerRecord?.userId !== userId
     ? await db.product.findUnique({ where: { organizationId_slug: { organizationId: director!.organization.parentId ?? "", slug: "nice-jobs" } }, select: { slug: true, status: true, divisionId: true, organizationId: true } })
     : null;
