@@ -7,18 +7,26 @@ import { activeMembershipWhere, ancestry } from "./business-scope";
 import type { Prisma } from "@prisma/client";
 import { AuthorizationReadBudget, loadAncestry, type ScopeNode } from "./reads";
 import { READ_BUDGET, QueryBudgetError } from "@server/services/domain/query-bounds";
+import { isConfiguredNiceJobsAdminEmail } from "@server/services/nicejobs/admin-account";
 
 export async function getPermissionGrantsForUser(userId: string, db: Prisma.TransactionClient = prisma, existingNodes?: ScopeNode[], budget = new AuthorizationReadBudget(), platform?: "nicejobs" | "nicejobs-finance"): Promise<PermissionGrant[]> {
-  const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, personId: true, person: { select: { status: true } } } });
+  const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, status: true, personId: true, person: { select: { status: true } } } });
   if (!user?.personId || user.status !== "ACTIVE" || user.person?.status !== "ACTIVE") return [];
   const memberships = budget.consume(await db.membership.findMany({ where: { ...activeMembershipWhere(), personId: user.personId }, select: { id: true, organizationId: true, projectId: true, scopeKey: true, scope: true,  organization: { select: { type: true, parentId: true } }, project: { select: { organizationId: true } } }, take: budget.take, orderBy: { id: "asc" } }));
   const nodes = await loadAncestry(db, memberships.map(m => m.organizationId), budget, existingNodes);
   const director = memberships.find(m => m.scopeKey === "hr-nicejobs-director" && !m.projectId);
   const directorId = director ? await activeDirectorMembership(db, userId, director.organizationId) : null;
-  const owner = platform && directorId ? await db.niceJobsPlatformOwner.findUnique({
+  const ownerRecord = platform && directorId ? await db.niceJobsPlatformOwner.findUnique({
     where: { membershipId: directorId },
     select: { userId: true, product: { select: { slug: true, status: true, divisionId: true, organizationId: true } } },
   }) : null;
+  const configuredAdmin = isConfiguredNiceJobsAdminEmail(user.email);
+  const ownerProduct = platform && directorId && configuredAdmin && ownerRecord?.userId !== userId
+    ? await db.product.findUnique({ where: { organizationId_slug: { organizationId: director!.organization.parentId ?? "", slug: "nice-jobs" } }, select: { slug: true, status: true, divisionId: true, organizationId: true } })
+    : null;
+  const owner = platform && directorId && (ownerRecord?.userId === userId || ownerProduct)
+    ? { userId, product: (ownerRecord?.userId === userId ? ownerRecord.product : ownerProduct)! }
+    : null;
   const valid = memberships.filter(m => {
     const path = ancestry(nodes, m.organizationId);
     // Operational roles follow the verified HR appointment and are limited to its own division.
