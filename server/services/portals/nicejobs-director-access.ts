@@ -1,7 +1,7 @@
 import { hasStaffWorkspaceCapabilities } from "@server/services/skillcity/staff-roles";
 import { niceJobsPortalAdminRole } from "@server/services/authorization/nicejobs-staff";
 import { isLocalPinAdmin } from "@server/services/auth/local-admin-pin";
-import { isConfiguredNiceJobsRailwayAdminEmail } from "@server/services/nicejobs/admin-account";
+import { isConfiguredNiceJobsRailwayOwnerEmail } from "@server/services/nicejobs/admin-account";
 
 type DirectorIdentity = {
   userId?: string;
@@ -52,7 +52,7 @@ function localPinOwnerMetadata(metadata: string | null | undefined) {
 export async function activeDirectorMembership(db: import("@prisma/client").Prisma.TransactionClient, userId: string, divisionId: string) {
   const account = await db.user.findUnique({ where: { id: userId }, select: { email: true, personId: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true, person: { select: { status: true, metadata: true } } } });
   if (!account?.personId) return null;
-  const configuredAdmin = account.status === "ACTIVE" && account.person?.status === "ACTIVE" && isConfiguredNiceJobsRailwayAdminEmail(account.email);
+  const configuredAdmin = account.status === "ACTIVE" && account.person?.status === "ACTIVE" && isConfiguredNiceJobsRailwayOwnerEmail(account.email);
   const activeIdentity = configuredAdmin || isActiveNiceJobsDirectorIdentity({ userId, personStatus: account.person?.status, userStatus: account.status, emailVerifiedAt: account.emailVerifiedAt, phoneVerifiedAt: account.jobsPhoneVerifiedAt, personMetadata: account.person?.metadata });
   // The platform owner is explicitly bound to one membership. Keep its LOCAL_PIN appointment usable outside local development.
   const owner = !activeIdentity && account.status === "ACTIVE" && account.person?.status === "ACTIVE" && localPinOwnerMetadata(account.person?.metadata)

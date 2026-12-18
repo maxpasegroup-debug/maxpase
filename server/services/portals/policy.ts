@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { AccessError, createAccessContext } from "@server/services/authorization/engine";
 import { siteById, type PortalId } from "./sites";
 import { JobsAccountRestricted } from "../auth/jobs-account-status";
-import { isConfiguredNiceJobsRailwayAdminEmail } from "@server/services/nicejobs/admin-account";
+import { isConfiguredNiceJobsRailwayOwnerEmail } from "@server/services/nicejobs/admin-account";
 
 export async function requirePortalAccess(db: Prisma.TransactionClient, userId: string, id: PortalId, _credentialSetup = false) {
   const site = siteById(id);
@@ -14,7 +14,7 @@ export async function requirePortalAccess(db: Prisma.TransactionClient, userId: 
   const account = await db.user.findUnique({ where: { id: userId }, select: { email: true, personId: true, status: true, emailVerifiedAt: true, jobsPhoneVerifiedAt: true, person: { select: { status: true, metadata: true, displayName: true } } } });
   let metadata: Record<string, unknown> = {};
   try { metadata = JSON.parse(account?.person?.metadata ?? "{}"); } catch { throw new AccessError("NICEJOBS account needs review"); }
-  const directorAppointment = isConfiguredNiceJobsRailwayAdminEmail(account?.email) || metadata?.identitySource === "HR_APPOINTMENT";
+  const directorAppointment = isConfiguredNiceJobsRailwayOwnerEmail(account?.email) || metadata?.identitySource === "HR_APPOINTMENT";
   const scope = { organizationId: division.id };
   const appointment = directorAppointment && account?.personId ? await db.membership.findFirst({ where: { personId: account.personId, organizationId: division.id,
     scopeKey: "hr-nicejobs-director", status: { in: ["ACTIVE", "SUSPENDED"] } }, select: { id: true, status: true } }) : null;
