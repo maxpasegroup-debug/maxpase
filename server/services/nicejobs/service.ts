@@ -69,8 +69,11 @@ export function createNiceJobsService(client: PrismaClient = prisma) {
     if (rows.length !== ids.length) throw new AccessError("Invalid business area");
     for (const id of ids) await b.ctx.requireAccess(key, { organizationId: id });
   }
-  async function person(db: DB, b: Boundary, personId: string, divisionId: string, allowSelf = false) {
-    if (!allowSelf || personId !== b.ctx.user?.personId) await b.ctx.requireAccess("person.read", { organizationId: divisionId });
+  async function person(db: DB, b: Boundary, personId: string, divisionId: string, allowSelfManager = false) {
+    const ownPosting = allowSelfManager && personId === b.ctx.user?.personId;
+    // The verified platform owner manages postings across divisions through their NICEJOBS appointment.
+    if (ownPosting && b.ctx.isNiceJobsOwner) return;
+    if (!ownPosting) await b.ctx.requireAccess("person.read", { organizationId: divisionId });
     const path = ancestry(b.ctx.nodes, divisionId).map(n => n.id);
     const row = await db.person.findFirst({ where: { id: personId, status: "ACTIVE", memberships: { some: { ...activeMembershipWhere(), projectId: null, OR: [{ organizationId: divisionId }, { organizationId: { in: path }, scope: "DESCENDANTS" }] } } }, select: { id: true } });
     if (!row) throw new AccessError("Person must have active membership in the business area");

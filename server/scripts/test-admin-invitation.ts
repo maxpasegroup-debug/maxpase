@@ -99,6 +99,17 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   const scoped = await createNiceJobsAccessContext(userId, db);
   assert.ok(scoped.isNiceJobsOwner);
   for (const { key } of niceJobsPlatformPermissions) await scoped.requireAccess(key, { organizationId: otherDivisionId });
+  const posting = { postingKey: crypto.randomUUID(), revision: 0, title: "Academic Advisor", divisionId: otherDivisionId,
+    engagement: "PERFORMANCE_BASED", description: "Help applicants choose a programme.",
+    terms: { companyName: "AIRA Skill City", workArrangement: "REMOTE", location: "India", compensation: "Per admission",
+      eligibility: "Open to all participants", incentives: "", roles: [{ id: crypto.randomUUID(), title: "Academic Advisor",
+        incentive: "500 per admission", slots: 30 }] } };
+  const draft = await jobs.savePosting(userId, { ...posting, intent: "draft" });
+  const published = await jobs.savePosting(userId, { ...posting, id: draft.id, intent: "publish" });
+  assert.equal(published.id, draft.id);
+  const version = (await jobs.detail(userId, draft.id)).version;
+  assert.equal(version.status, "PUBLISHED");
+  assert.equal(JSON.parse(version.configuration!).opportunity.reportingManager.personId, user.personId);
   const finance = await createNiceJobsFinanceAccessContext(userId, db);
   await finance.requireAccess("nicejobs.finance.wallet.post", { organizationId: otherDivisionId });
   await finance.requireAccess("approval.decide", { organizationId: otherDivisionId });
@@ -126,9 +137,10 @@ export async function checkAdminInvitation(db: PrismaClient, divisionId: string,
   const suspension = await db.membership.updateMany({ where: { personId: user.personId!, organizationId: divisionId,
     scopeKey: "hr-nicejobs-director", status: "ACTIVE" }, data: { status: "SUSPENDED" } });
   assert.equal(suspension.count, 1);
+  await assert.rejects(jobs.savePosting(userId, { ...posting, postingKey: crypto.randomUUID(), intent: "publish" }), /Access denied/);
   assert.equal((await (await createNiceJobsAccessContext(userId, db)).decide("nicejobs.job.archive", { organizationId: companyId })).allowed, false);
   await assert.rejects(prepareNiceJobsAdmin(db, contact));
   await assert.rejects(requirePortalAccess(db, userId, "jobs"));
   await assert.rejects(control.updateRegistry(userId, { kind: "create-brand", ...scope, name: "Suspended Admin Studio" }));
-  console.log("Verified administrator activation, platform ownership, programme admissions, Finance and suspension.");
+  console.log("Verified administrator activation, platform ownership, job publishing across divisions, programme admissions, Finance and suspension.");
 }
